@@ -3,9 +3,8 @@ packages:
   - "apps/*"
   - "examples"
 
-# Allow esbuild (used by vitest/tsx) to run its build script so pnpm does not
-# flag it as an "ignored build" (which otherwise fails `pnpm run` invocations).
+# esbuild (pulled in transitively by vitest/tsx) ships prebuilt binaries; its
+# build script is effectively a no-op for us. Allow it so pnpm@10+/11 does not
+# treat it as an "ignored build" and fail `pnpm install` (notably on Vercel/CI).
 onlyBuiltDependencies:
   - esbuild
-allowBuilds:
-  esbuild: set this to true or false
