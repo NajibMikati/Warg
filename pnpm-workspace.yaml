@@ -1,0 +1,11 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "examples"
+
+# Allow esbuild (used by vitest/tsx) to run its build script so pnpm does not
+# flag it as an "ignored build" (which otherwise fails `pnpm run` invocations).
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: set this to true or false

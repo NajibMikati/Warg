@@ -1,0 +1,100 @@
+/*
+ * Design system — modeled on the Supabase dashboard: dark muted neutrals, a
+ * single green accent, monospace for technical fields, dense but calm layout.
+ */
+
+:root {
+  /* Surfaces (Supabase-like dark scale). */
+  --bg: #161616;
+  --surface: #1c1c1c;
+  --surface-2: #232323;
+  --surface-hover: #242424;
+  --border: #2a2a2a;
+  --border-strong: #383838;
+
+  /* Text. */
+  --text: #ededed;
+  --text-secondary: #a6a6a6;
+  --text-muted: #707070;
+
+  /* Single accent — Supabase green. */
+  --green: #3ecf8e;
+  --green-hover: #34b87d;
+  --green-dim: rgba(62, 207, 142, 0.1);
+  --green-border: rgba(62, 207, 142, 0.28);
+
+  /* Status / integrity semantics. */
+  --red: #f87171;
+  --red-dim: rgba(248, 113, 113, 0.1);
+  --red-border: rgba(248, 113, 113, 0.3);
+  --amber: #f5c451;
+  --amber-dim: rgba(245, 196, 81, 0.1);
+  --amber-border: rgba(245, 196, 81, 0.3);
+  --grey: #8b8b8b;
+  --grey-dim: rgba(139, 139, 139, 0.12);
+  --grey-border: rgba(139, 139, 139, 0.28);
+
+  --radius: 8px;
+  --radius-sm: 6px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code",
+    "Roboto Mono", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: var(--green);
+  text-decoration: none;
+}
+
+::selection {
+  background: var(--green-dim);
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+  border: 3px solid var(--bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}

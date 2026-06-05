@@ -1,0 +1,345 @@
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ *  STORAGE ABSTRACTION
+ * ──────────────────────────────────────────────────────────────────────────
+ *
+ * The API depends on this interface, NOT on Supabase directly, so the storage
+ * layer can evolve independently (Principle #5: decoupled layers). Two backends:
+ *
+ *   • SupabaseStore — the production store (Postgres via @supabase/supabase-js).
+ *   • LocalFileStore — a zero-config DEV fallback (writes .local-store/events.json)
+ *     used automatically when Supabase env vars are absent, so the full loop runs
+ *     out of the box for demos. NOT for production.
+ *
+ * Selection is automatic via `getStore()` based on environment variables.
+ */
+
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { AgentEvent, Policy, SealedEvent } from "@accountability/core";
+
+export interface EventQuery {
+  account_id?: string;
+  agent_id?: string;
+  session_id?: string;
+  status?: string;
+  /** ISO timestamps (inclusive lower / upper bounds). */
+  from?: string;
+  to?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface QueryResult {
+  events: AgentEvent[];
+  total: number;
+}
+
+/** A policy row as stored (always has an id + account_id). */
+export type StoredPolicy = Policy & { id: string; account_id: string };
+
+export interface EventStore {
+  /** The current chain head (latest event's hash) for a session, or null. */
+  sessionHead(sessionId: string): Promise<string | null>;
+  /** Insert sealed events. Returns count inserted. */
+  insert(events: SealedEvent[]): Promise<number>;
+  /** Filtered, paginated, newest-first query for the console feed. */
+  query(q: EventQuery): Promise<QueryResult>;
+  /** All events for one session in CHAIN ORDER (oldest first) — for verifyChain. */
+  bySession(sessionId: string): Promise<AgentEvent[]>;
+
+  /** List policies for an account (newest first). */
+  listPolicies(accountId: string): Promise<StoredPolicy[]>;
+  /** Create a policy. Returns the stored row. */
+  insertPolicy(policy: Policy): Promise<StoredPolicy>;
+
+  /** Backend label for diagnostics / UI. */
+  readonly backend: "supabase" | "local-file";
+}
+
+/** Extract the tenancy scope an event belongs to (from metadata, default). */
+function accountIdOf(e: SealedEvent): string {
+  const fromMeta = (e.metadata as Record<string, unknown>)?.account_id;
+  return typeof fromMeta === "string" && fromMeta.length > 0 ? fromMeta : "default";
+}
+
+// ── Supabase backend ────────────────────────────────────────────────────────
+
+class SupabaseStore implements EventStore {
+  readonly backend = "supabase" as const;
+  private client: SupabaseClient;
+
+  constructor(url: string, serviceKey: string) {
+    this.client = createClient(url, serviceKey, {
+      auth: { persistSession: false },
+    });
+  }
+
+  async sessionHead(sessionId: string): Promise<string | null> {
+    // The head is the most recent event in the session by timestamp.
+    const { data, error } = await this.client
+      .from("events")
+      .select("hash")
+      .eq("session_id", sessionId)
+      .order("timestamp", { ascending: false })
+      .limit(1);
+    if (error) throw new Error(`sessionHead failed: ${error.message}`);
+    return data && data.length > 0 ? (data[0]!.hash as string) : null;
+  }
+
+  async insert(events: SealedEvent[]): Promise<number> {
+    if (events.length === 0) return 0;
+    const rows = events.map(toRow);
+    const { error, count } = await this.client
+      .from("events")
+      .insert(rows, { count: "exact" });
+    if (error) throw new Error(`insert failed: ${error.message}`);
+    return count ?? events.length;
+  }
+
+  async query(q: EventQuery): Promise<QueryResult> {
+    let builder = this.client
+      .from("events")
+      .select("*", { count: "exact" })
+      .order("timestamp", { ascending: false });
+
+    if (q.account_id) builder = builder.eq("account_id", q.account_id);
+    if (q.agent_id) builder = builder.eq("agent_id", q.agent_id);
+    if (q.session_id) builder = builder.eq("session_id", q.session_id);
+    if (q.status) builder = builder.eq("status", q.status);
+    if (q.from) builder = builder.gte("timestamp", q.from);
+    if (q.to) builder = builder.lte("timestamp", q.to);
+
+    builder = builder.range(q.offset, q.offset + q.limit - 1);
+
+    const { data, error, count } = await builder;
+    if (error) throw new Error(`query failed: ${error.message}`);
+    return {
+      events: (data ?? []).map(fromRow),
+      total: count ?? (data ?? []).length,
+    };
+  }
+
+  async bySession(sessionId: string): Promise<AgentEvent[]> {
+    const { data, error } = await this.client
+      .from("events")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("timestamp", { ascending: true });
+    if (error) throw new Error(`bySession failed: ${error.message}`);
+    return (data ?? []).map(fromRow);
+  }
+
+  async listPolicies(accountId: string): Promise<StoredPolicy[]> {
+    const { data, error } = await this.client
+      .from("policies")
+      .select("*")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(`listPolicies failed: ${error.message}`);
+    return (data ?? []) as StoredPolicy[];
+  }
+
+  async insertPolicy(policy: Policy): Promise<StoredPolicy> {
+    const row = {
+      account_id: policy.account_id ?? "default",
+      action_type: policy.action_type,
+      field: policy.field,
+      operator: policy.operator,
+      threshold: policy.threshold,
+      mode: policy.mode,
+      enabled: policy.enabled ?? true,
+    };
+    const { data, error } = await this.client
+      .from("policies")
+      .insert(row)
+      .select()
+      .single();
+    if (error) throw new Error(`insertPolicy failed: ${error.message}`);
+    return data as StoredPolicy;
+  }
+}
+
+/** Map a canonical event to a DB row (drops the in-memory `received_at`). */
+function toRow(e: SealedEvent): Record<string, unknown> {
+  return {
+    id: e.id,
+    timestamp: e.timestamp,
+    agent_id: e.agent_id,
+    session_id: e.session_id,
+    action_type: e.action_type,
+    tool_name: e.tool_name,
+    inputs: e.inputs,
+    reasoning: e.reasoning,
+    authority: e.authority,
+    outcome: e.outcome,
+    status: e.status,
+    metadata: e.metadata,
+    prev_hash: e.prev_hash,
+    hash: e.hash,
+    // Project tenancy from metadata into its own column for efficient scoping.
+    account_id: accountIdOf(e),
+  };
+}
+
+function fromRow(row: Record<string, unknown>): AgentEvent {
+  return {
+    id: row.id as string,
+    timestamp: new Date(row.timestamp as string).toISOString(),
+    agent_id: row.agent_id as string,
+    session_id: row.session_id as string,
+    action_type: row.action_type as string,
+    tool_name: (row.tool_name as string | null) ?? null,
+    inputs: (row.inputs as Record<string, unknown>) ?? {},
+    reasoning: (row.reasoning as string | null) ?? null,
+    authority: row.authority as string,
+    outcome: (row.outcome as Record<string, unknown>) ?? {},
+    status: row.status as AgentEvent["status"],
+    metadata: (row.metadata as Record<string, unknown>) ?? {},
+    prev_hash: (row.prev_hash as string | null) ?? null,
+    hash: (row.hash as string | null) ?? null,
+  } as AgentEvent;
+}
+
+// ── Local file backend (dev fallback) ────────────────────────────────────────
+
+class LocalFileStore implements EventStore {
+  readonly backend = "local-file" as const;
+  private readonly file: string;
+  private readonly policiesFile: string;
+
+  constructor() {
+    this.file = path.join(process.cwd(), ".local-store", "events.json");
+    this.policiesFile = path.join(process.cwd(), ".local-store", "policies.json");
+  }
+
+  private async readAll(): Promise<SealedEvent[]> {
+    try {
+      const raw = await fs.readFile(this.file, "utf8");
+      return JSON.parse(raw) as SealedEvent[];
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeAll(events: SealedEvent[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.file), { recursive: true });
+    await fs.writeFile(this.file, JSON.stringify(events, null, 2), "utf8");
+  }
+
+  async sessionHead(sessionId: string): Promise<string | null> {
+    const all = await this.readAll();
+    const inSession = all
+      .filter((e) => e.session_id === sessionId)
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    const last = inSession[inSession.length - 1];
+    return last ? last.hash : null;
+  }
+
+  async insert(events: SealedEvent[]): Promise<number> {
+    if (events.length === 0) return 0;
+    const all = await this.readAll();
+    const seen = new Set(all.map((e) => e.hash));
+    const fresh = events.filter((e) => !seen.has(e.hash));
+    await this.writeAll([...all, ...fresh]);
+    return fresh.length;
+  }
+
+  async query(q: EventQuery): Promise<QueryResult> {
+    let all = await this.readAll();
+    if (q.account_id) all = all.filter((e) => accountIdOf(e) === q.account_id);
+    if (q.agent_id) all = all.filter((e) => e.agent_id === q.agent_id);
+    if (q.session_id) all = all.filter((e) => e.session_id === q.session_id);
+    if (q.status) all = all.filter((e) => e.status === q.status);
+    if (q.from) all = all.filter((e) => e.timestamp >= q.from!);
+    if (q.to) all = all.filter((e) => e.timestamp <= q.to!);
+    all.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+    const total = all.length;
+    const events = all.slice(q.offset, q.offset + q.limit);
+    return { events, total };
+  }
+
+  async bySession(sessionId: string): Promise<AgentEvent[]> {
+    const all = await this.readAll();
+    return all
+      .filter((e) => e.session_id === sessionId)
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }
+
+  async listPolicies(accountId: string): Promise<StoredPolicy[]> {
+    let policies: StoredPolicy[];
+    try {
+      const raw = await fs.readFile(this.policiesFile, "utf8");
+      policies = JSON.parse(raw) as StoredPolicy[];
+    } catch {
+      // First run: seed the same default rule the Supabase migration seeds, so
+      // the local-dev demo also blocks an over-threshold refund.
+      policies = [seedDefaultPolicy()];
+      await this.writePolicies(policies);
+    }
+    return policies.filter((p) => p.account_id === accountId);
+  }
+
+  async insertPolicy(policy: Policy): Promise<StoredPolicy> {
+    let policies: StoredPolicy[] = [];
+    try {
+      policies = JSON.parse(await fs.readFile(this.policiesFile, "utf8"));
+    } catch {
+      policies = [];
+    }
+    const stored: StoredPolicy = {
+      id: crypto.randomUUID(),
+      account_id: policy.account_id ?? "default",
+      action_type: policy.action_type,
+      field: policy.field,
+      operator: policy.operator,
+      threshold: policy.threshold,
+      mode: policy.mode,
+      enabled: policy.enabled ?? true,
+    };
+    policies.push(stored);
+    await this.writePolicies(policies);
+    return stored;
+  }
+
+  private async writePolicies(policies: StoredPolicy[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.policiesFile), { recursive: true });
+    await fs.writeFile(this.policiesFile, JSON.stringify(policies, null, 2), "utf8");
+  }
+}
+
+/** The default seed rule: block issue_refund over $4,000 (account "default"). */
+function seedDefaultPolicy(): StoredPolicy {
+  return {
+    id: crypto.randomUUID(),
+    account_id: "default",
+    action_type: "issue_refund",
+    field: "amount_usd",
+    operator: ">",
+    threshold: 4000,
+    mode: "block",
+    enabled: true,
+  };
+}
+
+// ── Selection ────────────────────────────────────────────────────────────────
+
+let cached: EventStore | null = null;
+
+/**
+ * Returns the configured store. Uses Supabase when SUPABASE_URL and
+ * SUPABASE_SERVICE_ROLE_KEY are set; otherwise the dev file store.
+ */
+export function getStore(): EventStore {
+  if (cached) return cached;
+  const url = process.env.SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (url && key) {
+    cached = new SupabaseStore(url, key);
+  } else {
+    cached = new LocalFileStore();
+  }
+  return cached;
+}

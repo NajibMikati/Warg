@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# env / secrets — NEVER commit
+.env
+.env.*
+!.env.example
+
+# caches / tooling
+.turbo/
+.vercel/
+coverage/
+
+# dev-only local event/policy store fallback
+.local-store/
+
+# logs / os
+*.log
+.DS_Store

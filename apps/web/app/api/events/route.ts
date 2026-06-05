@@ -1,0 +1,193 @@
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ *  INGESTION API — /api/events
+ * ──────────────────────────────────────────────────────────────────────────
+ *
+ * POST: accept one event or a batch ({ events: [...] }). For each event we
+ *   1. VALIDATE against the universal schema (zod) — reject 400 with clear errors.
+ *   2. VERIFY the hash recomputes correctly AND links to the prior event in the
+ *      session (the stored session head, then each accepted event in the batch).
+ *      A bad link or hash is rejected 409 — we never store unverifiable evidence.
+ *   3. STORE via the decoupled storage layer.
+ *
+ * GET: filter by agent_id, session_id, status, and time range; newest first;
+ *   paginated via limit/offset.
+ */
+
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  SealedEventSchema,
+  computeHash,
+  type SealedEvent,
+} from "@accountability/core";
+import { getStore } from "@/lib/store";
+import { checkSecret } from "@/lib/auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** Accept a single event or a `{ events: [...] }` batch. */
+const PostBody = z.union([
+  SealedEventSchema,
+  z.object({ events: z.array(SealedEventSchema).min(1) }),
+]);
+
+export async function POST(request: Request): Promise<NextResponse> {
+  // Shared-secret gate (no-op in dev when INGEST_SECRET is unset).
+  if (!checkSecret(request).ok) {
+    return NextResponse.json(
+      { error: "unauthorized", message: "Invalid or missing Bearer secret." },
+      { status: 401 },
+    );
+  }
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "invalid_json", message: "Request body is not valid JSON." },
+      { status: 400 },
+    );
+  }
+
+  // 1. VALIDATE
+  const parsed = PostBody.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "validation_failed",
+        message: "Event(s) failed schema validation.",
+        issues: parsed.error.issues,
+      },
+      { status: 400 },
+    );
+  }
+
+  const events: SealedEvent[] =
+    "events" in parsed.data ? parsed.data.events : [parsed.data];
+
+  const store = getStore();
+
+  // 2. VERIFY hash + linkage, grouped by session (a batch may span sessions).
+  const accepted: SealedEvent[] = [];
+  const expectedPrevBySession = new Map<string, string | null>();
+
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i]!;
+
+    // Resolve the expected prev_hash for this session: the in-batch running head
+    // if we've already accepted one, else the persisted session head.
+    let expectedPrev: string | null;
+    if (expectedPrevBySession.has(event.session_id)) {
+      expectedPrev = expectedPrevBySession.get(event.session_id)!;
+    } else {
+      try {
+        expectedPrev = await store.sessionHead(event.session_id);
+      } catch (err) {
+        return NextResponse.json(
+          { error: "store_error", message: String(err) },
+          { status: 500 },
+        );
+      }
+    }
+
+    // 2a. Linkage check.
+    if ((event.prev_hash ?? null) !== expectedPrev) {
+      return NextResponse.json(
+        {
+          error: "broken_chain",
+          message:
+            "Event prev_hash does not link to the current session head.",
+          detail: {
+            index: i,
+            event_id: event.id,
+            session_id: event.session_id,
+            prev_hash: event.prev_hash,
+            expected_prev_hash: expectedPrev,
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    // 2b. Hash recomputation check.
+    const recomputed = await computeHash(event, expectedPrev);
+    if (recomputed !== event.hash) {
+      return NextResponse.json(
+        {
+          error: "hash_mismatch",
+          message: "Event hash does not match its content.",
+          detail: {
+            index: i,
+            event_id: event.id,
+            stored_hash: event.hash,
+            recomputed_hash: recomputed,
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    accepted.push(event);
+    expectedPrevBySession.set(event.session_id, event.hash);
+  }
+
+  // 3. STORE
+  try {
+    const inserted = await store.insert(accepted);
+    return NextResponse.json(
+      { ok: true, inserted, backend: store.backend },
+      { status: 201 },
+    );
+  } catch (err) {
+    return NextResponse.json(
+      { error: "store_error", message: String(err) },
+      { status: 500 },
+    );
+  }
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const url = new URL(request.url);
+  const params = url.searchParams;
+
+  const limit = clampInt(params.get("limit"), 50, 1, 500);
+  const offset = clampInt(params.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+
+  try {
+    const result = await getStore().query({
+      account_id: params.get("account_id") ?? undefined,
+      agent_id: params.get("agent_id") ?? undefined,
+      session_id: params.get("session_id") ?? undefined,
+      status: params.get("status") ?? undefined,
+      from: params.get("from") ?? undefined,
+      to: params.get("to") ?? undefined,
+      limit,
+      offset,
+    });
+    return NextResponse.json({
+      events: result.events,
+      total: result.total,
+      limit,
+      offset,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: "store_error", message: String(err) },
+      { status: 500 },
+    );
+  }
+}
+
+function clampInt(
+  raw: string | null,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const n = raw == null ? NaN : Number.parseInt(raw, 10);
+  if (Number.isNaN(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}

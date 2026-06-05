@@ -1,0 +1,18 @@
+{
+  "name": "@accountability/examples",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable demo agents proving the same capture pipeline across frameworks.",
+  "scripts": {
+    "demo:openai": "tsx openai-agent.ts",
+    "demo:langchain": "tsx langchain-agent.ts"
+  },
+  "dependencies": {
+    "@accountability/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.16.5",
+    "typescript": "^5.5.4"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "name": "@accountability/core",
+  "version": "0.1.0",
+  "description": "Framework-neutral capture + interception core for the AI-agent accountability layer: universal event schema, tamper-evident hash chain, fail-safe transport, pluggable adapters, and a synchronous fail-open policy engine.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./schema": {
+      "types": "./dist/esm/schema.d.ts",
+      "import": "./dist/esm/schema.js",
+      "require": "./dist/cjs/schema.js"
+    },
+    "./integrity": {
+      "types": "./dist/esm/integrity.d.ts",
+      "import": "./dist/esm/integrity.js",
+      "require": "./dist/cjs/integrity.js"
+    },
+    "./policy": {
+      "types": "./dist/esm/policy.d.ts",
+      "import": "./dist/esm/policy.js",
+      "require": "./dist/cjs/policy.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node ./scripts/finalize-build.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "observability",
+    "accountability",
+    "audit",
+    "tamper-evident",
+    "policy",
+    "guardrails"
+  ],
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}
