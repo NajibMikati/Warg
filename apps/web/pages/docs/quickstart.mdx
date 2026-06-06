@@ -11,6 +11,13 @@ code changes — the provider's response comes back unchanged.
   **Settings → Connect**. The snippets below use placeholders.
 </Callout>
 
+## Before you start
+
+- A Warg workspace (you're in it) and an agent that calls OpenAI or Anthropic.
+- Your provider key (OpenAI/Anthropic) to add once under **Settings → Connect**.
+- Two minutes. There is nothing to install for the gateway path — for in-process
+  capture of non-LLM actions, see the [SDK](/docs/sdk) instead.
+
 <Steps>
 
 ### Get your Warg key
@@ -85,6 +92,26 @@ policy-checked. No node changes are needed.
   </Tabs.Tab>
 </Tabs>
 
-That's it. The first call succeeds and returns the provider's response unchanged,
-while Warg records it as a verified event. Open the console to see it appear, then
-add a rule in [Policies & Interception](/docs/policies) to start governing actions.
+## Verify it worked
+
+Make one call, then open **Monitor → Events** in the console. Within a second or
+two you'll see a new row with your `agent_id`, the action, and a green
+**Verified** integrity badge — proof the event was recorded and its hash chain
+checks out. Switch to **By run** to see it grouped into a session timeline.
+
+<Callout type="info">
+  No event showing up? Confirm the base URL ends exactly as in the table above,
+  that you're sending a valid `warg_sk_…` key, and that a provider key is set in
+  **Settings → Connect**. See [Authentication → Troubleshooting](/docs/authentication#troubleshooting).
+</Callout>
+
+## Next steps
+
+- **Govern an action** — add a `block` or `require_approval` rule in
+  [Policies & Interception](/docs/policies).
+- **Review held actions** — see how human-in-the-loop works in
+  [Approvals](/docs/approvals).
+- **Capture non-LLM actions** — wrap tool calls, DB writes, and shell commands
+  with the [SDK](/docs/sdk).
+- **Understand the evidence** — the event shape and hash chain in
+  [Concepts](/docs/concepts).

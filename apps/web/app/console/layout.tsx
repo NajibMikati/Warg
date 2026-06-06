@@ -38,6 +38,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
 
   return (
     <TooltipProvider>
+      <CommandMenu />
       <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
         <TopBar />
         <div className="flex min-h-0 flex-1">
@@ -97,9 +99,10 @@ function TopBar() {
         </span>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2">
+        <CommandSearchButton />
         <TopBarTheme />
-        <span className="ml-1 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold text-white">
+        <span className="ml-0.5 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold text-white">
           N
         </span>
       </div>

@@ -16,15 +16,30 @@ const config: DocsThemeConfig = {
   logo: <WargWordmark docs />,
   logoLink: "/console",
 
-  // RIGHT side, in order: a "Console" link, then Nextra's built-in theme toggle.
-  // (Search sits to their left; project/GitHub icons are intentionally omitted.)
+  // RIGHT side, in order: a styled "Open console" button, then Nextra's built-in
+  // theme toggle. Search sits to their left (⌘K). GitHub/project icons are
+  // intentionally omitted — Warg is closed-source.
   navbar: {
     extraContent: (
       <a
         href="/console"
-        style={{ fontSize: 14, fontWeight: 500, padding: "0 2px", whiteSpace: "nowrap" }}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          height: 30,
+          padding: "0 12px",
+          fontSize: 13,
+          fontWeight: 500,
+          whiteSpace: "nowrap",
+          color: "#fff",
+          background: "#5b5bd6",
+          borderRadius: 7,
+          textDecoration: "none",
+        }}
       >
-        Console
+        Open console
+        <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>→</span>
       </a>
     ),
   },

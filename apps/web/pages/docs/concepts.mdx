@@ -2,31 +2,62 @@ import { Callout } from "nextra/components";
 
 # Concepts
 
+The ideas behind Warg's evidence model. Everything — gateway and SDK — reduces to
+one record (the **event**), grouped into **sessions**, linked by a
+**hash chain**, and provable by **verification**.
+
 ## Events
 
 An **event** is the single, framework-neutral record of one action. Every
-integration — gateway or SDK — maps into the same shape, which answers the
-accountability questions:
+integration maps into the same shape, which answers the accountability questions:
 
-| Field                       | Question it answers                              |
-| --------------------------- | ------------------------------------------------ |
-| `action_type`, `tool_name`, `inputs` | What did the agent do?                  |
-| `reasoning`                 | Why did it do it?                                |
-| `authority`                 | Under whose authority?                           |
-| `outcome`, `status`         | What happened? (`completed`/`failed`/`pending`/`blocked`) |
-| `prev_hash`, `hash`         | Is it untampered?                                |
-| `agent_id`, `session_id`    | Which agent, which run?                          |
+| Field                                  | Question it answers                                        |
+| -------------------------------------- | --------------------------------------------------------- |
+| `action_type`, `tool_name`, `inputs`   | What did the agent do?                                     |
+| `reasoning`                            | Why did it do it?                                          |
+| `authority`                            | Under whose authority?                                     |
+| `outcome`, `status`                    | What happened? (`completed` / `failed` / `pending` / `blocked`) |
+| `agent_id`, `session_id`               | Which agent, which run?                                    |
+| `prev_hash`, `hash`                    | Is it untampered?                                          |
+| `timestamp`, `account_id`              | When, and for which workspace?                             |
+| `metadata`                             | Per-integration extras (free-form).                       |
 
-Per-integration extras live in free-form `metadata` (for example, the gateway
-stamps the provider and the account). The canonical fields never change shape, so
-the record is stable and reproducible across languages.
+The canonical fields never change shape, so the record is stable and reproducible
+across languages. Per-integration extras live in `metadata` — for example, the
+gateway stamps the provider and the model.
+
+### Example event
+
+```json
+{
+  "id": "evt_7f3a…",
+  "account_id": "default",
+  "agent_id": "billing-agent",
+  "session_id": "sess-4412",
+  "action_type": "issue_refund",
+  "tool_name": "stripe.refunds.create",
+  "inputs": { "amount_usd": 121, "order_id": "ord_88" },
+  "reasoning": "Customer reported a duplicate charge",
+  "authority": "team@acme.com",
+  "outcome": "success",
+  "status": "completed",
+  "timestamp": "2026-06-06T14:54:10.221Z",
+  "prev_hash": "9c1e…",
+  "hash": "a44b…",
+  "metadata": { "provider": "openai", "model": "gpt-4o-mini" }
+}
+```
 
 ## Runs / sessions
 
 A **session** is one continuous run or conversation, identified by `session_id`.
 Hash chains are **per session**: all the actions in a run link together into one
 verifiable timeline. Group a multi-step agent run by sending a stable
-`x-warg-session-id` (see [Authentication](/docs/authentication)).
+`x-warg-session-id` (gateway) or `sessionId` ([SDK](/docs/sdk)). Omit it and each
+action becomes its own single-event session.
+
+The console's **By run** view reconstructs these timelines and rolls their
+per-event verdicts up into one chain status.
 
 ## Tamper-evident hash chain
 
@@ -40,17 +71,32 @@ e2.hash = H( content(e2), prev = e1.hash )
 ```
 
 Because each hash depends on the one before it, tampering with any field of any
-past event would require recomputing that event's hash _and_ every later hash.
+past event would require recomputing that event's hash **and** every later hash —
+detectable as soon as the chain is recomputed.
 
 <Callout type="info">
   Serialization is **canonical** (fixed field order, recursively sorted keys), so
   the same logical event always produces the same hash — in any language or
-  runtime. That's what makes the chain reproducible and the evidence verifiable.
+  runtime. That's what makes the chain reproducible and the evidence portable.
 </Callout>
 
 ## Verification
 
 Verification recomputes the whole chain from stored evidence and reports whether
-it's intact and, if not, the first break point — it is never a trusted flag. This
-is what powers the **Verified ✓ / Tampered ✗** badges in the console. See the
-[verify endpoint](/docs/api-reference#verify).
+it's intact and, if not, the first break point. It is **never a trusted flag** —
+the `status` you read is derived by re-running the hashes, not by believing a
+column in a table.
+
+This powers the **Verified ✓ / Tampered ✗** badges in the console and the
+per-agent integrity roll-up. Anyone holding the events can reproduce the result
+offline. See the [verify endpoint](/docs/api-reference#verify).
+
+## Where evidence comes from
+
+| Source                    | Captures                                  | Code change            |
+| ------------------------- | ----------------------------------------- | ---------------------- |
+| [Gateway](/docs/gateway)  | LLM calls + governed tool calls           | Base-URL swap only     |
+| [SDK](/docs/sdk)          | Any action — tools, DB, shell, functions  | `track()` in your code |
+
+Both write the identical schema above, so a single agent can use both and still
+produce one coherent, verifiable history.

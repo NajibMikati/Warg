@@ -1,0 +1,154 @@
+import { Tabs, Callout, Steps } from "nextra/components";
+
+# SDK (`@accountability/core`)
+
+The gateway captures LLM calls with zero code changes. The **SDK** goes deeper:
+it captures **any** action your code takes — tool calls, database writes, shell
+commands, custom functions — in-process, with the same event schema and the same
+tamper-evident hash chain the gateway produces.
+
+Use the gateway for provider traffic; reach for the SDK when you want to govern
+non-LLM actions or record richer reasoning and authority directly from your code.
+
+<Callout type="info">
+  Both paths write the **same canonical event** ([Concepts](/docs/concepts)), so
+  you can mix them freely — an agent can route LLM calls through the gateway and
+  record its tool calls through the SDK, and they land in one verifiable timeline.
+</Callout>
+
+## Install
+
+<Tabs items={["pnpm", "npm", "yarn"]}>
+  <Tabs.Tab>
+
+```bash
+pnpm add @accountability/core
+```
+
+  </Tabs.Tab>
+  <Tabs.Tab>
+
+```bash
+npm install @accountability/core
+```
+
+  </Tabs.Tab>
+  <Tabs.Tab>
+
+```bash
+yarn add @accountability/core
+```
+
+  </Tabs.Tab>
+</Tabs>
+
+## `track()`
+
+`track()` is the single entry point for every framework. It builds a fail-safe
+transport, a per-session recorder that owns the hash chain, and auto-detects the
+right adapter for the target you pass it (falling back to a generic adapter so
+capture always works).
+
+```ts
+import { track } from "@accountability/core";
+
+const t = track(agent, {
+  agentId: "support-bot",                 // stable agent/deployment id
+  sessionId: "sess-001",                  // one run/conversation (chains are per-session)
+  authority: "team@acme.com",             // who the agent acts for
+  endpoint: "https://<your-warg-host>/api/events",
+  apiKey: "warg_sk_your_key",             // scopes events to your account
+});
+
+// ... run your agent ...
+await t.flush();                          // ensure delivery before a short script exits
+```
+
+### Options
+
+| Option            | Type        | Description                                                                 |
+| ----------------- | ----------- | --------------------------------------------------------------------------- |
+| `agentId`         | `string`    | Stable identifier for the agent/deployment. **Required.**                   |
+| `sessionId`       | `string`    | One run/conversation. Hash chains are per-session. **Required.**            |
+| `authority`       | `string`    | Default principal every event is attributed to. **Required.**               |
+| `endpoint`        | `string`    | Ingest URL. Defaults to the `ACCOUNTABILITY_API_URL` env var.               |
+| `apiKey`          | `string`    | Workspace key (`warg_sk_…`). Scopes events to your account. Omit in dev.    |
+| `accountId`       | `string`    | Tenancy scope. Defaults to `"default"`.                                     |
+| `framework`       | `string`    | Force a specific adapter, skipping auto-detection.                          |
+| `policies`        | `Policy[]`  | Provide interception rules inline instead of (or with) fetching them.       |
+| `disablePolicies` | `boolean`   | Turn the interception engine off entirely.                                  |
+
+<Callout type="info">
+  Set the endpoint once via `ACCOUNTABILITY_API_URL` and a deployed agent only
+  needs `track(agent, { agentId, sessionId, authority })`.
+</Callout>
+
+### The handle
+
+`track()` returns a `Tracked` handle:
+
+| Member          | Description                                                       |
+| --------------- | ---------------------------------------------------------------- |
+| `instrumented`  | The adapter-instrumented target (client / tools / handler).      |
+| `record(event)` | Manually record one canonical event — works with any adapter.    |
+| `wrap(fn)`      | Wrap any function so each call is captured.                       |
+| `flush(ms?)`    | Drain pending events (use in short-lived scripts / serverless).  |
+| `close()`       | Stop background timers (transport + policy refresh).             |
+| `recorder`      | The recorder owning this session's hash chain.                   |
+| `policyEngine`  | The interception engine (`undefined` if disabled).               |
+
+## Capturing a tool call
+
+<Steps>
+
+### Wrap the function
+
+```ts
+const issueRefund = t.wrap(
+  async ({ amount_usd, order_id }) => {
+    // ... your real refund logic ...
+    return { ok: true };
+  },
+  { action_type: "issue_refund" },
+);
+```
+
+### Run it
+
+```ts
+await issueRefund({ amount_usd: 4200, order_id: "ord_1" });
+```
+
+Each call is recorded as an `issue_refund` event with its inputs, outcome, and a
+hash linked to the rest of the session — and is run through the policy engine
+first, so a matching `block` / `require_approval` rule gates it just like the
+gateway. See [Policies & Interception](/docs/policies).
+
+</Steps>
+
+## Recording a raw event
+
+When there's no function to wrap, record directly:
+
+```ts
+t.record({
+  action_type: "db_write",
+  tool_name: "postgres.update",
+  inputs: { table: "subscriptions", rows: 12 },
+  reasoning: "Reconcile nightly billing batch",
+  outcome: "success",
+});
+```
+
+## Fail-safe by design
+
+Capture never breaks your agent. The transport buffers and retries in the
+background; if the ingest endpoint is unreachable, your code keeps running and
+events drain when it recovers. The policy engine [fails open](/docs/policies):
+until rules load (or if loading errors), actions are allowed.
+
+<Callout type="warning">
+  In long-running services, call `t.close()` on shutdown to stop background
+  timers. In short scripts and serverless handlers, `await t.flush()` before exit
+  so buffered events are delivered.
+</Callout>

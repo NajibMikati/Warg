@@ -1,23 +1,38 @@
-import { Callout } from "nextra/components";
+import { Callout, Steps } from "nextra/components";
 
 # Approvals
 
 When an action matches a `require_approval` rule, Warg holds it instead of
-running it and puts it in front of a human. This is the human-in-the-loop layer.
+running it and puts it in front of a human. This is the human-in-the-loop layer —
+the bridge between fully-autonomous and fully-manual.
 
 ## The flow
 
-1. An action matches a `require_approval` rule. It is recorded as a **`pending`**
-   event and is **not** forwarded to the provider.
-2. The pending action appears in the **Approvals** view in the console, showing
-   the agent, the action, its inputs, and the rule it matched. A live badge
-   shows the pending count.
-3. A reviewer **approves** or **denies** it.
+<Steps>
 
-| Decision | Result                                                         |
-| -------- | -------------------------------------------------------------- |
-| Approve  | A decision event is recorded with status `completed`.          |
-| Deny     | A decision event is recorded with status `blocked`.            |
+### An action is held
+
+It matches a `require_approval` rule ([Policies](/docs/policies)), is recorded as
+a **`pending`** event, and is **not** forwarded to the provider. The gateway
+returns `202`.
+
+### It surfaces for review
+
+The pending action appears in **Monitor → Approvals**, showing the agent, the
+action, its inputs, and the rule it matched. A live badge in the sub-nav shows
+the pending count.
+
+### A human decides
+
+A reviewer **approves** or **denies** it. The decision is recorded as evidence
+and the badge count updates.
+
+</Steps>
+
+| Decision | Result                                                |
+| -------- | ----------------------------------------------------- |
+| Approve  | A decision event is recorded with status `completed`. |
+| Deny     | A decision event is recorded with status `blocked`.   |
 
 ## Decisions are evidence, not edits
 
@@ -31,5 +46,19 @@ references the held action and records who decided and when.
   pending action is considered resolved once a decision event references it.
 </Callout>
 
+## What approving does (and doesn't) do
+
+Approving records that a human authorized the action; it does **not** retroactively
+forward the original held call to the provider. Design your agent to re-issue the
+action once approved (e.g. poll the event's status, or retry the tool), so the
+decision and the execution are both captured as distinct, linked evidence.
+
+## Reviewing in practice
+
+- Filter the queue by agent to triage a single deployment.
+- Inputs are shown verbatim so you can see exactly what was requested
+  (e.g. `issue_refund(amount_usd=4200)`) before deciding.
+- Every decision is attributed and timestamped in the chain.
+
 See the [approvals endpoint](/docs/api-reference#approvals) for the request and
-response shapes.
+response shapes to build your own review UI or automation.

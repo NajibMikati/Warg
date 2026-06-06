@@ -51,3 +51,40 @@ curl https://<your-warg-host>/api/gateway/v1/chat/completions \
 If you omit `x-warg-session-id`, Warg assigns each call its own session. Supply a
 stable session id to group a multi-step run into a single verifiable chain — see
 [Concepts](/docs/concepts).
+
+## With the SDK
+
+The [SDK](/docs/sdk) takes the same identity as `track()` options rather than
+headers, and authenticates ingest with `apiKey`:
+
+```ts
+const t = track(agent, {
+  agentId: "support-bot",
+  sessionId: "sess-001",
+  authority: "team@acme.com",
+  endpoint: "https://<your-warg-host>/api/events",
+  apiKey: "warg_sk_your_key",
+});
+```
+
+## Accounts & isolation
+
+A key is bound to exactly one **account**. Every event, policy, and approval is
+scoped to that account, so one workspace can never see another's evidence. The
+account is resolved server-side from the key's hash — clients never send an
+account id.
+
+<Callout type="info">
+  In local development you can run **open ingest** (no key) — events are
+  attributed to the `default` account. In production, always send a key so traffic
+  is authenticated and isolated.
+</Callout>
+
+## Troubleshooting
+
+| Symptom                        | Likely cause                                              |
+| ------------------------------ | -------------------------------------------------------- |
+| `401` on every call            | Missing/invalid key, or wrong header for the provider.   |
+| Events land under `default`    | No key sent (open-ingest path).                          |
+| Calls work but aren't grouped  | No stable `x-warg-session-id` — each call is its own run.|
+| Key stopped working            | It was rolled or revoked — copy the new one from Settings.|

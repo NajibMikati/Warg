@@ -154,35 +154,46 @@ export default function OverviewPage() {
           </div>
 
           {/* Status strip — Supabase reports-style: one calm row of metrics
-              separated by hairlines. No per-card icons or color washes; the
-              numbers do the talking. Integrity (the hero) carries the only color. */}
+              separated by hairlines. Each metric is a button into its detail
+              view. Numbers stay neutral; color lives only in the small sub-line
+              or a leading status dot — never on the value itself. */}
           <div className="overflow-hidden rounded-lg border border-border bg-border">
             <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-5">
-              <Stat label="Events today" value={metrics ? fmtInt(metrics.eventsToday) : ""} loading={loading} />
+              <Stat
+                label="Events today"
+                value={metrics ? fmtInt(metrics.eventsToday) : ""}
+                href="/console/monitor/events"
+                loading={loading}
+              />
               <Stat
                 label="Active agents"
                 value={metrics ? fmtInt(metrics.activeAgents) : ""}
-                hint="last 24h"
+                sub="last 24h"
+                href="/console/monitor/agents"
                 loading={loading}
               />
               <Stat
                 label="Blocked"
                 value={metrics ? fmtInt(metrics.blocked) : ""}
-                valueClass={metrics && metrics.blocked > 0 ? "text-blocked" : undefined}
+                dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
+                sub={metrics && metrics.blocked > 0 ? "policy-blocked actions" : "none blocked"}
+                href="/console/monitor/events"
                 loading={loading}
               />
               <Stat
                 label="Pending approvals"
                 value={metrics ? fmtInt(metrics.pending) : ""}
+                dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
+                sub={metrics && metrics.pending > 0 ? "awaiting review" : "queue clear"}
                 href="/console/monitor/approvals"
                 loading={loading}
               />
               <Stat
                 label="Integrity"
                 value={metrics ? (tampered > 0 ? fmtInt(tampered) : fmtInt(metrics.integrityChecked)) : ""}
-                valueClass={tampered > 0 ? "text-tampered" : "text-foreground"}
+                href="/console/monitor/agents"
                 loading={loading}
-                foot={
+                sub={
                   metrics ? (
                     tampered > 0 ? (
                       <span className="inline-flex items-center gap-1 text-tampered">
@@ -349,59 +360,48 @@ function GetConnectedCard({
   );
 }
 
-/* A single metric cell in the status strip. Calm by default: grey label,
- * tabular value, optional foot line. Color is opt-in via valueClass/foot. */
+/* A single metric cell — a button into its detail view. Calm: grey label
+ * (optional leading status dot), a neutral tabular value (never colored), and a
+ * small sub-line that carries any semantic color. A faint arrow appears on hover
+ * so it reads as actionable without shouting. */
 function Stat({
   label,
   value,
-  hint,
-  foot,
+  sub,
   href,
-  valueClass,
+  dotClass,
   loading,
 }: {
   label: string;
   value: React.ReactNode;
-  hint?: string;
-  foot?: React.ReactNode;
-  href?: string;
-  valueClass?: string;
+  sub?: React.ReactNode;
+  href: string;
+  dotClass?: string;
   loading?: boolean;
 }) {
-  const inner = (
-    <div className="flex h-full flex-col gap-2 bg-card px-4 py-3.5">
-      <span className="text-[12px] text-muted">{label}</span>
+  return (
+    <Link
+      href={href}
+      className="group relative flex h-full flex-col gap-2 bg-card px-4 py-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:bg-foreground/[0.02]"
+    >
+      <span className="flex items-center gap-1.5 text-[12px] text-muted">
+        {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
+        {label}
+      </span>
       {loading ? (
-        <Skeleton className="h-7 w-14" />
+        <Skeleton className="h-[26px] w-14" />
       ) : (
-        <span
-          className={cn(
-            "text-[26px] font-medium leading-none tabular-nums tracking-tight",
-            valueClass ?? "text-foreground",
-          )}
-        >
+        <span className="text-[26px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
           {value}
         </span>
       )}
-      {!loading && foot ? (
-        <span className="text-[11px]">{foot}</span>
-      ) : hint ? (
-        <span className="text-[11px] text-faint">{hint}</span>
-      ) : null}
-    </div>
+      <span className="min-h-[15px] text-[11px] text-faint">{!loading && sub}</span>
+      <ArrowUpRight
+        size={13}
+        className="absolute right-3 top-3.5 text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
+      />
+    </Link>
   );
-
-  if (href) {
-    return (
-      <Link
-        href={href}
-        className="group block outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:[&>div]:bg-foreground/[0.02] focus-visible:[&>div]:bg-foreground/[0.02]"
-      >
-        {inner}
-      </Link>
-    );
-  }
-  return inner;
 }
 
 function fmtInt(n: number): string {

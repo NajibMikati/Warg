@@ -1,28 +1,50 @@
-import { Callout } from "nextra/components";
+import { Callout, Steps } from "nextra/components";
 
 # Policies & Interception
 
-Policies are the interception layer. A policy is a rule that matches an action
-and decides what happens to it _before_ it runs.
+Policies are the interception layer. A policy is a rule that matches an action and
+decides what happens to it **before** it runs — allow, block, or hold for a human.
 
 ## How a rule works
 
 A rule inspects a **numeric input field** of a named action and compares it to a
 threshold. When it matches, the rule's **mode** decides the outcome:
 
-- **`block`** — the action is refused. The gateway does not forward it and records
-  a `blocked` event.
-- **`require_approval`** — the action is held. It's recorded as `pending` and
-  appears in [Approvals](/docs/approvals) for a human to approve or deny.
+- **`block`** — the action is refused. It is not forwarded and is recorded as a
+  `blocked` event (gateway returns `403`).
+- **`require_approval`** — the action is held. It is recorded as `pending` and
+  appears in [Approvals](/docs/approvals) for a human to approve or deny
+  (gateway returns `202`).
 
 | Field         | Meaning                                                        |
-| ------------- | -------------------------------------------------------------- |
-| `action_type` | The action/tool name to match (e.g. `issue_refund`).           |
-| `field`       | The numeric input to inspect (e.g. `amount_usd`).              |
-| `operator`    | One of `>`, `>=`, `<`, `<=`, `==`, `!=`.                       |
-| `threshold`   | The number to compare against.                                 |
-| `mode`        | `block` or `require_approval`.                                 |
-| `enabled`     | Disabled rules are ignored.                                    |
+| ------------- | ------------------------------------------------------------- |
+| `action_type` | The action/tool name to match (e.g. `issue_refund`).         |
+| `field`       | The numeric input to inspect (e.g. `amount_usd`).            |
+| `operator`    | One of `>`, `>=`, `<`, `<=`, `==`, `!=`.                      |
+| `threshold`   | The number to compare against.                               |
+| `mode`        | `block` or `require_approval`.                                |
+| `enabled`     | Disabled rules are skipped during evaluation.                |
+
+## Evaluation
+
+<Steps>
+
+### Match the action
+
+Only rules whose `action_type` equals the current action are considered. A plain
+LLM completion with no tool call matches nothing and always proceeds.
+
+### Compare the field
+
+The rule reads `field` from the action's inputs and applies `operator` against
+`threshold`. A missing or non-numeric field does not match.
+
+### Apply the strictest outcome
+
+If several enabled rules match, `block` wins over `require_approval`, which wins
+over allow. The matched rule is recorded on the event.
+
+</Steps>
 
 ## Examples
 
@@ -50,24 +72,50 @@ Hold any wire transfer over $1,000 for human approval:
 }
 ```
 
-Create and toggle rules in the console under **Policies**, or via the
-[policies endpoint](/docs/api-reference#policies).
+Hold bulk database writes that touch more than 50 rows:
+
+```json
+{
+  "action_type": "db_write",
+  "field": "rows",
+  "operator": ">",
+  "threshold": 50,
+  "mode": "require_approval"
+}
+```
+
+Create and toggle rules in the console under **Monitor → Policies**, or via the
+[policies endpoint](/docs/api-reference#policies). Rules apply **account-wide** —
+every agent sending under the account is governed by them.
 
 ## Synchronous and fail-open
 
 The check is **synchronous** and runs before the action is forwarded, so it can
-gate the call. It also **fails open**: if anything in the policy path errors, the
-action is allowed and the failure is logged.
+gate the call. It also **fails open**: if anything in the policy path errors — or
+rules haven't finished loading yet — the action is allowed and the failure is
+logged.
 
 <Callout type="info">
-  Failing open is a deliberate trust property — a bug in Warg's policy code must
-  never become a denial-of-service on your agent. Interception only ever blocks
-  on an explicit, successful rule match.
+  Failing open is a deliberate trust property: a bug in Warg's policy code must
+  never become a denial-of-service on your agent. Interception only ever blocks on
+  an explicit, successful rule match.
 </Callout>
 
-## In the gateway
+## In the gateway vs the SDK
 
-When a governed tool call matches a rule, the gateway returns a clean response
-your agent can handle: `403` for a block, `202` for a held/`require_approval`
-action. Both are recorded as evidence. See the
-[API Reference](/docs/api-reference#gateway) for the exact shapes.
+Both enforcement points share the same engine and rules:
+
+| Path                     | On `block`            | On `require_approval`     |
+| ------------------------ | --------------------- | ------------------------- |
+| [Gateway](/docs/gateway) | `403`, event `blocked`| `202`, event `pending`    |
+| [SDK](/docs/sdk)         | the wrapped call throws / is skipped | the wrapped call is held |
+
+See the [API Reference](/docs/api-reference#gateway) for the exact response
+shapes your agent should branch on.
+
+## Current limits
+
+- Conditions compare a **single numeric field** to a threshold. Compound
+  boolean logic and string/regex matching are not yet supported — model them as
+  multiple rules on the same `action_type`.
+- Rules are **account-wide**; per-agent scoping is on the roadmap.

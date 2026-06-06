@@ -10,11 +10,24 @@
  */
 export default {
   index: "Introduction",
+  "-- start": {
+    type: "separator",
+    title: "Get started",
+  },
   quickstart: "Quickstart",
   gateway: "Gateway",
+  sdk: "SDK",
   authentication: "Authentication",
+  "-- guides": {
+    type: "separator",
+    title: "Govern",
+  },
   policies: "Policies & Interception",
   approvals: "Approvals",
+  "-- reference": {
+    type: "separator",
+    title: "Reference",
+  },
   concepts: "Concepts",
   "api-reference": "API Reference",
 };

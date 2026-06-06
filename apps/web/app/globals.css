@@ -173,3 +173,94 @@ body {
     opacity: 0.8;
   }
 }
+
+/*
+ * Command palette (⌘K) — cmdk. Linear/Vercel/Raycast pattern: a calm, bordered
+ * sheet near the top, keyboard-first. No blur, no shadow-for-elevation beyond a
+ * single soft drop so it floats above content. Selection state is driven by
+ * cmdk's [data-selected] (keyboard AND mouse share one highlight).
+ */
+[cmdk-overlay] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 0.32);
+}
+[cmdk-dialog] {
+  position: fixed;
+  top: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  width: min(92vw, 580px);
+}
+.warg-cmdk {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--border-strong));
+  background: rgb(var(--card));
+  box-shadow: 0 12px 40px -12px rgb(0 0 0 / 0.35);
+}
+.warg-cmdk [cmdk-input] {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: rgb(var(--foreground));
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgb(var(--border));
+  outline: none;
+}
+.warg-cmdk [cmdk-input]::placeholder {
+  color: rgb(var(--muted-foreground));
+}
+.warg-cmdk [cmdk-list] {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding: 6px;
+  scroll-padding-block: 6px;
+}
+.warg-cmdk [cmdk-group-heading] {
+  padding: 10px 8px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgb(var(--faint-foreground));
+}
+.warg-cmdk [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: rgb(var(--secondary-foreground));
+  cursor: pointer;
+  user-select: none;
+}
+.warg-cmdk [cmdk-item][data-selected="true"] {
+  background: rgb(var(--foreground) / 0.06);
+  color: rgb(var(--foreground));
+}
+.warg-cmdk [cmdk-item] svg {
+  color: rgb(var(--muted-foreground));
+  flex: none;
+}
+.warg-cmdk [cmdk-item][data-selected="true"] svg {
+  color: rgb(var(--foreground));
+}
+.warg-cmdk [cmdk-item] .cmdk-shortcut {
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgb(var(--faint-foreground));
+}
+.warg-cmdk [cmdk-empty] {
+  padding: 28px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: rgb(var(--muted-foreground));
+}
