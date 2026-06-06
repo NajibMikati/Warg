@@ -22,7 +22,7 @@ import {
   type SealedEvent,
 } from "@accountability/core";
 import { getStore } from "@/lib/store";
-import { checkSecret } from "@/lib/auth";
+import { resolveIngestAccount } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,13 +34,16 @@ const PostBody = z.union([
 ]);
 
 export async function POST(request: Request): Promise<NextResponse> {
-  // Shared-secret gate (no-op in dev when INGEST_SECRET is unset).
-  if (!checkSecret(request).ok) {
+  // Resolve the API key → owning account (or dev-mode 'default'). Reject unknown
+  // or revoked keys. The resolved account attributes every event in this request.
+  const auth = await resolveIngestAccount(request);
+  if (!auth.ok || !auth.accountId) {
     return NextResponse.json(
-      { error: "unauthorized", message: "Invalid or missing Bearer secret." },
+      { error: "unauthorized", message: "Missing, invalid, or revoked API key." },
       { status: 401 },
     );
   }
+  const accountId = auth.accountId;
 
   let json: unknown;
   try {
@@ -134,11 +137,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     expectedPrevBySession.set(event.session_id, event.hash);
   }
 
-  // 3. STORE
+  // 3. STORE — attribute to the authenticated account (column only; the hashed
+  //    event content is untouched, so verifyChain stays valid).
   try {
-    const inserted = await store.insert(accepted);
+    const inserted = await store.insert(accepted, accountId);
+    if (auth.keyId) void store.touchApiKey(auth.keyId).catch(() => {});
     return NextResponse.json(
-      { ok: true, inserted, backend: store.backend },
+      { ok: true, inserted, account: accountId, backend: store.backend },
       { status: 201 },
     );
   } catch (err) {

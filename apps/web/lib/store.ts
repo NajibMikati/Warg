@@ -40,11 +40,42 @@ export interface QueryResult {
 /** A policy row as stored (always has an id + account_id). */
 export type StoredPolicy = Policy & { id: string; account_id: string };
 
+/** An account (tenant). `slug` is the value stored in events/policies.account_id. */
+export interface Account {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+/** An API key row as returned to the console (NEVER includes the hash/raw key). */
+export interface StoredApiKey {
+  id: string;
+  account_id: string; // uuid
+  account_slug: string;
+  key_prefix: string;
+  label: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  revoked: boolean;
+}
+
+/** Result of resolving a presented key to its owning account. */
+export interface ResolvedKey {
+  key_id: string;
+  account_slug: string;
+}
+
 export interface EventStore {
   /** The current chain head (latest event's hash) for a session, or null. */
   sessionHead(sessionId: string): Promise<string | null>;
-  /** Insert sealed events. Returns count inserted. */
-  insert(events: SealedEvent[]): Promise<number>;
+  /**
+   * Insert sealed events. Returns count inserted. When `accountIdOverride` is
+   * given (the account resolved from the API key), it is written to the
+   * account_id COLUMN regardless of what the event's metadata says — this
+   * attributes evidence to the authenticated account WITHOUT touching the
+   * hashed event content, so verifyChain stays intact.
+   */
+  insert(events: SealedEvent[], accountIdOverride?: string): Promise<number>;
   /** Filtered, paginated, newest-first query for the console feed. */
   query(q: EventQuery): Promise<QueryResult>;
   /** All events for one session in CHAIN ORDER (oldest first) — for verifyChain. */
@@ -64,6 +95,24 @@ export interface EventStore {
   ): Promise<StoredPolicy | null>;
   /** Delete a policy. Returns true if a row was removed. */
   deletePolicy(id: string, accountId: string): Promise<boolean>;
+
+  /** List all accounts (tenants). */
+  listAccounts(): Promise<Account[]>;
+  /** Resolve a key HASH to its (non-revoked) owning account, or null. */
+  resolveApiKey(keyHash: string): Promise<ResolvedKey | null>;
+  /** Record that a key was just used (best-effort). */
+  touchApiKey(keyId: string): Promise<void>;
+  /** Create a key for an account (by slug). Stores hash+prefix only. */
+  createApiKey(input: {
+    accountSlug: string;
+    keyHash: string;
+    keyPrefix: string;
+    label?: string | null;
+  }): Promise<StoredApiKey | null>;
+  /** List an account's keys (newest first; never includes the hash). */
+  listApiKeys(accountSlug: string): Promise<StoredApiKey[]>;
+  /** Revoke a key (scoped to its account). Returns true if updated. */
+  revokeApiKey(id: string, accountSlug: string): Promise<boolean>;
 
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
@@ -99,9 +148,9 @@ class SupabaseStore implements EventStore {
     return data && data.length > 0 ? (data[0]!.hash as string) : null;
   }
 
-  async insert(events: SealedEvent[]): Promise<number> {
+  async insert(events: SealedEvent[], accountIdOverride?: string): Promise<number> {
     if (events.length === 0) return 0;
-    const rows = events.map(toRow);
+    const rows = events.map((e) => toRow(e, accountIdOverride));
     const { error, count } = await this.client
       .from("events")
       .insert(rows, { count: "exact" });
@@ -211,10 +260,100 @@ class SupabaseStore implements EventStore {
     if (error) throw new Error(`deletePolicy failed: ${error.message}`);
     return (count ?? 0) > 0;
   }
+
+  async listAccounts(): Promise<Account[]> {
+    const { data, error } = await this.client
+      .from("accounts")
+      .select("id, slug, name")
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(`listAccounts failed: ${error.message}`);
+    return (data ?? []) as Account[];
+  }
+
+  private async accountIdForSlug(slug: string): Promise<string | null> {
+    const { data, error } = await this.client
+      .from("accounts")
+      .select("id")
+      .eq("slug", slug)
+      .limit(1);
+    if (error) throw new Error(`accountIdForSlug failed: ${error.message}`);
+    return data && data.length > 0 ? (data[0]!.id as string) : null;
+  }
+
+  async resolveApiKey(keyHash: string): Promise<ResolvedKey | null> {
+    const { data, error } = await this.client
+      .from("api_keys")
+      .select("id, revoked, accounts!inner(slug)")
+      .eq("key_hash", keyHash)
+      .eq("revoked", false)
+      .limit(1);
+    if (error) throw new Error(`resolveApiKey failed: ${error.message}`);
+    if (!data || data.length === 0) return null;
+    const row = data[0] as { id: string; accounts: { slug: string } | { slug: string }[] };
+    const slug = Array.isArray(row.accounts) ? row.accounts[0]?.slug : row.accounts?.slug;
+    if (!slug) return null;
+    return { key_id: row.id, account_slug: slug };
+  }
+
+  async touchApiKey(keyId: string): Promise<void> {
+    await this.client
+      .from("api_keys")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", keyId);
+  }
+
+  async createApiKey(input: {
+    accountSlug: string;
+    keyHash: string;
+    keyPrefix: string;
+    label?: string | null;
+  }): Promise<StoredApiKey | null> {
+    const accountId = await this.accountIdForSlug(input.accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("api_keys")
+      .insert({
+        account_id: accountId,
+        key_hash: input.keyHash,
+        key_prefix: input.keyPrefix,
+        label: input.label ?? null,
+      })
+      .select("id, account_id, key_prefix, label, created_at, last_used_at, revoked")
+      .single();
+    if (error) throw new Error(`createApiKey failed: ${error.message}`);
+    return { ...(data as Omit<StoredApiKey, "account_slug">), account_slug: input.accountSlug };
+  }
+
+  async listApiKeys(accountSlug: string): Promise<StoredApiKey[]> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return [];
+    const { data, error } = await this.client
+      .from("api_keys")
+      .select("id, account_id, key_prefix, label, created_at, last_used_at, revoked")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(`listApiKeys failed: ${error.message}`);
+    return (data ?? []).map((r) => ({
+      ...(r as Omit<StoredApiKey, "account_slug">),
+      account_slug: accountSlug,
+    }));
+  }
+
+  async revokeApiKey(id: string, accountSlug: string): Promise<boolean> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return false;
+    const { error, count } = await this.client
+      .from("api_keys")
+      .update({ revoked: true }, { count: "exact" })
+      .eq("id", id)
+      .eq("account_id", accountId);
+    if (error) throw new Error(`revokeApiKey failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
 }
 
 /** Map a canonical event to a DB row (drops the in-memory `received_at`). */
-function toRow(e: SealedEvent): Record<string, unknown> {
+function toRow(e: SealedEvent, accountIdOverride?: string): Record<string, unknown> {
   return {
     id: e.id,
     timestamp: e.timestamp,
@@ -230,8 +369,11 @@ function toRow(e: SealedEvent): Record<string, unknown> {
     metadata: e.metadata,
     prev_hash: e.prev_hash,
     hash: e.hash,
-    // Project tenancy from metadata into its own column for efficient scoping.
-    account_id: accountIdOf(e),
+    // Project tenancy into its own column for efficient scoping. When the API
+    // authenticated a key, the resolved account WINS over whatever metadata
+    // claims — and since the column is NOT part of the hash, this never affects
+    // integrity. Falls back to the event's metadata account (default 'default').
+    account_id: accountIdOverride ?? accountIdOf(e),
   };
 }
 
@@ -256,26 +398,33 @@ function fromRow(row: Record<string, unknown>): AgentEvent {
 
 // ── Local file backend (dev fallback) ────────────────────────────────────────
 
+/** Local stored event: the sealed event plus a NON-hashed account sidecar. */
+type LocalEvent = SealedEvent & { __account?: string };
+
 class LocalFileStore implements EventStore {
   readonly backend = "local-file" as const;
   private readonly file: string;
   private readonly policiesFile: string;
+  private readonly accountsFile: string;
+  private readonly keysFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
     this.policiesFile = path.join(process.cwd(), ".local-store", "policies.json");
+    this.accountsFile = path.join(process.cwd(), ".local-store", "accounts.json");
+    this.keysFile = path.join(process.cwd(), ".local-store", "api_keys.json");
   }
 
-  private async readAll(): Promise<SealedEvent[]> {
+  private async readAll(): Promise<LocalEvent[]> {
     try {
       const raw = await fs.readFile(this.file, "utf8");
-      return JSON.parse(raw) as SealedEvent[];
+      return JSON.parse(raw) as LocalEvent[];
     } catch {
       return [];
     }
   }
 
-  private async writeAll(events: SealedEvent[]): Promise<void> {
+  private async writeAll(events: LocalEvent[]): Promise<void> {
     await fs.mkdir(path.dirname(this.file), { recursive: true });
     await fs.writeFile(this.file, JSON.stringify(events, null, 2), "utf8");
   }
@@ -289,18 +438,20 @@ class LocalFileStore implements EventStore {
     return last ? last.hash : null;
   }
 
-  async insert(events: SealedEvent[]): Promise<number> {
+  async insert(events: SealedEvent[], accountIdOverride?: string): Promise<number> {
     if (events.length === 0) return 0;
     const all = await this.readAll();
     const seen = new Set(all.map((e) => e.hash));
-    const fresh = events.filter((e) => !seen.has(e.hash));
+    const fresh: LocalEvent[] = events
+      .filter((e) => !seen.has(e.hash))
+      .map((e) => (accountIdOverride ? { ...e, __account: accountIdOverride } : e));
     await this.writeAll([...all, ...fresh]);
     return fresh.length;
   }
 
   async query(q: EventQuery): Promise<QueryResult> {
     let all = await this.readAll();
-    if (q.account_id) all = all.filter((e) => accountIdOf(e) === q.account_id);
+    if (q.account_id) all = all.filter((e) => localAccountId(e) === q.account_id);
     if (q.agent_id) all = all.filter((e) => e.agent_id === q.agent_id);
     if (q.session_id) all = all.filter((e) => e.session_id === q.session_id);
     if (q.status) all = all.filter((e) => e.status === q.status);
@@ -309,7 +460,7 @@ class LocalFileStore implements EventStore {
     if (q.to) all = all.filter((e) => e.timestamp <= q.to!);
     all.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
     const total = all.length;
-    const events = all.slice(q.offset, q.offset + q.limit);
+    const events = all.slice(q.offset, q.offset + q.limit).map(stripSidecar);
     return { events, total };
   }
 
@@ -317,12 +468,14 @@ class LocalFileStore implements EventStore {
     const all = await this.readAll();
     return all
       .filter((e) => e.session_id === sessionId)
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      .map(stripSidecar);
   }
 
   async getById(id: string): Promise<AgentEvent | null> {
     const all = await this.readAll();
-    return all.find((e) => e.id === id) ?? null;
+    const found = all.find((e) => e.id === id);
+    return found ? stripSidecar(found) : null;
   }
 
   async listPolicies(accountId: string): Promise<StoredPolicy[]> {
@@ -396,6 +549,113 @@ class LocalFileStore implements EventStore {
     await fs.mkdir(path.dirname(this.policiesFile), { recursive: true });
     await fs.writeFile(this.policiesFile, JSON.stringify(policies, null, 2), "utf8");
   }
+
+  // ── accounts + keys (dev fallback) ─────────────────────────────────────────
+  private async readAccounts(): Promise<Account[]> {
+    try {
+      return JSON.parse(await fs.readFile(this.accountsFile, "utf8")) as Account[];
+    } catch {
+      const seeded: Account[] = [
+        { id: crypto.randomUUID(), slug: "default", name: "Default Workspace" },
+        { id: crypto.randomUUID(), slug: "acme", name: "Acme Robotics" },
+      ];
+      await fs.mkdir(path.dirname(this.accountsFile), { recursive: true });
+      await fs.writeFile(this.accountsFile, JSON.stringify(seeded, null, 2), "utf8");
+      return seeded;
+    }
+  }
+
+  private async readKeys(): Promise<(StoredApiKey & { key_hash: string })[]> {
+    try {
+      return JSON.parse(await fs.readFile(this.keysFile, "utf8"));
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeKeys(keys: (StoredApiKey & { key_hash: string })[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.keysFile), { recursive: true });
+    await fs.writeFile(this.keysFile, JSON.stringify(keys, null, 2), "utf8");
+  }
+
+  async listAccounts(): Promise<Account[]> {
+    return this.readAccounts();
+  }
+
+  async resolveApiKey(keyHash: string): Promise<ResolvedKey | null> {
+    const keys = await this.readKeys();
+    const k = keys.find((x) => x.key_hash === keyHash && !x.revoked);
+    return k ? { key_id: k.id, account_slug: k.account_slug } : null;
+  }
+
+  async touchApiKey(keyId: string): Promise<void> {
+    const keys = await this.readKeys();
+    const k = keys.find((x) => x.id === keyId);
+    if (k) {
+      k.last_used_at = new Date().toISOString();
+      await this.writeKeys(keys);
+    }
+  }
+
+  async createApiKey(input: {
+    accountSlug: string;
+    keyHash: string;
+    keyPrefix: string;
+    label?: string | null;
+  }): Promise<StoredApiKey | null> {
+    const accounts = await this.readAccounts();
+    const acct = accounts.find((a) => a.slug === input.accountSlug);
+    if (!acct) return null;
+    const keys = await this.readKeys();
+    const row: StoredApiKey & { key_hash: string } = {
+      id: crypto.randomUUID(),
+      account_id: acct.id,
+      account_slug: acct.slug,
+      key_hash: input.keyHash,
+      key_prefix: input.keyPrefix,
+      label: input.label ?? null,
+      created_at: new Date().toISOString(),
+      last_used_at: null,
+      revoked: false,
+    };
+    keys.push(row);
+    await this.writeKeys(keys);
+    const { key_hash: _omit, ...safe } = row;
+    void _omit;
+    return safe;
+  }
+
+  async listApiKeys(accountSlug: string): Promise<StoredApiKey[]> {
+    const keys = await this.readKeys();
+    return keys
+      .filter((k) => k.account_slug === accountSlug)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(({ key_hash: _h, ...safe }) => {
+        void _h;
+        return safe;
+      });
+  }
+
+  async revokeApiKey(id: string, accountSlug: string): Promise<boolean> {
+    const keys = await this.readKeys();
+    const k = keys.find((x) => x.id === id && x.account_slug === accountSlug);
+    if (!k) return false;
+    k.revoked = true;
+    await this.writeKeys(keys);
+    return true;
+  }
+}
+
+/** Account scope for a locally-stored event: sidecar override → metadata. */
+function localAccountId(e: LocalEvent): string {
+  return e.__account ?? accountIdOf(e);
+}
+
+/** Drop the local-only account sidecar before returning an event. */
+function stripSidecar(e: LocalEvent): AgentEvent {
+  const { __account: _a, ...rest } = e;
+  void _a;
+  return rest as AgentEvent;
 }
 
 /** The default seed rule: block issue_refund over $4,000 (account "default"). */

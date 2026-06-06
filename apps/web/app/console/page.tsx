@@ -21,6 +21,7 @@ import { EvidencePanel } from "./evidence-panel";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
+import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
 export interface AgentEvent {
@@ -47,7 +48,6 @@ interface VerifyResult {
 }
 
 const POLL_MS = 5000;
-const ACCOUNT = "default";
 // Grid template: row-number gutter + data columns.
 const GRID = "grid grid-cols-[48px_180px_150px_160px_minmax(280px,1fr)_150px_150px]";
 const COLUMNS: { key: string; type: string }[] = [

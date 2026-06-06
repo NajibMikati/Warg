@@ -61,10 +61,15 @@ export interface TrackOptions {
    * Required (via option or env) unless you pass a prebuilt `transport`.
    */
   endpoint?: string;
-  /** Shared secret sent as `Authorization: Bearer <secret>` (ingest + policies). */
-  secret?: string;
-  /** @deprecated alias for `secret`. */
+  /**
+   * Workspace API key, sent as `Authorization: Bearer <apiKey>` on ingest +
+   * policies. The backend hashes it, resolves the owning account, and attributes
+   * every event to that account — one key can carry events for any number of
+   * distinct agentIds. Omit in dev (open ingest → 'default' account).
+   */
   apiKey?: string;
+  /** @deprecated legacy alias for `apiKey` (shared-secret style). */
+  secret?: string;
 
   /** Tenancy scope. Defaults to "default" (structured for future multi-tenant). */
   accountId?: string;
@@ -112,7 +117,7 @@ export function track<Instrumented = unknown>(
   agent: unknown,
   options: TrackOptions,
 ): Tracked<Instrumented> {
-  const secret = options.secret ?? options.apiKey;
+  const secret = options.apiKey ?? options.secret;
   const accountId = options.accountId ?? "default";
   const endpoint = resolveEndpoint(options.endpoint);
 

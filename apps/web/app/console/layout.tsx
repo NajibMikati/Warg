@@ -35,6 +35,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SidebarProvider, useSidebar } from "@/components/sidebar-state";
+import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
 const TABLES = [
@@ -305,7 +306,7 @@ function ApprovalsNavItem({ active }: { active: boolean }) {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetch("/api/approvals?account_id=default", { cache: "no-store" })
+      fetch(`/api/approvals?account_id=${CONSOLE_ACCOUNT}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((d) => alive && setCount((d.approvals ?? []).length))
         .catch(() => {});

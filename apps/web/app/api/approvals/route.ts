@@ -79,6 +79,8 @@ const DecisionBody = z.object({
   event_id: z.string().min(1),
   decision: z.enum(["approve", "deny"]),
   decided_by: z.string().min(1).optional(),
+  /** Account the held action belongs to; the decision is attributed here too. */
+  account_id: z.string().min(1).optional(),
 });
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -107,7 +109,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const { event_id, decision, decided_by } = parsed.data;
+  const { event_id, decision, decided_by, account_id } = parsed.data;
   const store = getStore();
 
   try {
@@ -122,8 +124,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    // Attribute the decision to the SAME account the held action was scoped to.
+    // The Approvals list is account-scoped, so the client passes the account it
+    // is viewing; fall back to the event's metadata account, then 'default'.
     const accountId =
-      (original.metadata as { account_id?: string })?.account_id ?? "default";
+      account_id ??
+      (original.metadata as { account_id?: string })?.account_id ??
+      "default";
     const reviewer = decided_by?.trim() || "console:reviewer";
     const decidedAt = new Date().toISOString();
     const approved = decision === "approve";
@@ -160,7 +167,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     const hash = await computeHash(draft, prevHash);
     const sealed = { ...draft, hash } as SealedEvent;
-    await store.insert([sealed]);
+    await store.insert([sealed], accountId);
 
     return NextResponse.json({ ok: true, decision: approved ? "approved" : "denied", event: sealed }, { status: 201 });
   } catch (err) {

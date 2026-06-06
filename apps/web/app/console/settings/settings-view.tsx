@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun, ShieldCheck, ShieldAlert } from "lucide-react";
 import { CopyField } from "./copy";
+import { ApiKeysSection } from "./api-keys";
 import { cn } from "@/lib/utils";
 
 const NAME_KEY = "warg.workspace.name";
@@ -33,6 +34,7 @@ export function SettingsView({
 
       <GeneralSection />
       <ConnectionSection endpoint={endpoint} secretRequired={secretRequired} />
+      <ApiKeysSection />
       <SecuritySection secretRequired={secretRequired} />
       <AppearanceSection />
     </div>

@@ -14,8 +14,8 @@ import { Check, X, ShieldQuestion } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
+import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 
-const ACCOUNT = "default";
 const POLL_MS = 5000;
 
 interface Approval {
@@ -79,7 +79,7 @@ export default function ApprovalsPage() {
       await fetch("/api/approvals", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ event_id: item.id, decision }),
+        body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
       });
     } catch {
       void load();

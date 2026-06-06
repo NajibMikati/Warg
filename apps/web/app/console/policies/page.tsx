@@ -16,6 +16,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
 interface Policy {
@@ -31,7 +32,6 @@ interface Policy {
 
 type Draft = Omit<Policy, "id" | "account_id">;
 
-const ACCOUNT = "default";
 const OPERATORS = [">", ">=", "<", "<=", "==", "!="];
 const EMPTY: Draft = {
   action_type: "",
