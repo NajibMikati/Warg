@@ -20,38 +20,28 @@ export const WARG_NAV_HEIGHT = 52;
 
 export function WargWordmark({ docs = false }: { docs?: boolean }) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-          fontFamily:
-            "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
-          fontSize: 16,
-          fontWeight: 600,
-          letterSpacing: "-0.015em",
-        }}
-      >
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+        fontSize: 15,
+        fontWeight: 600,
+        letterSpacing: "-0.015em",
+      }}
+    >
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
         <span style={{ color: INDIGO, fontWeight: 700 }}>//</span>
         <span>warg</span>
       </span>
       {docs && (
-        <span
-          style={{
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: "0.09em",
-            textTransform: "uppercase",
-            color: INDIGO,
-            background: "rgba(91,91,214,0.10)",
-            borderRadius: 4,
-            padding: "2px 6px",
-            lineHeight: 1.2,
-          }}
-        >
-          Docs
-        </span>
+        <>
+          {/* A thin breadcrumb separator + plain "docs" — mirrors the console
+              top bar ("// warg / …"), no boxed badge. */}
+          <span style={{ color: "var(--w-faint, #B4B9C2)", fontWeight: 400 }}>/</span>
+          <span style={{ color: "var(--w-muted, #8A909A)", fontWeight: 500 }}>docs</span>
+        </>
       )}
     </span>
   );

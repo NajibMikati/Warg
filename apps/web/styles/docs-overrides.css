@@ -1,22 +1,314 @@
 /*
- * Minimal, intentional overrides on top of nextra-theme-docs — NOT a redesign.
- * Just two things: a thinner, Supabase-height header, and a slightly crisper
- * bottom border on it. Everything else (indigo accent, layout, TOC, search) is
- * Nextra's stock theme driven by primaryHue/primarySaturation in theme.config.
+ * Warg docs theme — a full re-skin of nextra-theme-docs to match the console
+ * (see DESIGN.md). Same surfaces, borders, four-level greyscale, single indigo
+ * accent, tabular numerals, and NO blur / NO shadow-for-elevation. Benchmarked
+ * against Supabase & Stripe docs: solid hairline chrome, surface sidebar over a
+ * lighter content canvas, restrained typography, dense tables, crisp code.
+ *
+ * We re-declare the console's palette here (Nextra is Pages-Router; it can't see
+ * Tailwind's globals) and drive everything off these vars so light/dark just work.
  */
 
 :root {
-  /* MUST be in px (not rem/em): Nextra feeds this var into an IntersectionObserver
-   * rootMargin (`-<height> 0px -50%`), and rootMargin only accepts px or %. A rem
-   * value throws and crashes the docs tree. 52px ≈ WARG_NAV_HEIGHT. */
-  --nextra-navbar-height: 52px;
+  --nextra-navbar-height: 56px;
+
+  --w-bg: #fcfcfd; /* content canvas (bg-base) */
+  --w-surface: #f7f8f9; /* chrome: navbar + sidebar */
+  --w-card: #ffffff;
+  --w-inset: #f0f1f3; /* code wells */
+  --w-border: #e8e9ec;
+  --w-border-strong: #d7e0e3;
+
+  --w-fg: #16181d;
+  --w-secondary: #494f59;
+  --w-muted: #8a909a;
+  --w-faint: #b4b9c2;
+
+  --w-accent: #5b5bd6;
+  --w-accent-soft: rgba(91, 91, 214, 0.1);
+
+  /* Drive Nextra's own primary (active nav, links) off our indigo. */
+  --nextra-primary-hue: 243deg;
+  --nextra-primary-saturation: 62%;
+  --nextra-primary-lightness: 59%;
+  --nextra-bg: 252 252 253;
 }
 
-.nextra-nav-container .nextra-nav-container-blur {
-  backdrop-filter: saturate(180%) blur(8px);
+html[class~="dark"] {
+  --w-bg: #0c0d0f;
+  --w-surface: #16181b;
+  --w-card: #141619;
+  --w-inset: #1d2024;
+  --w-border: #23262b;
+  --w-border-strong: #2e3239;
+
+  --w-fg: #f2f3f5;
+  --w-secondary: #b6bcc6;
+  --w-muted: #7b828d;
+  --w-faint: #545a63;
+
+  --w-accent: #7c7cf0;
+  --w-accent-soft: rgba(124, 124, 240, 0.14);
+
+  --nextra-bg: 12 13 15;
 }
 
-/* Subtle, single hairline bottom border on the header. */
+/* ── Page canvas + base type ─────────────────────────────────────── */
+html,
+body {
+  background: var(--w-bg);
+  color: var(--w-secondary);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+html {
+  scroll-padding-top: calc(var(--nextra-navbar-height) + 16px);
+}
+
+/* ── Navbar — solid surface, single hairline, NO blur ────────────── */
 .nextra-nav-container nav {
   height: var(--nextra-navbar-height);
+}
+.nextra-nav-container .nextra-nav-container-blur {
+  background: var(--w-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--w-border) !important;
+  opacity: 1 !important;
+}
+
+/* Search — match the console's "command" input: bordered well + ⌘K kbd. */
+.nextra-search input {
+  background: var(--w-card) !important;
+  border: 1px solid var(--w-border) !important;
+  border-radius: 8px !important;
+  color: var(--w-fg) !important;
+  height: 34px !important;
+  transition: border-color 0.15s ease;
+}
+.nextra-search input::placeholder {
+  color: var(--w-muted) !important;
+}
+.nextra-search input:focus {
+  border-color: var(--w-accent) !important;
+  box-shadow: none !important;
+}
+.nextra-search kbd {
+  background: var(--w-surface) !important;
+  border: 1px solid var(--w-border) !important;
+  color: var(--w-faint) !important;
+  box-shadow: none !important;
+}
+/* Results popup */
+.nextra-search ul {
+  background: var(--w-card) !important;
+  border: 1px solid var(--w-border-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* ── Sidebar — surface chrome, hairline, Supabase-tight rows ─────── */
+.nextra-sidebar-container {
+  background: var(--w-surface) !important;
+  border-right: 1px solid var(--w-border);
+}
+/* Kill Nextra's fade-out scroll masks (they read as broken). */
+.nextra-sidebar-container > .nextra-scrollbar,
+.nextra-toc > .div {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+/* Section group labels: faint, uppercase, quiet. */
+.nextra-sidebar-container .nextra-menu-desktop .font-semibold,
+.nextra-sidebar-container li.font-semibold {
+  color: var(--w-faint) !important;
+}
+/* Links: comfortable height, muted by default, foreground on hover. */
+.nextra-sidebar-container a {
+  color: var(--w-secondary) !important;
+  border-radius: 7px !important;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.nextra-sidebar-container a:hover {
+  background: rgba(127, 127, 127, 0.08) !important;
+  color: var(--w-fg) !important;
+}
+/* Active item: accent tint + accent text + a left accent bar. */
+.nextra-sidebar-container a.active,
+.nextra-sidebar-container li.active > a {
+  background: var(--w-accent-soft) !important;
+  color: var(--w-accent) !important;
+  font-weight: 500 !important;
+  box-shadow: inset 2px 0 0 var(--w-accent) !important;
+}
+
+/* ── Right TOC ───────────────────────────────────────────────────── */
+.nextra-toc .nextra-toc-meta,
+.nextra-toc {
+  color: var(--w-muted) !important;
+}
+.nextra-toc a {
+  color: var(--w-muted) !important;
+  transition: color 0.12s ease;
+}
+.nextra-toc a:hover {
+  color: var(--w-fg) !important;
+}
+.nextra-toc li.active a,
+.nextra-toc a.active {
+  color: var(--w-accent) !important;
+  font-weight: 500 !important;
+}
+
+/* ── Content typography ──────────────────────────────────────────── */
+.nextra-content {
+  color: var(--w-secondary) !important;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.nextra-content h1 {
+  color: var(--w-fg) !important;
+  font-size: 32px !important;
+  font-weight: 680 !important;
+  letter-spacing: -0.022em !important;
+}
+.nextra-content h2 {
+  color: var(--w-fg) !important;
+  font-weight: 640 !important;
+  letter-spacing: -0.018em !important;
+  border-top: 1px solid var(--w-border) !important;
+  padding-top: 1.6rem !important;
+  margin-top: 2.4rem !important;
+}
+.nextra-content h3 {
+  color: var(--w-fg) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.012em !important;
+}
+.nextra-content h4 {
+  color: var(--w-fg) !important;
+}
+.nextra-content p,
+.nextra-content li {
+  color: var(--w-secondary) !important;
+}
+.nextra-content strong {
+  color: var(--w-fg) !important;
+  font-weight: 600;
+}
+/* Links — accent, underline only on hover (Stripe/Supabase). */
+.nextra-content a:not(.nextra-card) {
+  color: var(--w-accent) !important;
+  text-decoration: none !important;
+  font-weight: 500;
+}
+.nextra-content a:not(.nextra-card):hover {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Breadcrumb — quiet. */
+.nextra-breadcrumb,
+.nextra-content nav.nextra-breadcrumb {
+  color: var(--w-muted) !important;
+  font-size: 13px;
+}
+
+/* ── Inline + block code ─────────────────────────────────────────── */
+.nextra-content :not(pre) > code {
+  background: var(--w-inset) !important;
+  border: 1px solid var(--w-border) !important;
+  border-radius: 5px !important;
+  padding: 0.1em 0.4em !important;
+  font-size: 0.86em !important;
+  color: var(--w-fg) !important;
+}
+.nextra-code pre,
+.nextra-content pre {
+  background: var(--w-inset) !important;
+  border: 1px solid var(--w-border) !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+}
+html[class~="dark"] .nextra-code pre,
+html[class~="dark"] .nextra-content pre {
+  background: #0e1013 !important;
+}
+.nextra-code > span:first-child {
+  /* filename tab */
+  background: var(--w-surface) !important;
+  border: 1px solid var(--w-border) !important;
+  border-bottom: none !important;
+  color: var(--w-muted) !important;
+}
+
+/* ── Tables — dense, hairline, surface header ────────────────────── */
+.nextra-content table {
+  border: 1px solid var(--w-border) !important;
+  border-radius: 10px !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.nextra-content th {
+  background: var(--w-surface) !important;
+  color: var(--w-fg) !important;
+  font-weight: 600 !important;
+  border: none !important;
+  border-bottom: 1px solid var(--w-border) !important;
+  text-align: left;
+}
+.nextra-content td {
+  border: none !important;
+  border-bottom: 1px solid var(--w-border) !important;
+  color: var(--w-secondary) !important;
+}
+.nextra-content tr:last-child td {
+  border-bottom: none !important;
+}
+.nextra-content tr {
+  background: var(--w-card) !important;
+}
+
+/* ── Cards (index landing) ───────────────────────────────────────── */
+.nextra-card {
+  background: var(--w-card) !important;
+  border: 1px solid var(--w-border) !important;
+  border-radius: 10px !important;
+  color: var(--w-fg) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease !important;
+  box-shadow: none !important;
+}
+.nextra-card:hover {
+  border-color: var(--w-border-strong) !important;
+  background: var(--w-surface) !important;
+}
+.nextra-card svg {
+  color: var(--w-accent) !important;
+}
+
+/* ── Callouts ────────────────────────────────────────────────────── */
+.nextra-content .nextra-callout {
+  border-radius: 10px !important;
+  border-width: 1px !important;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────── */
+.nextra-nav-container ~ footer,
+footer.nextra-footer,
+.nextra-footer {
+  background: var(--w-surface) !important;
+  border-top: 1px solid var(--w-border) !important;
+  color: var(--w-muted) !important;
+}
+
+/* Honor reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
 }

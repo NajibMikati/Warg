@@ -30,6 +30,7 @@ import {
   Robot,
   Sun,
   Moon,
+  SidebarSimple,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -39,7 +40,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
-import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
+import {
+  SidebarPrefProvider,
+  useSidebarPref,
+  type SidebarMode,
+} from "@/components/sidebar-pref";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -154,6 +159,8 @@ function Rail({ area }: { area: Area }) {
           mode={mode}
         />
         <RailIcon icon={BookOpen} label="Docs" href="/docs" active={false} mode={mode} external />
+        <div className="my-1 h-px bg-border" />
+        <SidebarModeControl mode={mode} />
       </div>
     </>
   );
@@ -238,6 +245,54 @@ function RailIcon({
     );
   }
   return link;
+}
+
+/* Quick sidebar-display control pinned at the rail's foot (Supabase pattern).
+ * Clicking cycles Expand on hover → Expanded → Collapsed; the full picker also
+ * lives in Settings → Appearance. */
+const MODE_NEXT: Record<SidebarMode, SidebarMode> = {
+  hover: "expanded",
+  expanded: "collapsed",
+  collapsed: "hover",
+};
+const MODE_LABEL: Record<SidebarMode, string> = {
+  hover: "Expand on hover",
+  expanded: "Expanded",
+  collapsed: "Collapsed",
+};
+
+function SidebarModeControl({ mode }: { mode: SidebarMode }) {
+  const { setMode } = useSidebarPref();
+  const button = (
+    <button
+      type="button"
+      onClick={() => setMode(MODE_NEXT[mode])}
+      aria-label={`Sidebar display: ${MODE_LABEL[mode]} — click to change`}
+      className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <span className="grid w-5 shrink-0 place-items-center">
+        <SidebarSimple size={18} weight={mode === "expanded" ? "fill" : "regular"} />
+      </span>
+      <span
+        className={cn(
+          "whitespace-nowrap text-[13px]",
+          mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
+        )}
+      >
+        {MODE_LABEL[mode]}
+      </span>
+    </button>
+  );
+
+  if (mode === "collapsed") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent side="right">Sidebar: {MODE_LABEL[mode]} (click to change)</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return button;
 }
 
 /* ── Level 2: sub-nav panel ──────────────────────────────────────── */
