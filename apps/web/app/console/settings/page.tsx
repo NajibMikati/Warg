@@ -1,12 +1,12 @@
 /*
- * SETTINGS — shows the live ingest endpoint and how to wire an agent to it.
- * Server component: reads request host + (booleans only of) server env. It never
- * exposes secret values — only whether a secret gate is configured.
+ * SETTINGS — live ingest endpoint + how to wire an agent, plus the theme toggle.
+ * Server component: reads request host and booleans of server env only (never
+ * exposes secret values — only whether a secret gate is configured).
  */
 
 import { headers } from "next/headers";
 import { CopyField } from "./copy";
-import styles from "./settings.module.css";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const dynamic = "force-dynamic";
 
@@ -33,63 +33,90 @@ const t = track(agent, {
 });`;
 
   return (
-    <div className={styles.page}>
-      <header className={styles.head}>
-        <h1 className={styles.title}>Settings</h1>
-        <span className={styles.subtitle}>Connect your agents to this backend</span>
+    <div className="flex flex-col gap-5">
+      <header className="flex items-end justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+          <p className="text-[13px] text-muted">Connect your agents to this backend</p>
+        </div>
+        <ThemeToggle />
       </header>
 
-      <div className={styles.body}>
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Ingest endpoint</h2>
-          <p className={styles.cardText}>
-            Point the SDK here (or set <code className="mono">ACCOUNTABILITY_API_URL</code>).
+      <div className="grid max-w-3xl gap-4">
+        <Card title="Appearance">
+          <p className="text-[13px] text-muted">
+            Light is the default. Toggle dark mode from the button in the header — both
+            themes are tuned for long sessions.
+          </p>
+        </Card>
+
+        <Card title="Ingest endpoint">
+          <p className="mb-3 text-[13px] text-muted">
+            Point the SDK here (or set{" "}
+            <code className="font-mono text-foreground">ACCOUNTABILITY_API_URL</code>).
           </p>
           <CopyField value={endpoint} />
-          <p className={styles.cardText}>
-            Policies endpoint: <code className="mono">{origin}/api/policies</code>
+          <p className="mt-3 text-[13px] text-muted">
+            Policies endpoint:{" "}
+            <code className="font-mono text-foreground">{origin}/api/policies</code>
           </p>
-        </section>
+        </Card>
 
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Shared secret</h2>
-          <div className={styles.statusRow}>
-            <span
-              className={`${styles.statusDot} ${secretRequired ? styles.on : styles.warn}`}
-            />
-            <span>
-              {secretRequired
+        <Card title="Shared secret">
+          <StatusLine
+            on={secretRequired}
+            text={
+              secretRequired
                 ? "A secret is required for writes (POST). Send it as a Bearer token."
-                : "Dev mode — no secret set, all writes accepted."}
-            </span>
-          </div>
-          <p className={styles.cardText}>
-            To require a secret: generate one, set <code className="mono">INGEST_SECRET</code> in
-            your environment (Vercel → Project → Settings → Environment Variables),
-            then pass it via <code className="mono">track(agent, {"{ secret }"})</code>.
-            Get/rotate it from your Vercel env vars — it is never shown here.
+                : "Dev mode — no secret set, all writes accepted."
+            }
+          />
+          <p className="mt-3 text-[13px] text-muted">
+            To require a secret: generate one, set{" "}
+            <code className="font-mono text-foreground">INGEST_SECRET</code> in your
+            environment (Vercel → Project → Settings → Environment Variables), then pass
+            it via <code className="font-mono text-foreground">track(agent, {"{ secret }"})</code>.
+            It is never shown here.
           </p>
-        </section>
+        </Card>
 
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Storage</h2>
-          <div className={styles.statusRow}>
-            <span
-              className={`${styles.statusDot} ${supabaseConfigured ? styles.on : styles.warn}`}
-            />
-            <span>
-              {supabaseConfigured
+        <Card title="Storage">
+          <StatusLine
+            on={supabaseConfigured}
+            text={
+              supabaseConfigured
                 ? "Supabase (Postgres) — production store."
-                : "Local file store — dev fallback (set SUPABASE_URL + key for Postgres)."}
-            </span>
-          </div>
-        </section>
+                : "Local file store — dev fallback (set SUPABASE_URL + key for Postgres)."
+            }
+          />
+        </Card>
 
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Quickstart</h2>
-          <pre className={`${styles.snippet} mono`}>{snippet}</pre>
-        </section>
+        <Card title="Quickstart">
+          <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed">
+            {snippet}
+          </pre>
+        </Card>
       </div>
+    </div>
+  );
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-lg border border-border bg-card p-4">
+      <h2 className="mb-2 text-[13px] font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function StatusLine({ on, text }: { on: boolean; text: string }) {
+  return (
+    <div className="flex items-center gap-2 text-[13px]">
+      <span
+        className={`h-2 w-2 rounded-full ${on ? "bg-verified" : "bg-blocked"}`}
+      />
+      <span>{text}</span>
     </div>
   );
 }

@@ -1,18 +1,25 @@
 "use client";
 
 /*
- * EVENTS — the live evidence feed as a dense, Supabase-style data table with a
+ * EVENTS — the live evidence feed as a dense data table (TanStack Table) with a
  * right slide-in Evidence panel. Integrity is recomputed (not trusted): each
  * visible session's chain is re-verified via /api/verify, and on tamper the
- * panel shows the STORED hash vs the RECOMPUTED hash so the break is concrete.
+ * panel shows STORED vs RECOMPUTED hash. Data wiring is unchanged from before.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ColumnDef,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { computeHash } from "@accountability/core/integrity";
-import { StatusPill, IntegrityBadge, type Status } from "./ui";
-import styles from "./events.module.css";
+import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
+import { EvidencePanel } from "./evidence-panel";
+import { cn } from "@/lib/utils";
 
-interface AgentEvent {
+export interface AgentEvent {
   id: string;
   timestamp: string;
   agent_id: string;
@@ -37,16 +44,22 @@ interface VerifyResult {
 
 const POLL_MS = 3000;
 const ACCOUNT = "default";
+const STATUS_FILTERS: { value: "" | Status; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "completed", label: "Completed" },
+  { value: "failed", label: "Failed" },
+  { value: "blocked", label: "Blocked" },
+  { value: "pending", label: "Pending" },
+];
 
 export default function EventsPage() {
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [backend, setBackend] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [agent, setAgent] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<"" | Status>("");
   const [sinceMinutes, setSinceMinutes] = useState("");
 
   const buildQuery = useCallback(() => {
@@ -62,13 +75,11 @@ export default function EventsPage() {
   }, [agent, status, sinceMinutes]);
 
   const load = useCallback(async () => {
-    const qs = buildQuery();
     try {
-      const res = await fetch(`/api/events?${qs}`, { cache: "no-store" });
+      const res = await fetch(`/api/events?${buildQuery()}`, { cache: "no-store" });
       const data = await res.json();
       const evts: AgentEvent[] = data.events ?? [];
       setEvents(evts);
-      if (data.backend) setBackend(data.backend);
 
       const sessions = Array.from(new Set(evts.map((e) => e.session_id)));
       const results = await Promise.all(
@@ -99,53 +110,114 @@ export default function EventsPage() {
     return () => clearInterval(id);
   }, [load]);
 
+  const integrityOf = useCallback(
+    (e: AgentEvent): boolean | null => verify[e.session_id]?.byId[e.id]?.valid ?? null,
+    [verify],
+  );
+
   const selected = useMemo(
     () => events.find((e) => e.id === selectedId) ?? null,
     [events, selectedId],
   );
 
-  const integrityOf = (e: AgentEvent): boolean | null =>
-    verify[e.session_id]?.byId[e.id]?.valid ?? null;
+  const columns = useMemo<ColumnDef<AgentEvent>[]>(
+    () => [
+      {
+        header: "Time",
+        accessorKey: "timestamp",
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[12px] text-muted">
+            {fmtTime(getValue<string>())}
+          </span>
+        ),
+      },
+      {
+        header: "Agent",
+        accessorKey: "agent_id",
+        cell: ({ getValue }) => (
+          <span className="font-mono text-[12px]">{getValue<string>()}</span>
+        ),
+      },
+      {
+        header: "Action",
+        accessorKey: "action_type",
+        cell: ({ getValue }) => (
+          <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+            {getValue<string>()}
+          </span>
+        ),
+      },
+      {
+        header: "Summary",
+        id: "summary",
+        cell: ({ row }) => (
+          <span className="line-clamp-1 text-muted">{summarize(row.original)}</span>
+        ),
+      },
+      {
+        header: "Status",
+        accessorKey: "status",
+        cell: ({ getValue }) => <StatusBadge status={getValue<Status>()} />,
+      },
+      {
+        header: "Integrity",
+        id: "integrity",
+        cell: ({ row }) => <IntegrityBadge valid={integrityOf(row.original)} />,
+      },
+    ],
+    [integrityOf],
+  );
+
+  const table = useReactTable({
+    data: events,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (e) => e.id,
+  });
 
   return (
-    <div className={styles.page}>
-      <header className={styles.head}>
-        <div className={styles.titleWrap}>
-          <h1 className={styles.title}>Events</h1>
-          <span className={styles.subtitle}>Tamper-evident agent action ledger</span>
+    <div className="flex flex-col gap-5">
+      {/* Header */}
+      <header className="flex items-end justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Events</h1>
+          <p className="text-[13px] text-muted">Tamper-evident agent action ledger</p>
         </div>
-        <div className={styles.headMeta}>
-          <span className={styles.live}>
-            <span className={styles.liveDot} /> Live
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-verified/60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-verified" />
           </span>
-          {backend && (
-            <span className={styles.backend} title="Storage backend">
-              {backend}
-            </span>
-          )}
-        </div>
+          Live
+        </span>
       </header>
 
-      <div className={styles.filters}>
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
         <input
-          className={styles.input}
+          className="h-8 w-56 rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 placeholder:text-muted focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
           placeholder="Filter agent_id…"
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
         />
-        <div className={styles.segment}>
-          {(["", "completed", "failed", "blocked", "pending"] as const).map((s) => (
+        <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-0.5">
+          {STATUS_FILTERS.map((s) => (
             <button
-              key={s || "all"}
-              className={`${styles.segBtn} ${status === s ? styles.segActive : ""}`}
-              onClick={() => setStatus(s)}
+              key={s.value || "all"}
+              onClick={() => setStatus(s.value)}
+              className={cn(
+                "rounded-[6px] px-2.5 py-1 text-[12px] font-medium outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100",
+                status === s.value
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted hover:bg-foreground/5 hover:text-foreground",
+              )}
             >
-              {s === "" ? "All" : s}
+              {s.label}
             </button>
           ))}
         </div>
         <select
-          className={styles.select}
+          className="h-8 rounded-md border border-border bg-background px-2 text-[13px] outline-none transition-colors duration-150 focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
           value={sinceMinutes}
           onChange={(e) => setSinceMinutes(e.target.value)}
         >
@@ -154,238 +226,122 @@ export default function EventsPage() {
           <option value="60">Last hour</option>
           <option value="1440">Last 24 h</option>
         </select>
-        <span className={styles.count}>
+        <span className="ml-auto text-[12px] text-muted">
           {events.length} event{events.length === 1 ? "" : "s"}
         </span>
       </div>
 
-      <div className={styles.tableWrap}>
-        <div className={styles.tableHead}>
-          <span>Time</span>
-          <span>Agent</span>
-          <span>Action</span>
-          <span>Summary</span>
-          <span>Status</span>
-          <span>Integrity</span>
-        </div>
-
-        <div className={styles.rows}>
-          {loading && events.length === 0 ? (
-            <div className={styles.empty}>Loading…</div>
-          ) : events.length === 0 ? (
-            <div className={styles.empty}>
-              <div className={styles.emptyMark} />
-              <p className={styles.emptyTitle}>waiting for your first event…</p>
-              <p className={styles.emptyHint}>
-                Point an agent at this endpoint with{" "}
-                <code className="mono">track(agent, {"{ endpoint }"})</code> and
-                actions will stream in here.
-              </p>
-            </div>
-          ) : (
-            events.map((e) => (
-              <button
-                key={e.id}
-                className={`${styles.row} ${selectedId === e.id ? styles.rowSel : ""}`}
-                onClick={() => setSelectedId(e.id)}
-              >
-                <span className={`${styles.cTime} mono`}>{fmtTime(e.timestamp)}</span>
-                <span className={`${styles.cAgent} mono`}>{e.agent_id}</span>
-                <span className={styles.cAction}>
-                  <span className={styles.actionTag}>{e.action_type}</span>
-                </span>
-                <span className={styles.cSummary}>{summarize(e)}</span>
-                <span>
-                  <StatusPill status={e.status} />
-                </span>
-                <span>
-                  <IntegrityBadge valid={integrityOf(e)} />
-                </span>
-              </button>
-            ))
-          )}
-        </div>
+      {/* Table */}
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead>
+            {table.getHeaderGroups().map((hg) => (
+              <tr key={hg.id} className="border-b border-border">
+                {hg.headers.map((h) => (
+                  <th
+                    key={h.id}
+                    className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-muted"
+                  >
+                    {flexRender(h.column.columnDef.header, h.getContext())}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {loading && events.length === 0 ? (
+              <EmptyRow colSpan={columns.length}>Loading…</EmptyRow>
+            ) : events.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length}>
+                  <EmptyState />
+                </td>
+              </tr>
+            ) : (
+              table.getRowModel().rows.map((row, i) => (
+                <EventRow
+                  key={row.id}
+                  index={i}
+                  selected={row.id === selectedId}
+                  onSelect={() => setSelectedId(row.id)}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id} className="px-4 py-2.5 align-middle">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </EventRow>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {selected && (
-        <EvidencePanel
-          event={selected}
-          valid={integrityOf(selected)}
-          reason={verify[selected.session_id]?.byId[selected.id]?.reason}
-          onClose={() => setSelectedId(null)}
-        />
-      )}
+      <EvidencePanel
+        event={selected}
+        valid={selected ? integrityOf(selected) : null}
+        reason={
+          selected ? verify[selected.session_id]?.byId[selected.id]?.reason : undefined
+        }
+        onClose={() => setSelectedId(null)}
+        computeHash={computeHash}
+      />
     </div>
   );
 }
 
-function EvidencePanel({
-  event,
-  valid,
-  reason,
-  onClose,
+/* Row with a staggered, interruptible (transition-based) entrance. */
+function EventRow({
+  index,
+  selected,
+  onSelect,
+  children,
 }: {
-  event: AgentEvent;
-  valid: boolean | null;
-  reason?: string;
-  onClose: () => void;
+  index: number;
+  selected: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
 }) {
-  // On tamper, recompute the hash client-side from the stored content so we can
-  // show STORED vs RECOMPUTED side by side — concrete proof of the mismatch.
-  const [recomputed, setRecomputed] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    let alive = true;
-    setRecomputed(null);
-    if (valid === false) {
-      computeHash(event as never, event.prev_hash)
-        .then((h) => alive && setRecomputed(h))
-        .catch(() => {});
-    }
-    return () => {
-      alive = false;
-    };
-  }, [event, valid]);
-
-  const policy = (event.outcome as { policy?: Record<string, unknown> })?.policy;
-
+    const r = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
   return (
-    <aside className={styles.panel} key={event.id}>
-      <div className={styles.panelHead}>
-        <span className={styles.panelTitle}>Evidence</span>
-        <button className={styles.close} onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-      </div>
-
-      <div className={styles.panelBody}>
-        <div
-          className={`${styles.verdict} ${
-            valid === null ? styles.vChecking : valid ? styles.vOk : styles.vBad
-          }`}
-        >
-          <span className={styles.verdictGlyph}>
-            {valid === null ? "…" : valid ? "✓" : "✗"}
-          </span>
-          <div>
-            <div className={styles.verdictTitle}>
-              {valid === null ? "Verifying…" : valid ? "Verified" : "Tampered"}
-            </div>
-            <div className={styles.verdictSub}>
-              {valid === null
-                ? "Recomputing the hash chain"
-                : valid
-                  ? "Hash chain intact — content untampered"
-                  : reason ?? "Hash chain broken"}
-            </div>
-          </div>
-        </div>
-
-        {valid === false && (
-          <Field label="Hash mismatch">
-            <div className={styles.hashCompare}>
-              <div>
-                <span className={styles.hashTag}>stored</span>
-                <span className={`${styles.hashBad} mono`}>{event.hash}</span>
-              </div>
-              <div>
-                <span className={styles.hashTag}>recomputed</span>
-                <span className={`${styles.hashOk} mono`}>{recomputed ?? "…"}</span>
-              </div>
-            </div>
-          </Field>
-        )}
-
-        {policy && (
-          <Field label="Policy">
-            <div className={styles.policyBox}>
-              <code className="mono">
-                {String(policy.field)} {String(policy.operator)} {String(policy.threshold)}
-              </code>
-              <span className={styles.policyMode}>{String(policy.decision)}</span>
-              {policy.observed !== undefined && (
-                <span className={styles.policyObserved}>
-                  observed {String(policy.observed)}
-                </span>
-              )}
-            </div>
-          </Field>
-        )}
-
-        <Field label="Action">
-          <span className={styles.actionTag}>{event.action_type}</span>
-          {event.tool_name && (
-            <span className={`${styles.toolName} mono`}>{event.tool_name}</span>
-          )}
-        </Field>
-
-        <Field label="Authority">
-          <span className={`${styles.authority} mono`}>{event.authority}</span>
-        </Field>
-
-        <Field label="Status">
-          <StatusPill status={event.status} />
-        </Field>
-
-        <Field label="Reasoning">
-          {event.reasoning ? (
-            <p className={styles.reasoning}>{event.reasoning}</p>
-          ) : (
-            <span className={styles.none}>— none captured —</span>
-          )}
-        </Field>
-
-        <Field label="Inputs">
-          <Json value={event.inputs} />
-        </Field>
-
-        <Field label="Outcome">
-          <Json value={event.outcome} />
-        </Field>
-
-        <Field label="Chain">
-          <div className={styles.chain}>
-            <HashRow label="prev" value={event.prev_hash} />
-            <HashRow label="hash" value={event.hash} />
-          </div>
-        </Field>
-
-        <Field label="Identifiers">
-          <div className={styles.ids}>
-            <IdRow k="event" v={event.id} />
-            <IdRow k="session" v={event.session_id} />
-            <IdRow k="account" v={String((event.metadata as { account_id?: string })?.account_id ?? "default")} />
-            <IdRow k="time" v={event.timestamp} />
-          </div>
-        </Field>
-      </div>
-    </aside>
+    <tr
+      onClick={onSelect}
+      style={{ transitionDelay: `${Math.min(index, 10) * 35}ms` }}
+      className={cn(
+        "cursor-pointer border-b border-border/60 transition-[opacity,transform,background-color] duration-300 ease-out last:border-0 motion-reduce:translate-y-0",
+        shown ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0",
+        selected ? "bg-primary/[0.06]" : "hover:bg-foreground/[0.03]",
+      )}
+    >
+      {children}
+    </tr>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function EmptyRow({ children, colSpan }: { children: React.ReactNode; colSpan: number }) {
   return (
-    <div className={styles.field}>
-      <div className={styles.fieldLabel}>{label}</div>
-      <div className={styles.fieldVal}>{children}</div>
-    </div>
+    <tr>
+      <td colSpan={colSpan} className="px-4 py-10 text-center text-muted">
+        {children}
+      </td>
+    </tr>
   );
 }
-function Json({ value }: { value: unknown }) {
-  return <pre className={`${styles.json} mono`}>{JSON.stringify(value, null, 2)}</pre>;
-}
-function HashRow({ label, value }: { label: string; value: string | null }) {
+
+function EmptyState() {
   return (
-    <div className={styles.hashRow}>
-      <span className={styles.hashKey}>{label}</span>
-      <span className={`${styles.hashVal} mono`}>{value ?? "∅ genesis"}</span>
-    </div>
-  );
-}
-function IdRow({ k, v }: { k: string; v: string }) {
-  return (
-    <div className={styles.idRow}>
-      <span className={styles.idKey}>{k}</span>
-      <span className="mono">{v}</span>
+    <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+      <div className="h-9 w-9 rounded-full border border-dashed border-border" />
+      <p className="text-[14px] font-medium">waiting for your first event…</p>
+      <p className="max-w-sm text-[13px] text-muted">
+        Point an agent at this endpoint with{" "}
+        <code className="font-mono text-foreground">track(agent, {"{ endpoint }"})</code>{" "}
+        and actions will stream in here.
+      </p>
     </div>
   );
 }

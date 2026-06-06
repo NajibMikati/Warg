@@ -1,124 +1,151 @@
 "use client";
 
 /*
- * Console shell — a persistent, collapsible left sidebar (Supabase-dashboard
- * style) wrapping the Events / Policies / Settings pages.
+ * Console shell — a fixed icon rail (w-14) that expands to w-64 on hover to
+ * reveal labels, and can be pinned open with a lock toggle. Hover-expand
+ * OVERLAYS the content; locking PUSHES it. The width transition is driven by
+ * Framer Motion so it's interruptible (mouse leaving + returning retargets
+ * smoothly rather than "keep sliding").
  */
 
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import styles from "./layout.module.css";
+import { motion, useReducedMotion } from "framer-motion";
+import { Activity, ShieldCheck, Settings, PanelLeftClose, PanelLeftOpen, ScrollText } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/console", label: "Events", icon: FeedIcon, exact: true },
-  { href: "/console/policies", label: "Policies", icon: ShieldIcon },
-  { href: "/console/settings", label: "Settings", icon: GearIcon },
+  { href: "/console", label: "Events", icon: Activity, exact: true },
+  { href: "/console/policies", label: "Policies", icon: ShieldCheck, exact: false },
+  { href: "/console/settings", label: "Settings", icon: Settings, exact: false },
 ];
 
-export default function ConsoleLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const [collapsed, setCollapsed] = useState(false);
+const RAIL = 56;
+const EXPANDED = 248;
+
+export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  const [locked, setLocked] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const pathname = usePathname();
+  const reduce = useReducedMotion();
+
+  const expanded = locked || hovered;
 
   return (
-    <div className={`${styles.shell} ${collapsed ? styles.collapsed : ""}`}>
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden />
-          {!collapsed && (
-            <div className={styles.brandText}>
-              <span className={styles.brandName}>Ledger</span>
-              <span className={styles.brandSub}>accountability</span>
-            </div>
-          )}
-        </div>
-
-        <nav className={styles.nav}>
-          {NAV.map((item) => {
-            const active = item.exact
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`${styles.navItem} ${active ? styles.navActive : ""}`}
-                title={item.label}
-              >
-                <Icon />
-                {!collapsed && <span>{item.label}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <button
-          className={styles.collapseBtn}
-          onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? "Expand" : "Collapse"}
-          aria-label="Toggle sidebar"
+    <TooltipProvider>
+      <div className="min-h-screen bg-background text-foreground">
+        <motion.aside
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          initial={false}
+          animate={{ width: expanded ? EXPANDED : RAIL }}
+          transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.77, 0, 0.175, 1] }}
+          className="fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-border bg-surface"
         >
-          <ChevronIcon flipped={collapsed} />
-          {!collapsed && <span>Collapse</span>}
-        </button>
-      </aside>
+          {/* Brand */}
+          <div className="flex h-14 items-center gap-2.5 px-3">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <ScrollText className="h-4 w-4" strokeWidth={2} />
+            </div>
+            <div
+              className={cn(
+                "flex flex-col leading-tight transition-opacity duration-150",
+                expanded ? "opacity-100" : "opacity-0",
+              )}
+            >
+              <span className="text-[13px] font-semibold">Ledger</span>
+              <span className="text-[11px] text-muted">accountability</span>
+            </div>
+          </div>
 
-      <main className={styles.main}>{children}</main>
-    </div>
-  );
-}
+          {/* Nav */}
+          <nav className="flex flex-1 flex-col gap-1 px-2 pt-2">
+            {NAV.map((item) => {
+              const active = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              const link = (
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "group relative flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:active:scale-100",
+                    active
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                  )}
+                >
+                  <span className="grid h-5 w-5 shrink-0 place-items-center">
+                    <Icon
+                      className="h-[18px] w-[18px] transition-transform duration-150 ease-out [@media(hover:hover)and(pointer:fine)]:group-hover:scale-110"
+                      strokeWidth={2}
+                    />
+                  </span>
+                  <span
+                    className={cn(
+                      "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
+                      expanded ? "opacity-100" : "opacity-0",
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              );
+              // When collapsed, a tooltip names the icon-only item.
+              return expanded ? (
+                <div key={item.href}>{link}</div>
+              ) : (
+                <Tooltip key={item.href}>
+                  <TooltipTrigger asChild>{link}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </nav>
 
-/* ── Minimal inline icons (no dependency) ── */
-function FeedIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="2" y="3" width="12" height="2.2" rx="1" fill="currentColor" />
-      <rect x="2" y="6.9" width="12" height="2.2" rx="1" fill="currentColor" opacity="0.7" />
-      <rect x="2" y="10.8" width="12" height="2.2" rx="1" fill="currentColor" opacity="0.45" />
-    </svg>
-  );
-}
-function ShieldIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M8 1.5l5 1.8v4.1c0 3-2.1 5.2-5 6.6-2.9-1.4-5-3.6-5-6.6V3.3L8 1.5z"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        fill="none"
-      />
-      <path d="M5.7 8l1.7 1.7L10.5 6" stroke="currentColor" strokeWidth="1.3" fill="none" />
-    </svg>
-  );
-}
-function GearIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <circle cx="8" cy="8" r="2.1" stroke="currentColor" strokeWidth="1.3" />
-      <path
-        d="M8 1.6v1.6M8 12.8v1.6M14.4 8h-1.6M3.2 8H1.6M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1M12.5 12.5l-1.1-1.1M4.6 4.6L3.5 3.5"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
-    </svg>
-  );
-}
-function ChevronIcon({ flipped }: { flipped: boolean }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      style={{ transform: flipped ? "rotate(180deg)" : undefined }}
-    >
-      <path d="M10 4l-4 4 4 4" stroke="currentColor" strokeWidth="1.4" fill="none" />
-    </svg>
+          {/* Lock toggle */}
+          <div className="px-2 pb-3">
+            <button
+              onClick={() => setLocked((l) => !l)}
+              aria-label={locked ? "Unlock sidebar" : "Lock sidebar open"}
+              className="group flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-muted outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-foreground/5 hover:text-foreground active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:active:scale-100"
+            >
+              <span className="grid h-5 w-5 shrink-0 place-items-center">
+                {locked ? (
+                  <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={2} />
+                ) : (
+                  <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={2} />
+                )}
+              </span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
+                  expanded ? "opacity-100" : "opacity-0",
+                )}
+              >
+                {locked ? "Collapse" : "Lock open"}
+              </span>
+            </button>
+          </div>
+        </motion.aside>
+
+        {/* Content: pushed when locked, untouched when hover-expanding (overlay). */}
+        <div
+          className="transition-[margin] duration-200 ease-in-out"
+          style={{ marginLeft: locked ? EXPANDED : RAIL }}
+        >
+          <main className="mx-auto min-h-screen w-full max-w-[1400px] px-6 py-6">
+            {children}
+          </main>
+        </div>
+      </div>
+    </TooltipProvider>
   );
 }

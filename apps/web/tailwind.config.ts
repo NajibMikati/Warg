@@ -1,0 +1,79 @@
+import type { Config } from "tailwindcss";
+
+/**
+ * Tokens are exposed as RGB channel triplets in globals.css so Tailwind's
+ * `<alpha-value>` opacity modifiers work (e.g. `bg-primary/10`). Status colors
+ * stay vivid and identical across light/dark; only surfaces/text flip.
+ */
+const config: Config = {
+  darkMode: "class",
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        background: "rgb(var(--background) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        card: "rgb(var(--card) / <alpha-value>)",
+        border: "rgb(var(--border) / <alpha-value>)",
+        foreground: "rgb(var(--foreground) / <alpha-value>)",
+        muted: "rgb(var(--muted-foreground) / <alpha-value>)",
+        primary: {
+          DEFAULT: "rgb(var(--primary) / <alpha-value>)",
+          hover: "rgb(var(--primary-hover) / <alpha-value>)",
+          foreground: "rgb(var(--primary-foreground) / <alpha-value>)",
+        },
+        verified: "rgb(var(--verified) / <alpha-value>)",
+        tampered: "rgb(var(--tampered) / <alpha-value>)",
+        blocked: "rgb(var(--blocked) / <alpha-value>)",
+        pending: "rgb(var(--pending) / <alpha-value>)",
+        failed: "rgb(var(--failed) / <alpha-value>)",
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+      },
+      borderRadius: {
+        md: "8px",
+        lg: "12px",
+      },
+      transitionTimingFunction: {
+        // Strong custom curves — the built-in CSS easings are too weak.
+        "out-expo": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "in-out-strong": "cubic-bezier(0.77, 0, 0.175, 1)",
+        drawer: "cubic-bezier(0.32, 0.72, 0, 1)",
+      },
+      keyframes: {
+        "overlay-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "overlay-out": { from: { opacity: "1" }, to: { opacity: "0" } },
+        "panel-in": {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
+        "panel-out": {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(100%)" },
+        },
+        "pop-in": {
+          from: { opacity: "0", transform: "scale(0.97)" },
+          to: { opacity: "1", transform: "scale(1)" },
+        },
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+      },
+      animation: {
+        "overlay-in": "overlay-in 200ms cubic-bezier(0.23,1,0.32,1)",
+        "overlay-out": "overlay-out 160ms cubic-bezier(0.23,1,0.32,1)",
+        // Enter uses the iOS drawer curve; exit is faster.
+        "panel-in": "panel-in 280ms cubic-bezier(0.32,0.72,0,1)",
+        "panel-out": "panel-out 200ms cubic-bezier(0.32,0.72,0,1)",
+        "pop-in": "pop-in 150ms cubic-bezier(0.23,1,0.32,1)",
+        "fade-up": "fade-up 300ms cubic-bezier(0.23,1,0.32,1) both",
+      },
+    },
+  },
+  plugins: [require("tailwindcss-animate")],
+};
+
+export default config;

@@ -1,14 +1,13 @@
 "use client";
 
 /*
- * POLICIES — list of active interception rules for the account, as a dense
- * table. Each rule blocks (or holds) a tool when a numeric input crosses a
- * threshold. Rules are defined via POST /api/policies (or seeded); this page
- * reads them so you can see exactly what is being enforced.
+ * POLICIES — active interception rules for the account, as a dense table. Each
+ * rule blocks (or holds) a tool when a numeric input crosses a threshold. Data
+ * wiring unchanged: rules are read from GET /api/policies.
  */
 
 import { useEffect, useState } from "react";
-import styles from "./policies.module.css";
+import { cn } from "@/lib/utils";
 
 interface Policy {
   id: string;
@@ -36,74 +35,122 @@ export default function PoliciesPage() {
   }, []);
 
   return (
-    <div className={styles.page}>
-      <header className={styles.head}>
+    <div className="flex flex-col gap-5">
+      <header className="flex items-end justify-between">
         <div>
-          <h1 className={styles.title}>Policies</h1>
-          <span className={styles.subtitle}>
+          <h1 className="text-xl font-semibold tracking-tight">Policies</h1>
+          <p className="text-[13px] text-muted">
             Synchronous interception rules — checked before a tool runs
-          </span>
+          </p>
         </div>
-        <span className={styles.count}>
+        <span className="text-[12px] text-muted">
           {policies.length} rule{policies.length === 1 ? "" : "s"}
         </span>
       </header>
 
-      <div className={styles.tableWrap}>
-        <div className={styles.tableHead}>
-          <span>Action</span>
-          <span>Condition</span>
-          <span>Mode</span>
-          <span>Enabled</span>
-          <span>Account</span>
-        </div>
-        <div className={styles.rows}>
-          {loading ? (
-            <div className={styles.empty}>Loading…</div>
-          ) : policies.length === 0 ? (
-            <div className={styles.empty}>
-              <p className={styles.emptyTitle}>No policies yet</p>
-              <p className={styles.emptyHint}>
-                Create one with a POST to <code className="mono">/api/policies</code>:
-              </p>
-              <pre className={`${styles.snippet} mono`}>{POST_EXAMPLE}</pre>
-            </div>
-          ) : (
-            policies.map((p) => (
-              <div key={p.id} className={styles.row}>
-                <span className={styles.actionTag}>{p.action_type}</span>
-                <span className={`${styles.cond} mono`}>
-                  {p.field} {p.operator} {p.threshold}
-                </span>
-                <span>
-                  <span
-                    className={`${styles.mode} ${
-                      p.mode === "block" ? styles.modeBlock : styles.modeHold
-                    }`}
-                  >
-                    {p.mode === "block" ? "block" : "require approval"}
-                  </span>
-                </span>
-                <span className={styles.enabled}>
-                  <span
-                    className={`${styles.enDot} ${p.enabled ? styles.on : styles.off}`}
-                  />
-                  {p.enabled ? "enabled" : "disabled"}
-                </span>
-                <span className={`${styles.account} mono`}>{p.account_id}</span>
-              </div>
-            ))
-          )}
-        </div>
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-border">
+              {["Action", "Condition", "Mode", "Enabled", "Account"].map((h) => (
+                <th
+                  key={h}
+                  className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-muted"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-10 text-center text-muted">
+                  Loading…
+                </td>
+              </tr>
+            ) : policies.length === 0 ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
+                    <p className="text-[14px] font-medium">No policies yet</p>
+                    <p className="text-[13px] text-muted">
+                      Create one with a POST to{" "}
+                      <code className="font-mono text-foreground">/api/policies</code>.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              policies.map((p, i) => (
+                <PolicyRow key={p.id} policy={p} index={i} />
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       {policies.length > 0 && (
-        <div className={styles.footer}>
-          <span className={styles.footerLabel}>Add a rule via API</span>
-          <pre className={`${styles.snippet} mono`}>{POST_EXAMPLE}</pre>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-muted">
+            Add a rule via API
+          </div>
+          <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed">
+            {POST_EXAMPLE}
+          </pre>
         </div>
       )}
     </div>
+  );
+}
+
+function PolicyRow({ policy: p, index }: { policy: Policy; index: number }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
+  return (
+    <tr
+      style={{ transitionDelay: `${Math.min(index, 10) * 35}ms` }}
+      className={cn(
+        "border-b border-border/60 transition-[opacity,transform] duration-300 ease-out last:border-0 hover:bg-foreground/[0.03] motion-reduce:translate-y-0",
+        shown ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0",
+      )}
+    >
+      <td className="px-4 py-2.5">
+        <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
+          {p.action_type}
+        </span>
+      </td>
+      <td className="px-4 py-2.5 font-mono text-[12px]">
+        {p.field} {p.operator} {p.threshold}
+      </td>
+      <td className="px-4 py-2.5">
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[11px] font-medium",
+            p.mode === "block"
+              ? "bg-tampered/10 text-tampered"
+              : "bg-blocked/10 text-blocked",
+          )}
+        >
+          {p.mode === "block" ? "block" : "require approval"}
+        </span>
+      </td>
+      <td className="px-4 py-2.5">
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              p.enabled ? "bg-verified" : "bg-pending",
+            )}
+          />
+          {p.enabled ? "enabled" : "disabled"}
+        </span>
+      </td>
+      <td className="px-4 py-2.5 font-mono text-[12px] text-muted">{p.account_id}</td>
+    </tr>
   );
 }
 

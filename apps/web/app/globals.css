@@ -1,53 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /*
- * Design system — modeled on the Supabase dashboard: dark muted neutrals, a
- * single green accent, monospace for technical fields, dense but calm layout.
+ * Design tokens. Surfaces/text are exposed as RGB channel triplets (so Tailwind
+ * alpha modifiers work). Light is the default; `.dark` is the opt-in toggle.
+ * Brand accent is deep indigo — used ONLY for brand/active/primary actions.
+ * Semantic status colors stay vivid and identical across themes.
  */
-
 :root {
-  /* Surfaces (Supabase-like dark scale). */
-  --bg: #161616;
-  --surface: #1c1c1c;
-  --surface-2: #232323;
-  --surface-hover: #242424;
-  --border: #2a2a2a;
-  --border-strong: #383838;
+  --background: 255 255 255; /* #ffffff */
+  --surface: 250 250 250; /* #fafafa */
+  --card: 250 250 250; /* #fafafa */
+  --border: 232 232 232; /* #e8e8e8 */
+  --foreground: 24 24 27; /* #18181b */
+  --muted-foreground: 113 113 122; /* #71717a */
 
-  /* Text. */
-  --text: #ededed;
-  --text-secondary: #a6a6a6;
-  --text-muted: #707070;
+  --primary: 91 91 214; /* #5b5bd6 indigo */
+  --primary-hover: 79 79 196; /* #4f4fc4 */
+  --primary-foreground: 255 255 255;
 
-  /* Single accent — Supabase green. */
-  --green: #3ecf8e;
-  --green-hover: #34b87d;
-  --green-dim: rgba(62, 207, 142, 0.1);
-  --green-border: rgba(62, 207, 142, 0.28);
+  --verified: 22 163 74; /* #16a34a */
+  --tampered: 220 38 38; /* #dc2626 */
+  --blocked: 217 119 6; /* #d97706 */
+  --pending: 113 113 122; /* #71717a */
+  --failed: 220 38 38; /* #dc2626 */
 
-  /* Status / integrity semantics. */
-  --red: #f87171;
-  --red-dim: rgba(248, 113, 113, 0.1);
-  --red-border: rgba(248, 113, 113, 0.3);
-  --amber: #f5c451;
-  --amber-dim: rgba(245, 196, 81, 0.1);
-  --amber-border: rgba(245, 196, 81, 0.3);
-  --grey: #8b8b8b;
-  --grey-dim: rgba(139, 139, 139, 0.12);
-  --grey-border: rgba(139, 139, 139, 0.28);
-
-  --radius: 8px;
-  --radius-sm: 6px;
-
+  /* Motion curves — used everywhere. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code",
-    "Roboto Mono", Menlo, Consolas, monospace;
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+
+.dark {
+  --background: 18 18 18; /* #121212 */
+  --surface: 28 28 28; /* #1c1c1c */
+  --card: 28 28 28; /* #1c1c1c */
+  --border: 42 42 42; /* #2a2a2a */
+  --foreground: 250 250 250; /* #fafafa */
+  --muted-foreground: 161 161 170; /* #a1a1aa */
+  /* status + primary stay identical and vivid in dark */
 }
 
 * {
   box-sizing: border-box;
+  border-color: rgb(var(--border));
 }
 
 html,
@@ -58,8 +58,8 @@ body {
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: rgb(var(--background));
+  color: rgb(var(--foreground));
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.5;
@@ -67,18 +67,8 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-button {
-  font-family: inherit;
-  cursor: pointer;
-}
-
-a {
-  color: var(--green);
-  text-decoration: none;
-}
-
 ::selection {
-  background: var(--green-dim);
+  background: rgb(var(--primary) / 0.18);
 }
 
 ::-webkit-scrollbar {
@@ -86,15 +76,20 @@ a {
   height: 11px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: rgb(var(--muted-foreground) / 0.35);
   border-radius: 6px;
-  border: 3px solid var(--bg);
+  border: 3px solid rgb(var(--background));
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.mono {
-  font-family: var(--font-mono);
-  font-variant-ligatures: none;
+/* Respect reduced motion globally: keep opacity/color, drop transform motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-property: opacity, background-color, color, border-color, filter !important;
+  }
 }
