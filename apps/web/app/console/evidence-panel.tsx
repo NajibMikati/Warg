@@ -1,14 +1,22 @@
 "use client";
 
 /*
- * EVIDENCE PANEL — the hero slide-in. Sections stagger in on open. The integrity
- * verdict is the signature element: on a tampered event it shows STORED vs
- * RECOMPUTED hash. We retain the last event during the close animation so the
- * panel can play its exit instead of vanishing.
+ * EVIDENCE PANEL — the record detail for one event. Designed to read like a
+ * real forensic record (Stripe event / Datadog span), not a generated card stack:
+ *
+ *   • A real header: the action is the title, agent + time the subtitle, status
+ *     the badge — identity first.
+ *   • A slim verdict line, not a hero chip.
+ *   • The signature element is the HASH CHAIN VISUALIZATION: prev → this rendered
+ *     as connected nodes, the current node colored by the verdict. On a tampered
+ *     event it expands to STORED vs RECOMPUTED.
+ *   • Dense definition rows with hairline dividers; JSON with copy.
+ *
+ * One calm fade on open (no per-field stagger — that reads "AI demo").
  */
 
 import { useEffect, useState } from "react";
-import { Check, ShieldWarning, X } from "@phosphor-icons/react";
+import { Check, ShieldWarning, X, Copy, Robot } from "@phosphor-icons/react";
 import {
   Sheet,
   SheetContent,
@@ -55,168 +63,202 @@ export function EvidencePanel({
   if (!last) return null;
   const e = last;
   const policy = (e.outcome as { policy?: Record<string, unknown> })?.policy;
-  let section = 0;
-  const delay = () => ({ animationDelay: `${section++ * 35}ms` });
 
   return (
     <Sheet open={!!event} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent>
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5">
-          <SheetTitle className="text-[13px] font-semibold uppercase tracking-wider text-muted">
-            Evidence
-          </SheetTitle>
+      <SheetContent className="max-w-[520px]">
+        {/* Header — identity first */}
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle asChild>
+                <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[13px] font-medium text-foreground">
+                  {e.action_type}
+                </code>
+              </SheetTitle>
+              {e.tool_name && (
+                <span className="truncate font-mono text-[12px] text-muted">{e.tool_name}</span>
+              )}
+              <StatusBadge status={e.status as Status} />
+            </div>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-muted">
+              <Robot size={13} weight="regular" className="shrink-0" />
+              <span className="font-mono">{e.agent_id}</span>
+              <span className="text-border-strong">·</span>
+              <span className="font-mono tabular-nums">{fmtTime(e.timestamp)}</span>
+            </div>
+          </div>
           <SheetClose
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X size={16} />
           </SheetClose>
-        </div>
+        </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
-          {/* Verdict — the signature element */}
+        <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
+          {/* Verdict — a slim line, not a hero chip */}
           <div
             className={cn(
-              "flex animate-fade-up items-center gap-3 rounded-lg border p-3.5",
+              "flex items-center gap-2.5 rounded-lg border px-3 py-2.5",
               valid === null && "border-border bg-foreground/[0.03] text-muted",
-              valid === true && "border-verified/30 bg-verified/10 text-verified",
-              valid === false && "border-tampered/40 bg-tampered/10 text-tampered",
+              valid === true && "border-verified/30 bg-verified/[0.08] text-verified",
+              valid === false && "border-tampered/40 bg-tampered/[0.08] text-tampered",
             )}
-            style={delay()}
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground/[0.06]">
-              {valid === null ? (
-                <span className="text-current">…</span>
-              ) : valid ? (
-                <Check size={20} weight="bold" />
-              ) : (
-                <ShieldWarning size={20} weight="fill" />
-              )}
+            {valid === null ? (
+              <span className="grid h-4 w-4 place-items-center text-current">…</span>
+            ) : valid ? (
+              <Check size={16} weight="bold" />
+            ) : (
+              <ShieldWarning size={16} weight="fill" />
+            )}
+            <span className="text-[13px] font-semibold">
+              {valid === null ? "Verifying…" : valid ? "Verified" : "Tampered"}
             </span>
-            <div>
-              <div className="text-[14px] font-semibold">
-                {valid === null ? "Verifying…" : valid ? "Verified" : "Tampered"}
-              </div>
-              <div className="text-[12px] opacity-80">
-                {valid === null
-                  ? "Recomputing the hash chain"
-                  : valid
-                    ? "Hash chain intact — content untampered"
-                    : reason ?? "Hash chain broken"}
-              </div>
-            </div>
+            <span className="text-[12px] opacity-80">
+              {valid === null
+                ? "recomputing the hash chain"
+                : valid
+                  ? "hash chain intact"
+                  : reason ?? "hash chain broken"}
+            </span>
           </div>
 
-          {valid === false && (
-            <Field label="Hash mismatch" style={delay()}>
-              <div className="flex flex-col gap-2">
-                <HashCompare tag="stored" value={e.hash} tone="bad" />
-                <HashCompare tag="recomputed" value={recomputed ?? "…"} tone="ok" />
-              </div>
-            </Field>
-          )}
-
-          {policy && (
-            <Field label="Policy" style={delay()}>
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-blocked/30 bg-blocked/10 px-2.5 py-2">
-                <code className="font-mono text-[12px] text-foreground">
-                  {String(policy.field)} {String(policy.operator)} {String(policy.threshold)}
-                </code>
-                <span className="rounded-full bg-blocked/15 px-2 py-0.5 text-[11px] font-medium capitalize text-blocked">
-                  {String(policy.decision)}
-                </span>
-                {policy.observed !== undefined && (
-                  <span className="text-[12px] text-muted">
-                    observed {String(policy.observed)}
-                  </span>
-                )}
-              </div>
-            </Field>
-          )}
-
-          <Field label="Action" style={delay()}>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
-                {e.action_type}
-              </span>
-              {e.tool_name && (
-                <span className="font-mono text-[12px] text-muted">{e.tool_name}</span>
+          {/* Hash chain — the signature visualization */}
+          <Block title="Hash chain">
+            <div className="rounded-lg border border-border bg-background p-3.5">
+              <ChainRow tag="previous" value={e.prev_hash ?? "∅ genesis"} kind="prev" />
+              <ChainRow
+                tag="this event"
+                value={e.hash ?? "—"}
+                kind={valid === false ? "bad" : "good"}
+                last
+              />
+              {valid === false && (
+                <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+                  <HashCompare tag="stored" value={e.hash} tone="bad" />
+                  <HashCompare tag="recomputed" value={recomputed ?? "…"} tone="ok" />
+                </div>
               )}
             </div>
-          </Field>
+          </Block>
 
-          <Field label="Authority" style={delay()}>
-            <span className="font-mono text-[12px]">{e.authority}</span>
-          </Field>
+          {/* Details — dense definition rows */}
+          <Block title="Details">
+            <Dl>
+              <DlRow k="Authority">
+                <span className="font-mono text-[12px]">{e.authority}</span>
+              </DlRow>
+              {policy ? (
+                <DlRow k="Policy">
+                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                    <code className="font-mono text-[12px] text-foreground">
+                      {String(policy.field)} {String(policy.operator)} {String(policy.threshold)}
+                    </code>
+                    <span className="rounded-full bg-blocked/15 px-2 py-0.5 text-[11px] font-medium capitalize text-blocked">
+                      {String(policy.decision)}
+                    </span>
+                    {policy.observed !== undefined && (
+                      <span className="text-[12px] text-muted">obs {String(policy.observed)}</span>
+                    )}
+                  </span>
+                </DlRow>
+              ) : null}
+              <DlRow k="Reasoning">
+                {e.reasoning ? (
+                  <span className="text-[12.5px] leading-relaxed">{e.reasoning}</span>
+                ) : (
+                  <span className="text-[12px] text-faint">— none captured —</span>
+                )}
+              </DlRow>
+            </Dl>
+          </Block>
 
-          <Field label="Status" style={delay()}>
-            <StatusBadge status={e.status as Status} />
-          </Field>
+          {/* Payloads */}
+          <JsonBlock title="Inputs" value={e.inputs} />
+          <JsonBlock title="Outcome" value={e.outcome} />
 
-          <Field label="Reasoning" style={delay()}>
-            {e.reasoning ? (
-              <p className="text-[13px] leading-relaxed">{e.reasoning}</p>
-            ) : (
-              <span className="text-[12px] text-muted">— none captured —</span>
-            )}
-          </Field>
-
-          <Field label="Inputs" style={delay()}>
-            <Json value={e.inputs} />
-          </Field>
-
-          <Field label="Outcome" style={delay()}>
-            <Json value={e.outcome} />
-          </Field>
-
-          <Field label="Chain" style={delay()}>
-            <div className="flex flex-col gap-1.5">
-              <HashRow label="prev" value={e.prev_hash} />
-              <HashRow label="hash" value={e.hash} />
-            </div>
-          </Field>
-
-          <Field label="Identifiers" style={delay()}>
-            <div className="flex flex-col gap-1.5">
-              <IdRow k="event" v={e.id} />
-              <IdRow k="session" v={e.session_id} />
-              <IdRow
-                k="account"
-                v={String((e.metadata as { account_id?: string })?.account_id ?? "default")}
-              />
-              <IdRow k="time" v={e.timestamp} />
-            </div>
-          </Field>
+          {/* Identifiers */}
+          <Block title="Identifiers">
+            <Dl>
+              <DlRow k="Event" mono copy={e.id}>
+                {e.id}
+              </DlRow>
+              <DlRow k="Session" mono copy={e.session_id}>
+                {e.session_id}
+              </DlRow>
+              <DlRow
+                k="Account"
+                mono
+              >
+                {String((e.metadata as { account_id?: string })?.account_id ?? "default")}
+              </DlRow>
+              <DlRow k="Timestamp" mono>
+                {e.timestamp}
+              </DlRow>
+            </Dl>
+          </Block>
         </div>
       </SheetContent>
     </Sheet>
   );
 }
 
-function Field({
-  label,
+/* ── Pieces ──────────────────────────────────────────────────────── */
+
+function Block({
+  title,
   children,
-  style,
+  action,
 }: {
-  label: string;
+  title: string;
   children: React.ReactNode;
-  style?: React.CSSProperties;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className="mt-4 animate-fade-up" style={style}>
-      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-        {label}
+    <section className="mt-5">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-faint">{title}</h3>
+        {action}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
-function Json({ value }: { value: unknown }) {
+/* One node in the chain: a connector line + a verdict-colored dot. */
+function ChainRow({
+  tag,
+  value,
+  kind,
+  last,
+}: {
+  tag: string;
+  value: string;
+  kind: "prev" | "good" | "bad";
+  last?: boolean;
+}) {
+  const dot =
+    kind === "prev"
+      ? "border-border-strong bg-card"
+      : kind === "bad"
+        ? "border-tampered bg-tampered"
+        : "border-verified bg-verified";
   return (
-    <pre className="overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11.5px] leading-relaxed">
-      {JSON.stringify(value, null, 2)}
-    </pre>
+    <div className="flex gap-3">
+      <div className="flex flex-col items-center">
+        <span className={cn("mt-1 h-3 w-3 shrink-0 rounded-full border-2", dot)} />
+        {!last && <span className="w-px flex-1 bg-border-strong" />}
+      </div>
+      <div className={cn("min-w-0", last ? "pb-0" : "pb-4")}>
+        <div className="text-[10px] font-medium uppercase tracking-wider text-faint">{tag}</div>
+        <div className="mt-0.5 flex items-center gap-1.5">
+          <span className="break-all font-mono text-[11.5px] text-foreground">{value}</span>
+          {kind !== "prev" || value !== "∅ genesis" ? <CopyBtn text={value} /> : null}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -230,7 +272,7 @@ function HashCompare({
   tone: "ok" | "bad";
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-border bg-background p-2">
+    <div className="flex flex-col gap-1 rounded-md border border-border bg-card p-2">
       <span className="text-[10px] uppercase tracking-wider text-muted">{tag}</span>
       <span
         className={cn(
@@ -244,20 +286,83 @@ function HashCompare({
   );
 }
 
-function HashRow({ label, value }: { label: string; value: string | null }) {
+function Dl({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-10 shrink-0 text-[11px] text-muted">{label}</span>
-      <span className="break-all font-mono text-[11.5px]">{value ?? "∅ genesis"}</span>
+    <div className="divide-y divide-border overflow-hidden rounded-md border border-border">
+      {children}
     </div>
   );
 }
 
-function IdRow({ k, v }: { k: string; v: string }) {
+function DlRow({
+  k,
+  children,
+  mono,
+  copy,
+}: {
+  k: string;
+  children: React.ReactNode;
+  mono?: boolean;
+  copy?: string;
+}) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-14 shrink-0 text-[11px] text-muted">{k}</span>
-      <span className="break-all font-mono text-[11.5px]">{v}</span>
+    <div className="flex items-start justify-between gap-4 bg-card px-3 py-2">
+      <span className="shrink-0 pt-px text-[12px] text-muted">{k}</span>
+      <span
+        className={cn(
+          "flex items-center gap-1.5 text-right text-[12.5px] text-foreground",
+          mono && "break-all font-mono text-[12px]",
+        )}
+      >
+        {children}
+        {copy && <CopyBtn text={copy} />}
+      </span>
     </div>
   );
+}
+
+function JsonBlock({ title, value }: { title: string; value: unknown }) {
+  const text = JSON.stringify(value ?? null, null, 2);
+  return (
+    <Block title={title} action={<CopyBtn text={text} />}>
+      <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
+        {text}
+      </pre>
+    </Block>
+  );
+}
+
+function CopyBtn({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label="Copy"
+      onClick={() => {
+        navigator.clipboard?.writeText(text).then(
+          () => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1200);
+          },
+          () => {},
+        );
+      }}
+      className="grid h-5 w-5 shrink-0 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+    >
+      {done ? <Check size={12} weight="bold" className="text-verified" /> : <Copy size={12} />}
+    </button>
+  );
+}
+
+function fmtTime(ts: string): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
 }

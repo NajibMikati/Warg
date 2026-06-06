@@ -39,6 +39,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
+import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -56,17 +57,19 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   const hasPanel = area === "monitor" || area === "settings";
 
   return (
-    <TooltipProvider>
-      <CommandMenu />
-      <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-        <TopBar />
-        <div className="flex min-h-0 flex-1">
-          <Rail area={area} />
-          {hasPanel && <Panel area={area} pathname={pathname} />}
-          <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
+    <SidebarPrefProvider>
+      <TooltipProvider>
+        <CommandMenu />
+        <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+          <TopBar />
+          <div className="relative flex min-h-0 flex-1">
+            <Rail area={area} />
+            {hasPanel && <Panel area={area} pathname={pathname} />}
+            <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
+          </div>
         </div>
-      </div>
-    </TooltipProvider>
+      </TooltipProvider>
+    </SidebarPrefProvider>
   );
 }
 
@@ -127,24 +130,52 @@ function TopBarTheme() {
   );
 }
 
-/* ── Level 1: thin icon rail ─────────────────────────────────────── */
+/* ── Level 1: icon rail ──────────────────────────────────────────────
+ * Three behaviors (Supabase Studio), driven by the Appearance preference:
+ *   hover    → 48px rail that grows to labels on hover, OVERLAYING the panel
+ *              (the reserved slot stays 48px so content never reflows).
+ *   expanded → always-open labeled rail that takes layout width.
+ *   collapsed→ 48px icon-only rail, tooltips, no hover growth.
+ */
 function Rail({ area }: { area: Area }) {
-  return (
-    <nav className="flex w-12 shrink-0 flex-col items-center border-r border-border bg-surface py-2">
-      <div className="flex flex-1 flex-col items-center gap-1">
-        <RailIcon icon={House} label="Overview" href="/console" active={area === "overview"} />
-        <RailIcon icon={Pulse} label="Monitor" href="/console/monitor" active={area === "monitor"} />
+  const { mode } = useSidebarPref();
+  const items = (
+    <>
+      <div className="flex flex-1 flex-col gap-0.5">
+        <RailIcon icon={House} label="Overview" href="/console" active={area === "overview"} mode={mode} />
+        <RailIcon icon={Pulse} label="Monitor" href="/console/monitor" active={area === "monitor"} mode={mode} />
       </div>
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col gap-0.5">
         <RailIcon
           icon={GearSix}
           label="Settings"
           href="/console/settings"
           active={area === "settings"}
+          mode={mode}
         />
-        <RailIcon icon={BookOpen} label="Docs" href="/docs" active={false} external />
+        <RailIcon icon={BookOpen} label="Docs" href="/docs" active={false} mode={mode} external />
       </div>
-    </nav>
+    </>
+  );
+
+  // Reserved width: 48px unless pinned-expanded (then it takes real layout space).
+  const reserve = mode === "expanded" ? "w-52" : "w-12";
+
+  return (
+    <div className={cn("relative shrink-0", reserve)}>
+      <nav
+        className={cn(
+          "group absolute inset-y-0 left-0 z-30 flex w-12 flex-col overflow-hidden border-r border-border bg-surface px-2 py-2",
+          "transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none",
+          mode === "expanded" && "w-52",
+          mode === "hover" &&
+            "hover:w-52 hover:shadow-[8px_0_24px_-12px_rgba(0,0,0,0.35)]",
+        )}
+        data-mode={mode}
+      >
+        {items}
+      </nav>
+    </div>
   );
 }
 
@@ -153,37 +184,60 @@ function RailIcon({
   label,
   href,
   active,
+  mode,
   external,
 }: {
   icon: PhosphorIcon;
   label: string;
   href: string;
   active: boolean;
+  mode: "hover" | "expanded" | "collapsed";
   external?: boolean;
 }) {
   const className = cn(
-    "grid h-9 w-9 place-items-center rounded-md outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    "flex h-9 items-center gap-3 rounded-md px-2 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     active
       ? "bg-foreground/[0.07] text-foreground"
       : "text-muted hover:bg-foreground/[0.05] hover:text-foreground",
   );
-  const inner = <Icon size={18} weight={active ? "fill" : "regular"} />;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {external ? (
-          <a href={href} aria-label={label} className={className}>
-            {inner}
-          </a>
-        ) : (
-          <Link href={href} aria-label={label} className={className}>
-            {inner}
-          </Link>
+  const inner = (
+    <>
+      <span className="grid w-5 shrink-0 place-items-center">
+        <Icon size={18} weight={active ? "fill" : "regular"} />
+      </span>
+      <span
+        className={cn(
+          "whitespace-nowrap text-[13px]",
+          active && "font-medium",
+          // In hover mode labels fade in only while the rail is expanded.
+          mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
         )}
-      </TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
+      >
+        {label}
+      </span>
+    </>
   );
+
+  const link = external ? (
+    <a href={href} aria-label={label} className={className}>
+      {inner}
+    </a>
+  ) : (
+    <Link href={href} aria-label={label} className={className}>
+      {inner}
+    </Link>
+  );
+
+  // Tooltips only matter when labels are never shown (collapsed mode).
+  if (mode === "collapsed") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{label}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return link;
 }
 
 /* ── Level 2: sub-nav panel ──────────────────────────────────────── */
