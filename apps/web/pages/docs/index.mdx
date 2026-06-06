@@ -1,0 +1,41 @@
+import { Callout } from "nextra/components";
+
+# Introduction
+
+**Warg is the accountability and interception layer for AI agents.** It sits in
+the path of what your agents do, captures every action as tamper-evident
+evidence, and lets you govern high-stakes actions before they happen.
+
+Most agent stacks can _act_ but can't _account_: once an agent calls a tool,
+issues a refund, or sends a wire, there's no verifiable record of what it did,
+under whose authority, or why — and no way to stop a bad action in the moment.
+Warg adds that layer without rewriting your agent.
+
+## The model: record → intercept → govern
+
+- **Record.** Every action an agent takes is written as an event into a
+  per-session, tamper-evident hash chain. Any later edit to the history is
+  detectable. See [Concepts](/docs/concepts).
+- **Intercept.** A synchronous policy check runs _before_ an action is forwarded.
+  It can **block** the action outright or **hold it for human approval**. The
+  check fails open — if Warg's own code errors, your agent is never blocked.
+  See [Policies & Interception](/docs/policies).
+- **Govern.** Held actions surface in an approvals queue where a human approves
+  or denies them, and every decision is itself recorded as verifiable evidence.
+  See [Approvals](/docs/approvals).
+
+## How agents connect
+
+The fastest path is the **[Gateway](/docs/gateway)**: a transparent proxy that
+speaks the OpenAI and Anthropic APIs. Point any agent at a Warg base URL, swap
+in a Warg key, and you get capture + interception with no code changes beyond
+the base URL.
+
+<Callout type="info">
+  Code agents and non-LLM tool actions (DB writes, shell, custom tools) can also
+  use the `@accountability/core` SDK for deeper in-process capture. Both paths
+  produce the same event schema and the same verifiable chain.
+</Callout>
+
+Start with the **[Quickstart](/docs/quickstart)** — it's a two-line change to an
+existing client.

@@ -1,0 +1,122 @@
+import { Callout } from "nextra/components";
+
+# API Reference
+
+All endpoints are served from your Warg host. Find it in **Settings → Connect**.
+
+## Gateway
+
+Transparent OpenAI/Anthropic proxies. Authenticate with a Warg key (`Bearer` for
+OpenAI, `x-api-key` for Anthropic) and identify agents with the
+[`x-warg-*` headers](/docs/authentication).
+
+```text
+POST /api/gateway/v1/chat/completions   # OpenAI-compatible
+POST /api/gateway/v1/messages           # Anthropic-compatible
+```
+
+The request and a successful response are the **provider's own** shapes, passed
+through unchanged. Warg only changes behavior when it must:
+
+| Status | When                                  | Body                                                            |
+| ------ | ------------------------------------- | --------------------------------------------------------------- |
+| `200`  | Allowed                               | The provider response, unchanged.                               |
+| `403`  | A `block` rule matched                | `{ "error": { "type": "warg_policy_block", "message": …, "warg": { "rule": … } } }` |
+| `202`  | A `require_approval` rule matched     | `{ "error": { "type": "warg_pending_approval", … } }` (now in Approvals) |
+| `401`  | Missing/invalid/revoked Warg key      | `{ "error": { "type": "warg_gateway_error", "message": … } }`   |
+| `400`  | No provider key configured            | `{ "error": { … "message": "No <provider> key configured …" } }`|
+
+<Callout type="info">
+  On block/approval the agent receives a clean, catchable error and the action is
+  recorded; the call is never forwarded to the provider.
+</Callout>
+
+## Events
+
+The ingest + query API used by the SDK and the console.
+
+```text
+POST /api/events     # ingest one event or { "events": [...] }
+GET  /api/events?account_id=&agent_id=&session_id=&status=&from=&to=&limit=&offset=
+```
+
+`POST` validates each event against the universal schema, verifies its hash and
+its linkage to the session head, and rejects unverifiable evidence (`409`). `GET`
+returns newest-first, paginated, filterable events for the console feed.
+
+## Policies
+
+```text
+GET    /api/policies?account_id=          # list active rules
+POST   /api/policies                      # create a rule
+PATCH  /api/policies?id=&account_id=      # update a rule
+DELETE /api/policies?id=&account_id=      # delete a rule
+```
+
+Rule body — see [Policies & Interception](/docs/policies):
+
+```json
+{
+  "account_id": "default",
+  "action_type": "issue_refund",
+  "field": "amount_usd",
+  "operator": ">",
+  "threshold": 4000,
+  "mode": "block",
+  "enabled": true
+}
+```
+
+## Approvals
+
+```text
+GET  /api/approvals?account_id=           # pending actions awaiting a decision
+POST /api/approvals                       # record a decision
+```
+
+Decision body:
+
+```json
+{ "event_id": "…", "decision": "approve", "decided_by": "you@example.com" }
+```
+
+`approve` appends a `completed` decision event; `deny` appends a `blocked` one.
+See [Approvals](/docs/approvals).
+
+## Verify
+
+```text
+GET /api/verify?session_id=…
+```
+
+Recomputes the session's hash chain from stored evidence and returns validity and
+the first break point — the authoritative source for the integrity badges:
+
+```json
+{ "session_id": "…", "valid": true, "brokenAt": null, "count": 3 }
+```
+
+## Provider & API keys
+
+```text
+GET  /api/provider-keys?account_id=       # which providers are configured (masked)
+POST /api/provider-keys                   # save a provider key (encrypted at rest)
+
+GET    /api/keys?account_id=              # list a workspace's keys (never the raw key)
+POST   /api/keys                          # create a key (raw returned once)
+DELETE /api/keys?id=&account_id=          # revoke a key
+```
+
+Provider keys are AES-256-GCM encrypted; Warg keys are stored as hashes. Manage
+both in **Settings → Connect** and **Settings → API keys**.
+
+## Error codes
+
+| Code  | Meaning                                                        |
+| ----- | -------------------------------------------------------------- |
+| `400` | Invalid JSON, failed validation, or missing provider key.      |
+| `401` | Missing, invalid, or revoked Warg key / secret.                |
+| `403` | Action blocked by a policy (gateway).                          |
+| `202` | Action held for approval (gateway).                            |
+| `409` | Broken chain or hash mismatch on ingest (unverifiable).        |
+| `500` | Storage/internal error.                                        |

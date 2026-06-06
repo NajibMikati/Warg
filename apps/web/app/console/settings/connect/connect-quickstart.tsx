@@ -170,7 +170,12 @@ function QuickstartDisclosure({
           />
           Quickstart
         </button>
-        <span className="text-[11.5px] text-muted">Full documentation coming soon</span>
+        <a
+          href="/docs/quickstart"
+          className="text-[11.5px] font-medium text-accent outline-none transition-opacity duration-150 hover:opacity-80"
+        >
+          Read the docs →
+        </a>
       </div>
 
       {/* Smooth height + opacity expand (grid-rows trick; no transition:all). */}

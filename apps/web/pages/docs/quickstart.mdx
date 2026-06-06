@@ -1,0 +1,90 @@
+import { Tabs, Callout, Steps } from "nextra/components";
+
+# Quickstart
+
+Routing an agent through Warg is a **two-line change** to a client you already
+have: point it at a Warg base URL and use your Warg key. Nothing else about your
+code changes — the provider's response comes back unchanged.
+
+<Callout type="info">
+  Your exact base URLs and a copy-paste-ready key are in the console under
+  **Settings → Connect**. The snippets below use placeholders.
+</Callout>
+
+<Steps>
+
+### Get your Warg key
+
+In **Settings → Connect**, copy your API key (it looks like `warg_sk_…`). One key
+works for any number of agents — see [Authentication](/docs/authentication).
+
+### Add a provider key
+
+Also in **Settings → Connect**, paste your real OpenAI or Anthropic key. Warg
+encrypts it at rest and forwards calls on your behalf; it's never shown again.
+
+### Swap the base URL and key
+
+</Steps>
+
+<Tabs items={["OpenAI", "Anthropic", "n8n"]}>
+  <Tabs.Tab>
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://<your-warg-host>/api/gateway/v1",  # ← the only change
+    api_key="warg_sk_your_key",                          # your Warg key
+)
+
+resp = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "hello"}],
+    extra_headers={                       # identify agents (optional, any number)
+        "x-warg-agent-id": "support-bot",
+        "x-warg-session-id": "sess-001",
+    },
+)
+print(resp.choices[0].message.content)
+```
+
+  </Tabs.Tab>
+  <Tabs.Tab>
+
+```python
+import anthropic
+
+client = anthropic.Anthropic(
+    base_url="https://<your-warg-host>/api/gateway",  # ← the only change
+    api_key="warg_sk_your_key",                       # your Warg key
+)
+
+msg = client.messages.create(
+    model="claude-3-5-sonnet-latest",
+    max_tokens=512,
+    messages=[{"role": "user", "content": "hello"}],
+    extra_headers={"x-warg-agent-id": "support-bot"},
+)
+print(msg.content)
+```
+
+  </Tabs.Tab>
+  <Tabs.Tab>
+
+In your n8n OpenAI (or Anthropic) credential, set:
+
+```text
+Base URL : https://<your-warg-host>/api/gateway/v1
+API Key  : warg_sk_your_key
+```
+
+Every call your workflow makes now routes through Warg — captured, verified, and
+policy-checked. No node changes are needed.
+
+  </Tabs.Tab>
+</Tabs>
+
+That's it. The first call succeeds and returns the provider's response unchanged,
+while Warg records it as a verified event. Open the console to see it appear, then
+add a rule in [Policies & Interception](/docs/policies) to start governing actions.

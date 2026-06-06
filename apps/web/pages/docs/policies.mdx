@@ -1,0 +1,73 @@
+import { Callout } from "nextra/components";
+
+# Policies & Interception
+
+Policies are the interception layer. A policy is a rule that matches an action
+and decides what happens to it _before_ it runs.
+
+## How a rule works
+
+A rule inspects a **numeric input field** of a named action and compares it to a
+threshold. When it matches, the rule's **mode** decides the outcome:
+
+- **`block`** — the action is refused. The gateway does not forward it and records
+  a `blocked` event.
+- **`require_approval`** — the action is held. It's recorded as `pending` and
+  appears in [Approvals](/docs/approvals) for a human to approve or deny.
+
+| Field         | Meaning                                                        |
+| ------------- | -------------------------------------------------------------- |
+| `action_type` | The action/tool name to match (e.g. `issue_refund`).           |
+| `field`       | The numeric input to inspect (e.g. `amount_usd`).              |
+| `operator`    | One of `>`, `>=`, `<`, `<=`, `==`, `!=`.                       |
+| `threshold`   | The number to compare against.                                 |
+| `mode`        | `block` or `require_approval`.                                 |
+| `enabled`     | Disabled rules are ignored.                                    |
+
+## Examples
+
+Block any refund over $4,000:
+
+```json
+{
+  "action_type": "issue_refund",
+  "field": "amount_usd",
+  "operator": ">",
+  "threshold": 4000,
+  "mode": "block"
+}
+```
+
+Hold any wire transfer over $1,000 for human approval:
+
+```json
+{
+  "action_type": "wire_transfer",
+  "field": "amount_usd",
+  "operator": ">",
+  "threshold": 1000,
+  "mode": "require_approval"
+}
+```
+
+Create and toggle rules in the console under **Policies**, or via the
+[policies endpoint](/docs/api-reference#policies).
+
+## Synchronous and fail-open
+
+The check is **synchronous** and runs before the action is forwarded, so it can
+gate the call. It also **fails open**: if anything in the policy path errors, the
+action is allowed and the failure is logged.
+
+<Callout type="info">
+  Failing open is a deliberate trust property — a bug in Warg's policy code must
+  never become a denial-of-service on your agent. Interception only ever blocks
+  on an explicit, successful rule match.
+</Callout>
+
+## In the gateway
+
+When a governed tool call matches a rule, the gateway returns a clean response
+your agent can handle: `403` for a block, `202` for a held/`require_approval`
+action. Both are recorded as evidence. See the
+[API Reference](/docs/api-reference#gateway) for the exact shapes.

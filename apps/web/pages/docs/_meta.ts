@@ -1,0 +1,20 @@
+/*
+ * Docs sidebar — order + titles for the left nav.
+ *
+ * HOW TO ADD A NEW DOC PAGE (this is how docs stay in sync as we ship features):
+ *   1. Create `pages/docs/<slug>.mdx` (authored in MDX; import Nextra components
+ *      like `Tabs`, `Callout`, `Steps` from "nextra/components" as needed).
+ *   2. Add a `"<slug>": "Sidebar Title"` entry below, in the position you want.
+ * That's it — Nextra builds the route (/docs/<slug>), sidebar, search index, and
+ * right-hand TOC automatically.
+ */
+export default {
+  index: "Introduction",
+  quickstart: "Quickstart",
+  gateway: "Gateway",
+  authentication: "Authentication",
+  policies: "Policies & Interception",
+  approvals: "Approvals",
+  concepts: "Concepts",
+  "api-reference": "API Reference",
+};

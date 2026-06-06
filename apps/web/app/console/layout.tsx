@@ -62,7 +62,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const isSettings = pathname.startsWith("/console/settings");
   const isTableEditor = !isSettings;
   const isApprovals = pathname.startsWith("/console/approvals");

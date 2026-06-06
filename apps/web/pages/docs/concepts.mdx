@@ -1,0 +1,56 @@
+import { Callout } from "nextra/components";
+
+# Concepts
+
+## Events
+
+An **event** is the single, framework-neutral record of one action. Every
+integration — gateway or SDK — maps into the same shape, which answers the
+accountability questions:
+
+| Field                       | Question it answers                              |
+| --------------------------- | ------------------------------------------------ |
+| `action_type`, `tool_name`, `inputs` | What did the agent do?                  |
+| `reasoning`                 | Why did it do it?                                |
+| `authority`                 | Under whose authority?                           |
+| `outcome`, `status`         | What happened? (`completed`/`failed`/`pending`/`blocked`) |
+| `prev_hash`, `hash`         | Is it untampered?                                |
+| `agent_id`, `session_id`    | Which agent, which run?                          |
+
+Per-integration extras live in free-form `metadata` (for example, the gateway
+stamps the provider and the account). The canonical fields never change shape, so
+the record is stable and reproducible across languages.
+
+## Runs / sessions
+
+A **session** is one continuous run or conversation, identified by `session_id`.
+Hash chains are **per session**: all the actions in a run link together into one
+verifiable timeline. Group a multi-step agent run by sending a stable
+`x-warg-session-id` (see [Authentication](/docs/authentication)).
+
+## Tamper-evident hash chain
+
+Each event carries the hash of the previous event in its session plus its own
+hash — a SHA-256 over the event's canonical content **and** the previous hash:
+
+```text
+e0.hash = H( content(e0), prev = null )
+e1.hash = H( content(e1), prev = e0.hash )
+e2.hash = H( content(e2), prev = e1.hash )
+```
+
+Because each hash depends on the one before it, tampering with any field of any
+past event would require recomputing that event's hash _and_ every later hash.
+
+<Callout type="info">
+  Serialization is **canonical** (fixed field order, recursively sorted keys), so
+  the same logical event always produces the same hash — in any language or
+  runtime. That's what makes the chain reproducible and the evidence verifiable.
+</Callout>
+
+## Verification
+
+Verification recomputes the whole chain from stored evidence and reports whether
+it's intact and, if not, the first break point — it is never a trusted flag. This
+is what powers the **Verified ✓ / Tampered ✗** badges in the console. See the
+[verify endpoint](/docs/api-reference#verify).

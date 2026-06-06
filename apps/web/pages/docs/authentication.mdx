@@ -1,0 +1,53 @@
+import { Callout } from "nextra/components";
+
+# Authentication
+
+## Warg API keys
+
+Warg keys look like `warg_sk_…`. They authenticate your agents to the gateway and
+the ingest API, and they scope everything to your account.
+
+- Created and managed in **Settings → API keys** (and auto-provisioned for the
+  Connect quickstart).
+- Stored as a **SHA-256 hash** plus a short non-secret prefix — the raw key is
+  shown only once, at creation. Rolling a key mints a new one and revokes the old.
+
+<Callout type="warning">
+  Treat a Warg key like any other secret. If a key leaks, roll it in
+  **Settings → API keys** — the old key is revoked immediately.
+</Callout>
+
+## Presenting the key
+
+How you send the key depends on which API the client speaks:
+
+| Client          | Header                          |
+| --------------- | ------------------------------- |
+| OpenAI-style    | `Authorization: Bearer warg_sk_…` |
+| Anthropic-style | `x-api-key: warg_sk_…`            |
+
+The gateway accepts either. Invalid or revoked keys are rejected with `401`.
+
+## Agent & session identity
+
+One Warg key can serve **any number of distinct agents** — there is no per-agent
+key and no cap on agent count. Identity is supplied per request via headers:
+
+| Header               | Meaning                                                             |
+| -------------------- | ------------------------------------------------------------------- |
+| `x-warg-agent-id`    | A stable identifier for the agent/deployment (e.g. `support-bot`).  |
+| `x-warg-session-id`  | One continuous run/conversation. Hash chains are **per session**.   |
+| `x-warg-authority`   | Optional. The principal the agent acts for; defaults to the account.|
+
+```bash
+curl https://<your-warg-host>/api/gateway/v1/chat/completions \
+  -H "Authorization: Bearer warg_sk_your_key" \
+  -H "x-warg-agent-id: support-bot" \
+  -H "x-warg-session-id: sess-001" \
+  -H "content-type: application/json" \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}'
+```
+
+If you omit `x-warg-session-id`, Warg assigns each call its own session. Supply a
+stable session id to group a multi-step run into a single verifiable chain — see
+[Concepts](/docs/concepts).

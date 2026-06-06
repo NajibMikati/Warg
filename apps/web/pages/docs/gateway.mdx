@@ -1,0 +1,52 @@
+import { Callout } from "nextra/components";
+
+# Gateway
+
+The gateway is a **transparent proxy** that speaks the OpenAI and Anthropic APIs.
+Your agent talks to Warg exactly as it would talk to the provider; Warg captures
+and governs the call in the path, then forwards it and returns the provider's
+response **unchanged**.
+
+## Base URLs
+
+| Provider  | Base URL                                  | Endpoint it calls                         |
+| --------- | ----------------------------------------- | ----------------------------------------- |
+| OpenAI    | `https://<your-warg-host>/api/gateway/v1` | `POST /api/gateway/v1/chat/completions`   |
+| Anthropic | `https://<your-warg-host>/api/gateway`    | `POST /api/gateway/v1/messages`           |
+
+Find your exact host in **Settings → Connect**.
+
+## What happens on each request
+
+1. **Authenticate** the Warg key (Bearer for OpenAI, `x-api-key` for Anthropic),
+   resolve the owning account, and reject invalid or revoked keys with `401`.
+2. **Extract the action** — the model, messages, and any tool/function call. A
+   tool call is the governed "action."
+3. **Policy check (synchronous, before forwarding).** `block` → the call is not
+   forwarded and is recorded as `blocked`; `require_approval` → recorded as
+   `pending` and surfaced in [Approvals](/docs/approvals); otherwise it proceeds.
+   This check **fails open**: if Warg's policy code errors, the call is forwarded
+   anyway. See [Policies & Interception](/docs/policies).
+4. **Forward** to the real provider using your account's decrypted provider key.
+5. **Return** the provider's response to your agent, unchanged.
+6. **Record** the exchange — _after_ responding — as a tamper-evident,
+   hash-chained event. Recording is asynchronous and never delays the response.
+
+<Callout type="warning">
+  Provider keys are encrypted at rest (AES-256-GCM) and are never logged or
+  returned. Warg keys are stored only as hashes. Add a provider key in
+  **Settings → Connect**.
+</Callout>
+
+## What's captured
+
+Each gateway call produces an event scoped to your account containing the model,
+the agent and session identity (from headers), the action type
+(`llm_completion`, or `tool_call` for a governed action), the matched policy when
+one applies, and the outcome status (`completed`, `blocked`, `pending`, or
+`failed`). See [Concepts](/docs/concepts) for the event shape and integrity model.
+
+## Streaming
+
+Streaming responses (`stream: true`) pass straight through to your agent; Warg
+records the exchange in the background without buffering or delaying the stream.

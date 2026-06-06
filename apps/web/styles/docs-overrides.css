@@ -1,0 +1,22 @@
+/*
+ * Minimal, intentional overrides on top of nextra-theme-docs — NOT a redesign.
+ * Just two things: a thinner, Supabase-height header, and a slightly crisper
+ * bottom border on it. Everything else (indigo accent, layout, TOC, search) is
+ * Nextra's stock theme driven by primaryHue/primarySaturation in theme.config.
+ */
+
+:root {
+  /* MUST be in px (not rem/em): Nextra feeds this var into an IntersectionObserver
+   * rootMargin (`-<height> 0px -50%`), and rootMargin only accepts px or %. A rem
+   * value throws and crashes the docs tree. 52px ≈ WARG_NAV_HEIGHT. */
+  --nextra-navbar-height: 52px;
+}
+
+.nextra-nav-container .nextra-nav-container-blur {
+  backdrop-filter: saturate(180%) blur(8px);
+}
+
+/* Subtle, single hairline bottom border on the header. */
+.nextra-nav-container nav {
+  height: var(--nextra-navbar-height);
+}
