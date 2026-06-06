@@ -25,6 +25,20 @@ export interface EventQuery {
   session_id?: string;
   status?: string;
   action_type?: string;
+  /**
+   * Multi-select scopes (OR within a category). When present these take
+   * precedence over their single-value counterparts above. Categories are
+   * combined with AND (e.g. agent_ids AND statuses).
+   */
+  agent_ids?: string[];
+  action_types?: string[];
+  statuses?: string[];
+  /**
+   * Free-text needle, matched case-insensitively against agent_id, action_type,
+   * authority, reasoning and tool_name. (See note in SupabaseStore.query about
+   * the columns that back the table's "summary" derivation.)
+   */
+  search?: string;
   /** ISO timestamps (inclusive lower / upper bounds). */
   from?: string;
   to?: string;
@@ -35,6 +49,12 @@ export interface EventQuery {
 export interface QueryResult {
   events: AgentEvent[];
   total: number;
+}
+
+/** Distinct values for the events filter dropdowns, scoped to one account. */
+export interface EventFacets {
+  agents: string[];
+  actionTypes: string[];
 }
 
 /** A policy row as stored (always has an id + account_id). */
@@ -94,6 +114,8 @@ export interface EventStore {
   insert(events: SealedEvent[], accountIdOverride?: string): Promise<number>;
   /** Filtered, paginated, newest-first query for the console feed. */
   query(q: EventQuery): Promise<QueryResult>;
+  /** Distinct agents + action types for an account (filter dropdowns). */
+  facets(accountId: string): Promise<EventFacets>;
   /** All events for one session in CHAIN ORDER (oldest first) — for verifyChain. */
   bySession(sessionId: string): Promise<AgentEvent[]>;
   /** Fetch a single event by id (for the approval workflow). */
@@ -159,6 +181,22 @@ export interface EventStore {
   readonly backend: "supabase" | "local-file";
 }
 
+/**
+ * Make a free-text needle safe to embed in a PostgREST `or=(...)` ilike filter.
+ * The `or` grammar is comma/paren-delimited and uses `*` as the ilike wildcard,
+ * so we strip those reserved characters (treating the needle as a literal
+ * substring) and bound the length. Returns "" when nothing usable remains.
+ */
+function sanitizeIlike(raw?: string): string {
+  if (!raw) return "";
+  return raw
+    .trim()
+    .replace(/[,()*\\"%]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
+
 /** Extract the tenancy scope an event belongs to (from metadata, default). */
 function accountIdOf(e: SealedEvent): string {
   const fromMeta = (e.metadata as Record<string, unknown>)?.account_id;
@@ -214,12 +252,39 @@ class SupabaseStore implements EventStore {
       .order("timestamp", { ascending: false });
 
     if (q.account_id) builder = builder.eq("account_id", q.account_id);
-    if (q.agent_id) builder = builder.eq("agent_id", q.agent_id);
     if (q.session_id) builder = builder.eq("session_id", q.session_id);
-    if (q.status) builder = builder.eq("status", q.status);
-    if (q.action_type) builder = builder.eq("action_type", q.action_type);
+
+    // Multi-select categories (OR within a category) win over single values.
+    if (q.agent_ids && q.agent_ids.length > 0) builder = builder.in("agent_id", q.agent_ids);
+    else if (q.agent_id) builder = builder.eq("agent_id", q.agent_id);
+
+    if (q.statuses && q.statuses.length > 0) builder = builder.in("status", q.statuses);
+    else if (q.status) builder = builder.eq("status", q.status);
+
+    if (q.action_types && q.action_types.length > 0)
+      builder = builder.in("action_type", q.action_types);
+    else if (q.action_type) builder = builder.eq("action_type", q.action_type);
+
     if (q.from) builder = builder.gte("timestamp", q.from);
     if (q.to) builder = builder.lte("timestamp", q.to);
+
+    // Free-text: a single ilike OR across the text columns. We search the columns
+    // that BACK the grid's "summary" (tool_name, reasoning) rather than the
+    // derived string itself — the inputs portion of a summary is JSONB and isn't
+    // part of this full-text match (documented limitation).
+    const needle = sanitizeIlike(q.search);
+    if (needle) {
+      const pat = `*${needle}*`;
+      builder = builder.or(
+        [
+          `agent_id.ilike.${pat}`,
+          `action_type.ilike.${pat}`,
+          `authority.ilike.${pat}`,
+          `reasoning.ilike.${pat}`,
+          `tool_name.ilike.${pat}`,
+        ].join(","),
+      );
+    }
 
     builder = builder.range(q.offset, q.offset + q.limit - 1);
 
@@ -229,6 +294,24 @@ class SupabaseStore implements EventStore {
       events: (data ?? []).map(fromRow),
       total: count ?? (data ?? []).length,
     };
+  }
+
+  async facets(accountId: string): Promise<EventFacets> {
+    // Agents: the server-side GROUP BY roll-up — complete + agent-count-agnostic.
+    const agents = (await this.listAgents(accountId)).map((a) => a.agent_id);
+    // Action types: distinct over a bounded recent window (action types are a
+    // small, slow-changing set, so a window is plenty and stays cheap).
+    const { data, error } = await this.client
+      .from("events")
+      .select("action_type")
+      .eq("account_id", accountId)
+      .order("timestamp", { ascending: false })
+      .limit(5000);
+    if (error) throw new Error(`facets failed: ${error.message}`);
+    const actionTypes = Array.from(
+      new Set((data ?? []).map((r) => r.action_type as string).filter(Boolean)),
+    ).sort();
+    return { agents, actionTypes };
   }
 
   async bySession(sessionId: string): Promise<AgentEvent[]> {
@@ -621,16 +704,43 @@ class LocalFileStore implements EventStore {
   async query(q: EventQuery): Promise<QueryResult> {
     let all = await this.readAll();
     if (q.account_id) all = all.filter((e) => localAccountId(e) === q.account_id);
-    if (q.agent_id) all = all.filter((e) => e.agent_id === q.agent_id);
     if (q.session_id) all = all.filter((e) => e.session_id === q.session_id);
-    if (q.status) all = all.filter((e) => e.status === q.status);
-    if (q.action_type) all = all.filter((e) => e.action_type === q.action_type);
+
+    if (q.agent_ids && q.agent_ids.length > 0)
+      all = all.filter((e) => q.agent_ids!.includes(e.agent_id));
+    else if (q.agent_id) all = all.filter((e) => e.agent_id === q.agent_id);
+
+    if (q.statuses && q.statuses.length > 0)
+      all = all.filter((e) => q.statuses!.includes(e.status));
+    else if (q.status) all = all.filter((e) => e.status === q.status);
+
+    if (q.action_types && q.action_types.length > 0)
+      all = all.filter((e) => q.action_types!.includes(e.action_type));
+    else if (q.action_type) all = all.filter((e) => e.action_type === q.action_type);
+
     if (q.from) all = all.filter((e) => e.timestamp >= q.from!);
     if (q.to) all = all.filter((e) => e.timestamp <= q.to!);
+
+    const needle = q.search?.trim().toLowerCase();
+    if (needle) {
+      all = all.filter((e) =>
+        [e.agent_id, e.action_type, e.authority, e.reasoning, e.tool_name].some((f) =>
+          (f ?? "").toLowerCase().includes(needle),
+        ),
+      );
+    }
+
     all.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
     const total = all.length;
     const events = all.slice(q.offset, q.offset + q.limit).map(stripSidecar);
     return { events, total };
+  }
+
+  async facets(accountId: string): Promise<EventFacets> {
+    const all = (await this.readAll()).filter((e) => localAccountId(e) === accountId);
+    const agents = Array.from(new Set(all.map((e) => e.agent_id))).sort();
+    const actionTypes = Array.from(new Set(all.map((e) => e.action_type))).sort();
+    return { agents, actionTypes };
   }
 
   async bySession(sessionId: string): Promise<AgentEvent[]> {

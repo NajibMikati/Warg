@@ -2,38 +2,48 @@
 
 /*
  * EVENTS VIEW — the Studio "Table Editor" grid for events, reused in two places:
- *   • /console                 → all of the account's agents (with an agent
- *                                 typeahead filter to scope down).
- *   • /console/agents/[id]     → locked to one agent (fixedAgentId) with an
- *                                 Account ▸ Agent breadcrumb.
+ *   • /console/monitor/events        → all of the account's agents.
+ *   • /console/monitor/agents/[id]   → locked to one agent (fixedAgentId).
  *
- * Everything is scoped BY ACCOUNT first; agent is an optional second scope. The
- * Runs/timeline view is derived from the same loaded events, so scoping the
- * events scopes the runs for free. High-volume agents are paginated (PAGE_SIZE)
- * so we never pull thousands of rows at once — the (account_id, agent_id,
- * timestamp) index keeps each page cheap.
+ * SEARCH + FILTERING
+ * ------------------
+ * Everything is scoped BY ACCOUNT first. Above the table sit a debounced search
+ * box and a row of filter controls (Agent / Action type / Status multi-selects,
+ * Integrity + Time-range pills). Filters combine AND across categories, OR
+ * within one. All of it is SERVER-SIDE against Supabase (search via ilike OR,
+ * multi-select via IN, time via a timestamp lower-bound) and paginated, so it
+ * scales past tens of thousands of rows. State is mirrored into the URL query
+ * string, so a filtered view is shareable and survives refresh.
+ *
+ * The one exception is Integrity: it is a RECOMPUTED verdict (from /api/verify),
+ * not a stored column, so it can't be a Supabase predicate. It is applied as a
+ * refinement over the already-verified current page (and reported as such).
  *
  * Integrity is recomputed via /api/verify (never trusted). Live feed uses
  * Supabase Realtime when configured, with a slow poll as fallback.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { computeHash } from "@accountability/core/integrity";
 import {
-  Funnel,
-  ArrowsDownUp,
+  MagnifyingGlass,
+  X,
   ArrowsClockwise,
   ShieldCheck,
   ShieldWarning,
   CaretLeft,
   CaretRight,
+  Robot,
+  Tag,
+  CircleDashed,
 } from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
-import { AgentFilter } from "./agent-filter";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -47,7 +57,9 @@ interface VerifyResult {
 }
 
 const POLL_MS = 5000;
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 50;
+const SEARCH_DEBOUNCE_MS = 300;
+
 // Grid template: row-number gutter + data columns.
 const GRID = "grid grid-cols-[48px_180px_150px_160px_minmax(280px,1fr)_150px_150px]";
 const COLUMNS: { key: string; type: string }[] = [
@@ -59,41 +71,149 @@ const COLUMNS: { key: string; type: string }[] = [
   { key: "integrity", type: "computed" },
 ];
 
+const STATUS_OPTIONS: Option[] = [
+  { value: "completed", label: "Completed" },
+  { value: "blocked", label: "Blocked" },
+  { value: "pending", label: "Pending" },
+  { value: "failed", label: "Failed" },
+];
+
+type Integrity = "" | "verified" | "tampered";
+type Range = "all" | "1h" | "24h" | "7d";
+
+const RANGE_MS: Record<Exclude<Range, "all">, number> = {
+  "1h": 60 * 60_000,
+  "24h": 24 * 60 * 60_000,
+  "7d": 7 * 24 * 60 * 60_000,
+};
+const RANGE_OPTIONS: { value: Range; label: string }[] = [
+  { value: "all", label: "All time" },
+  { value: "1h", label: "Last hour" },
+  { value: "24h", label: "24h" },
+  { value: "7d", label: "7d" },
+];
+const INTEGRITY_OPTIONS: { value: Integrity; label: string }[] = [
+  { value: "", label: "Any" },
+  { value: "verified", label: "Verified" },
+  { value: "tampered", label: "Tampered" },
+];
+
+const parseList = (s: string | null): string[] =>
+  s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [];
+
+/* The exported view wraps the implementation in Suspense because it reads the
+ * URL via useSearchParams (a Suspense-requiring hook in the App Router). */
 export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
+  return (
+    <Suspense fallback={<div className="h-full bg-background" />}>
+      <EventsViewInner fixedAgentId={fixedAgentId} />
+    </Suspense>
+  );
+}
+
+function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const initial = (key: string) => sp?.get(key) ?? null;
+
+  // ── Filter state (initialised from the URL so views are shareable). ─────────
+  const [searchInput, setSearchInput] = useState(() => initial("q") ?? "");
+  const [q, setQ] = useState(() => initial("q") ?? "");
+  const [agents, setAgents] = useState<string[]>(() => parseList(initial("agent")));
+  const [actionTypes, setActionTypes] = useState<string[]>(() => parseList(initial("type")));
+  const [statuses, setStatuses] = useState<string[]>(() => parseList(initial("status")));
+  const [integrity, setIntegrity] = useState<Integrity>(
+    () => (initial("integrity") as Integrity) || "",
+  );
+  const [range, setRange] = useState<Range>(() => (initial("range") as Range) || "all");
+  const [page, setPage] = useState(() => {
+    const p = Number.parseInt(initial("page") ?? "0", 10);
+    return Number.isNaN(p) || p < 0 ? 0 : p;
+  });
+
+  // ── Data state. ─────────────────────────────────────────────────────────────
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [total, setTotal] = useState(0);
+  const [grandTotal, setGrandTotal] = useState<number | null>(null);
+  const [facetAgents, setFacetAgents] = useState<string[]>([]);
+  const [facetTypes, setFacetTypes] = useState<string[]>([]);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [agent, setAgent] = useState("");
-  const [status, setStatus] = useState<"" | Status>("");
-  const [sinceMinutes, setSinceMinutes] = useState("");
-  const [offset, setOffset] = useState(0);
-
   const [viewMode, setViewMode] = useState<"events" | "runs">("events");
   const [openRunKey, setOpenRunKey] = useState<string | null>(null);
 
-  // The effective agent scope: a locked agent (drill-in) wins over the filter.
-  const effectiveAgent = fixedAgentId ?? (agent.trim() || "");
+  const offset = page * PAGE_SIZE;
 
-  // Any filter change resets pagination to the first page.
+  // Debounce the search box → q (which drives the query + URL).
   useEffect(() => {
-    setOffset(0);
-  }, [effectiveAgent, status, sinceMinutes]);
+    const id = setTimeout(() => setQ(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  // Any filter change returns to the first page.
+  useEffect(() => {
+    setPage(0);
+  }, [q, agents, actionTypes, statuses, integrity, range]);
+
+  // Mirror filter state into the URL (replace, so we don't spam history).
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (!fixedAgentId && agents.length) p.set("agent", agents.join(","));
+    if (actionTypes.length) p.set("type", actionTypes.join(","));
+    if (statuses.length) p.set("status", statuses.join(","));
+    if (integrity) p.set("integrity", integrity);
+    if (range !== "all") p.set("range", range);
+    if (page > 0) p.set("page", String(page));
+    const qs = p.toString();
+    const base = pathname ?? "";
+    router.replace(qs ? `${base}?${qs}` : base, { scroll: false });
+  }, [q, agents, actionTypes, statuses, integrity, range, page, fixedAgentId, pathname, router]);
+
+  // Distinct agents + action types for the dropdowns.
+  useEffect(() => {
+    fetch(`/api/events/facets?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { agents?: string[]; actionTypes?: string[] }) => {
+        setFacetAgents(d.agents ?? []);
+        setFacetTypes(d.actionTypes ?? []);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Grand total (account scope only) so the count reads "N of M".
+  const baseQuery = useMemo(() => {
+    const p = new URLSearchParams();
+    p.set("account_id", ACCOUNT);
+    if (fixedAgentId) p.set("agent_id", fixedAgentId);
+    return p.toString();
+  }, [fixedAgentId]);
+
+  useEffect(() => {
+    fetch(`/api/events?${baseQuery}&limit=1&offset=0`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setGrandTotal(d.total ?? 0))
+      .catch(() => {});
+  }, [baseQuery]);
+
+  const fromIso = range === "all" ? undefined : new Date(Date.now() - RANGE_MS[range]).toISOString();
 
   const buildQuery = useCallback(() => {
     const p = new URLSearchParams();
     p.set("account_id", ACCOUNT);
-    if (effectiveAgent) p.set("agent_id", effectiveAgent);
-    if (status) p.set("status", status);
-    if (sinceMinutes) {
-      p.set("from", new Date(Date.now() - Number(sinceMinutes) * 60_000).toISOString());
-    }
+    if (fixedAgentId) p.set("agent_id", fixedAgentId);
+    else for (const a of agents) p.append("agent_id", a);
+    for (const t of actionTypes) p.append("action_type", t);
+    for (const s of statuses) p.append("status", s);
+    if (q) p.set("q", q);
+    if (fromIso) p.set("from", fromIso);
     p.set("limit", String(PAGE_SIZE));
     p.set("offset", String(offset));
     return p.toString();
-  }, [effectiveAgent, status, sinceMinutes, offset]);
+  }, [fixedAgentId, agents, actionTypes, statuses, q, fromIso, offset]);
 
   const load = useCallback(async () => {
     try {
@@ -137,11 +257,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
     if (!supabase) return;
     const channel = supabase
       .channel("events-feed")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "events" },
-        () => void load(),
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, () => void load())
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
@@ -153,18 +269,27 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
     [verify],
   );
 
+  // Integrity refinement over the already-verified page (client-side; see header).
+  const displayEvents = useMemo(() => {
+    if (!integrity) return events;
+    return events.filter((e) => {
+      const v = integrityOf(e);
+      return integrity === "verified" ? v === true : v === false;
+    });
+  }, [events, integrity, integrityOf]);
+
   const selected = useMemo(
     () => events.find((e) => e.id === selectedId) ?? null,
     [events, selectedId],
   );
 
-  const runs = useMemo(() => buildRuns(events), [events]);
+  const runs = useMemo(() => buildRuns(displayEvents), [displayEvents]);
   const openRun = useMemo<Run | null>(
     () => runs.find((r) => r.key === openRunKey) ?? null,
     [runs, openRunKey],
   );
 
-  const integrity = useMemo(() => {
+  const integrityRollup = useMemo(() => {
     let verified = 0;
     let tampered = 0;
     let checked = 0;
@@ -185,7 +310,9 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
       case "agent_id":
         return <span className="truncate font-mono text-[12px] text-secondary">{e.agent_id}</span>;
       case "action_type":
-        return <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>;
+        return (
+          <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>
+        );
       case "summary":
         return (
           <span title={summarize(e)} className="truncate text-[13px] text-muted">
@@ -201,16 +328,61 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
     }
   };
 
+  // Active-filter bookkeeping.
+  const filterChips = useMemo(() => {
+    const chips: { key: string; label: string; clear: () => void }[] = [];
+    if (q) chips.push({ key: "q", label: `“${q}”`, clear: () => setSearchInput("") });
+    if (!fixedAgentId)
+      for (const a of agents)
+        chips.push({
+          key: `agent:${a}`,
+          label: `agent: ${a}`,
+          clear: () => setAgents((xs) => xs.filter((x) => x !== a)),
+        });
+    for (const t of actionTypes)
+      chips.push({
+        key: `type:${t}`,
+        label: `type: ${t}`,
+        clear: () => setActionTypes((xs) => xs.filter((x) => x !== t)),
+      });
+    for (const s of statuses)
+      chips.push({
+        key: `status:${s}`,
+        label: `status: ${s}`,
+        clear: () => setStatuses((xs) => xs.filter((x) => x !== s)),
+      });
+    if (integrity)
+      chips.push({ key: "integrity", label: `integrity: ${integrity}`, clear: () => setIntegrity("") });
+    if (range !== "all") {
+      const r = RANGE_OPTIONS.find((o) => o.value === range)?.label ?? range;
+      chips.push({ key: "range", label: `time: ${r}`, clear: () => setRange("all") });
+    }
+    return chips;
+  }, [q, agents, actionTypes, statuses, integrity, range, fixedAgentId]);
+
+  const anyFilter = filterChips.length > 0;
+
+  const clearAll = () => {
+    setSearchInput("");
+    setQ("");
+    setAgents([]);
+    setActionTypes([]);
+    setStatuses([]);
+    setIntegrity("");
+    setRange("all");
+  };
+
   const pageStart = total === 0 ? 0 : offset + 1;
-  const pageEnd = offset + events.length;
-  const hasPrev = offset > 0;
+  const pageEnd = Math.min(offset + events.length, total);
+  const hasPrev = page > 0;
   const hasNext = offset + PAGE_SIZE < total;
+
+  const showToolbarFilters = !openRun;
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar */}
+      {/* Toolbar — breadcrumb / view toggle + search + refresh */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        {/* Breadcrumb when locked to a single agent (drill-in). */}
         {fixedAgentId && !openRun && (
           <>
             <Link
@@ -238,31 +410,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
           <>
             <ViewToggle value={viewMode} onChange={setViewMode} />
             <span className="h-4 w-px bg-border" />
-            <ToolbarSelect
-              icon={<Funnel size={14} />}
-              value={status}
-              onChange={(v) => setStatus(v as "" | Status)}
-              options={[
-                ["", "Filter"],
-                ["completed", "completed"],
-                ["failed", "failed"],
-                ["blocked", "blocked"],
-                ["pending", "pending"],
-              ]}
-            />
-            <ToolbarSelect
-              icon={<ArrowsDownUp size={14} />}
-              value={sinceMinutes}
-              onChange={setSinceMinutes}
-              options={[
-                ["", "Sort"],
-                ["5", "Last 5 min"],
-                ["60", "Last hour"],
-                ["1440", "Last 24 h"],
-              ]}
-            />
-            {/* Agent scope: typeahead over the account's agents (hidden when locked). */}
-            {!fixedAgentId && <AgentFilter value={agent} onChange={setAgent} />}
+            <SearchBox value={searchInput} onChange={setSearchInput} />
           </>
         )}
 
@@ -274,6 +422,80 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
           <ArrowsClockwise size={14} />
         </button>
       </div>
+
+      {/* Filter controls row */}
+      {showToolbarFilters && (
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-2">
+          {!fixedAgentId && (
+            <MultiSelect
+              label="Agent"
+              icon={<Robot size={14} />}
+              options={facetAgents.map((a) => ({ value: a, label: a }))}
+              selected={agents}
+              onChange={setAgents}
+              searchable
+              mono
+              emptyText="No agents yet"
+            />
+          )}
+          <MultiSelect
+            label="Action type"
+            icon={<Tag size={14} />}
+            options={facetTypes.map((t) => ({ value: t, label: t }))}
+            selected={actionTypes}
+            onChange={setActionTypes}
+            searchable
+            mono
+            emptyText="No action types yet"
+          />
+          <MultiSelect
+            label="Status"
+            icon={<CircleDashed size={14} />}
+            options={STATUS_OPTIONS}
+            selected={statuses}
+            onChange={setStatuses}
+            width="w-44"
+          />
+          <span className="hidden h-5 w-px bg-border sm:block" />
+          <SegPills
+            label="Integrity"
+            value={integrity}
+            options={INTEGRITY_OPTIONS}
+            onChange={(v) => setIntegrity(v as Integrity)}
+          />
+          <SegPills
+            label="Time"
+            value={range}
+            options={RANGE_OPTIONS}
+            onChange={(v) => setRange(v as Range)}
+          />
+        </div>
+      )}
+
+      {/* Active filter pills */}
+      {showToolbarFilters && anyFilter && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-background px-4 py-2">
+          <span className="mr-0.5 text-[11px] uppercase tracking-wide text-faint">Filters</span>
+          {filterChips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={c.clear}
+              className="group inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/[0.07] py-0.5 pl-2 pr-1 text-[11.5px] text-accent outline-none transition-colors duration-150 hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span className="max-w-[220px] truncate">{c.label}</span>
+              <X size={12} weight="bold" className="opacity-70 group-hover:opacity-100" />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={clearAll}
+            className="ml-1 text-[11.5px] text-muted underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline"
+          >
+            Clear all
+          </button>
+        </div>
+      )}
 
       {viewMode === "runs" && openRun ? (
         <RunTimeline
@@ -293,7 +515,6 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
         /* Events grid */
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="min-w-[900px]">
-            {/* Header row */}
             <div className={cn(GRID, "h-9 bg-surface")}>
               <div className="border-b border-r border-border" />
               {COLUMNS.map((c) => (
@@ -309,13 +530,12 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
               ))}
             </div>
 
-            {/* Body */}
             {loading && events.length === 0 ? (
               <SkeletonRows grid={GRID} cols={COLUMNS.length} rows={10} />
-            ) : events.length === 0 ? (
-              <EmptyState scoped={Boolean(effectiveAgent || status || sinceMinutes)} />
+            ) : displayEvents.length === 0 ? (
+              <EmptyState scoped={anyFilter} />
             ) : (
-              events.map((e, i) => (
+              displayEvents.map((e, i) => (
                 <div
                   key={e.id}
                   onClick={() => setSelectedId(e.id)}
@@ -345,7 +565,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
         </div>
       )}
 
-      {/* Footer */}
+      {/* Footer / status bar */}
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5">
@@ -359,43 +579,51 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
           <span className="font-mono text-[11px] text-faint">public.events</span>
           <span className="text-border-strong">·</span>
           <span className="tabular-nums">
-            {total === 0 ? "0 rows" : `${pageStart}–${pageEnd} of ${total}`}
+            {anyFilter && grandTotal !== null
+              ? `showing ${total} of ${grandTotal} events`
+              : `${total} event${total === 1 ? "" : "s"}`}
           </span>
-          {/* Pagination — keeps high-volume agents from loading everything. */}
+          {integrity && (
+            <>
+              <span className="text-border-strong">·</span>
+              <span className="tabular-nums text-faint">
+                {displayEvents.length} {integrity} on page
+              </span>
+            </>
+          )}
           {(hasPrev || hasNext) && (
-            <span className="ml-1 flex items-center gap-1">
+            <span className="ml-1 flex items-center gap-1.5">
+              <span className="tabular-nums text-faint">
+                {pageStart}–{pageEnd}
+              </span>
               <PageBtn
                 disabled={!hasPrev}
-                onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
                 label="Previous page"
               >
                 <CaretLeft size={14} weight="bold" />
               </PageBtn>
-              <PageBtn
-                disabled={!hasNext}
-                onClick={() => setOffset((o) => o + PAGE_SIZE)}
-                label="Next page"
-              >
+              <PageBtn disabled={!hasNext} onClick={() => setPage((p) => p + 1)} label="Next page">
                 <CaretRight size={14} weight="bold" />
               </PageBtn>
             </span>
           )}
         </div>
 
-        {integrity.checked === 0 ? (
+        {integrityRollup.checked === 0 ? (
           <span className="inline-flex items-center gap-1.5 text-muted">
             <ShieldCheck size={14} />
             Verifying…
           </span>
-        ) : integrity.tampered === 0 ? (
+        ) : integrityRollup.tampered === 0 ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-verified">
             <ShieldCheck size={14} weight="fill" />
-            All {integrity.checked} records verified
+            All {integrityRollup.checked} records verified
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-failed/10 px-2 py-1 font-medium text-failed">
             <ShieldWarning size={14} weight="fill" />
-            {integrity.tampered} of {integrity.checked} tampered
+            {integrityRollup.tampered} of {integrityRollup.checked} tampered
           </span>
         )}
       </div>
@@ -403,12 +631,39 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
       <EvidencePanel
         event={selected}
         valid={selected ? integrityOf(selected) : null}
-        reason={
-          selected ? verify[selected.session_id]?.byId[selected.id]?.reason : undefined
-        }
+        reason={selected ? verify[selected.session_id]?.byId[selected.id]?.reason : undefined}
         onClose={() => setSelectedId(null)}
         computeHash={computeHash}
       />
+    </div>
+  );
+}
+
+/* Free-text search box — debounced upstream; clears with the inline ✕. */
+function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="relative flex min-w-[180px] max-w-[340px] flex-1 items-center">
+      <MagnifyingGlass
+        size={14}
+        className="pointer-events-none absolute left-2.5 text-muted"
+      />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search agent, action, authority, reasoning…"
+        className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className="absolute right-1.5 grid h-4 w-4 place-items-center rounded text-muted outline-none transition-colors hover:text-foreground"
+        >
+          <X size={13} />
+        </button>
+      )}
     </div>
   );
 }
@@ -434,6 +689,44 @@ function PageBtn({
     >
       {children}
     </button>
+  );
+}
+
+/* Single-select pill group (used for Integrity + Time range). The active pill
+ * carries the one indigo accent; the rest stay calm and grey. */
+function SegPills<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-[11px] uppercase tracking-wide text-faint">{label}</span>
+      <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            aria-pressed={value === o.value}
+            className={cn(
+              "h-full rounded-[4px] px-2 text-[12px] outline-none transition-colors duration-150",
+              value === o.value
+                ? "bg-accent/[0.1] font-medium text-accent"
+                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -470,45 +763,6 @@ function ViewToggle({
   );
 }
 
-/* A bordered toolbar control that looks like Studio's Filter/Sort buttons but
- * is backed by a native <select> so it stays fully functional and accessible. */
-function ToolbarSelect({
-  icon,
-  value,
-  onChange,
-  options,
-}: {
-  icon: React.ReactNode;
-  value: string;
-  onChange: (v: string) => void;
-  options: [string, string][];
-}) {
-  const active = value !== "";
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted">
-        {icon}
-      </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-[26px] rounded-md border bg-card pl-7 pr-2 text-[12px] outline-none transition-colors",
-          active
-            ? "border-border-strong text-foreground"
-            : "border-border text-muted hover:border-border-strong",
-        )}
-      >
-        {options.map(([v, label]) => (
-          <option key={v || "all"} value={v}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
 function EmptyState({ scoped }: { scoped: boolean }) {
   if (scoped) {
     return (
@@ -516,7 +770,7 @@ function EmptyState({ scoped }: { scoped: boolean }) {
         <div className="h-9 w-9 rounded-full border border-dashed border-border" />
         <p className="text-[14px] font-medium">No events match these filters</p>
         <p className="max-w-sm text-[13px] text-muted">
-          Try a different agent, status, or time range.
+          Try a broader search, a different agent, status, or time range.
         </p>
       </div>
     );
@@ -527,8 +781,8 @@ function EmptyState({ scoped }: { scoped: boolean }) {
       <p className="text-[14px] font-medium">waiting for your first event…</p>
       <p className="max-w-sm text-[13px] text-muted">
         Point an agent at this endpoint with{" "}
-        <code className="font-mono text-foreground">track(agent, {"{ endpoint }"})</code>{" "}
-        and rows will stream in here.
+        <code className="font-mono text-foreground">track(agent, {"{ endpoint }"})</code> and rows
+        will stream in here.
       </p>
     </div>
   );

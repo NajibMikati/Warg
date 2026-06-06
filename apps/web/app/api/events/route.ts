@@ -161,12 +161,20 @@ export async function GET(request: Request): Promise<NextResponse> {
   const limit = clampInt(params.get("limit"), 50, 1, 500);
   const offset = clampInt(params.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
 
+  // Multi-select categories arrive as repeated params (agent_id=a&agent_id=b).
+  const nonEmpty = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
+  const agentIds = nonEmpty(params.getAll("agent_id"));
+  const actionTypes = nonEmpty(params.getAll("action_type"));
+  const statuses = nonEmpty(params.getAll("status"));
+
   try {
     const result = await getStore().query({
       account_id: params.get("account_id") ?? undefined,
-      agent_id: params.get("agent_id") ?? undefined,
       session_id: params.get("session_id") ?? undefined,
-      status: params.get("status") ?? undefined,
+      agent_ids: agentIds.length > 0 ? agentIds : undefined,
+      action_types: actionTypes.length > 0 ? actionTypes : undefined,
+      statuses: statuses.length > 0 ? statuses : undefined,
+      search: params.get("q") ?? undefined,
       from: params.get("from") ?? undefined,
       to: params.get("to") ?? undefined,
       limit,
