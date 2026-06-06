@@ -18,6 +18,8 @@ import { ListFilter, ArrowDownUp, Search, RefreshCw, ShieldCheck, ShieldAlert } 
 import { CollapseButton } from "@/components/sidebar-state";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { EvidencePanel } from "./evidence-panel";
+import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
+import { fmtTime, summarize } from "@/lib/event-format";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +68,9 @@ export default function EventsPage() {
   const [agent, setAgent] = useState("");
   const [status, setStatus] = useState<"" | Status>("");
   const [sinceMinutes, setSinceMinutes] = useState("");
+
+  const [viewMode, setViewMode] = useState<"events" | "runs">("events");
+  const [openRunKey, setOpenRunKey] = useState<string | null>(null);
 
   const buildQuery = useCallback(() => {
     const p = new URLSearchParams();
@@ -141,6 +146,12 @@ export default function EventsPage() {
     [events, selectedId],
   );
 
+  const runs = useMemo(() => buildRuns(events), [events]);
+  const openRun = useMemo<Run | null>(
+    () => runs.find((r) => r.key === openRunKey) ?? null,
+    [runs, openRunKey],
+  );
+
   const integrity = useMemo(() => {
     let verified = 0;
     let tampered = 0;
@@ -164,7 +175,11 @@ export default function EventsPage() {
       case "action_type":
         return <span className="truncate font-mono text-[12px]">{e.action_type}</span>;
       case "summary":
-        return <span className="truncate text-[13px] text-muted">{summarize(e)}</span>;
+        return (
+          <span title={summarize(e)} className="truncate text-[13px] text-muted">
+            {summarize(e)}
+          </span>
+        );
       case "status":
         return <StatusBadge status={e.status} />;
       case "integrity":
@@ -180,38 +195,53 @@ export default function EventsPage() {
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
         <CollapseButton />
         <span className="h-4 w-px bg-border" />
-        <ToolbarSelect
-          icon={<ListFilter className="h-3.5 w-3.5" strokeWidth={2} />}
-          value={status}
-          onChange={(v) => setStatus(v as "" | Status)}
-          options={[
-            ["", "Filter"],
-            ["completed", "completed"],
-            ["failed", "failed"],
-            ["blocked", "blocked"],
-            ["pending", "pending"],
-          ]}
-        />
-        <ToolbarSelect
-          icon={<ArrowDownUp className="h-3.5 w-3.5" strokeWidth={2} />}
-          value={sinceMinutes}
-          onChange={setSinceMinutes}
-          options={[
-            ["", "Sort"],
-            ["5", "Last 5 min"],
-            ["60", "Last hour"],
-            ["1440", "Last 24 h"],
-          ]}
-        />
-        <div className="ml-1 flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2">
-          <Search className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={2} />
-          <input
-            value={agent}
-            onChange={(e) => setAgent(e.target.value)}
-            placeholder="agent_id"
-            className="h-full w-28 bg-transparent text-[12px] outline-none placeholder:text-muted"
-          />
-        </div>
+
+        {openRun ? (
+          <>
+            <RunBackButton label="Runs" onClick={() => setOpenRunKey(null)} />
+            <span className="truncate font-mono text-[12.5px]">{openRun.agentId}</span>
+            <span className="text-[12px] text-muted">
+              · {openRun.events.length} step{openRun.events.length === 1 ? "" : "s"}
+            </span>
+          </>
+        ) : (
+          <>
+            <ViewToggle value={viewMode} onChange={setViewMode} />
+            <span className="h-4 w-px bg-border" />
+            <ToolbarSelect
+              icon={<ListFilter className="h-3.5 w-3.5" strokeWidth={2} />}
+              value={status}
+              onChange={(v) => setStatus(v as "" | Status)}
+              options={[
+                ["", "Filter"],
+                ["completed", "completed"],
+                ["failed", "failed"],
+                ["blocked", "blocked"],
+                ["pending", "pending"],
+              ]}
+            />
+            <ToolbarSelect
+              icon={<ArrowDownUp className="h-3.5 w-3.5" strokeWidth={2} />}
+              value={sinceMinutes}
+              onChange={setSinceMinutes}
+              options={[
+                ["", "Sort"],
+                ["5", "Last 5 min"],
+                ["60", "Last hour"],
+                ["1440", "Last 24 h"],
+              ]}
+            />
+            <div className="ml-1 flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2">
+              <Search className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={2} />
+              <input
+                value={agent}
+                onChange={(e) => setAgent(e.target.value)}
+                placeholder="agent_id"
+                className="h-full w-28 bg-transparent text-[12px] outline-none placeholder:text-muted"
+              />
+            </div>
+          </>
+        )}
 
         <button
           onClick={() => void load()}
@@ -222,7 +252,22 @@ export default function EventsPage() {
         </button>
       </div>
 
-      {/* Grid */}
+      {viewMode === "runs" && openRun ? (
+        <RunTimeline
+          run={openRun}
+          integrityOf={integrityOf}
+          selectedId={selectedId}
+          onSelectEvent={setSelectedId}
+        />
+      ) : viewMode === "runs" ? (
+        <RunsList
+          runs={runs}
+          integrityOf={integrityOf}
+          loading={loading}
+          onOpen={(r) => setOpenRunKey(r.key)}
+        />
+      ) : (
+      /* Events grid */
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="min-w-[900px]">
           {/* Header row */}
@@ -275,6 +320,7 @@ export default function EventsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Footer */}
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
@@ -321,6 +367,39 @@ export default function EventsPage() {
         onClose={() => setSelectedId(null)}
         computeHash={computeHash}
       />
+    </div>
+  );
+}
+
+/* Segmented control: flat list of all events vs. grouped by agent run. */
+function ViewToggle({
+  value,
+  onChange,
+}: {
+  value: "events" | "runs";
+  onChange: (v: "events" | "runs") => void;
+}) {
+  const opts: [typeof value, string][] = [
+    ["events", "All events"],
+    ["runs", "By run"],
+  ];
+  return (
+    <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
+      {opts.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(v)}
+          className={cn(
+            "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150",
+            value === v
+              ? "bg-accent/[0.1] font-medium text-accent"
+              : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+          )}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -378,28 +457,3 @@ function EmptyState() {
   );
 }
 
-function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-function summarize(e: AgentEvent): string {
-  if (e.action_type === "llm_completion") {
-    return e.reasoning?.trim() ? truncate(e.reasoning.trim(), 96) : "model decision";
-  }
-  const target = e.tool_name ?? "action";
-  const bits = Object.entries(e.inputs ?? {})
-    .filter(([k]) => k !== "account_id")
-    .slice(0, 2)
-    .map(([k, v]) => `${k}=${short(v)}`)
-    .join(", ");
-  return bits ? `${target}(${truncate(bits, 76)})` : target;
-}
-function short(v: unknown): string {
-  if (v === null || v === undefined) return "null";
-  if (typeof v === "object") return Array.isArray(v) ? `[${v.length}]` : "{…}";
-  return truncate(String(v), 30);
-}
-function truncate(s: string, n: number): string {
-  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
-}

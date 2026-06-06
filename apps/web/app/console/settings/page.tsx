@@ -33,7 +33,7 @@ const t = track(agent, {
 });`;
 
   return (
-    <div className="flex flex-col gap-5 p-8">
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5 px-6 py-8">
       <header className="flex items-end justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">General settings</h1>
@@ -42,7 +42,7 @@ const t = track(agent, {
         <ThemeToggle />
       </header>
 
-      <div className="grid max-w-3xl gap-4">
+      <div className="grid gap-4">
         <Card title="Appearance">
           <p className="text-[13px] text-muted">
             Light is the default. Toggle dark mode from the button below or in the left

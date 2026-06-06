@@ -49,12 +49,12 @@ export function IntegrityBadge({ valid }: { valid: boolean | null }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-[filter,opacity] duration-200 ease-out",
+        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition-[filter,opacity] duration-200 ease-out",
         blur ? "opacity-70 blur-[2px]" : "opacity-100 blur-0",
-        display === null && "border-border bg-surface text-muted",
-        display === true && "border-border bg-surface text-muted",
-        // Tampered is the one place we let color shout.
-        display === false && "border-tampered/30 bg-tampered/10 text-tampered",
+        display === null && "border-border bg-surface font-medium text-muted",
+        // Integrity is the hero — Verified reads clearly green, not faded.
+        display === true && "border-verified/30 bg-verified/10 text-verified",
+        display === false && "border-tampered/40 bg-tampered/10 text-tampered",
       )}
     >
       {display === null ? (
@@ -64,11 +64,11 @@ export function IntegrityBadge({ valid }: { valid: boolean | null }) {
         </>
       ) : display ? (
         <>
-          <Check className="h-3 w-3 text-verified" strokeWidth={2.5} /> Verified
+          <Check className="h-3.5 w-3.5" strokeWidth={3} /> Verified
         </>
       ) : (
         <>
-          <ShieldAlert className="h-3 w-3" strokeWidth={2.5} /> Tampered
+          <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2.75} /> Tampered
         </>
       )}
     </span>
