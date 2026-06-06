@@ -110,10 +110,14 @@ export function instrumentTool<Args extends unknown[], Result>(
     const reason = reasoning ? safeReason(() => reasoning(...args)) : null;
 
     // ── INTERCEPTION (synchronous, fail-open) ──
-    // Evaluate policy BEFORE the tool runs. A "block" stops execution entirely;
-    // "require_approval" holds it (stub: recorded pending). Both throw a
-    // catchable PolicyBlockedError so the host agent can handle a refusal — and
-    // both are recorded as evidence. evaluatePolicy itself fails open.
+    // Evaluate policy BEFORE the tool runs. A "block" stops execution entirely
+    // (recorded 'blocked'). "require_approval" is a real HELD state: the tool
+    // does NOT run and the attempt is recorded with status 'pending' — a genuine
+    // hold, not just a log. A human then resolves it from the console's Approvals
+    // view, which appends a hash-chained decision event (approved → completed,
+    // denied → blocked) WITHOUT mutating this immutable pending record. Both
+    // outcomes throw a catchable PolicyBlockedError so the host agent can handle
+    // the refusal gracefully. evaluatePolicy itself fails open (any error → allow).
     const decision = recorder.evaluatePolicy(toolName, inputs);
     if (decision.decision !== "allow") {
       await safeRecord(recorder, {

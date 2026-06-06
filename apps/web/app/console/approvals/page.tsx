@@ -1,0 +1,186 @@
+"use client";
+
+/*
+ * APPROVALS — human-in-the-loop queue for require_approval rules. Lists actions
+ * the SDK HELD (status='pending') and lets a reviewer Approve or Deny. The
+ * decision is recorded server-side as a new hash-chained event (approve →
+ * completed, deny → blocked); the held event itself is never rewritten.
+ *
+ * Live: polls + Supabase Realtime so newly-held actions appear without refresh.
+ */
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, X, ShieldQuestion } from "lucide-react";
+import { CollapseButton } from "@/components/sidebar-state";
+import { getBrowserSupabase } from "@/lib/supabase-browser";
+import { fmtTime } from "@/lib/event-format";
+
+const ACCOUNT = "default";
+const POLL_MS = 5000;
+
+interface Approval {
+  id: string;
+  timestamp: string;
+  agent_id: string;
+  session_id: string;
+  action_type: string;
+  tool_name: string | null;
+  inputs: Record<string, unknown>;
+  reasoning: string | null;
+  authority: string;
+  rule: {
+    field?: string;
+    operator?: string;
+    threshold?: number;
+    mode?: string;
+    observed?: number;
+  };
+}
+
+export default function ApprovalsPage() {
+  const [items, setItems] = useState<Approval[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/approvals?account_id=${ACCOUNT}`, { cache: "no-store" });
+      const data = await res.json();
+      setItems(data.approvals ?? []);
+    } catch {
+      /* keep last good */
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const id = setInterval(() => void load(), POLL_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  useEffect(() => {
+    const supabase = getBrowserSupabase();
+    if (!supabase) return;
+    const channel = supabase
+      .channel("approvals-feed")
+      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, () => void load())
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load]);
+
+  const decide = async (item: Approval, decision: "approve" | "deny") => {
+    setBusyId(item.id);
+    setItems((prev) => prev.filter((x) => x.id !== item.id));
+    try {
+      await fetch("/api/approvals", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event_id: item.id, decision }),
+      });
+    } catch {
+      void load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
+        <CollapseButton />
+        <span className="h-4 w-px bg-border" />
+        <span className="text-[12.5px] font-medium">Approvals</span>
+        {items.length > 0 && (
+          <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blocked">
+            {items.length} pending
+          </span>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto max-w-3xl px-6 py-6">
+          {loading && items.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-muted">Loading…</div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-20 text-center">
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
+                <ShieldQuestion className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              <p className="text-[14px] font-medium">Nothing awaiting approval</p>
+              <p className="max-w-sm text-[13px] text-muted">
+                Actions matching a <span className="font-medium">require approval</span> rule are held
+                here for a human decision.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {items.map((item) => (
+                <div key={item.id} className="rounded-lg border border-border bg-card p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
+                          {item.action_type}
+                        </span>
+                        <span className="font-mono text-[12px] text-muted">{item.agent_id}</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[11.5px] text-muted">
+                        {fmtTime(item.timestamp)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        onClick={() => decide(item, "deny")}
+                        disabled={busyId === item.id}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+                      >
+                        <X className="h-4 w-4" strokeWidth={2.25} /> Deny
+                      </button>
+                      <button
+                        onClick={() => decide(item, "approve")}
+                        disabled={busyId === item.id}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+                      >
+                        <Check className="h-4 w-4" strokeWidth={2.5} /> Approve
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Matched rule */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-blocked/30 bg-blocked/[0.08] px-2.5 py-2">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-blocked">
+                      Matched rule
+                    </span>
+                    <code className="font-mono text-[12px] text-foreground">
+                      {item.rule.field} {item.rule.operator} {item.rule.threshold}
+                    </code>
+                    {item.rule.observed !== undefined && (
+                      <span className="text-[12px] text-muted">observed {item.rule.observed}</span>
+                    )}
+                  </div>
+
+                  {item.reasoning && (
+                    <p className="mt-3 text-[13px] leading-relaxed">{item.reasoning}</p>
+                  )}
+
+                  <div className="mt-3">
+                    <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+                      Inputs
+                    </div>
+                    <pre className="overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11.5px] leading-relaxed">
+                      {JSON.stringify(item.inputs, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

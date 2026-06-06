@@ -26,6 +26,7 @@ import {
   Sun,
   Moon,
   PanelLeft,
+  Inbox,
 } from "lucide-react";
 import {
   Tooltip,
@@ -63,6 +64,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isSettings = pathname.startsWith("/console/settings");
   const isTableEditor = !isSettings;
+  const isApprovals = pathname.startsWith("/console/approvals");
   const activeTable = pathname.startsWith("/console/policies") ? "policies" : "events";
   const { showPanel } = useSidebar();
 
@@ -100,7 +102,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                       href={t.href}
                       className={cn(
                         "flex h-8 items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150",
-                        activeTable === t.name
+                        !isApprovals && activeTable === t.name
                           ? "bg-foreground/[0.07] text-foreground"
                           : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
                       )}
@@ -109,6 +111,13 @@ function Shell({ children }: { children: React.ReactNode }) {
                       <span className="truncate font-mono text-[12.5px]">{t.name}</span>
                     </Link>
                   ))}
+                </nav>
+
+                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                  Review
+                </div>
+                <nav className="flex flex-col gap-0.5 px-2">
+                  <ApprovalsNavItem active={isApprovals} />
                 </nav>
               </div>
             )}
@@ -285,6 +294,46 @@ function RailItem({
       >
         {label}
       </span>
+    </Link>
+  );
+}
+
+/* Approvals nav item with a live pending-count badge. */
+function ApprovalsNavItem({ active }: { active: boolean }) {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetch("/api/approvals?account_id=default", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => alive && setCount((d.approvals ?? []).length))
+        .catch(() => {});
+    void load();
+    const id = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  return (
+    <Link
+      href="/console/approvals"
+      className={cn(
+        "flex h-8 items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150",
+        active
+          ? "bg-foreground/[0.07] text-foreground"
+          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+      )}
+    >
+      <Inbox className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+      <span className="flex-1 truncate text-[12.5px]">Approvals</span>
+      {count > 0 && (
+        <span className="ml-auto rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
+          {count}
+        </span>
+      )}
     </Link>
   );
 }

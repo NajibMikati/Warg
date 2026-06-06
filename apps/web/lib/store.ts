@@ -24,6 +24,7 @@ export interface EventQuery {
   agent_id?: string;
   session_id?: string;
   status?: string;
+  action_type?: string;
   /** ISO timestamps (inclusive lower / upper bounds). */
   from?: string;
   to?: string;
@@ -48,11 +49,21 @@ export interface EventStore {
   query(q: EventQuery): Promise<QueryResult>;
   /** All events for one session in CHAIN ORDER (oldest first) — for verifyChain. */
   bySession(sessionId: string): Promise<AgentEvent[]>;
+  /** Fetch a single event by id (for the approval workflow). */
+  getById(id: string): Promise<AgentEvent | null>;
 
   /** List policies for an account (newest first). */
   listPolicies(accountId: string): Promise<StoredPolicy[]>;
   /** Create a policy. Returns the stored row. */
   insertPolicy(policy: Policy): Promise<StoredPolicy>;
+  /** Update a policy (partial). Returns the updated row, or null if not found. */
+  updatePolicy(
+    id: string,
+    accountId: string,
+    patch: Partial<Omit<StoredPolicy, "id" | "account_id">>,
+  ): Promise<StoredPolicy | null>;
+  /** Delete a policy. Returns true if a row was removed. */
+  deletePolicy(id: string, accountId: string): Promise<boolean>;
 
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
@@ -108,6 +119,7 @@ class SupabaseStore implements EventStore {
     if (q.agent_id) builder = builder.eq("agent_id", q.agent_id);
     if (q.session_id) builder = builder.eq("session_id", q.session_id);
     if (q.status) builder = builder.eq("status", q.status);
+    if (q.action_type) builder = builder.eq("action_type", q.action_type);
     if (q.from) builder = builder.gte("timestamp", q.from);
     if (q.to) builder = builder.lte("timestamp", q.to);
 
@@ -129,6 +141,16 @@ class SupabaseStore implements EventStore {
       .order("timestamp", { ascending: true });
     if (error) throw new Error(`bySession failed: ${error.message}`);
     return (data ?? []).map(fromRow);
+  }
+
+  async getById(id: string): Promise<AgentEvent | null> {
+    const { data, error } = await this.client
+      .from("events")
+      .select("*")
+      .eq("id", id)
+      .limit(1);
+    if (error) throw new Error(`getById failed: ${error.message}`);
+    return data && data.length > 0 ? fromRow(data[0]!) : null;
   }
 
   async listPolicies(accountId: string): Promise<StoredPolicy[]> {
@@ -158,6 +180,36 @@ class SupabaseStore implements EventStore {
       .single();
     if (error) throw new Error(`insertPolicy failed: ${error.message}`);
     return data as StoredPolicy;
+  }
+
+  async updatePolicy(
+    id: string,
+    accountId: string,
+    patch: Partial<Omit<StoredPolicy, "id" | "account_id">>,
+  ): Promise<StoredPolicy | null> {
+    // NOTE: we intentionally do NOT write `updated_at` here. The column is added
+    // by an additive migration for auditing, but the workflow must not break if
+    // that migration hasn't been applied yet, so updates depend only on columns
+    // that have always existed.
+    const { data, error } = await this.client
+      .from("policies")
+      .update(patch)
+      .eq("id", id)
+      .eq("account_id", accountId)
+      .select()
+      .maybeSingle();
+    if (error) throw new Error(`updatePolicy failed: ${error.message}`);
+    return (data as StoredPolicy) ?? null;
+  }
+
+  async deletePolicy(id: string, accountId: string): Promise<boolean> {
+    const { error, count } = await this.client
+      .from("policies")
+      .delete({ count: "exact" })
+      .eq("id", id)
+      .eq("account_id", accountId);
+    if (error) throw new Error(`deletePolicy failed: ${error.message}`);
+    return (count ?? 0) > 0;
   }
 }
 
@@ -252,6 +304,7 @@ class LocalFileStore implements EventStore {
     if (q.agent_id) all = all.filter((e) => e.agent_id === q.agent_id);
     if (q.session_id) all = all.filter((e) => e.session_id === q.session_id);
     if (q.status) all = all.filter((e) => e.status === q.status);
+    if (q.action_type) all = all.filter((e) => e.action_type === q.action_type);
     if (q.from) all = all.filter((e) => e.timestamp >= q.from!);
     if (q.to) all = all.filter((e) => e.timestamp <= q.to!);
     all.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -265,6 +318,11 @@ class LocalFileStore implements EventStore {
     return all
       .filter((e) => e.session_id === sessionId)
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  }
+
+  async getById(id: string): Promise<AgentEvent | null> {
+    const all = await this.readAll();
+    return all.find((e) => e.id === id) ?? null;
   }
 
   async listPolicies(accountId: string): Promise<StoredPolicy[]> {
@@ -301,6 +359,37 @@ class LocalFileStore implements EventStore {
     policies.push(stored);
     await this.writePolicies(policies);
     return stored;
+  }
+
+  async updatePolicy(
+    id: string,
+    accountId: string,
+    patch: Partial<Omit<StoredPolicy, "id" | "account_id">>,
+  ): Promise<StoredPolicy | null> {
+    let policies: StoredPolicy[] = [];
+    try {
+      policies = JSON.parse(await fs.readFile(this.policiesFile, "utf8"));
+    } catch {
+      policies = [];
+    }
+    const idx = policies.findIndex((p) => p.id === id && p.account_id === accountId);
+    if (idx === -1) return null;
+    policies[idx] = { ...policies[idx]!, ...patch } as StoredPolicy;
+    await this.writePolicies(policies);
+    return policies[idx]!;
+  }
+
+  async deletePolicy(id: string, accountId: string): Promise<boolean> {
+    let policies: StoredPolicy[] = [];
+    try {
+      policies = JSON.parse(await fs.readFile(this.policiesFile, "utf8"));
+    } catch {
+      return false;
+    }
+    const next = policies.filter((p) => !(p.id === id && p.account_id === accountId));
+    if (next.length === policies.length) return false;
+    await this.writePolicies(next);
+    return true;
   }
 
   private async writePolicies(policies: StoredPolicy[]): Promise<void> {

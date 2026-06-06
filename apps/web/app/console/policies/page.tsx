@@ -1,14 +1,21 @@
 "use client";
 
 /*
- * POLICIES — the second "table" in the Table Editor shell: active interception
- * rules, rendered in the same dense grid (row-number gutter, grid lines, type
- * tags, footer). Data wiring unchanged: GET /api/policies.
+ * POLICIES — user-managed interception rules. Create / edit / enable / delete
+ * from the UI (persisted via /api/policies POST/PATCH/DELETE). Rendered as a
+ * clean, readable table (Action · Condition · Mode · Enabled) inside the Studio
+ * shell — not the raw DB-type grid. Mode is a badge: block = red, require
+ * approval = amber.
  */
 
-import { useEffect, useState } from "react";
-import { ListFilter, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, RefreshCw, Pencil, Trash2 } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 interface Policy {
@@ -22,69 +29,65 @@ interface Policy {
   enabled: boolean;
 }
 
+type Draft = Omit<Policy, "id" | "account_id">;
+
 const ACCOUNT = "default";
-const GRID =
-  "grid grid-cols-[48px_160px_180px_minmax(140px,1fr)_150px_130px_140px]";
-const COLUMNS: { key: keyof Policy | "condition"; type: string }[] = [
-  { key: "action_type", type: "text" },
-  { key: "condition", type: "text" },
-  { key: "mode", type: "text" },
-  { key: "enabled", type: "bool" },
-  { key: "account_id", type: "text" },
-];
+const OPERATORS = [">", ">=", "<", "<=", "==", "!="];
+const EMPTY: Draft = {
+  action_type: "",
+  field: "",
+  operator: ">",
+  threshold: 0,
+  mode: "block",
+  enabled: true,
+};
 
 export default function PoliciesPage() {
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<Policy | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     fetch(`/api/policies?account_id=${ACCOUNT}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setPolicies(d.policies ?? []))
       .catch(() => {})
       .finally(() => setLoading(false));
-  };
-  useEffect(load, []);
+  }, []);
+  useEffect(load, [load]);
 
-  const cell = (p: Policy, key: string) => {
-    switch (key) {
-      case "action_type":
-        return <span className="truncate font-mono text-[12px]">{p.action_type}</span>;
-      case "condition":
-        return (
-          <span className="truncate font-mono text-[12px] text-muted">
-            {p.field} {p.operator} {p.threshold}
-          </span>
-        );
-      case "mode":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                p.mode === "block" ? "bg-tampered" : "bg-blocked",
-              )}
-            />
-            {p.mode === "block" ? "block" : "require approval"}
-          </span>
-        );
-      case "enabled":
-        return (
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                p.enabled ? "bg-verified" : "bg-pending",
-              )}
-            />
-            {String(p.enabled)}
-          </span>
-        );
-      case "account_id":
-        return <span className="truncate font-mono text-[12px] text-muted">{p.account_id}</span>;
-      default:
-        return null;
+  const toggleEnabled = async (p: Policy) => {
+    setBusyId(p.id);
+    setPolicies((prev) =>
+      prev.map((x) => (x.id === p.id ? { ...x, enabled: !x.enabled } : x)),
+    );
+    try {
+      await fetch("/api/policies", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: p.id, account_id: ACCOUNT, enabled: !p.enabled }),
+      });
+    } catch {
+      load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (p: Policy) => {
+    setBusyId(p.id);
+    try {
+      await fetch(`/api/policies?id=${encodeURIComponent(p.id)}&account_id=${ACCOUNT}`, {
+        method: "DELETE",
+      });
+      setPolicies((prev) => prev.filter((x) => x.id !== p.id));
+    } catch {
+      load();
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -94,34 +97,31 @@ export default function PoliciesPage() {
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
         <CollapseButton />
         <span className="h-4 w-px bg-border" />
-        <span className="flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2 text-[12px] text-muted">
-          <ListFilter className="h-3.5 w-3.5" strokeWidth={2} /> Filter
-        </span>
+        <span className="text-[12.5px] font-medium">Policies</span>
+        <button
+          onClick={() => setCreating(true)}
+          className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100"
+        >
+          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} /> New rule
+        </button>
         <button
           onClick={load}
           aria-label="Refresh"
-          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
         >
           <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
       </div>
 
-      {/* Grid */}
+      {/* Table */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="min-w-[820px]">
-          <div className={cn(GRID, "h-9 bg-surface")}>
-            <div className="border-b border-r border-border" />
-            {COLUMNS.map((c) => (
-              <div
-                key={String(c.key)}
-                className="flex items-center gap-1.5 border-b border-r border-border px-3 last:border-r-0"
-              >
-                <span className="truncate font-mono text-[12px] font-medium text-foreground">
-                  {c.key}
-                </span>
-                <span className="truncate text-[11px] lowercase text-muted">{c.type}</span>
-              </div>
-            ))}
+        <div className="min-w-[600px]">
+          <div className="grid grid-cols-[minmax(140px,1fr)_minmax(150px,1fr)_150px_84px_84px] border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className="px-4 py-2.5">Action</div>
+            <div className="px-4 py-2.5">Condition</div>
+            <div className="px-4 py-2.5">Mode</div>
+            <div className="px-4 py-2.5">Enabled</div>
+            <div className="px-4 py-2.5 text-right">Edit</div>
           </div>
 
           {loading ? (
@@ -130,30 +130,50 @@ export default function PoliciesPage() {
             <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
               <p className="text-[14px] font-medium">No policies yet</p>
               <p className="text-[13px] text-muted">
-                Create one with a POST to{" "}
-                <code className="font-mono text-foreground">/api/policies</code>.
+                Create your first interception rule with “New rule”.
               </p>
             </div>
           ) : (
-            policies.map((p, i) => (
+            policies.map((p) => (
               <div
                 key={p.id}
-                className={cn(
-                  GRID,
-                  "h-10 transition-colors duration-100 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
-                )}
+                className="group grid grid-cols-[minmax(140px,1fr)_minmax(150px,1fr)_150px_84px_84px] items-center border-b border-border transition-colors duration-100 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02]"
               >
-                <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-muted">
-                  {i + 1}
+                <div className="px-4 py-2.5">
+                  <span className="font-mono text-[12.5px]">{p.action_type}</span>
                 </div>
-                {COLUMNS.map((c) => (
-                  <div
-                    key={String(c.key)}
-                    className="flex items-center overflow-hidden border-b border-r border-border px-3 last:border-r-0"
+                <div className="px-4 py-2.5">
+                  <span className="font-mono text-[12.5px] text-muted">
+                    {p.field} {p.operator} {p.threshold}
+                  </span>
+                </div>
+                <div className="px-4 py-2.5">
+                  <ModeBadge mode={p.mode} />
+                </div>
+                <div className="px-4 py-2.5">
+                  <Switch
+                    checked={p.enabled}
+                    disabled={busyId === p.id}
+                    onChange={() => toggleEnabled(p)}
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-1 px-3 py-2.5">
+                  <button
+                    onClick={() => setEditing(p)}
+                    aria-label="Edit"
+                    className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
                   >
-                    {cell(p, String(c.key))}
-                  </div>
-                ))}
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                  <button
+                    onClick={() => remove(p)}
+                    disabled={busyId === p.id}
+                    aria-label="Delete"
+                    className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-tampered/10 hover:text-tampered"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -163,10 +183,266 @@ export default function PoliciesPage() {
       {/* Footer */}
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
         <span className="tabular-nums">
-          {policies.length} record{policies.length === 1 ? "" : "s"}
+          {policies.length} rule{policies.length === 1 ? "" : "s"}
         </span>
-        <span className="font-mono text-[11px]">public.policies</span>
+        <span className="font-mono text-[11px] text-foreground/60">public.policies</span>
       </div>
+
+      {(creating || editing) && (
+        <PolicyDialog
+          initial={editing ?? EMPTY}
+          mode={editing ? "edit" : "create"}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+          onSaved={() => {
+            setCreating(false);
+            setEditing(null);
+            load();
+          }}
+          policyId={editing?.id}
+        />
+      )}
     </div>
+  );
+}
+
+function ModeBadge({ mode }: { mode: Policy["mode"] }) {
+  const block = mode === "block";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+        block
+          ? "border-tampered/30 bg-tampered/10 text-tampered"
+          : "border-blocked/30 bg-blocked/10 text-blocked",
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", block ? "bg-tampered" : "bg-blocked")} />
+      {block ? "Block" : "Require approval"}
+    </span>
+  );
+}
+
+function Switch({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onChange}
+      className={cn(
+        "relative inline-flex h-5 w-9 items-center rounded-full outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50",
+        checked ? "bg-accent" : "bg-foreground/15",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-150 ease-out",
+          checked ? "translate-x-[18px]" : "translate-x-0.5",
+        )}
+      />
+    </button>
+  );
+}
+
+function PolicyDialog({
+  initial,
+  mode,
+  policyId,
+  onClose,
+  onSaved,
+}: {
+  initial: Draft;
+  mode: "create" | "edit";
+  policyId?: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
+    setDraft((d) => ({ ...d, [k]: v }));
+
+  const valid = draft.action_type.trim() && draft.field.trim() && Number.isFinite(draft.threshold);
+
+  const save = async () => {
+    if (!valid) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const body =
+        mode === "create"
+          ? { account_id: ACCOUNT, ...draft }
+          : { id: policyId, account_id: ACCOUNT, ...draft };
+      const res = await fetch("/api/policies", {
+        method: mode === "create" ? "POST" : "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.message ?? "Save failed");
+      }
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <div className="border-b border-border px-5 py-3.5">
+          <DialogTitle className="text-[14px] font-semibold">
+            {mode === "create" ? "New rule" : "Edit rule"}
+          </DialogTitle>
+          <p className="mt-0.5 text-[12px] text-muted">
+            Intercept an action when a numeric input crosses a threshold.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-3.5 px-5 py-4">
+          <Labeled label="Action type">
+            <Input
+              value={draft.action_type}
+              onChange={(v) => set("action_type", v)}
+              placeholder="issue_refund"
+              mono
+            />
+          </Labeled>
+
+          <div className="grid grid-cols-[1fr_88px_1fr] gap-2">
+            <Labeled label="Field">
+              <Input value={draft.field} onChange={(v) => set("field", v)} placeholder="amount_usd" mono />
+            </Labeled>
+            <Labeled label="Operator">
+              <Select
+                value={draft.operator}
+                onChange={(v) => set("operator", v)}
+                options={OPERATORS.map((o) => [o, o])}
+              />
+            </Labeled>
+            <Labeled label="Threshold">
+              <Input
+                value={String(draft.threshold)}
+                onChange={(v) => set("threshold", v === "" ? NaN : Number(v))}
+                placeholder="4000"
+                mono
+                inputMode="decimal"
+              />
+            </Labeled>
+          </div>
+
+          <Labeled label="Mode">
+            <Select
+              value={draft.mode}
+              onChange={(v) => set("mode", v as Draft["mode"])}
+              options={[
+                ["block", "Block — stop the action"],
+                ["require_approval", "Require approval — hold for a human"],
+              ]}
+            />
+          </Labeled>
+
+          <label className="flex items-center justify-between rounded-md border border-border px-3 py-2.5">
+            <span className="text-[13px]">Enabled</span>
+            <Switch checked={draft.enabled} onChange={() => set("enabled", !draft.enabled)} />
+          </label>
+
+          {error && <p className="text-[12px] text-tampered">{error}</p>}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+          <button
+            onClick={onClose}
+            className="h-8 rounded-md border border-border px-3 text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={save}
+            disabled={!valid || saving}
+            className="h-8 rounded-md bg-accent px-3.5 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+          >
+            {saving ? "Saving…" : mode === "create" ? "Create rule" : "Save changes"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-medium uppercase tracking-wide text-muted">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function Input({
+  value,
+  onChange,
+  placeholder,
+  mono,
+  inputMode,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  mono?: boolean;
+  inputMode?: "decimal" | "text";
+}) {
+  return (
+    <input
+      value={value}
+      inputMode={inputMode}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className={cn(
+        "h-8 w-full rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 placeholder:text-muted focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30",
+        mono && "font-mono text-[12.5px]",
+      )}
+    />
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-8 w-full rounded-md border border-border bg-background px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+    >
+      {options.map(([v, label]) => (
+        <option key={v} value={v}>
+          {label}
+        </option>
+      ))}
+    </select>
   );
 }
