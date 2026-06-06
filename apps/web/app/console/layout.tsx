@@ -88,9 +88,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
 
             {isSettings ? (
-              <nav className="flex flex-col gap-0.5 p-2">
-                <PanelItem href="/console/settings" active label="General" />
-              </nav>
+              <SettingsNav pathname={pathname} />
             ) : (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="px-3 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-muted/70">
@@ -339,26 +337,65 @@ function ApprovalsNavItem({ active }: { active: boolean }) {
   );
 }
 
-function PanelItem({
+const SETTINGS_TABS: { href: string; label: string; soon?: boolean }[] = [
+  { href: "/console/settings", label: "General" },
+  { href: "/console/settings/connect", label: "Connect" },
+  { href: "/console/settings/keys", label: "API keys" },
+  { href: "/console/settings/security", label: "Security" },
+  { href: "/console/settings/appearance", label: "Appearance" },
+];
+
+const SETTINGS_TABS_BOTTOM: { href: string; label: string; soon?: boolean }[] = [
+  { href: "/console/settings/members", label: "Members", soon: true },
+  { href: "/console/settings/billing", label: "Billing", soon: true },
+];
+
+function SettingsNav({ pathname }: { pathname: string }) {
+  const isActive = (href: string) =>
+    href === "/console/settings"
+      ? pathname === "/console/settings"
+      : pathname.startsWith(href);
+
+  return (
+    <nav className="flex flex-col gap-0.5 p-2">
+      {SETTINGS_TABS.map((t) => (
+        <SettingsItem key={t.href} {...t} active={isActive(t.href)} />
+      ))}
+      <div className="my-1 h-px bg-border" />
+      {SETTINGS_TABS_BOTTOM.map((t) => (
+        <SettingsItem key={t.href} {...t} active={isActive(t.href)} />
+      ))}
+    </nav>
+  );
+}
+
+function SettingsItem({
   href,
   label,
   active,
+  soon,
 }: {
   href: string;
   label: string;
   active?: boolean;
+  soon?: boolean;
 }) {
   return (
     <Link
       href={href}
       className={cn(
-        "flex h-8 items-center rounded-md px-2 text-[13px] outline-none transition-colors duration-150",
+        "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] outline-none transition-colors duration-150",
         active
-          ? "bg-foreground/[0.07] text-foreground"
+          ? "bg-accent/10 font-medium text-accent"
           : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
       )}
     >
-      {label}
+      <span className="flex-1 truncate">{label}</span>
+      {soon && (
+        <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted">
+          Soon
+        </span>
+      )}
     </Link>
   );
 }
