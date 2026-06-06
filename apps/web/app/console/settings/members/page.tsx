@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { Users } from "@phosphor-icons/react";
 import { ComingSoon } from "../ui";
 
 export default function MembersPage() {
@@ -6,7 +6,7 @@ export default function MembersPage() {
     <ComingSoon
       title="Members"
       description="Invite teammates and manage roles for this workspace."
-      icon={<Users className="h-5 w-5" strokeWidth={1.75} />}
+      icon={<Users size={20} />}
     />
   );
 }

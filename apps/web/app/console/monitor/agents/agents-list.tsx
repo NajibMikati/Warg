@@ -14,13 +14,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  RefreshCw,
-  ChevronRight,
+  ArrowsClockwise,
+  CaretRight,
   ShieldCheck,
-  ShieldAlert,
-  Bot,
-} from "lucide-react";
-import { CollapseButton } from "@/components/sidebar-state";
+  ShieldWarning,
+  Robot,
+} from "@phosphor-icons/react";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
@@ -86,10 +85,8 @@ export function AgentsList() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-        <CollapseButton />
-        <span className="h-4 w-px bg-border" />
-        <Bot className="h-4 w-4 text-muted" strokeWidth={2} />
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+        <Robot size={16} className="text-muted" />
         <span className="text-[12.5px] font-medium">Agents</span>
         <span className="rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-muted">
           {agents.length}
@@ -99,7 +96,7 @@ export function AgentsList() {
           aria-label="Refresh"
           className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
-          <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+          <ArrowsClockwise size={14} />
         </button>
       </div>
 
@@ -128,7 +125,7 @@ export function AgentsList() {
             agents.map((a, i) => (
               <Link
                 key={a.agent_id}
-                href={`/console/agents/${encodeURIComponent(a.agent_id)}`}
+                href={`/console/monitor/agents/${encodeURIComponent(a.agent_id)}`}
                 className={cn(
                   GRID,
                   "h-11 cursor-pointer transition-colors duration-100",
@@ -159,7 +156,7 @@ export function AgentsList() {
                   <IntegrityRollup integrity={a.integrity} />
                 </div>
                 <div className="flex items-center justify-center border-b border-border">
-                  <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
+                  <CaretRight size={16} className="text-muted" />
                 </div>
               </Link>
             ))
@@ -175,12 +172,12 @@ export function AgentsList() {
         {agents.length > 0 &&
           (tampered === 0 ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-verified">
-              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+              <ShieldCheck size={14} weight="fill" />
               All agents verified
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
-              <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />
+              <ShieldWarning size={14} weight="fill" />
               {tampered} agent{tampered === 1 ? "" : "s"} tampered
             </span>
           ))}
@@ -226,15 +223,15 @@ function IntegrityRollup({ integrity }: { integrity: AgentRow["integrity"] }) {
   if (integrity.state === "tampered") {
     return (
       <span className="inline-flex items-center gap-1 rounded-md border border-tampered/40 bg-tampered/10 px-1.5 py-0.5 text-[11px] font-semibold text-tampered">
-        <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2.75} />
+        <ShieldWarning size={14} weight="fill" />
         {integrity.tampered} tampered
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-md border border-verified/30 bg-verified/10 px-1.5 py-0.5 text-[11px] font-semibold text-verified">
-      <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.75} />
-      All verified
+        <ShieldCheck size={14} weight="fill" />
+        All verified
     </span>
   );
 }
@@ -243,7 +240,7 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
       <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
-        <Bot className="h-5 w-5" strokeWidth={1.75} />
+        <Robot size={20} />
       </span>
       <p className="text-[14px] font-medium text-foreground">No agents yet</p>
       <p className="max-w-sm text-[13px] text-muted">

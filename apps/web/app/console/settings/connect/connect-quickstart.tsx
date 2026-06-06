@@ -11,13 +11,23 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, RefreshCw, Lock, Circle, Eye, EyeOff, ChevronRight } from "lucide-react";
+import { Check, Copy, ArrowsClockwise, Lock, Circle, Eye, EyeSlash, CaretRight } from "@phosphor-icons/react";
+import { SiAnthropic, SiN8n } from "@icons-pack/react-simple-icons";
 import { Section, Row } from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
 import { cn } from "@/lib/utils";
 
 type Provider = "openai" | "anthropic" | "n8n";
+
+/* Brand marks via Simple Icons. OpenAI was delisted from Simple Icons for
+ * trademark reasons, so it falls back to its text label. */
+const PROVIDER_LOGO: Partial<
+  Record<Provider, React.ComponentType<{ size?: number; className?: string }>>
+> = {
+  anthropic: SiAnthropic,
+  n8n: SiN8n,
+};
 
 export function ConnectQuickstart({
   origin,
@@ -92,7 +102,7 @@ function ApiKeyField({
         onClick={() => setRevealed((v) => !v)}
         disabled={!rawKey}
       >
-        {revealed ? <EyeOff className="h-3.5 w-3.5" strokeWidth={2} /> : <Eye className="h-3.5 w-3.5" strokeWidth={2} />}
+        {revealed ? <EyeSlash size={14} /> : <Eye size={14} />}
       </IconBtn>
       <IconBtn
         title="Copy"
@@ -106,10 +116,10 @@ function ApiKeyField({
         }}
         disabled={!rawKey}
       >
-        {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
+        {copied ? <Check size={14} weight="bold" /> : <Copy size={14} />}
       </IconBtn>
       <IconBtn title="Roll key (revokes the old one)" onClick={onRoll}>
-        <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+        <ArrowsClockwise size={14} />
       </IconBtn>
     </div>
   );
@@ -161,12 +171,13 @@ function QuickstartDisclosure({
           aria-expanded={open}
           className="inline-flex items-center gap-1.5 rounded text-[12.5px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          <ChevronRight
+          <CaretRight
+            size={14}
+            weight="bold"
             className={cn(
-              "h-3.5 w-3.5 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+              "text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
               open && "rotate-90",
             )}
-            strokeWidth={2.2}
           />
           Quickstart
         </button>
@@ -188,20 +199,24 @@ function QuickstartDisclosure({
         <div className="overflow-hidden">
           <div className="flex flex-col gap-2 pt-1">
             <div className="flex items-center gap-1">
-              {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setTab(p)}
-                  className={cn(
-                    "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                    tab === p
-                      ? "bg-accent/10 text-accent"
-                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
-                  )}
-                >
-                  {p === "n8n" ? "n8n" : p}
-                </button>
-              ))}
+              {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => {
+                const Logo = PROVIDER_LOGO[p];
+                return (
+                  <button
+                    key={p}
+                    onClick={() => setTab(p)}
+                    className={cn(
+                      "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                      tab === p
+                        ? "bg-accent/10 text-accent"
+                        : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                    )}
+                  >
+                    {Logo && <Logo size={13} className="shrink-0" />}
+                    {p === "n8n" ? "n8n" : p}
+                  </button>
+                );
+              })}
             </div>
             <p className="text-[12px] text-muted">
               {loading
@@ -266,9 +281,11 @@ function WaitingIndicator({ account }: { account: string }) {
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted/40 motion-reduce:hidden" />
         )}
         <Circle
+          size={10}
+          weight="fill"
           className={cn(
-            "h-2.5 w-2.5 transition-colors duration-300 ease-out",
-            connected ? "fill-verified text-verified" : "fill-muted/40 text-muted/40",
+            "transition-colors duration-300 ease-out",
+            connected ? "text-verified" : "text-muted/40",
           )}
         />
       </span>
@@ -353,7 +370,7 @@ function ProviderKeyField({ account }: { account: string }) {
           disabled={saving || !value.trim()}
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
-          <Lock className="h-3.5 w-3.5" strokeWidth={2.2} /> Save
+          <Lock size={14} /> Save
         </button>
       </div>
       <div className="flex flex-col gap-1">
@@ -364,7 +381,7 @@ function ProviderKeyField({ account }: { account: string }) {
               <span className="capitalize text-muted">{p}</span>
               {s ? (
                 <span className="inline-flex items-center gap-1.5 text-verified">
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <Check size={14} weight="bold" />
                   <span className="font-mono text-foreground">saved ••••••••</span>
                   <span className="text-muted">· updated {new Date(s.updated_at).toLocaleDateString()}</span>
                 </span>
@@ -394,7 +411,7 @@ function CodeBlock({ code }: { code: string }) {
         }}
         className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-accent/50"
       >
-        {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
+        {copied ? <Check size={14} weight="bold" /> : <Copy size={14} />}
         {copied ? "Copied" : "Copy"}
       </button>
       <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 pr-20 font-mono text-[11.5px] leading-relaxed">

@@ -10,10 +10,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, X, ShieldQuestion } from "lucide-react";
-import { CollapseButton } from "@/components/sidebar-state";
+import { Check, X, Tray } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AgentFilter } from "../agent-filter";
+import { AgentFilter } from "../../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -99,10 +98,8 @@ export default function ApprovalsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-        <CollapseButton />
-        <span className="h-4 w-px bg-border" />
-        <span className="text-[12.5px] font-medium">Approvals</span>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+        <span className="text-[13px] font-medium">Approvals</span>
         {shown.length > 0 && (
           <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blocked">
             {shown.length} pending
@@ -136,7 +133,7 @@ export default function ApprovalsPage() {
           ) : shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
               <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
-                <ShieldQuestion className="h-5 w-5" strokeWidth={1.75} />
+                <Tray size={20} />
               </span>
               <p className="text-[14px] font-medium">
                 {agent ? "Nothing awaiting approval for this agent" : "Nothing awaiting approval"}
@@ -168,14 +165,14 @@ export default function ApprovalsPage() {
                         disabled={busyId === item.id}
                         className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                       >
-                        <X className="h-4 w-4" strokeWidth={2.25} /> Deny
+                        <X size={16} weight="bold" /> Deny
                       </button>
                       <button
                         onClick={() => decide(item, "approve")}
                         disabled={busyId === item.id}
                         className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-verified/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                       >
-                        <Check className="h-4 w-4" strokeWidth={2.5} /> Approve
+                        <Check size={16} weight="bold" /> Approve
                       </button>
                     </div>
                   </div>

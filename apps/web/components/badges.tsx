@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ShieldAlert } from "lucide-react";
+import { Check, ShieldWarning } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 export type Status = "completed" | "failed" | "pending" | "blocked";
@@ -64,11 +64,11 @@ export function IntegrityBadge({ valid }: { valid: boolean | null }) {
         </>
       ) : display ? (
         <>
-          <Check className="h-3.5 w-3.5" strokeWidth={3} /> Verified
+          <Check size={14} weight="bold" /> Verified
         </>
       ) : (
         <>
-          <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2.75} /> Tampered
+          <ShieldWarning size={14} weight="fill" /> Tampered
         </>
       )}
     </span>

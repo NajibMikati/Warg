@@ -21,15 +21,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { computeHash } from "@accountability/core/integrity";
 import {
-  ListFilter,
-  ArrowDownUp,
-  RefreshCw,
+  Funnel,
+  ArrowsDownUp,
+  ArrowsClockwise,
   ShieldCheck,
-  ShieldAlert,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
-import { CollapseButton } from "@/components/sidebar-state";
+  ShieldWarning,
+  CaretLeft,
+  CaretRight,
+} from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EvidencePanel } from "./evidence-panel";
@@ -210,18 +209,15 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-        <CollapseButton />
-        <span className="h-4 w-px bg-border" />
-
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
         {/* Breadcrumb when locked to a single agent (drill-in). */}
         {fixedAgentId && !openRun && (
           <>
             <Link
-              href="/console/agents"
+              href="/console/monitor/agents"
               className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
             >
-              <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              <CaretLeft size={14} weight="bold" />
               Agents
             </Link>
             <span className="text-border-strong">/</span>
@@ -243,7 +239,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
             <ViewToggle value={viewMode} onChange={setViewMode} />
             <span className="h-4 w-px bg-border" />
             <ToolbarSelect
-              icon={<ListFilter className="h-3.5 w-3.5" strokeWidth={2} />}
+              icon={<Funnel size={14} />}
               value={status}
               onChange={(v) => setStatus(v as "" | Status)}
               options={[
@@ -255,7 +251,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
               ]}
             />
             <ToolbarSelect
-              icon={<ArrowDownUp className="h-3.5 w-3.5" strokeWidth={2} />}
+              icon={<ArrowsDownUp size={14} />}
               value={sinceMinutes}
               onChange={setSinceMinutes}
               options={[
@@ -275,7 +271,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
           aria-label="Refresh"
           className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
-          <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+          <ArrowsClockwise size={14} />
         </button>
       </div>
 
@@ -373,14 +369,14 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
                 onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
                 label="Previous page"
               >
-                <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
+                <CaretLeft size={14} weight="bold" />
               </PageBtn>
               <PageBtn
                 disabled={!hasNext}
                 onClick={() => setOffset((o) => o + PAGE_SIZE)}
                 label="Next page"
               >
-                <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
+                <CaretRight size={14} weight="bold" />
               </PageBtn>
             </span>
           )}
@@ -388,17 +384,17 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
 
         {integrity.checked === 0 ? (
           <span className="inline-flex items-center gap-1.5 text-muted">
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+            <ShieldCheck size={14} />
             Verifying…
           </span>
         ) : integrity.tampered === 0 ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-verified">
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+            <ShieldCheck size={14} weight="fill" />
             All {integrity.checked} records verified
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-failed/10 px-2 py-1 font-medium text-failed">
-            <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />
+            <ShieldWarning size={14} weight="fill" />
             {integrity.tampered} of {integrity.checked} tampered
           </span>
         )}

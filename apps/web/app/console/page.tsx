@@ -13,24 +13,20 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
-  Bot,
-  Ban,
-  Inbox,
+  Pulse,
   ShieldCheck,
-  ShieldAlert,
+  ShieldWarning,
   ArrowUpRight,
   Plug,
   BookOpen,
-} from "lucide-react";
-import { CollapseButton } from "@/components/sidebar-state";
-import { StatCard } from "@/components/ui/stat-card";
+} from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
 import { StatusBadge, type Status } from "@/components/badges";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
 const NAME_KEY = "warg.workspace.name";
@@ -133,10 +129,8 @@ export default function OverviewPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-        <CollapseButton />
-        <span className="h-4 w-px bg-border" />
-        <span className="text-[12.5px] font-medium text-foreground">Overview</span>
+      <div className="flex h-12 shrink-0 items-center border-b border-border bg-surface px-6">
+        <span className="text-[13px] font-medium text-foreground">Overview</span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
@@ -159,63 +153,50 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          {/* Status strip — the "is everything okay?" answer at a glance. */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <StatCard
-              label="Events today"
-              icon={<Activity className="h-3.5 w-3.5" strokeWidth={2} />}
-              value={metrics ? fmtInt(metrics.eventsToday) : ""}
-              loading={loading}
-            />
-            <StatCard
-              label="Active agents"
-              icon={<Bot className="h-3.5 w-3.5" strokeWidth={2} />}
-              value={metrics ? fmtInt(metrics.activeAgents) : ""}
-              hint="last 24h"
-              loading={loading}
-            />
-            <StatCard
-              label="Blocked"
-              icon={<Ban className="h-3.5 w-3.5" strokeWidth={2} />}
-              value={metrics ? fmtInt(metrics.blocked) : ""}
-              tone={metrics && metrics.blocked > 0 ? "blocked" : "neutral"}
-              loading={loading}
-            />
-            <StatCard
-              label="Pending approvals"
-              icon={<Inbox className="h-3.5 w-3.5" strokeWidth={2} />}
-              value={metrics ? fmtInt(metrics.pending) : ""}
-              href="/console/approvals"
-              badge={
-                metrics && metrics.pending > 0 ? (
-                  <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
-                    {metrics.pending}
-                  </span>
-                ) : undefined
-              }
-              loading={loading}
-            />
-            {/* Integrity — the north-star metric, most prominent. */}
-            <StatCard
-              label="Integrity"
-              icon={
-                tampered > 0 ? (
-                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />
-                ) : (
-                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
-                )
-              }
-              emphasis
-              tone={tampered > 0 ? "tampered" : "verified"}
-              value={
-                metrics
-                  ? tampered > 0
-                    ? `${fmtInt(tampered)} tampered`
-                    : `All ${fmtInt(metrics.integrityChecked)} verified`
-                  : ""
-              }
-              loading={loading}
-            />
+          {/* Status strip — Supabase reports-style: one calm row of metrics
+              separated by hairlines. No per-card icons or color washes; the
+              numbers do the talking. Integrity (the hero) carries the only color. */}
+          <div className="overflow-hidden rounded-lg border border-border bg-border">
+            <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-5">
+              <Stat label="Events today" value={metrics ? fmtInt(metrics.eventsToday) : ""} loading={loading} />
+              <Stat
+                label="Active agents"
+                value={metrics ? fmtInt(metrics.activeAgents) : ""}
+                hint="last 24h"
+                loading={loading}
+              />
+              <Stat
+                label="Blocked"
+                value={metrics ? fmtInt(metrics.blocked) : ""}
+                valueClass={metrics && metrics.blocked > 0 ? "text-blocked" : undefined}
+                loading={loading}
+              />
+              <Stat
+                label="Pending approvals"
+                value={metrics ? fmtInt(metrics.pending) : ""}
+                href="/console/monitor/approvals"
+                loading={loading}
+              />
+              <Stat
+                label="Integrity"
+                value={metrics ? (tampered > 0 ? fmtInt(tampered) : fmtInt(metrics.integrityChecked)) : ""}
+                valueClass={tampered > 0 ? "text-tampered" : "text-foreground"}
+                loading={loading}
+                foot={
+                  metrics ? (
+                    tampered > 0 ? (
+                      <span className="inline-flex items-center gap-1 text-tampered">
+                        <ShieldWarning size={12} weight="fill" /> records tampered
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-verified">
+                        <ShieldCheck size={12} weight="fill" /> all records verified
+                      </span>
+                    )
+                  ) : undefined
+                }
+              />
+            </div>
           </div>
 
           {/* Recent activity */}
@@ -252,11 +233,11 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
       <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
         <SectionLabel>Recent activity</SectionLabel>
         <Link
-          href="/console/events"
+          href="/console/monitor/events"
           className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           View all events
-          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
+          <ArrowUpRight size={14} />
         </Link>
       </div>
 
@@ -274,7 +255,7 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
       ) : events.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-border text-faint">
-            <Activity className="h-4 w-4" strokeWidth={1.75} />
+            <Pulse size={16} />
           </span>
           <p className="text-[13px] font-medium text-foreground">No activity yet</p>
           <p className="text-[12.5px] text-muted">
@@ -286,7 +267,7 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
           {events.map((e) => (
             <Link
               key={e.id}
-              href="/console/events"
+              href="/console/monitor/events"
               className="flex items-center gap-3 px-4 py-2.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
             >
               <span className="w-[150px] shrink-0 font-mono text-[12px] tabular-nums text-faint">
@@ -319,14 +300,14 @@ function GetConnected() {
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <GetConnectedCard
-          icon={<Plug className="h-4 w-4" strokeWidth={2} />}
+          icon={<Plug size={16} />}
           title="Connect an agent"
           description="Point your client's base URL at the warg gateway and add your API key — a two-line change."
           href="/console/settings/connect"
           cta="Open Connect"
         />
         <GetConnectedCard
-          icon={<BookOpen className="h-4 w-4" strokeWidth={2} />}
+          icon={<BookOpen size={16} />}
           title="Read the quickstart"
           description="OpenAI, Anthropic, and n8n examples with the base-URL swap and your key pre-filled."
           href="/docs/quickstart"
@@ -362,10 +343,65 @@ function GetConnectedCard({
       <span className="text-[12.5px] leading-relaxed text-muted">{description}</span>
       <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-accent">
         {cta}
-        <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
+        <ArrowUpRight size={14} />
       </span>
     </Link>
   );
+}
+
+/* A single metric cell in the status strip. Calm by default: grey label,
+ * tabular value, optional foot line. Color is opt-in via valueClass/foot. */
+function Stat({
+  label,
+  value,
+  hint,
+  foot,
+  href,
+  valueClass,
+  loading,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  foot?: React.ReactNode;
+  href?: string;
+  valueClass?: string;
+  loading?: boolean;
+}) {
+  const inner = (
+    <div className="flex h-full flex-col gap-2 bg-card px-4 py-3.5">
+      <span className="text-[12px] text-muted">{label}</span>
+      {loading ? (
+        <Skeleton className="h-7 w-14" />
+      ) : (
+        <span
+          className={cn(
+            "text-[26px] font-medium leading-none tabular-nums tracking-tight",
+            valueClass ?? "text-foreground",
+          )}
+        >
+          {value}
+        </span>
+      )}
+      {!loading && foot ? (
+        <span className="text-[11px]">{foot}</span>
+      ) : hint ? (
+        <span className="text-[11px] text-faint">{hint}</span>
+      ) : null}
+    </div>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="group block outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:[&>div]:bg-foreground/[0.02] focus-visible:[&>div]:bg-foreground/[0.02]"
+      >
+        {inner}
+      </Link>
+    );
+  }
+  return inner;
 }
 
 function fmtInt(n: number): string {

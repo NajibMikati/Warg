@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, ShieldAlert, X } from "lucide-react";
+import { Check, ShieldWarning, X } from "@phosphor-icons/react";
 import {
   Sheet,
   SheetContent,
@@ -69,7 +69,7 @@ export function EvidencePanel({
             aria-label="Close"
             className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <X className="h-4 w-4" strokeWidth={2} />
+            <X size={16} />
           </SheetClose>
         </div>
 
@@ -88,9 +88,9 @@ export function EvidencePanel({
               {valid === null ? (
                 <span className="text-current">…</span>
               ) : valid ? (
-                <Check className="h-5 w-5" strokeWidth={2.5} />
+                <Check size={20} weight="bold" />
               ) : (
-                <ShieldAlert className="h-5 w-5" strokeWidth={2.5} />
+                <ShieldWarning size={20} weight="fill" />
               )}
             </span>
             <div>

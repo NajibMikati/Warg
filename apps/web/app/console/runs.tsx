@@ -15,7 +15,7 @@
  */
 
 import { useMemo } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck, ShieldAlert } from "lucide-react";
+import { CaretLeft, CaretRight, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
 import { cn } from "@/lib/utils";
@@ -185,7 +185,7 @@ export function RunsList({
                 </div>
                 <div className="flex items-center gap-2 overflow-hidden border-b border-border px-3">
                   <RunRollup run={run} integ={integ} />
-                  <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
+                  <CaretRight size={16} className="ml-auto shrink-0 text-muted" />
                 </div>
               </div>
             );
@@ -205,12 +205,12 @@ function RunRollup({ run, integ }: { run: Run; integ: RunIntegrity }) {
       <span className="truncate">{parts.join(" · ")}</span>
       {integ.state === "intact" && (
         <span className="inline-flex shrink-0 items-center gap-1 font-medium text-verified">
-          <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.25} /> verified
+          <ShieldCheck size={14} weight="fill" /> verified
         </span>
       )}
       {integ.state === "tampered" && (
         <span className="inline-flex shrink-0 items-center gap-1 font-medium text-tampered">
-          <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2.25} /> tampered
+          <ShieldWarning size={14} weight="fill" /> tampered
         </span>
       )}
     </span>
@@ -246,9 +246,9 @@ export function RunTimeline({
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-foreground/[0.06]">
             {integ.state === "tampered" ? (
-              <ShieldAlert className="h-5 w-5" strokeWidth={2.25} />
+              <ShieldWarning size={20} weight="fill" />
             ) : (
-              <ShieldCheck className="h-5 w-5" strokeWidth={2.25} />
+              <ShieldCheck size={20} weight="fill" />
             )}
           </span>
           <div className="min-w-0">
@@ -326,7 +326,7 @@ export function RunBackButton({ label, onClick }: { label: string; onClick: () =
       onClick={onClick}
       className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
     >
-      <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
+      <CaretLeft size={14} weight="bold" />
       {label}
     </button>
   );

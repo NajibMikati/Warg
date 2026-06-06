@@ -1,4 +1,4 @@
-import { ShieldCheck, ShieldAlert } from "lucide-react";
+import { ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
 import { Section, Row, Divider, Switch } from "../ui";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +10,9 @@ export default function SecurityPage() {
     <Section title="Security" description="Control who can send evidence to your workspace.">
       <div className="flex items-start gap-3 rounded-md border border-border bg-background p-3">
         {secretRequired ? (
-          <ShieldCheck className="mt-0.5 h-[18px] w-[18px] shrink-0 text-verified" strokeWidth={2} />
+          <ShieldCheck size={18} weight="fill" className="mt-0.5 shrink-0 text-verified" />
         ) : (
-          <ShieldAlert className="mt-0.5 h-[18px] w-[18px] shrink-0 text-blocked" strokeWidth={2} />
+          <ShieldWarning size={18} weight="fill" className="mt-0.5 shrink-0 text-blocked" />
         )}
         <div className="min-w-0">
           <p className="text-[13px] font-medium">

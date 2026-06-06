@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
@@ -20,11 +20,7 @@ export function ThemeToggle() {
       aria-label="Toggle theme"
       className="gap-2"
     >
-      {mounted && isDark ? (
-        <Sun className="h-3.5 w-3.5" strokeWidth={2} />
-      ) : (
-        <Moon className="h-3.5 w-3.5" strokeWidth={2} />
-      )}
+      {mounted && isDark ? <Sun size={14} /> : <Moon size={14} />}
       <span>{mounted ? (isDark ? "Light" : "Dark") : "Theme"}</span>
     </Button>
   );

@@ -1,4 +1,4 @@
-import { EventsView } from "../../events-view";
+import { EventsView } from "../../../events-view";
 
 /*
  * Agent drill-in — the same events grid + runs timeline, locked to one agent.

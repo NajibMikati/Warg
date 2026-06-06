@@ -9,8 +9,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Pencil, Trash2 } from "lucide-react";
-import { CollapseButton } from "@/components/sidebar-state";
+import { Plus, ArrowsClockwise, PencilSimple, Trash } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -95,22 +94,20 @@ export default function PoliciesPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-2">
-        <CollapseButton />
-        <span className="h-4 w-px bg-border" />
-        <span className="text-[12.5px] font-medium">Policies</span>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+        <span className="text-[13px] font-medium">Policies</span>
         <button
           onClick={() => setCreating(true)}
           className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} /> New rule
+          <Plus size={14} weight="bold" /> New rule
         </button>
         <button
           onClick={load}
           aria-label="Refresh"
           className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
-          <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+          <ArrowsClockwise size={14} />
         </button>
       </div>
 
@@ -196,7 +193,7 @@ export default function PoliciesPage() {
                     aria-label="Edit"
                     className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
                   >
-                    <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                    <PencilSimple size={14} />
                   </button>
                   <button
                     onClick={() => remove(p)}
@@ -204,7 +201,7 @@ export default function PoliciesPage() {
                     aria-label="Delete"
                     className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-tampered/10 hover:text-tampered"
                   >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
+                    <Trash size={14} />
                   </button>
                 </div>
               </div>

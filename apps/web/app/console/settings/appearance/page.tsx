@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@phosphor-icons/react";
 import { Section, Row } from "../ui";
 
 export default function AppearancePage() {
@@ -19,7 +19,7 @@ export default function AppearancePage() {
           onClick={() => setTheme(dark ? "light" : "dark")}
           className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-[13px] outline-none transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          {dark ? <Sun className="h-4 w-4" strokeWidth={2} /> : <Moon className="h-4 w-4" strokeWidth={2} />}
+          {dark ? <Sun size={16} /> : <Moon size={16} />}
           {dark ? "Switch to light" : "Switch to dark"}
         </button>
       </Row>

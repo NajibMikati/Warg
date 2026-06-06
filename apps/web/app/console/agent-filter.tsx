@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ChevronsUpDown, Search, Check, Bot } from "lucide-react";
+import { CaretUpDown, MagnifyingGlass, Check, Robot } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -92,11 +92,11 @@ export function AgentFilter({
             : "border-border text-muted hover:border-border-strong",
         )}
       >
-        <Bot className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        <Robot size={14} className="shrink-0" />
         <span className="max-w-[140px] truncate font-mono text-[12px]">
           {value || "All agents"}
         </span>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-70" strokeWidth={2} />
+        <CaretUpDown size={14} className="shrink-0 opacity-70" />
       </button>
 
       <AnimatePresence>
@@ -111,7 +111,7 @@ export function AgentFilter({
             role="listbox"
           >
             <div className="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
-              <Search className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={2} />
+              <MagnifyingGlass size={14} className="shrink-0 text-muted" />
               <input
                 autoFocus
                 value={q}
@@ -171,7 +171,7 @@ function Option({
       )}
     >
       <span className="flex-1 truncate">{label}</span>
-      {selected && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />}
+      {selected && <Check size={14} weight="bold" className="shrink-0" />}
     </button>
   );
 }

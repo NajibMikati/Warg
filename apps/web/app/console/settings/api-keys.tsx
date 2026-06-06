@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash2, Check, Copy, RefreshCw, KeyRound, TriangleAlert } from "lucide-react";
+import { Plus, Trash, Check, Copy, ArrowsClockwise, Key, Warning } from "@phosphor-icons/react";
 import { Section } from "./ui";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -173,7 +173,7 @@ export function ApiKeysSection() {
           disabled={busy}
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
-          <Plus className="h-4 w-4" strokeWidth={2.5} /> New key
+          <Plus size={16} weight="bold" /> New key
         </button>
       </div>
 
@@ -181,7 +181,7 @@ export function ApiKeysSection() {
       {revealed && (
         <div className="rounded-md border border-accent/30 bg-accent/[0.06] p-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-accent">
-            <TriangleAlert className="h-4 w-4" strokeWidth={2} />
+            <Warning size={16} />
             Copy “{revealed.label}” now — it won&apos;t be shown again.
           </div>
           <div className="flex items-center gap-2 rounded-md border border-border bg-background p-1 pl-2.5">
@@ -196,7 +196,7 @@ export function ApiKeysSection() {
               }}
               className="inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors hover:bg-foreground/10"
             >
-              {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
+              {copied ? <Check size={14} weight="bold" /> : <Copy size={14} />}
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
@@ -209,7 +209,7 @@ export function ApiKeysSection() {
           <div className="py-3 text-[13px] text-muted">Loading…</div>
         ) : activeKeys.length === 0 ? (
           <div className="flex items-center gap-2 py-3 text-[13px] text-muted">
-            <KeyRound className="h-4 w-4" strokeWidth={1.75} /> Provisioning your key…
+            <Key size={16} /> Provisioning your key…
           </div>
         ) : (
           activeKeys.map((k) => (
@@ -234,7 +234,7 @@ export function ApiKeysSection() {
                   disabled={busy}
                   className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} /> Roll
+                  <ArrowsClockwise size={14} /> Roll
                 </button>
                 <button
                   onClick={() => revoke(k.id)}
@@ -245,7 +245,7 @@ export function ApiKeysSection() {
                     "hover:bg-tampered/10 hover:text-tampered disabled:opacity-50",
                   )}
                 >
-                  <Trash2 className="h-4 w-4" strokeWidth={2} />
+                  <Trash size={16} />
                 </button>
               </div>
             </div>

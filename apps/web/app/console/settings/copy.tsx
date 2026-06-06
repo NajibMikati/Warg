@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 
 /** A read-only value with a copy button. */
@@ -23,11 +23,7 @@ export function CopyField({ value }: { value: string }) {
           }
         }}
       >
-        {copied ? (
-          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-        ) : (
-          <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-        )}
+        {copied ? <Check size={14} weight="bold" /> : <Copy size={14} />}
         {copied ? "Copied" : "Copy"}
       </Button>
     </div>

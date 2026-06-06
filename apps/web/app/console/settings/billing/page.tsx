@@ -1,4 +1,4 @@
-import { CreditCard } from "lucide-react";
+import { CreditCard } from "@phosphor-icons/react";
 import { ComingSoon } from "../ui";
 
 export default function BillingPage() {
@@ -6,7 +6,7 @@ export default function BillingPage() {
     <ComingSoon
       title="Billing"
       description="Plans, usage, and invoices for this workspace."
-      icon={<CreditCard className="h-5 w-5" strokeWidth={1.75} />}
+      icon={<CreditCard size={20} />}
     />
   );
 }
