@@ -4,7 +4,7 @@
  * import. Pure functions only.
  */
 
-import type { AgentEvent } from "@/app/console/page";
+import type { AgentEvent } from "@/app/console/types";
 
 export function fmtTime(iso: string): string {
   const d = new Date(iso);

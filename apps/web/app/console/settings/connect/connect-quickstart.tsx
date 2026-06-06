@@ -131,7 +131,7 @@ function IconBtn({
       title={title}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground active:scale-[0.97] disabled:opacity-40 motion-reduce:active:scale-100"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
     >
       {children}
     </button>
@@ -159,7 +159,7 @@ function QuickstartDisclosure({
         <button
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-foreground outline-none active:scale-[0.99] motion-reduce:active:scale-100"
+          className="inline-flex items-center gap-1.5 rounded text-[12.5px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <ChevronRight
             className={cn(
@@ -193,7 +193,7 @@ function QuickstartDisclosure({
                   key={p}
                   onClick={() => setTab(p)}
                   className={cn(
-                    "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 active:scale-[0.97] motion-reduce:active:scale-100",
+                    "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                     tab === p
                       ? "bg-accent/10 text-accent"
                       : "text-muted hover:bg-foreground/5 hover:text-foreground",
@@ -351,7 +351,7 @@ function ProviderKeyField({ account }: { account: string }) {
         <button
           onClick={save}
           disabled={saving || !value.trim()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           <Lock className="h-3.5 w-3.5" strokeWidth={2.2} /> Save
         </button>
@@ -392,7 +392,7 @@ function CodeBlock({ code }: { code: string }) {
             setTimeout(() => setCopied(false), 1400);
           } catch {}
         }}
-        className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/10 active:scale-[0.97] motion-reduce:active:scale-100"
+        className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
         {copied ? "Copied" : "Copy"}

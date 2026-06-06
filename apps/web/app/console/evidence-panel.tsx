@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { StatusBadge, type Status } from "@/components/badges";
 import { cn } from "@/lib/utils";
-import type { AgentEvent } from "./page";
+import type { AgentEvent } from "./types";
 
 export function EvidencePanel({
   event,
@@ -67,7 +67,7 @@ export function EvidencePanel({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-foreground/5 hover:text-foreground active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:active:scale-100"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </SheetClose>

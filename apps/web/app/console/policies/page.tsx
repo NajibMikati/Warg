@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Pencil, Trash2 } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -100,14 +101,14 @@ export default function PoliciesPage() {
         <span className="text-[12.5px] font-medium">Policies</span>
         <button
           onClick={() => setCreating(true)}
-          className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] motion-reduce:active:scale-100"
+          className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={2.5} /> New rule
         </button>
         <button
           onClick={load}
           aria-label="Refresh"
-          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
           <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -134,12 +135,35 @@ export default function PoliciesPage() {
           </div>
 
           {loading ? (
-            <div className="px-4 py-10 text-center text-[13px] text-muted">Loading…</div>
+            <>
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="grid h-[45px] grid-cols-[minmax(140px,1fr)_minmax(150px,1fr)_150px_84px_84px] items-center border-b border-border"
+                >
+                  <div className="px-4">
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                  <div className="px-4">
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                  <div className="px-4">
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <div className="px-4">
+                    <Skeleton className="h-5 w-9 rounded-full" />
+                  </div>
+                  <div className="flex justify-end px-4">
+                    <Skeleton className="h-4 w-4" />
+                  </div>
+                </div>
+              ))}
+            </>
           ) : policies.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-              <p className="text-[14px] font-medium">No policies yet</p>
+              <p className="text-[14px] font-medium text-foreground">No policies yet</p>
               <p className="text-[13px] text-muted">
-                Create your first interception rule with “New rule”.
+                Rules apply account-wide. Create your first interception rule with “New rule”.
               </p>
             </div>
           ) : (
@@ -386,7 +410,7 @@ function PolicyDialog({
           <button
             onClick={save}
             disabled={!valid || saving}
-            className="h-8 rounded-md bg-accent px-3.5 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+            className="h-8 rounded-md bg-accent px-3.5 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
           >
             {saving ? "Saving…" : mode === "create" ? "Create rule" : "Save changes"}
           </button>

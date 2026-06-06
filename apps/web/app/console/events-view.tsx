@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { EvidencePanel } from "./evidence-panel";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
 import { AgentFilter } from "./agent-filter";
@@ -38,7 +39,7 @@ import { fmtTime, summarize } from "@/lib/event-format";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
-import type { AgentEvent } from "./page";
+import type { AgentEvent } from "./types";
 
 interface VerifyResult {
   valid: boolean;
@@ -181,11 +182,11 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
   const cell = (e: AgentEvent, key: string) => {
     switch (key) {
       case "timestamp":
-        return <span className="font-mono text-[12px] text-muted">{fmtTime(e.timestamp)}</span>;
+        return <span className="font-mono text-[12px] text-faint">{fmtTime(e.timestamp)}</span>;
       case "agent_id":
-        return <span className="truncate font-mono text-[12px]">{e.agent_id}</span>;
+        return <span className="truncate font-mono text-[12px] text-secondary">{e.agent_id}</span>;
       case "action_type":
-        return <span className="truncate font-mono text-[12px]">{e.action_type}</span>;
+        return <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>;
       case "summary":
         return (
           <span title={summarize(e)} className="truncate text-[13px] text-muted">
@@ -218,7 +219,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
           <>
             <Link
               href="/console/agents"
-              className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+              className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
             >
               <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
               Agents
@@ -272,7 +273,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
         <button
           onClick={() => void load()}
           aria-label="Refresh"
-          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
           <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -307,14 +308,14 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
                   <span className="truncate font-mono text-[12px] font-medium text-foreground">
                     {c.key}
                   </span>
-                  <span className="truncate text-[11px] lowercase text-muted">{c.type}</span>
+                  <span className="truncate text-[11px] lowercase text-faint">{c.type}</span>
                 </div>
               ))}
             </div>
 
             {/* Body */}
             {loading && events.length === 0 ? (
-              <div className="px-4 py-10 text-center text-[13px] text-muted">Loading…</div>
+              <SkeletonRows grid={GRID} cols={COLUMNS.length} rows={10} />
             ) : events.length === 0 ? (
               <EmptyState scoped={Boolean(effectiveAgent || status || sinceMinutes)} />
             ) : (
@@ -330,7 +331,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
                       : "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                   )}
                 >
-                  <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-muted">
+                  <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
                     {offset + i + 1}
                   </div>
                   {COLUMNS.map((c) => (
@@ -359,7 +360,7 @@ export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
             Live
           </span>
           <span className="text-border-strong">·</span>
-          <span className="font-mono text-[11px] text-foreground/60">public.events</span>
+          <span className="font-mono text-[11px] text-faint">public.events</span>
           <span className="text-border-strong">·</span>
           <span className="tabular-nums">
             {total === 0 ? "0 rows" : `${pageStart}–${pageEnd} of ${total}`}
@@ -433,7 +434,7 @@ function PageBtn({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="grid h-[22px] w-[22px] place-items-center rounded border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground active:scale-[0.95] disabled:opacity-40 disabled:hover:border-border motion-reduce:active:scale-100"
+      className="grid h-[22px] w-[22px] place-items-center rounded border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent disabled:opacity-40 disabled:hover:border-border"
     >
       {children}
     </button>

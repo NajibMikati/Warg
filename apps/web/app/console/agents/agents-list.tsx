@@ -21,6 +21,7 @@ import {
   Bot,
 } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -96,7 +97,7 @@ export function AgentsList() {
         <button
           onClick={() => void load()}
           aria-label="Refresh"
-          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
           <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
         </button>
@@ -120,7 +121,7 @@ export function AgentsList() {
           </div>
 
           {loading && agents.length === 0 ? (
-            <div className="px-4 py-10 text-center text-[13px] text-muted">Loading…</div>
+            <SkeletonRows grid={GRID} cols={6} rows={8} rowClassName="h-11" />
           ) : agents.length === 0 ? (
             <EmptyState />
           ) : (
@@ -134,17 +135,17 @@ export function AgentsList() {
                   "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                 )}
               >
-                <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-muted">
+                <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
                   {i + 1}
                 </div>
                 <div className="flex items-center gap-2 overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12.5px]">{a.agent_id}</span>
-                  <span className="shrink-0 text-[11px] text-muted">
+                  <span className="truncate font-mono text-[12.5px] text-foreground">{a.agent_id}</span>
+                  <span className="shrink-0 text-[11px] text-faint">
                     {a.sessions} run{a.sessions === 1 ? "" : "s"}
                   </span>
                 </div>
                 <div className="flex items-center overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12px] text-muted">
+                  <span className="truncate font-mono text-[12px] text-faint">
                     {fmtTime(a.last_active)}
                   </span>
                 </div>
@@ -244,11 +245,17 @@ function EmptyState() {
       <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
         <Bot className="h-5 w-5" strokeWidth={1.75} />
       </span>
-      <p className="text-[14px] font-medium">No agents yet</p>
+      <p className="text-[14px] font-medium text-foreground">No agents yet</p>
       <p className="max-w-sm text-[13px] text-muted">
         Any agent that sends events under this account&apos;s key appears here — set a
-        distinct <code className="font-mono text-foreground">x-warg-agent-id</code> per agent.
+        distinct <code className="font-mono text-secondary">x-warg-agent-id</code> per agent.
       </p>
+      <Link
+        href="/console/settings/connect"
+        className="mt-1 inline-flex items-center gap-1 rounded text-[13px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        Connect one →
+      </Link>
     </div>
   );
 }

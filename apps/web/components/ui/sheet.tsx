@@ -21,7 +21,7 @@ export const SheetContent = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogPrimitive.Overlay
-      className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out"
+      className="fixed inset-0 z-40 bg-black/30 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out"
     />
     <DialogPrimitive.Content
       ref={ref}

@@ -28,6 +28,7 @@ import {
   PanelLeft,
   Inbox,
   Bot,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   Tooltip,
@@ -64,7 +65,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const isApprovals = pathname.startsWith("/console/approvals");
   const isAgents = pathname.startsWith("/console/agents");
   const isPolicies = pathname.startsWith("/console/policies");
-  const isEvents = pathname === "/console";
+  const isEvents = pathname.startsWith("/console/events");
+  const isOverview = pathname === "/console";
   const { showPanel } = useSidebar();
 
   return (
@@ -89,10 +91,16 @@ function Shell({ children }: { children: React.ReactNode }) {
               <SettingsNav pathname={pathname} />
             ) : (
               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="px-3 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                <div className="px-3 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
                   Overview
                 </div>
                 <nav className="flex flex-col gap-0.5 px-2">
+                  <PanelItem
+                    icon={LayoutDashboard}
+                    label="Home"
+                    href="/console"
+                    active={isOverview}
+                  />
                   <PanelItem
                     icon={Bot}
                     label="Agents"
@@ -101,11 +109,11 @@ function Shell({ children }: { children: React.ReactNode }) {
                   />
                 </nav>
 
-                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-faint">
                   Tables
                 </div>
                 <nav className="flex flex-col gap-0.5 px-2">
-                  <PanelItem icon={Table2} label="events" href="/console" active={isEvents} mono />
+                  <PanelItem icon={Table2} label="events" href="/console/events" active={isEvents} mono />
                   <PanelItem
                     icon={Table2}
                     label="policies"
@@ -115,7 +123,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                   />
                 </nav>
 
-                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-faint">
                   Review
                 </div>
                 <nav className="flex flex-col gap-0.5 px-2">

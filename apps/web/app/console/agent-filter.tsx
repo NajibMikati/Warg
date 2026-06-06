@@ -86,7 +86,7 @@ export function AgentFilter({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "flex h-[26px] items-center gap-1.5 rounded-md border bg-card pl-2 pr-1.5 text-[12px] outline-none transition-colors duration-150 active:scale-[0.98] motion-reduce:active:scale-100",
+          "flex h-[26px] items-center gap-1.5 rounded-md border bg-card pl-2 pr-1.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
           value
             ? "border-border-strong text-foreground"
             : "border-border text-muted hover:border-border-strong",

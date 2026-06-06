@@ -171,7 +171,7 @@ export function ApiKeysSection() {
         <button
           onClick={onCreate}
           disabled={busy}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" strokeWidth={2.5} /> New key
         </button>
@@ -232,7 +232,7 @@ export function ApiKeysSection() {
                 <button
                   onClick={() => roll(k)}
                   disabled={busy}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} /> Roll
                 </button>

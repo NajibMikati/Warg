@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, X, ShieldQuestion } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AgentFilter } from "../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
@@ -115,7 +116,23 @@ export default function ApprovalsPage() {
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-3xl px-6 py-6">
           {loading && shown.length === 0 ? (
-            <div className="py-10 text-center text-[13px] text-muted">Loading…</div>
+            <div className="flex flex-col gap-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="rounded-lg border border-border bg-card p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-2">
+                      <Skeleton className="h-4 w-40" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-8 w-20" />
+                      <Skeleton className="h-8 w-24" />
+                    </div>
+                  </div>
+                  <Skeleton className="mt-3 h-9 w-full" />
+                </div>
+              ))}
+            </div>
           ) : shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
               <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
@@ -149,14 +166,14 @@ export default function ApprovalsPage() {
                       <button
                         onClick={() => decide(item, "deny")}
                         disabled={busyId === item.id}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                       >
                         <X className="h-4 w-4" strokeWidth={2.25} /> Deny
                       </button>
                       <button
                         onClick={() => decide(item, "approve")}
                         disabled={busyId === item.id}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-verified/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                       >
                         <Check className="h-4 w-4" strokeWidth={2.5} /> Approve
                       </button>

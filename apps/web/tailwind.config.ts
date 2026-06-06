@@ -17,7 +17,9 @@ const config: Config = {
         border: "rgb(var(--border) / <alpha-value>)",
         "border-strong": "rgb(var(--border-strong) / <alpha-value>)",
         foreground: "rgb(var(--foreground) / <alpha-value>)",
+        secondary: "rgb(var(--secondary-foreground) / <alpha-value>)",
         muted: "rgb(var(--muted-foreground) / <alpha-value>)",
+        faint: "rgb(var(--faint-foreground) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
         primary: {
           DEFAULT: "rgb(var(--primary) / <alpha-value>)",

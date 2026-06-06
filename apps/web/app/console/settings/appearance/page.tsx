@@ -17,7 +17,7 @@ export default function AppearancePage() {
         <button
           type="button"
           onClick={() => setTheme(dark ? "light" : "dark")}
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-[13px] outline-none transition-colors duration-150 hover:bg-foreground/5 active:scale-[0.98] motion-reduce:active:scale-100"
+          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-[13px] outline-none transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {dark ? <Sun className="h-4 w-4" strokeWidth={2} /> : <Moon className="h-4 w-4" strokeWidth={2} />}
           {dark ? "Switch to light" : "Switch to dark"}

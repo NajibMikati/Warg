@@ -68,7 +68,7 @@ export function CollapseButton() {
           type="button"
           onClick={toggle}
           aria-label={showPanel ? "Collapse sidebar" : "Expand sidebar"}
-          className="grid h-[26px] w-[26px] place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+          className="grid h-[26px] w-[26px] place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {showPanel ? (
             <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} />

@@ -3,63 +3,71 @@
 @tailwind utilities;
 
 /*
- * Design tokens. Surfaces/text are exposed as RGB channel triplets (so Tailwind
- * alpha modifiers work). Light is the default; `.dark` is the opt-in toggle.
- * Brand accent is deep indigo — used ONLY for brand/active/primary actions.
- * Semantic status colors stay vivid and identical across themes.
+ * Design tokens — see /DESIGN.md (the enforced system).
+ * Surfaces/text are RGB channel triplets so Tailwind alpha modifiers work.
+ * Light is default; `.dark` is the opt-in toggle. ONE accent (indigo); semantic
+ * status colors are vivid and identical across themes. Text uses FOUR grey levels.
  */
 :root {
-  /* Light — calm neutral greys (Supabase Studio light). */
-  --background: 252 252 252; /* #fcfcfc canvas */
-  --surface: 245 245 245; /* #f5f5f5 raised */
-  --card: 255 255 255; /* #ffffff panels */
-  --border: 233 233 233; /* #e9e9e9 hairline */
-  --border-strong: 214 214 214; /* #d6d6d6 hover */
-  --foreground: 23 23 23; /* #171717 */
-  --muted-foreground: 111 111 111; /* #6f6f6f */
+  /* Surfaces — card #fff on a slightly cooler base = elevation without shadows. */
+  --background: 249 250 251; /* #f9fafb base ground */
+  --surface: 244 244 245; /* #f4f4f5 toolbars / sidebar / footer */
+  --card: 255 255 255; /* #ffffff raised content */
+  --border: 231 231 233; /* #e7e7e9 hairline */
+  --border-strong: 212 212 214; /* #d4d4d6 hover / emphasis */
 
-  /* Brand stays restrained — focus rings, selection, the rare primary action. */
-  --primary: 62 62 62; /* near-neutral; accent applied sparingly */
-  --primary-hover: 38 38 38;
+  /* Text — FOUR explicit levels (use all of them). */
+  --foreground: 23 23 23; /* #171717 primary */
+  --secondary-foreground: 64 64 64; /* #404040 body values */
+  --muted-foreground: 113 113 113; /* #717171 supporting */
+  --faint-foreground: 161 161 161; /* #a1a1a1 least-important */
+
+  /* Brand — the ONE accent. Applied to brand / active / primary only. */
+  --primary: 38 38 38; /* near-neutral primary button */
+  --primary-hover: 23 23 23;
   --primary-foreground: 255 255 255;
-  --accent: 91 91 214; /* #5b5bd6 indigo — used only as a thin active marker */
+  --accent: 79 70 229; /* #4f46e5 indigo-600 */
 
-  /* Status — desaturated, surfaced as small dots, not fills. */
+  /* Status — color ONLY when it communicates. */
   --verified: 22 130 64; /* #168240 */
   --tampered: 199 42 42; /* #c72a2a */
-  --blocked: 176 104 18; /* #b06812 */
+  --blocked: 176 104 18; /* #b06812 amber */
   --pending: 130 130 130; /* #828282 */
-  --failed: 199 42 42; /* #c72a2a */
+  --failed: 199 42 42;
 
-  /* Motion curves — used everywhere. */
+  /* Skeleton placeholder fill. */
+  --skeleton: 0 0 0;
+
+  /* Motion curves. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 }
 
 .dark {
-  /* Dark — Supabase Studio canvas/sidebar greys. */
-  --background: 26 26 26; /* #1a1a1a canvas */
-  --surface: 33 33 33; /* #212121 raised */
-  --card: 30 30 30; /* #1e1e1e panels */
-  --border: 45 45 45; /* #2d2d2d hairline */
-  --border-strong: 64 64 64; /* #404040 hover */
+  --background: 24 24 27; /* #18181b */
+  --surface: 32 32 35; /* #202023 */
+  --card: 30 30 33; /* #1e1e21 */
+  --border: 45 45 48; /* #2d2d30 */
+  --border-strong: 64 64 67; /* #404043 */
+
   --foreground: 237 237 237; /* #ededed */
-  --muted-foreground: 143 143 143; /* #8f8f8f */
+  --secondary-foreground: 180 180 184; /* #b4b4b8 */
+  --muted-foreground: 138 138 143; /* #8a8a8f */
+  --faint-foreground: 100 100 105; /* #646469 */
 
-  --primary: 224 224 224;
-  --primary-hover: 245 245 245;
-  --primary-foreground: 23 23 23;
-  --accent: 130 130 235; /* slightly lighter indigo on dark */
+  --primary: 237 237 237;
+  --primary-hover: 255 255 255;
+  --primary-foreground: 24 24 27;
+  --accent: 130 122 245; /* lighter indigo on dark */
 
-  --verified: 62 207 142; /* #3ecf8e Supabase green */
+  --verified: 62 207 142; /* #3ecf8e */
   --tampered: 235 87 87; /* #eb5757 */
   --blocked: 224 168 90; /* #e0a85a */
   --pending: 143 143 143;
   --failed: 235 87 87;
+
+  --skeleton: 255 255 255;
 }
 
 * {
@@ -74,18 +82,43 @@ body {
   height: 100%;
 }
 
+/*
+ * Tuned Inter — feature settings + tabular numerals + a hair of negative tracking
+ * so digits align (no jitter on live updates) and the type reads like Linear, not
+ * generic Inter. tabular-nums is applied app-wide here so every number lines up.
+ */
 body {
   background: rgb(var(--background));
   color: rgb(var(--foreground));
-  font-family: var(--font-sans);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
+/* Mono keeps tabular numerals too (hashes, ids, amounts). */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: normal;
+}
+
 ::selection {
   background: rgb(var(--accent) / 0.22);
+}
+
+/*
+ * Keyboard focus is styled DISTINCTLY from mouse (Stripe/Linear): a consistent
+ * accent ring on every interactive element via :focus-visible. Components may add
+ * their own ring; this is the floor. Mouse focus shows nothing.
+ */
+:focus-visible {
+  outline: 2px solid rgb(var(--accent) / 0.55);
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar {
@@ -101,12 +134,32 @@ body {
   background: transparent;
 }
 
-/* Respect reduced motion globally: keep opacity/color, drop transform motion. */
+/* Skeleton — grey placeholder in the content's shape (never a spinner). */
+.skeleton {
+  background: rgb(var(--skeleton) / 0.07);
+  border-radius: 4px;
+  animation: skeleton-pulse 1.4s var(--ease-in-out) infinite;
+}
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Respect reduced motion globally: keep opacity/color, drop transform + skeleton pulse. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-property: opacity, background-color, color, border-color, filter !important;
+  }
+  .skeleton {
+    animation: none;
+    opacity: 0.8;
   }
 }

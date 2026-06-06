@@ -19,7 +19,7 @@ import { ChevronLeft, ChevronRight, ShieldCheck, ShieldAlert } from "lucide-reac
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
 import { cn } from "@/lib/utils";
-import type { AgentEvent } from "./page";
+import type { AgentEvent } from "./types";
 
 const FALLBACK_WINDOW_MS = 5 * 60_000;
 
@@ -324,7 +324,7 @@ export function RunBackButton({ label, onClick }: { label: string; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground active:scale-[0.97] motion-reduce:active:scale-100"
+      className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
     >
       <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
       {label}
