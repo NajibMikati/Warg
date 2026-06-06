@@ -67,6 +67,21 @@ export interface FlowGraphJSON {
   edges: unknown[];
 }
 
+/** Saga classification of an action type for the Reversibility engine. */
+export type ReversibilityClass = "compensable" | "pivot" | "irreversible";
+
+/** A reversibility rule row: action_type -> classification + inverse action. */
+export interface StoredReversibilityRule {
+  id: string;
+  account_id: string;
+  action_type: string;
+  classification: ReversibilityClass;
+  inverse_action: string | null;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 /** A governance flow row (the Governance Canvas's saved guardrail). */
 export interface StoredFlow {
   id: string;
@@ -178,6 +193,21 @@ export interface EventStore {
   ): Promise<StoredFlow | null>;
   /** Delete a flow. Returns true if removed. */
   deleteGovernanceFlow(id: string, accountId: string): Promise<boolean>;
+
+  /** List reversibility rules for an account. */
+  listReversibilityRules(accountId: string): Promise<StoredReversibilityRule[]>;
+  /** Create or replace a rule (keyed by account_id + action_type). */
+  upsertReversibilityRule(input: {
+    account_id: string;
+    action_type: string;
+    classification: ReversibilityClass;
+    inverse_action?: string | null;
+    note?: string | null;
+  }): Promise<StoredReversibilityRule>;
+  /** Delete a rule by action_type. Returns true if removed. */
+  deleteReversibilityRule(accountId: string, actionType: string): Promise<boolean>;
+  /** Find events whose metadata.reverses == originalId (the compensations of it). */
+  eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]>;
 
   /** List all accounts (tenants). */
   listAccounts(): Promise<Account[]>;
@@ -581,6 +611,63 @@ class SupabaseStore implements EventStore {
       .eq("account_id", accountId);
     if (error) throw new Error(`deleteGovernanceFlow failed: ${error.message}`);
     return (count ?? 0) > 0;
+  }
+
+  async listReversibilityRules(accountId: string): Promise<StoredReversibilityRule[]> {
+    const { data, error } = await this.client
+      .from("reversibility_rules")
+      .select("*")
+      .eq("account_id", accountId)
+      .order("action_type", { ascending: true });
+    if (error) throw new Error(`listReversibilityRules failed: ${error.message}`);
+    return (data ?? []) as StoredReversibilityRule[];
+  }
+
+  async upsertReversibilityRule(input: {
+    account_id: string;
+    action_type: string;
+    classification: ReversibilityClass;
+    inverse_action?: string | null;
+    note?: string | null;
+  }): Promise<StoredReversibilityRule> {
+    const { data, error } = await this.client
+      .from("reversibility_rules")
+      .upsert(
+        {
+          account_id: input.account_id,
+          action_type: input.action_type,
+          classification: input.classification,
+          inverse_action: input.inverse_action ?? null,
+          note: input.note ?? null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "account_id,action_type" },
+      )
+      .select("*")
+      .single();
+    if (error) throw new Error(`upsertReversibilityRule failed: ${error.message}`);
+    return data as StoredReversibilityRule;
+  }
+
+  async deleteReversibilityRule(accountId: string, actionType: string): Promise<boolean> {
+    const { error, count } = await this.client
+      .from("reversibility_rules")
+      .delete({ count: "exact" })
+      .eq("account_id", accountId)
+      .eq("action_type", actionType);
+    if (error) throw new Error(`deleteReversibilityRule failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
+  async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {
+    const { data, error } = await this.client
+      .from("events")
+      .select("*")
+      .eq("account_id", accountId)
+      .filter("metadata->>reverses", "eq", originalId)
+      .order("timestamp", { ascending: true });
+    if (error) throw new Error(`eventsReversing failed: ${error.message}`);
+    return (data ?? []).map(fromRow);
   }
 
   async listAccounts(): Promise<Account[]> {
@@ -1084,6 +1171,77 @@ class LocalFileStore implements EventStore {
     if (next.length === flows.length) return false;
     await this.writeFlows(next);
     return true;
+  }
+
+  // ── reversibility rules (dev fallback) ──────────────────────────────────────
+  private get rulesFile(): string {
+    return path.join(process.cwd(), ".local-store", "reversibility_rules.json");
+  }
+  private async readRevRules(): Promise<StoredReversibilityRule[]> {
+    try {
+      return JSON.parse(await fs.readFile(this.rulesFile, "utf8")) as StoredReversibilityRule[];
+    } catch {
+      return [];
+    }
+  }
+  private async writeRevRules(rows: StoredReversibilityRule[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.rulesFile), { recursive: true });
+    await fs.writeFile(this.rulesFile, JSON.stringify(rows, null, 2), "utf8");
+  }
+
+  async listReversibilityRules(accountId: string): Promise<StoredReversibilityRule[]> {
+    return (await this.readRevRules())
+      .filter((r) => r.account_id === accountId)
+      .sort((a, b) => a.action_type.localeCompare(b.action_type));
+  }
+
+  async upsertReversibilityRule(input: {
+    account_id: string;
+    action_type: string;
+    classification: ReversibilityClass;
+    inverse_action?: string | null;
+    note?: string | null;
+  }): Promise<StoredReversibilityRule> {
+    const rows = await this.readRevRules();
+    const now = new Date().toISOString();
+    const idx = rows.findIndex(
+      (r) => r.account_id === input.account_id && r.action_type === input.action_type,
+    );
+    const row: StoredReversibilityRule = {
+      id: idx >= 0 ? rows[idx]!.id : crypto.randomUUID(),
+      account_id: input.account_id,
+      action_type: input.action_type,
+      classification: input.classification,
+      inverse_action: input.inverse_action ?? null,
+      note: input.note ?? null,
+      created_at: idx >= 0 ? rows[idx]!.created_at : now,
+      updated_at: now,
+    };
+    if (idx >= 0) rows[idx] = row;
+    else rows.push(row);
+    await this.writeRevRules(rows);
+    return row;
+  }
+
+  async deleteReversibilityRule(accountId: string, actionType: string): Promise<boolean> {
+    const rows = await this.readRevRules();
+    const next = rows.filter(
+      (r) => !(r.account_id === accountId && r.action_type === actionType),
+    );
+    if (next.length === rows.length) return false;
+    await this.writeRevRules(next);
+    return true;
+  }
+
+  async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {
+    const all = await this.readAll();
+    return all
+      .filter(
+        (e) =>
+          accountIdOf(e) === accountId &&
+          (e.metadata as { reverses?: string })?.reverses === originalId,
+      )
+      .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
   }
 
   // ── accounts + keys (dev fallback) ─────────────────────────────────────────

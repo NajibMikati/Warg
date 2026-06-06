@@ -15,17 +15,38 @@
  * One calm fade on open (no per-field stagger — that reads "AI demo").
  */
 
-import { useEffect, useState } from "react";
-import { Check, ShieldWarning, X, Copy, Robot } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Check,
+  ShieldWarning,
+  X,
+  Copy,
+  Robot,
+  ArrowUUpLeft,
+  ArrowBendUpLeft,
+  Warning,
+  CircleNotch,
+} from "@phosphor-icons/react";
 import {
   Sheet,
   SheetContent,
   SheetClose,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { StatusBadge, type Status } from "@/components/badges";
+import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
+import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
+
+interface EventReversibility {
+  classification: Reversibility;
+  inverse_action: string | null;
+  note: string | null;
+  can_undo: boolean;
+  reverses: string | null;
+  reversed_by: string | null;
+  inverse_preview?: string;
+}
 
 export function EvidencePanel({
   event,
@@ -33,18 +54,81 @@ export function EvidencePanel({
   reason,
   onClose,
   computeHash,
+  onReversed,
+  onSelectEvent,
 }: {
   event: AgentEvent | null;
   valid: boolean | null;
   reason?: string;
   onClose: () => void;
   computeHash: (event: AgentEvent, prevHash: string | null) => Promise<string>;
+  /** Called after a compensation is recorded, so the parent can reload. */
+  onReversed?: () => void;
+  /** Navigate to a linked event (the reversal or the original). */
+  onSelectEvent?: (id: string) => void;
 }) {
   // Retain the last opened event so the exit animation has content to show.
   const [last, setLast] = useState<AgentEvent | null>(event);
   useEffect(() => {
     if (event) setLast(event);
   }, [event]);
+
+  // ── Reversibility state ──────────────────────────────────────────────────
+  const [rev, setRev] = useState<EventReversibility | null>(null);
+  const [mode, setMode] = useState<"record" | "confirm">("record");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
+
+  const loadRev = useCallback(async (id: string) => {
+    setRev(null);
+    try {
+      const r = await fetch(
+        `/api/reversibility/status?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&event_id=${encodeURIComponent(id)}`,
+        { cache: "no-store" },
+      );
+      if (r.ok) setRev((await r.json()) as EventReversibility);
+    } catch {
+      /* leave null — badge simply hides */
+    }
+  }, []);
+
+  // Key resets/fetches on the event ID only — the live feed replaces the event
+  // object on every poll, and we must not reset the confirm view underneath the user.
+  const eventId = event?.id ?? null;
+  useEffect(() => {
+    setMode("record");
+    setErr(null);
+    setNoteText("");
+    if (eventId) void loadRev(eventId);
+  }, [eventId, loadRev]);
+
+  const runCompensation = useCallback(
+    async (id: string, note?: string) => {
+      setBusy(true);
+      setErr(null);
+      try {
+        const r = await fetch("/api/reversibility/compensate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ account_id: CONSOLE_ACCOUNT, event_id: id, note }),
+        });
+        const d = await r.json();
+        if (!r.ok || d.ok === false) {
+          setErr(d.reason ?? d.message ?? "Compensation failed.");
+        } else {
+          setMode("record");
+          onReversed?.();
+          await loadRev(id);
+        }
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Compensation failed.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadRev, onReversed],
+  );
 
   const [recomputed, setRecomputed] = useState<string | null>(null);
   useEffect(() => {
@@ -80,6 +164,7 @@ export function EvidencePanel({
                 <span className="truncate font-mono text-[12px] text-muted">{e.tool_name}</span>
               )}
               <StatusBadge status={e.status as Status} />
+              {rev && <ReversibilityBadge kind={rev.classification} />}
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-muted">
               <Robot size={13} weight="regular" className="shrink-0" />
@@ -96,6 +181,19 @@ export function EvidencePanel({
           </SheetClose>
         </header>
 
+        {mode === "confirm" && rev ? (
+          <ConfirmReverse
+            event={e}
+            rev={rev}
+            busy={busy}
+            err={err}
+            onCancel={() => {
+              setErr(null);
+              setMode("record");
+            }}
+            onConfirm={() => void runCompensation(e.id)}
+          />
+        ) : (
         <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
           {/* Verdict — a slim line, not a hero chip */}
           <div
@@ -124,6 +222,28 @@ export function EvidencePanel({
                   : reason ?? "hash chain broken"}
             </span>
           </div>
+
+          {/* Reversibility — saga classification + undo / link affordances */}
+          {rev && (
+            <Block title="Reversibility">
+              <div className="rounded-lg border border-border bg-card p-3.5">
+                <RevBody
+                  rev={rev}
+                  event={e}
+                  busy={busy}
+                  err={err}
+                  noteText={noteText}
+                  onNote={setNoteText}
+                  onUndo={() => {
+                    setErr(null);
+                    setMode("confirm");
+                  }}
+                  onLogNote={() => void runCompensation(e.id, noteText)}
+                  onOpenLink={(id) => onSelectEvent?.(id)}
+                />
+              </div>
+            </Block>
+          )}
 
           {/* Hash chain — the signature visualization */}
           <Block title="Hash chain">
@@ -200,9 +320,229 @@ export function EvidencePanel({
             </Dl>
           </Block>
         </div>
+        )}
       </SheetContent>
     </Sheet>
   );
+}
+
+/* ── Reversibility body (record view) ────────────────────────────────────── */
+
+function RevBody({
+  rev,
+  event,
+  busy,
+  err,
+  noteText,
+  onNote,
+  onUndo,
+  onLogNote,
+  onOpenLink,
+}: {
+  rev: EventReversibility;
+  event: AgentEvent;
+  busy: boolean;
+  err: string | null;
+  noteText: string;
+  onNote: (v: string) => void;
+  onUndo: () => void;
+  onLogNote: () => void;
+  onOpenLink: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Linked events */}
+      {rev.reverses && (
+        <LinkLine label="Reverses" id={rev.reverses} icon={<ArrowBendUpLeft size={13} />} onOpen={onOpenLink} />
+      )}
+      {rev.reversed_by && (
+        <LinkLine label="Reversed by" id={rev.reversed_by} icon={<ArrowUUpLeft size={13} />} onOpen={onOpenLink} />
+      )}
+
+      {/* Note / rationale for the classification */}
+      {rev.note && <p className="text-[12.5px] leading-relaxed text-muted">{rev.note}</p>}
+
+      {err && (
+        <p className="flex items-start gap-1.5 text-[12px] text-tampered">
+          <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+        </p>
+      )}
+
+      {/* Action area by classification */}
+      {rev.classification === "compensable" && rev.can_undo && (
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={busy}
+          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+        >
+          <ArrowUUpLeft size={14} weight="bold" />
+          Undo this action
+        </button>
+      )}
+
+      {rev.classification === "compensable" && !rev.can_undo && !rev.reverses && (
+        <p className="text-[12px] text-faint">
+          {rev.reversed_by ? "Already compensated." : "No automatic inverse available."}
+        </p>
+      )}
+
+      {rev.classification === "pivot" && (
+        <p className="text-[12px] text-pending">
+          Pivot — point of no return. This step is committed and cannot be undone.
+        </p>
+      )}
+
+      {rev.classification === "irreversible" && !rev.reverses && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] text-faint">
+            Irreversible — {rev.note ?? "this action cannot be undone."}
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              value={noteText}
+              onChange={(ev) => onNote(ev.target.value)}
+              placeholder="Log a manual compensation note…"
+              className="h-8 flex-1 rounded-md border border-border bg-background px-2.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent"
+            />
+            <button
+              type="button"
+              onClick={onLogNote}
+              disabled={busy || !noteText.trim()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] disabled:opacity-50"
+            >
+              Log
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkLine({
+  label,
+  id,
+  icon,
+  onOpen,
+}: {
+  label: string;
+  id: string;
+  icon: React.ReactNode;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 text-[12px]">
+      <span className="shrink-0 text-muted">{icon}</span>
+      <span className="text-muted">{label}</span>
+      <button
+        type="button"
+        onClick={() => onOpen(id)}
+        className="truncate font-mono text-[11.5px] text-accent underline-offset-2 outline-none hover:underline focus-visible:underline"
+      >
+        {id}
+      </button>
+    </div>
+  );
+}
+
+/* ── Confirmation step ───────────────────────────────────────────────────── */
+
+function ConfirmReverse({
+  event,
+  rev,
+  busy,
+  err,
+  onCancel,
+  onConfirm,
+}: {
+  event: AgentEvent;
+  rev: EventReversibility;
+  busy: boolean;
+  err: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const key = event.tool_name && event.tool_name.length > 0 ? event.tool_name : event.action_type;
+  const originalPreview = callPreview(key, event.inputs as Record<string, unknown>);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-card">
+      <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
+        <div className="mb-3 flex items-center gap-2">
+          <ArrowUUpLeft size={16} weight="bold" className="text-accent" />
+          <h2 className="text-[14px] font-semibold text-foreground">Reverse this action</h2>
+        </div>
+        <p className="text-[12.5px] leading-relaxed text-muted">
+          Undo runs a <span className="font-medium text-foreground">compensating action</span> — the
+          logical inverse — through the gateway. It is recorded as a new, linked, accountable event.
+          This is not a rollback.
+        </p>
+
+        <div className="mt-4 overflow-hidden rounded-lg border border-border bg-background font-mono text-[12px]">
+          <div className="flex items-start gap-2 border-b border-border px-3 py-2 text-tampered">
+            <span className="select-none">−</span>
+            <span className="min-w-0 break-all">{originalPreview}</span>
+          </div>
+          <div className="flex items-start gap-2 px-3 py-2 text-verified">
+            <span className="select-none">+</span>
+            <span className="min-w-0 break-all">{rev.inverse_preview ?? "compensation"}</span>
+          </div>
+        </div>
+
+        <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+          Idempotent: firing twice will not double-apply. The reversal is itself subject to policy —
+          it may be blocked or require approval.
+        </p>
+
+        {err && (
+          <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+            <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+          </p>
+        )}
+      </div>
+
+      <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+        >
+          {busy ? (
+            <>
+              <CircleNotch size={14} weight="bold" className="animate-spin" /> Reversing…
+            </>
+          ) : (
+            <>Confirm reversal</>
+          )}
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+/** Client-side one-line call preview (mirrors lib/reversibility previewCall). */
+function callPreview(name: string, inputs: Record<string, unknown> | undefined): string {
+  const args = Object.entries(inputs ?? {})
+    .filter(([, v]) => v !== undefined && v !== null)
+    .slice(0, 4)
+    .map(([k, v]) => `${k}=${fmtArg(v)}`)
+    .join(", ");
+  return `${name}(${args})`;
+}
+
+function fmtArg(v: unknown): string {
+  if (typeof v === "string") return v.length > 24 ? `"${v.slice(0, 23)}…"` : `"${v}"`;
+  if (typeof v === "object") return Array.isArray(v) ? "[…]" : "{…}";
+  return String(v);
 }
 
 /* ── Pieces ──────────────────────────────────────────────────────── */

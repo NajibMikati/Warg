@@ -468,6 +468,7 @@ const SETTINGS_GROUPS: {
     items: [
       { href: "/console/settings/connect", label: "Connect" },
       { href: "/console/settings/keys", label: "API keys" },
+      { href: "/console/settings/reversibility", label: "Reversibility" },
       { href: "/console/settings/security", label: "Security" },
     ],
   },

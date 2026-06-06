@@ -14,12 +14,39 @@
  * "Tampered at step X".
  */
 
-import { useMemo } from "react";
-import { CaretLeft, CaretRight, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
-import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CaretLeft,
+  CaretRight,
+  ShieldCheck,
+  ShieldWarning,
+  ArrowUUpLeft,
+  CircleNotch,
+  Warning,
+} from "@phosphor-icons/react";
+import { StatusBadge, IntegrityBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
+import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/sheet";
+import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
+
+interface RunPlanStep {
+  event_id: string;
+  action_type: string;
+  classification: Reversibility;
+  status: string;
+  undoable: boolean;
+  skip_reason?: string;
+  inverse_action: string | null;
+  inverse_preview?: string;
+  already_reversed: boolean;
+}
+interface RunPlan {
+  session_id: string;
+  pivot_index: number;
+  steps: RunPlanStep[];
+}
 
 const FALLBACK_WINDOW_MS = 5 * 60_000;
 
@@ -224,13 +251,17 @@ export function RunTimeline({
   integrityOf,
   selectedId,
   onSelectEvent,
+  onReversed,
 }: {
   run: Run;
   integrityOf: IntegrityOf;
   selectedId: string | null;
   onSelectEvent: (id: string) => void;
+  /** Called after a run reversal completes, so the parent can reload. */
+  onReversed?: () => void;
 }) {
   const integ = useMemo(() => runIntegrity(run, integrityOf), [run, integrityOf]);
+  const [reversing, setReversing] = useState(false);
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -251,7 +282,7 @@ export function RunTimeline({
               <ShieldCheck size={20} weight="fill" />
             )}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold">
               {integ.state === "intact" && `Chain intact — all ${integ.total} actions verified`}
               {integ.state === "tampered" && `Tampered at step ${integ.step}`}
@@ -262,7 +293,23 @@ export function RunTimeline({
               {fmtDuration(run.start, run.end)}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setReversing(true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <ArrowUUpLeft size={14} weight="bold" />
+            Reverse run
+          </button>
         </div>
+
+        {reversing && (
+          <ReverseRunDrawer
+            run={run}
+            onClose={() => setReversing(false)}
+            onDone={() => onReversed?.()}
+          />
+        )}
 
         {/* Stepped timeline */}
         <div className="mt-5">
@@ -315,6 +362,212 @@ export function RunTimeline({
         </div>
       </div>
     </div>
+  );
+}
+
+/* ── Reverse-run drawer ──────────────────────────────────────────────────── */
+
+function ReverseRunDrawer({
+  run,
+  onClose,
+  onDone,
+}: {
+  run: Run;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [plan, setPlan] = useState<RunPlan | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [result, setResult] = useState<{ done: number; blocked: number; skipped: number } | null>(
+    null,
+  );
+
+  const sessionId = run.events[0]?.session_id ?? "";
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    fetch(
+      `/api/reversibility/run-plan?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&session_id=${encodeURIComponent(sessionId)}`,
+      { cache: "no-store" },
+    )
+      .then((r) => r.json())
+      .then((d) => {
+        if (alive && d && Array.isArray(d.steps)) setPlan(d as RunPlan);
+      })
+      .catch(() => {})
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [sessionId]);
+
+  const undoableCount = plan?.steps.filter((s) => s.undoable).length ?? 0;
+
+  const execute = useCallback(async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await fetch("/api/reversibility/reverse-run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ account_id: CONSOLE_ACCOUNT, session_id: sessionId }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        setErr(d.message ?? "Run reversal failed.");
+      } else {
+        const comps: { status: string }[] = d.compensated ?? [];
+        setResult({
+          done: comps.filter((c) => c.status === "completed" || c.status === "already_compensated")
+            .length,
+          blocked: comps.filter((c) => c.status === "blocked" || c.status === "pending").length,
+          skipped: comps.filter((c) => c.status === "not_compensable").length,
+        });
+        onDone();
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Run reversal failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, [sessionId, onDone]);
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2">
+            <ArrowUUpLeft size={16} weight="bold" className="text-accent" />
+            <SheetTitle asChild>
+              <h2 className="text-[14px] font-semibold text-foreground">Reverse run</h2>
+            </SheetTitle>
+          </div>
+          <SheetClose
+            aria-label="Close"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
+          >
+            <CaretLeft size={16} className="rotate-180" />
+          </SheetClose>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <p className="text-[12.5px] leading-relaxed text-muted">
+            Compensations run in <span className="font-medium text-foreground">reverse causal order</span>,
+            stopping at the pivot. Past the pivot, steps are not undoable.
+          </p>
+
+          {result ? (
+            <div className="mt-4 rounded-lg border border-verified/30 bg-verified/[0.06] p-3.5 text-[12.5px]">
+              <div className="font-medium text-verified">Reversal complete</div>
+              <div className="mt-1 text-muted">
+                {result.done} compensated
+                {result.blocked > 0 && ` · ${result.blocked} blocked / pending`}
+                {result.skipped > 0 && ` · ${result.skipped} skipped`}
+              </div>
+            </div>
+          ) : loading ? (
+            <div className="mt-6 flex items-center gap-2 text-[12.5px] text-muted">
+              <CircleNotch size={14} className="animate-spin" /> Building plan…
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 text-[12px] text-faint">
+                {undoableCount} step{undoableCount === 1 ? "" : "s"} will be reversed
+                {plan && plan.pivot_index >= 0 && " · pivot detected"}.
+              </div>
+              <ol className="mt-3 flex flex-col">
+                {plan?.steps.map((s, i) => (
+                  <li key={s.event_id}>
+                    {plan.pivot_index === i && (
+                      <div className="my-1 flex items-center gap-2">
+                        <span className="h-px flex-1 bg-pending/40" />
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-pending">
+                          point of no return
+                        </span>
+                        <span className="h-px flex-1 bg-pending/40" />
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        "flex items-start gap-2.5 rounded-md border px-3 py-2",
+                        s.undoable
+                          ? "border-border bg-card"
+                          : "border-border/60 bg-background opacity-60",
+                      )}
+                    >
+                      <span className="mt-px w-4 shrink-0 text-right font-mono text-[11px] tabular-nums text-faint">
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <code className="font-mono text-[12px] text-foreground">{s.action_type}</code>
+                          <ReversibilityBadge kind={s.classification} />
+                        </div>
+                        {s.undoable ? (
+                          <div className="mt-1 break-all font-mono text-[11.5px] text-verified">
+                            → {s.inverse_preview}
+                          </div>
+                        ) : (
+                          <div className="mt-1 text-[11.5px] text-faint">
+                            not undoable{s.skip_reason ? ` — ${s.skip_reason}` : ""}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+
+          {err && (
+            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+              <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+            </p>
+          )}
+        </div>
+
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+          {result ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-foreground outline-none transition-colors duration-150 hover:border-border-strong"
+            >
+              Done
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={busy}
+                className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void execute()}
+                disabled={busy || loading || undoableCount === 0}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+              >
+                {busy ? (
+                  <>
+                    <CircleNotch size={14} weight="bold" className="animate-spin" /> Reversing…
+                  </>
+                ) : (
+                  `Reverse ${undoableCount} step${undoableCount === 1 ? "" : "s"}`
+                )}
+              </button>
+            </>
+          )}
+        </footer>
+      </SheetContent>
+    </Sheet>
   );
 }
 

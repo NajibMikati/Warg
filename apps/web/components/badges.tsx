@@ -26,6 +26,30 @@ export function StatusBadge({ status }: { status: Status }) {
   );
 }
 
+export type Reversibility = "compensable" | "pivot" | "irreversible";
+
+const REV_META: Record<Reversibility, { dot: string; label: string }> = {
+  compensable: { dot: "bg-verified", label: "Compensable" },
+  pivot: { dot: "bg-pending", label: "Pivot" },
+  irreversible: { dot: "bg-muted", label: "Irreversible" },
+};
+
+/**
+ * Reversibility badge — the saga classification of an action. Same calm chip as
+ * StatusBadge: a neutral bordered pill whose only color is the leading dot.
+ * Compensable = green, Pivot = amber, Irreversible = grey.
+ */
+export function ReversibilityBadge({ kind }: { kind: Reversibility | null }) {
+  if (!kind) return null;
+  const m = REV_META[kind];
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted">
+      <span className={cn("h-1.5 w-1.5 rounded-full", m.dot)} />
+      {m.label}
+    </span>
+  );
+}
+
 /**
  * Integrity badge — the product's signature element. When it flips between
  * Verified and Tampered we crossfade with a subtle blur so it reads as one

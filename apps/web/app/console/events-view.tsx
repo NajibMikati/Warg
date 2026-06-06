@@ -503,6 +503,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
           integrityOf={integrityOf}
           selectedId={selectedId}
           onSelectEvent={setSelectedId}
+          onReversed={() => void load()}
         />
       ) : viewMode === "runs" ? (
         <RunsList
@@ -634,6 +635,8 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         reason={selected ? verify[selected.session_id]?.byId[selected.id]?.reason : undefined}
         onClose={() => setSelectedId(null)}
         computeHash={computeHash}
+        onReversed={() => void load()}
+        onSelectEvent={setSelectedId}
       />
     </div>
   );
