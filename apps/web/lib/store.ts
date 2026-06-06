@@ -40,6 +40,22 @@ export interface QueryResult {
 /** A policy row as stored (always has an id + account_id). */
 export type StoredPolicy = Policy & { id: string; account_id: string };
 
+/**
+ * Per-agent roll-up for the Agents overview. An agent "exists" purely by having
+ * sent ≥1 event — derived, never registered. Counts are exact; integrity is
+ * computed separately by the API (verifyChain), never stored here.
+ */
+export interface AgentSummary {
+  agent_id: string;
+  total: number;
+  completed: number;
+  failed: number;
+  blocked: number;
+  pending: number;
+  sessions: number;
+  last_active: string;
+}
+
 /** An account (tenant). `slug` is the value stored in events/policies.account_id. */
 export interface Account {
   id: string;
@@ -82,6 +98,12 @@ export interface EventStore {
   bySession(sessionId: string): Promise<AgentEvent[]>;
   /** Fetch a single event by id (for the approval workflow). */
   getById(id: string): Promise<AgentEvent | null>;
+
+  /**
+   * List every distinct agent for an account with per-status counts, session
+   * count and last-active time, newest activity first. Agent-count-agnostic.
+   */
+  listAgents(accountId: string): Promise<AgentSummary[]>;
 
   /** List policies for an account (newest first). */
   listPolicies(accountId: string): Promise<StoredPolicy[]>;
@@ -219,6 +241,71 @@ class SupabaseStore implements EventStore {
       .limit(1);
     if (error) throw new Error(`getById failed: ${error.message}`);
     return data && data.length > 0 ? fromRow(data[0]!) : null;
+  }
+
+  async listAgents(accountId: string): Promise<AgentSummary[]> {
+    // Preferred path: a server-side GROUP BY via the account_agents() function
+    // (20260612 migration) — scales to any agent count without shipping rows.
+    const { data, error } = await this.client.rpc("account_agents", {
+      p_account_id: accountId,
+    });
+    if (!error && data) {
+      return (data as Record<string, unknown>[]).map((r) => ({
+        agent_id: r.agent_id as string,
+        total: Number(r.total ?? 0),
+        completed: Number(r.completed ?? 0),
+        failed: Number(r.failed ?? 0),
+        blocked: Number(r.blocked ?? 0),
+        pending: Number(r.pending ?? 0),
+        sessions: Number(r.sessions ?? 0),
+        last_active: new Date(r.last_active as string).toISOString(),
+      }));
+    }
+    // Fallback (e.g. migration not applied yet): aggregate in the app over a
+    // bounded recent window so the Agents view never hard-fails. Correct, just
+    // not as cheap as the RPC; applying the migration upgrades it transparently.
+    return this.aggregateAgentsFallback(accountId);
+  }
+
+  private async aggregateAgentsFallback(accountId: string): Promise<AgentSummary[]> {
+    const { data, error } = await this.client
+      .from("events")
+      .select("agent_id, status, session_id, timestamp")
+      .eq("account_id", accountId)
+      .order("timestamp", { ascending: false })
+      .limit(10000);
+    if (error) throw new Error(`listAgents fallback failed: ${error.message}`);
+    const byAgent = new Map<string, AgentSummary & { _sessions: Set<string> }>();
+    for (const row of (data ?? []) as Record<string, unknown>[]) {
+      const agentId = row.agent_id as string;
+      const status = row.status as string;
+      const ts = new Date(row.timestamp as string).toISOString();
+      let a = byAgent.get(agentId);
+      if (!a) {
+        a = {
+          agent_id: agentId,
+          total: 0,
+          completed: 0,
+          failed: 0,
+          blocked: 0,
+          pending: 0,
+          sessions: 0,
+          last_active: ts,
+          _sessions: new Set<string>(),
+        };
+        byAgent.set(agentId, a);
+      }
+      a.total += 1;
+      if (status === "completed") a.completed += 1;
+      else if (status === "failed") a.failed += 1;
+      else if (status === "blocked") a.blocked += 1;
+      else if (status === "pending") a.pending += 1;
+      if (row.session_id) a._sessions.add(row.session_id as string);
+      if (ts > a.last_active) a.last_active = ts;
+    }
+    return Array.from(byAgent.values())
+      .map(({ _sessions, ...a }) => ({ ...a, sessions: _sessions.size }))
+      .sort((a, b) => b.last_active.localeCompare(a.last_active));
   }
 
   async listPolicies(accountId: string): Promise<StoredPolicy[]> {
@@ -550,6 +637,40 @@ class LocalFileStore implements EventStore {
     const all = await this.readAll();
     const found = all.find((e) => e.id === id);
     return found ? stripSidecar(found) : null;
+  }
+
+  async listAgents(accountId: string): Promise<AgentSummary[]> {
+    const all = (await this.readAll()).filter(
+      (e) => localAccountId(e) === accountId,
+    );
+    const byAgent = new Map<string, AgentSummary & { _sessions: Set<string> }>();
+    for (const e of all) {
+      let a = byAgent.get(e.agent_id);
+      if (!a) {
+        a = {
+          agent_id: e.agent_id,
+          total: 0,
+          completed: 0,
+          failed: 0,
+          blocked: 0,
+          pending: 0,
+          sessions: 0,
+          last_active: e.timestamp,
+          _sessions: new Set<string>(),
+        };
+        byAgent.set(e.agent_id, a);
+      }
+      a.total += 1;
+      if (e.status === "completed") a.completed += 1;
+      else if (e.status === "failed") a.failed += 1;
+      else if (e.status === "blocked") a.blocked += 1;
+      else if (e.status === "pending") a.pending += 1;
+      if (e.session_id) a._sessions.add(e.session_id);
+      if (e.timestamp > a.last_active) a.last_active = e.timestamp;
+    }
+    return Array.from(byAgent.values())
+      .map(({ _sessions, ...a }) => ({ ...a, sessions: _sessions.size }))
+      .sort((a, b) => b.last_active.localeCompare(a.last_active));
   }
 
   async listPolicies(accountId: string): Promise<StoredPolicy[]> {

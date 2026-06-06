@@ -113,6 +113,15 @@ export default function PoliciesPage() {
         </button>
       </div>
 
+      {/* Scope note — rules are account-wide (per-agent scoping may come later). */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
+        <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+          Scope
+        </span>
+        Rules apply <span className="font-medium text-foreground">account-wide</span> — every
+        agent that sends under this account is governed by these rules.
+      </div>
+
       {/* Table */}
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="min-w-[600px]">

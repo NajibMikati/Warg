@@ -9,9 +9,10 @@
  * Live: polls + Supabase Realtime so newly-held actions appear without refresh.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, X, ShieldQuestion } from "lucide-react";
 import { CollapseButton } from "@/components/sidebar-state";
+import { AgentFilter } from "../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -41,6 +42,13 @@ export default function ApprovalsPage() {
   const [items, setItems] = useState<Approval[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [agent, setAgent] = useState("");
+
+  // Pending items scoped to the selected agent (empty = all agents).
+  const shown = useMemo(
+    () => (agent ? items.filter((i) => i.agent_id === agent) : items),
+    [items, agent],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -94,23 +102,28 @@ export default function ApprovalsPage() {
         <CollapseButton />
         <span className="h-4 w-px bg-border" />
         <span className="text-[12.5px] font-medium">Approvals</span>
-        {items.length > 0 && (
+        {shown.length > 0 && (
           <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blocked">
-            {items.length} pending
+            {shown.length} pending
           </span>
         )}
+        <div className="ml-auto">
+          <AgentFilter value={agent} onChange={setAgent} />
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-3xl px-6 py-6">
-          {loading && items.length === 0 ? (
+          {loading && shown.length === 0 ? (
             <div className="py-10 text-center text-[13px] text-muted">Loading…</div>
-          ) : items.length === 0 ? (
+          ) : shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
               <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
                 <ShieldQuestion className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <p className="text-[14px] font-medium">Nothing awaiting approval</p>
+              <p className="text-[14px] font-medium">
+                {agent ? "Nothing awaiting approval for this agent" : "Nothing awaiting approval"}
+              </p>
               <p className="max-w-sm text-[13px] text-muted">
                 Actions matching a <span className="font-medium">require approval</span> rule are held
                 here for a human decision.
@@ -118,7 +131,7 @@ export default function ApprovalsPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-3">
-              {items.map((item) => (
+              {shown.map((item) => (
                 <div key={item.id} className="rounded-lg border border-border bg-card p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">

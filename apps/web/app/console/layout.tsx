@@ -27,6 +27,7 @@ import {
   Moon,
   PanelLeft,
   Inbox,
+  Bot,
 } from "lucide-react";
 import {
   Tooltip,
@@ -37,11 +38,6 @@ import {
 import { SidebarProvider, useSidebar } from "@/components/sidebar-state";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
-
-const TABLES = [
-  { name: "events", href: "/console" },
-  { name: "policies", href: "/console/policies" },
-];
 
 /*
  * Demo tenant. Studio's breadcrumb is [logo] Org / Project / Branch.
@@ -66,7 +62,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   const isSettings = pathname.startsWith("/console/settings");
   const isTableEditor = !isSettings;
   const isApprovals = pathname.startsWith("/console/approvals");
-  const activeTable = pathname.startsWith("/console/policies") ? "policies" : "events";
+  const isAgents = pathname.startsWith("/console/agents");
+  const isPolicies = pathname.startsWith("/console/policies");
+  const isEvents = pathname === "/console";
   const { showPanel } = useSidebar();
 
   return (
@@ -92,24 +90,29 @@ function Shell({ children }: { children: React.ReactNode }) {
             ) : (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="px-3 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                  Overview
+                </div>
+                <nav className="flex flex-col gap-0.5 px-2">
+                  <PanelItem
+                    icon={Bot}
+                    label="Agents"
+                    href="/console/agents"
+                    active={isAgents}
+                  />
+                </nav>
+
+                <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-muted/70">
                   Tables
                 </div>
                 <nav className="flex flex-col gap-0.5 px-2">
-                  {TABLES.map((t) => (
-                    <Link
-                      key={t.name}
-                      href={t.href}
-                      className={cn(
-                        "flex h-8 items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150",
-                        !isApprovals && activeTable === t.name
-                          ? "bg-foreground/[0.07] text-foreground"
-                          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-                      )}
-                    >
-                      <Table2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                      <span className="truncate font-mono text-[12.5px]">{t.name}</span>
-                    </Link>
-                  ))}
+                  <PanelItem icon={Table2} label="events" href="/console" active={isEvents} mono />
+                  <PanelItem
+                    icon={Table2}
+                    label="policies"
+                    href="/console/policies"
+                    active={isPolicies}
+                    mono
+                  />
                 </nav>
 
                 <div className="px-3 pb-1 pt-4 text-[10px] font-medium uppercase tracking-wide text-muted/70">
@@ -291,6 +294,38 @@ function RailItem({
           open ? "opacity-100" : "opacity-0",
         )}
       >
+        {label}
+      </span>
+    </Link>
+  );
+}
+
+/* A secondary-panel nav row (Studio table-list style). */
+function PanelItem({
+  icon: Icon,
+  label,
+  href,
+  active,
+  mono,
+}: {
+  icon: typeof Table2;
+  label: string;
+  href: string;
+  active: boolean;
+  mono?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex h-8 items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150",
+        active
+          ? "bg-foreground/[0.07] text-foreground"
+          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+      <span className={cn("truncate text-[12.5px]", mono && "font-mono text-[12.5px]")}>
         {label}
       </span>
     </Link>
