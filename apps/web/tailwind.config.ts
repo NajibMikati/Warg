@@ -11,16 +11,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "rgb(var(--background) / <alpha-value>)",
-        surface: "rgb(var(--surface) / <alpha-value>)",
-        card: "rgb(var(--card) / <alpha-value>)",
+        // Surfaces — see DESIGN.md §2 for the spec-token → class mapping.
+        background: "rgb(var(--background) / <alpha-value>)", // bg-base
+        base: "rgb(var(--background) / <alpha-value>)", // alias of bg-base
+        surface: "rgb(var(--surface) / <alpha-value>)", // bg-subtle (chrome)
+        subtle: "rgb(var(--surface) / <alpha-value>)", // alias of bg-subtle
+        card: "rgb(var(--card) / <alpha-value>)", // bg-surface (raised white)
+        inset: "rgb(var(--inset) / <alpha-value>)", // bg-inset
         border: "rgb(var(--border) / <alpha-value>)",
         "border-strong": "rgb(var(--border-strong) / <alpha-value>)",
         foreground: "rgb(var(--foreground) / <alpha-value>)",
         secondary: "rgb(var(--secondary-foreground) / <alpha-value>)",
         muted: "rgb(var(--muted-foreground) / <alpha-value>)",
         faint: "rgb(var(--faint-foreground) / <alpha-value>)",
-        accent: "rgb(var(--accent) / <alpha-value>)",
+        accent: {
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)",
+          hover: "rgb(var(--accent-hover) / <alpha-value>)",
+          press: "rgb(var(--accent-press) / <alpha-value>)",
+        },
         primary: {
           DEFAULT: "rgb(var(--primary) / <alpha-value>)",
           hover: "rgb(var(--primary-hover) / <alpha-value>)",

@@ -1,173 +1,240 @@
-# Warg Console — Design System
+# Warg — DESIGN.md
 
-The enforced design system for the **console** (the dashboard at `/console`). Docs
-(`/docs`, Nextra) are out of scope. Every console screen must obey this document.
+A plain-text design system for the **warg console** (the product dashboard at
+`/console`). Follows the [Stitch DESIGN.md format](https://stitch.withgoogle.com/docs/design-md/specification/)
+(see VoltAgent/awesome-design-md). Drop-in for AI coding agents: build pages that
+match this language. Tokens are wired into Tailwind via CSS variables in
+`apps/web/app/globals.css` and `apps/web/tailwind.config.ts` (light + dark).
 
-The system is copied from the specific techniques **Supabase Studio**, **Linear**,
-and **Stripe** use — same stack as us (Next.js + Tailwind + shadcn/ui + Radix). This
-is product-UI craft: dense, calm, grounded, monochrome with color only where it
-communicates. Tokens live in `apps/web/app/globals.css`; Tailwind names in
-`apps/web/tailwind.config.ts`.
-
----
-
-## 1. Color — four-level greyscale, color only when it communicates
-
-The single-flat-grey look is the #1 "AI" tell. Text uses **four** explicit levels;
-use all of them.
-
-### Text (four levels)
-
-| Token        | Tailwind        | Light     | Dark      | Use                                                         |
-| ------------ | --------------- | --------- | --------- | ----------------------------------------------------------- |
-| foreground   | `text-foreground` | `#171717` | `#ededed` | Primary text: page titles, key values, active rows          |
-| secondary    | `text-secondary`  | `#404040` | `#b4b4b8` | Body values, table cell content, things you read            |
-| muted        | `text-muted`      | `#717171` | `#8a8a8f` | Secondary/supporting text, descriptions, inactive nav       |
-| faint        | `text-faint`      | `#a1a1a1` | `#646469` | Least-important: type tags, row numbers, footnotes, hints   |
-
-### Brand & semantic — exactly one accent, color only on status/actionable
-
-- **Indigo** (`--accent`, `text-accent`/`bg-accent`) = brand / active / primary action
-  **only**. There is exactly one accent in the product. Never decorative.
-- **Semantic = status only**: `verified` green, `tampered` red, `failed` red,
-  `blocked` amber, `pending` grey. Used on status pills, the integrity badge, KPI
-  status. Never for decoration.
-- Everything else is **monochrome** (GitHub-table style). No decorative color.
-
-### Surfaces — elevation by 1px borders + base/card contrast, NOT shadows
-
-| Token         | Tailwind            | Light     | Dark      | Use                                  |
-| ------------- | ------------------- | --------- | --------- | ------------------------------------ |
-| background    | `bg-background`      | `#f9fafb` | `#18181b` | Page base — the ground everything sits on |
-| surface       | `bg-surface`         | `#f4f4f5` | `#202023` | Toolbars, headers, footer status bar, sidebar |
-| card          | `bg-card`            | `#ffffff` | `#1e1e21` | Raised content: KPI cards, panels, rows-on-base |
-| border        | `border-border`      | `#e7e7e9` | `#2d2d30` | Near-invisible hairline — the primary divider |
-| border-strong | `border-border-strong` | `#d4d4d6` | `#404043` | Hover/active border, emphasis        |
-
-Card `#fff` on base `#f9fafb` gives subtle elevation **without** shadows. Hierarchy
-comes from 1px borders + spacing, never drop-shadows. (One exception: the slide-in
-Evidence panel and modals may use a single soft shadow for layering — they float
-above the app by design.)
+> Voice: plain, precise, technical. Banned words: *amazing, unleash, incredible,
+> seamless, effortless, powerful, supercharge, magic*. Every empty state names the
+> next action.
 
 ---
 
-## 2. Typography — tuned Inter + explicit tiers
+## 1. Visual Theme & Atmosphere
 
-Fonts are loaded with `next/font`: **Inter** (`--font-sans`), **JetBrains Mono**
-(`--font-mono`). Raw Inter reads generic; tuning makes it read like Linear.
-
-- **Tuning** (set on `body` in globals.css): `font-feature-settings: "cv02","cv03","cv04","cv11"`,
-  `font-variant-numeric: tabular-nums`, base `letter-spacing: -0.006em`.
-- **Headings** get tight tracking: `-0.01em` to `-0.02em` (`tracking-tight` /
-  `tracking-tighter`).
-- **`tabular-nums` everywhere**: applied globally on `body` so every digit aligns and
-  numbers never jitter on live updates — events table, counts, amounts, KPIs, hashes.
-
-### Tiers — reusable components in `components/ui/typography.tsx`
-
-| Component        | Spec                                                      | Use                            |
-| ---------------- | --------------------------------------------------------- | ------------------------------ |
-| `<PageTitle>`    | 18px, semibold, `tracking-tight`, foreground              | Screen title                   |
-| `<SectionLabel>` | 12px, UPPERCASE, `letter-spacing: 0.05em`, muted, medium  | Group/section headers          |
-| `<BodyValue>`    | 14px, foreground (or secondary)                           | The value a user reads         |
-| `<Secondary>`    | 13px, muted                                               | Supporting/help text           |
-| `<Mono>`         | JetBrains Mono, tabular-nums                              | **All** technical values       |
-
-**Monospace** is mandatory for technical values: ids, hashes, `agent_id`s, amounts,
-timestamps, code, schema names.
+Warg is an accountability layer for AI agents: a dense, calm, trustworthy control
+surface in the lineage of **Supabase Studio**, **Linear**, and **Stripe**. Grey
+builds every structure; a single indigo accent marks what is active or actionable;
+status colors appear only on status. The interface is **status-first** (is everything
+verified and okay?), **data-dense** (power users want rows, not whitespace), and
+**grounded** (no card floats in an empty canvas). It is monochrome by default like a
+GitHub table — color is information, never decoration.
 
 ---
 
-## 3. Spacing — strict 4 / 8 / 12 / 16 / 24 / 32 / 48 on an 8px baseline
+## 2. Color Palette & Roles
 
-Use only these steps (Tailwind `1 / 2 / 3 / 4 / 6 / 8 / 12`). No arbitrary margins.
-- Sidebar secondary panel: **240px** (icon rail 56px).
-- Density over whitespace — power users want data. Toolbars 40px, table rows 40–44px,
-  KPI cards padded `16px` (`p-4`). Calm chrome, dense data.
+Color is wired as RGB channel triplets so Tailwind `<alpha-value>` opacity modifiers
+work (`bg-accent/10`). Three families: **greyscale** (all structure), **accent**
+(one only), **status** (status only).
+
+### Surfaces & borders — LIGHT
+
+| Token          | Hex       | Tailwind class | Role                                            |
+| -------------- | --------- | -------------- | ----------------------------------------------- |
+| bg-base        | `#FCFCFD` | `bg-background` | Page ground — everything sits on this           |
+| bg-surface     | `#FFFFFF` | `bg-card`      | Raised content: cards, panels, table body       |
+| bg-subtle      | `#F7F8F9` | `bg-surface`   | Chrome: toolbars, sidebar, footer, table header, hover |
+| bg-inset       | `#F0F1F3` | `bg-inset`     | Inset wells: inputs, code blocks, nested fills  |
+| border         | `#E8E9EC` | `border-border` | Default hairline divider                        |
+| border-strong  | `#D7E0E3` | `border-border-strong` | Hover / emphasis border                  |
+
+### Surfaces & borders — DARK
+
+| Token          | Hex       | Tailwind class | Role                       |
+| -------------- | --------- | -------------- | -------------------------- |
+| bg-base        | `#0C0D0F` | `bg-background` | Page ground               |
+| bg-surface     | `#141619` | `bg-card`      | Raised content            |
+| bg-subtle      | `#1A1D21` | `bg-surface`   | Chrome / hover            |
+| bg-inset       | `#22262B` | `bg-inset`     | Inset wells               |
+| border         | `#23262B` | `border-border` | Default hairline          |
+| border-strong  | `#2E3239` | `border-border-strong` | Hover / emphasis   |
+
+### Text — four emphasis tiers (never flat grey)
+
+| Token          | Light     | Dark      | Tailwind class   | Role                                          |
+| -------------- | --------- | --------- | ---------------- | --------------------------------------------- |
+| text-primary   | `#16181D` | `#F2F3F5` | `text-foreground` | Titles, key values, active rows               |
+| text-secondary | `#494F59` | `#B6BCC6` | `text-secondary`  | Body values, table cell content               |
+| text-muted     | `#8A909A` | `#7B828D` | `text-muted`      | Supporting text, descriptions, inactive nav   |
+| text-faint     | `#B4B9C2` | `#545A63` | `text-faint`      | Row numbers, type tags, footnotes, hints      |
+
+Use **all four** on every screen. Never pure `#000` text; never a pure-white dark
+surface.
+
+### Accent — indigo (active-nav / primary / focus / link ONLY)
+
+| Token         | Value                   | Tailwind            |
+| ------------- | ----------------------- | ------------------- |
+| accent        | `#5B5BD6`               | `bg-accent` `text-accent` |
+| accent-hover  | `#5151C9`               | `hover:bg-accent-hover` / `bg-primary-hover` |
+| accent-press  | `#4646B8`               | `active:bg-accent-press` |
+| accent-subtle | `rgba(91,91,214,0.10)`  | `bg-accent/10`      |
+
+Indigo is the **only** accent. It appears on the active nav item, primary buttons,
+focus rings, and links. Nowhere else.
+
+### Status — status only, never decoration (each has a /10 background)
+
+| Token             | Hex       | Tailwind     | Use                          |
+| ----------------- | --------- | ------------ | ---------------------------- |
+| verified          | `#2E9E5B` | `text-verified` `bg-verified/10` | Integrity verified ✓     |
+| tampered / failed | `#DA3838` | `text-tampered` `text-failed` `bg-tampered/10` | Integrity tampered ✗ / failed |
+| blocked           | `#C77A1B` | `text-blocked` `bg-blocked/10` | Policy blocked            |
+| pending           | `#6B7280` | `text-pending` `bg-pending/10` | Awaiting approval         |
+
+**Color rule:** grey builds all structure; indigo only on active/primary/focus/link;
+status colors only on status; nothing else gets color.
 
 ---
 
-## 4. Motion — tight tokens only
+## 3. Typography Rules
 
-| Duration | Use                                               |
-| -------- | ------------------------------------------------- |
-| 150ms    | Hover / color / background tint                   |
-| 300ms    | State change, panel/drawer, disclosure            |
-| 500ms    | Page-level transitions                            |
+- **Sans:** Inter (`--font-sans`, loaded via `next/font`). **`tabular-nums` is ALWAYS
+  ON** (set on `body`) so digits align and never jitter on live updates.
+- **Mono:** Geist Mono / JetBrains Mono (`--font-mono`) for **ALL data**: ids,
+  hashes, `agent_id`s, amounts, timestamps, counts, code.
+- Inter is tuned: `font-feature-settings: "cv02","cv03","cv04","cv11"`, negative base
+  tracking. Max **3 font sizes per component**.
 
-Easing: `ease-out` (`cubic-bezier(0.23,1,0.32,1)`) for entrances; drawer uses
-`cubic-bezier(0.32,0.72,0,1)`. Always honor `prefers-reduced-motion`. Never animate
-`all`; only the properties that change.
+### Scale (size / line-height / weight / tracking)
 
----
+| Tier      | Spec                       | Use                                   |
+| --------- | -------------------------- | ------------------------------------- |
+| display   | 24 / 30 / 600 / -0.02em    | Big numbers, marketing-grade headers  |
+| h1        | 19 / 26 / 600 / -0.015em   | Page title                            |
+| h2        | 16 / 22 / 600 / -0.011em   | Section / card heading                |
+| body      | 14 / 21 / 400              | Default reading text                  |
+| body-med  | 14 / 21 / 500              | Emphasized body, labels-in-row        |
+| label     | 12 / 16 / 500 / +0.04em    | UPPERCASE section labels, muted       |
+| meta      | 12 / 16 / 400              | Timestamps, captions, hints           |
+| mono-data | 13 / 20 / 450              | All technical/data values (mono)      |
 
-## 5. NEGATIVE RULES (enforced strictly — this is what removes the "AI" look)
-
-- **NO scale on hover or press.** Hover = **background tint only**. Press = no transform.
-- **NO** bounce / spring / overshoot.
-- **NO** shadow change on hover.
-- **NO** glassmorphism / `backdrop-blur` as decoration.
-- **NO** gradients.
-- **NO** glow / colored shadows.
-- **NO** decorative color — color only on status + actionable elements.
-- **NO** content floating in an empty canvas — every screen is **grounded** (a header,
-  a bordered container, a base surface; no card alone in a void).
-- **NO** more than one accent (indigo only).
-- **NO** rounding everything — radii are `sm 4px / md 6px / lg 8px`; pills excepted.
+Always use four emphasis tiers per screen — never a flat single grey.
 
 ---
 
-## 6. Component recipes (states reference the tokens above)
+## 4. Component Stylings
 
-All interactive elements get a **`focus-visible`** ring (keyboard focus only),
-distinct from mouse. Hover is a background tint. Use Radix **`data-state`** for
-open/checked/active styling, not ad-hoc classes.
+All interactive elements get a **`:focus-visible`** accent ring (keyboard focus only,
+distinct from mouse). Hover is a background tint. Press is `scale(0.98)` only — never
+bounce. Drive open/checked/active states off Radix **`data-state`**.
 
 **Button**
-- default: `bg-primary text-primary-foreground` (primary) / `text-muted` (ghost)
-- hover: darken bg / `bg-foreground/5` tint — **no transform, no shadow**
-- focus-visible: `ring-2 ring-accent/50`
-- active: same as hover (no scale)
-- disabled: `opacity-50 pointer-events-none`
-- loading: spinner replaced by **skeleton** at the container level, or inline label
-  ("Saving…") with the button disabled
+- primary: `bg-accent text-white`, hover `bg-accent-hover`, press `scale(0.98)`
+- secondary/outline: `border border-border text-foreground`, hover `bg-subtle`
+- ghost: `text-muted`, hover `bg-subtle text-foreground`
+- focus-visible: `ring-2 ring-accent/50`; disabled: `opacity-50`; loading: skeleton/disabled label (never a spinner as primary affordance)
 
-**Card**: `bg-card border border-border rounded-lg p-4`; hover (if interactive) =
-`bg-foreground/[0.02]` + `border-border-strong`. No shadow.
+**Card**: `bg-card border border-border rounded-[10px] p-6`. Elevation comes from the
+base/card contrast + 1px border — **no box-shadow**. Interactive card hover: `bg-base`
+tint + `border-border-strong`.
 
-**Input**: `h-9 bg-background border border-border`; focus-visible:
-`border-accent ring-2 ring-accent/30`; error: `border-tampered`; disabled: `opacity-60`.
+**Input**: `h-9 bg-inset border border-border rounded-[8px]`; focus-visible
+`border-accent ring-2 ring-accent/30`; error `border-tampered`; disabled `opacity-60`.
 
-**Badge**: bordered chip; status badges carry a single leading dot + semantic color.
-Integrity badge is high-contrast (verified green / tampered red) and must not regress.
+**Badge / chip**: pill (`rounded-full`) **only** on chips. Status badge = single
+leading dot + semantic text on `/10` background. Integrity badge high-contrast
+(verified green / tampered red).
 
-**Table**: 1px grid lines, surface header, row hover = `bg-foreground/[0.03]`, selected
-= `bg-accent/[0.07]`, row numbers in `text-faint tabular-nums`. **Skeleton rows** while
-loading.
+**Navigation**: two-tier sidebar (56px icon rail + 240px labeled panel). Active item =
+`text-accent` + `bg-accent/10`; inactive = `text-muted`, hover `bg-subtle`.
 
-**Modal / Sheet**: Radix Dialog/Sheet; overlay fade (200ms), content from `data-state`;
-one soft shadow allowed (it floats above the app).
+**Table**: 1px grid lines, `bg-subtle` header, row hover `bg-foreground/[0.03]`,
+selected `bg-accent/[0.08]`, row numbers `text-faint`. Cells `13/20` mono for data.
 
----
-
-## 7. Specific techniques (copied from the pros)
-
-- **Skeleton screens, never spinners** — grey placeholder rows/cards in the content's
-  shape while loading (`components/ui/skeleton.tsx`). (Linear)
-- **Optimistic UI** — policy toggle, approve/deny, theme switch update instantly, then
-  reconcile with the server. (Linear)
-- **focus-visible rings** on every interactive element; keyboard focus ≠ mouse. (Stripe/Linear)
-- **`data-state` styling** — drive hover/open/checked off Radix `data-state`. 
-- **Empty states with a next action** — "No agents yet — connect one →", never bare
-  "no data".
-- **Two-tier sidebar** (thin icon rail + expandable labeled panel) + **bottom status
-  bar** (`schema · N rows · live`) in mono. (Supabase Studio)
-- **Keyboard hints** — show the hotkey in `text-faint` beside actions that have one. (Linear)
+**Modal / Sheet / Drawer**: Radix Dialog/Sheet; overlay = dim only (no blur). Drawer
+enters 260ms `cubic-bezier(0.32,0.72,0,1)`. A single soft shadow is allowed here only
+(it floats above the app by design); everywhere else, no shadow.
 
 ---
 
-## 8. Microcopy — plain, precise, technical voice
+## 5. Layout Principles
 
-Banned words: *amazing, unleash, incredible, seamless, effortless, supercharge,
-magical, delight*. Write like an engineer documenting a system: "Verify the hash
-chain", "No agents yet — connect one", "3 of 12 tampered". State facts and next steps.
+- **Spacing scale (strict 4px):** `4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64`. No
+  arbitrary values.
+- **Card padding:** 24. **Section gap:** 24. **Setting row:** 16 / 16. **Table cell:**
+  10 / 12. **Page padding:** 32.
+- **Sidebar:** 56px rail + 240px panel. Content max-measure ~1080px for dashboards,
+  ~760px for settings forms.
+- Density over whitespace. Ground every screen with a toolbar + bordered containers;
+  never let content float in an empty canvas.
+
+---
+
+## 6. Depth & Elevation
+
+There is **no shadow-based elevation**. Hierarchy is built from:
+1. **Surface contrast** — `bg-surface (#FFFFFF)` cards on `bg-base (#FCFCFD)`.
+2. **1px borders** — `border` for dividers, `border-strong` for emphasis/hover.
+3. **Spacing** — the 4px scale separates groups.
+
+The single exception: overlay layers (modal, sheet, drawer, popover) may use one soft
+neutral shadow because they genuinely float above the application.
+
+---
+
+## 7. Do's and Don'ts
+
+**Do**
+- Build structure in grey; reserve indigo for active/primary/focus/link.
+- Use status color only on status; keep integrity badges high-contrast.
+- Use skeleton screens (content-shaped grey placeholders), never spinners.
+- Use optimistic UI for toggles/approve-deny/theme; reconcile after.
+- Show keyboard hints in `text-faint` next to actions that have shortcuts.
+
+**Don't (FORBIDDEN anti-patterns)**
+- ❌ Gradients · glassmorphism / backdrop-blur · glow / colored shadows
+- ❌ Box-shadow used for elevation (use borders + surface contrast)
+- ❌ Scale-on-hover or bounce (press `scale(0.98)` only)
+- ❌ More than one accent · decorative color
+- ❌ Content floating in an empty canvas
+- ❌ `rounded-full` on blocks (max radius 10px; pills only on chips)
+- ❌ Hero illustrations / 3D / emoji / ✨🚀
+- ❌ Pure `#000` text or pure-white dark surfaces
+- ❌ More than 3 font sizes in one component
+
+---
+
+## 8. Motion & Responsive Behavior
+
+**Motion** (tight tokens):
+- hover **150ms** · press **120ms** `scale(0.98)` · state **200ms** · drawer **260ms**
+  `cubic-bezier(0.32,0.72,0,1)` · page **0ms**.
+- Skeletons, never spinners. `prefers-reduced-motion` drops all transforms and the
+  skeleton pulse.
+
+**Responsive**:
+- KPI strip: 5-up on `lg`, 3-up on `sm`, 2-up on mobile.
+- Sidebar collapses to the icon rail on narrow widths; panel is toggle-able.
+- Touch targets ≥ 36px. Tables scroll horizontally rather than reflow; key columns
+  stay pinned where possible.
+
+---
+
+## 9. Agent Prompt Guide
+
+**Quick reference — wire-accurate Tailwind classes**
+
+```
+Ground:    bg-background        (bg-base    #FCFCFD / #0C0D0F)
+Card:      bg-card              (bg-surface #FFFFFF / #141619)
+Chrome:    bg-surface           (bg-subtle  #F7F8F9 / #1A1D21)
+Inset:     bg-inset             (#F0F1F3 / #22262B)
+Hairline:  border-border        (#E8E9EC / #23262B)
+Emphasis:  border-border-strong (#D7E0E3 / #2E3239)
+Text:      text-foreground / text-secondary / text-muted / text-faint
+Accent:    bg-accent text-accent  hover:bg-accent-hover  active:bg-accent-press  bg-accent/10
+Status:    text-verified|tampered|blocked|pending|failed  (+ /10 bg)
+Mono data: font-mono (tabular-nums is global)
+```
+
+**Ready-to-use prompt:** "Build a `<screen>` for the warg console. Ground it on
+`bg-background` with a 40px `bg-surface` toolbar. Put data in `bg-card` containers with
+`border-border`. Use the four text tiers (foreground/secondary/muted/faint), `font-mono`
+for every id/hash/amount/timestamp, and `tabular-nums`. Indigo (`accent`) only on the
+active item, primary button, focus ring, and links; status colors only on status. No
+shadows, gradients, blur, or scale-on-hover; press is `scale(0.98)`. Loading = skeleton
+rows, not spinners. Empty state names the next action."
