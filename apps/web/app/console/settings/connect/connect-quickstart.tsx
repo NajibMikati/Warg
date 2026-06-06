@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, RefreshCw, Lock, Circle } from "lucide-react";
+import { Check, Copy, RefreshCw, Lock, Circle, Eye, EyeOff, ChevronRight } from "lucide-react";
 import { Section, Row } from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
@@ -26,71 +26,193 @@ export function ConnectQuickstart({
   origin: string;
   account: string;
 }) {
-  const { rawKey, prefix, loading } = useQuickstartKey(account);
+  const { rawKey, prefix, loading, roll } = useQuickstartKey(account);
   const keyValue = rawKey ?? (prefix ? `${prefix}••••••••••••••••` : "warg_sk_…");
 
   const openaiBase = `${origin}/api/gateway/v1`;
   const anthropicBase = `${origin}/api/gateway`;
 
-  const [tab, setTab] = useState<Provider>("openai");
-
   return (
     <Section
       title="Connect"
-      description="Route any agent through Warg by changing one thing — its base URL. We capture, verify, and govern every call in the path."
+      description="Your workspace's gateway configuration. Point any agent at a base URL below, authenticate with your key, and Warg captures, verifies, and governs every call in the path."
     >
+      {/* PRIMARY: configuration values a developer copies. */}
       <Row label="Gateway base URL (OpenAI)">
         <CopyField value={openaiBase} />
       </Row>
       <Row label="Gateway base URL (Anthropic)">
         <CopyField value={anthropicBase} />
       </Row>
-
-      <div className="h-px bg-border" />
-
-      <WaitingIndicator account={account} />
-
-      <div className="h-px bg-border" />
-
-      {/* Provider-tabbed quickstart */}
-      <div className="flex flex-col gap-2">
-        <span className="text-[12px] font-medium text-foreground">Quickstart</span>
-        <div className="flex items-center gap-1">
-          {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => setTab(p)}
-              className={cn(
-                "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 active:scale-[0.97] motion-reduce:active:scale-100",
-                tab === p
-                  ? "bg-accent/10 text-accent"
-                  : "text-muted hover:bg-foreground/5 hover:text-foreground",
-              )}
-            >
-              {p === "n8n" ? "n8n" : p}
-            </button>
-          ))}
-        </div>
-        <p className="text-[12.5px] text-muted">
-          {loading
-            ? "Provisioning your workspace key…"
-            : "Pre-filled with your real workspace key — copy it straight in. One key serves any number of agents (set x-warg-agent-id per agent)."}
-        </p>
-        <CodeBlock
-          code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
-        />
-      </div>
+      <Row label="API key">
+        <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
+      </Row>
 
       <div className="h-px bg-border" />
 
       <ProviderKeyField account={account} />
 
-      <div className="rounded-md border border-dashed border-border bg-background px-3 py-2.5 text-[12px] text-muted">
-        Code agents and non-LLM tool actions (DB writes, shell, custom tools) use the{" "}
-        <span className="font-medium text-foreground">@accountability/core</span> SDK
-        instead — deeper in-process capture, same evidence chain.
-      </div>
+      <div className="h-px bg-border" />
+
+      <WaitingIndicator account={account} />
+
+      {/* SECONDARY: the quickstart code, collapsed by default. */}
+      <QuickstartDisclosure
+        openaiBase={openaiBase}
+        anthropicBase={anthropicBase}
+        keyValue={keyValue}
+        loading={loading}
+      />
     </Section>
+  );
+}
+
+/* ── API key — masked, with Reveal / Copy / Roll ───────────────────────────*/
+function ApiKeyField({
+  rawKey,
+  prefix,
+  loading,
+  onRoll,
+}: {
+  rawKey: string | null;
+  prefix: string | null;
+  loading: boolean;
+  onRoll: () => void;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const masked = prefix ? `${prefix}${"•".repeat(20)}` : "warg_sk_…";
+  const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
+
+  return (
+    <div className="flex items-center gap-1 rounded-md border border-border bg-background p-1 pl-2.5">
+      <code className="flex-1 truncate font-mono text-[12px]">{shown}</code>
+      <IconBtn
+        title={revealed ? "Hide" : "Reveal"}
+        onClick={() => setRevealed((v) => !v)}
+        disabled={!rawKey}
+      >
+        {revealed ? <EyeOff className="h-3.5 w-3.5" strokeWidth={2} /> : <Eye className="h-3.5 w-3.5" strokeWidth={2} />}
+      </IconBtn>
+      <IconBtn
+        title="Copy"
+        onClick={async () => {
+          if (!rawKey) return;
+          try {
+            await navigator.clipboard.writeText(rawKey);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1400);
+          } catch {}
+        }}
+        disabled={!rawKey}
+      >
+        {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
+      </IconBtn>
+      <IconBtn title="Roll key (revokes the old one)" onClick={onRoll}>
+        <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+      </IconBtn>
+    </div>
+  );
+}
+
+function IconBtn({
+  children,
+  onClick,
+  title,
+  disabled,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  title: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground active:scale-[0.97] disabled:opacity-40 motion-reduce:active:scale-100"
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ── Quickstart disclosure (collapsed by default) ──────────────────────────*/
+function QuickstartDisclosure({
+  openaiBase,
+  anthropicBase,
+  keyValue,
+  loading,
+}: {
+  openaiBase: string;
+  anthropicBase: string;
+  keyValue: string;
+  loading: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Provider>("openai");
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-dashed border-border bg-background/60 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-foreground outline-none active:scale-[0.99] motion-reduce:active:scale-100"
+        >
+          <ChevronRight
+            className={cn(
+              "h-3.5 w-3.5 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none",
+              open && "rotate-90",
+            )}
+            strokeWidth={2.2}
+          />
+          Quickstart
+        </button>
+        <span className="text-[11.5px] text-muted">Full documentation coming soon</span>
+      </div>
+
+      {/* Smooth height + opacity expand (grid-rows trick; no transition:all). */}
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="flex flex-col gap-2 pt-1">
+            <div className="flex items-center gap-1">
+              {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => (
+                <button
+                  key={p}
+                  onClick={() => setTab(p)}
+                  className={cn(
+                    "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 active:scale-[0.97] motion-reduce:active:scale-100",
+                    tab === p
+                      ? "bg-accent/10 text-accent"
+                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                  )}
+                >
+                  {p === "n8n" ? "n8n" : p}
+                </button>
+              ))}
+            </div>
+            <p className="text-[12px] text-muted">
+              {loading
+                ? "Provisioning your workspace key…"
+                : "Pre-filled with your real workspace key. One key serves any number of agents (set x-warg-agent-id per agent)."}
+            </p>
+            <CodeBlock code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })} />
+            <p className="text-[11.5px] text-muted">
+              Code agents and non-LLM tool actions (DB writes, shell, custom tools) use the{" "}
+              <span className="font-medium text-foreground">@accountability/core</span> SDK
+              instead — deeper in-process capture, same evidence chain.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
