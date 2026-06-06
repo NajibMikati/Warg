@@ -139,7 +139,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const [facetAgents, setFacetAgents] = useState<string[]>([]);
   const [facetTypes, setFacetTypes] = useState<string[]>([]);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => sp?.get("event") ?? null);
   const [loading, setLoading] = useState(true);
 
   const [viewMode, setViewMode] = useState<"events" | "runs">("events");

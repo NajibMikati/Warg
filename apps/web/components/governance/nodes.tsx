@@ -38,10 +38,10 @@ export const OUTCOME_META: Record<
 };
 
 const HANDLE =
-  "!h-2.5 !w-2.5 !rounded-full !border !border-card !bg-border-strong transition-colors";
+  "!h-2 !w-2 !rounded-full !border !border-card !bg-border-strong transition-colors";
 
 const CARD_BASE =
-  "w-[184px] rounded-[10px] border bg-card px-3 py-2.5 text-foreground transition-colors";
+  "w-[168px] rounded-[10px] border bg-card px-2.5 py-2 text-foreground transition-colors";
 
 /* ── Trigger ─────────────────────────────────────────────────────────────── */
 export function TriggerNode({ data, selected }: NodeProps) {
@@ -59,12 +59,12 @@ export function TriggerNode({ data, selected }: NodeProps) {
     >
       <span className="absolute inset-y-2 left-1.5 w-[3px] rounded-full bg-border-strong" />
       <div className="flex items-center gap-1.5">
-        <Lightning size={14} weight="fill" className="text-muted" />
+        <Lightning size={13} weight="fill" className="text-muted" />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
           Trigger
         </span>
       </div>
-      <div className="mt-1 text-[12.5px] font-medium leading-tight">Incoming agent action</div>
+      <div className="mt-1 text-[12px] font-medium leading-tight">Incoming agent action</div>
       <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted">
         {scope || "any action · any agent"}
       </div>
@@ -76,20 +76,19 @@ export function TriggerNode({ data, selected }: NodeProps) {
 /* ── Condition ───────────────────────────────────────────────────────────── */
 export function ConditionNode({ data, selected }: NodeProps) {
   const d = data as { field?: string; operator?: PolicyOperator; value?: number };
-  const rule = `${d.field || "field"} ${d.operator || ">="} ${
-    Number.isFinite(d.value) ? d.value : 0
-  }`;
+  const value = Number.isFinite(d.value) ? d.value : 0;
   return (
     <div className={cn(CARD_BASE, "relative pb-5", selected ? "border-accent" : "border-border")}>
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <div className="flex items-center gap-1.5">
-        <Funnel size={14} weight={selected ? "fill" : "regular"} className="text-accent" />
+        <Funnel size={13} weight={selected ? "fill" : "regular"} className="text-accent" />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
           Condition
         </span>
       </div>
-      <div className="mt-1 font-mono text-[12.5px] font-medium leading-tight text-foreground">
-        {rule}
+      <div className="mt-1 font-mono text-[12px] font-medium leading-tight text-foreground">
+        {d.field || "field"} <span className="text-muted">{d.operator || ">="}</span>{" "}
+        <span className="tabular-nums">{value}</span>
       </div>
 
       {/* Two labelled outputs: match (left) / no-match (right). */}
@@ -124,14 +123,14 @@ export function OutcomeNode({ data, selected }: NodeProps) {
     <div className={cn(CARD_BASE, "relative", selected ? "border-accent" : "border-border")}>
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <div className="flex items-center gap-1.5">
-        <Icon size={14} className={meta.tone} weight="regular" />
+        <Icon size={13} className={meta.tone} weight="regular" />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
           Outcome
         </span>
       </div>
       <div className="mt-1 flex items-center gap-1.5">
         <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.dot)} />
-        <span className={cn("text-[12.5px] font-semibold leading-tight", meta.tone)}>
+        <span className={cn("text-[12px] font-semibold leading-tight", meta.tone)}>
           {meta.label}
         </span>
       </div>

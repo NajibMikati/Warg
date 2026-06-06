@@ -2,8 +2,9 @@
 
 /*
  * Governance → Flows. A left list of saved guardrail flows; selecting one opens
- * it in the canvas to the right. "New flow" creates an empty flow (seeded with a
- * trigger) and opens it. Enabled flows compile into the live policy engine.
+ * it in the canvas to the right. "New flow" creates an empty flow and opens it;
+ * the canvas offers a one-click starter template. Enabled flows compile into the
+ * live policy engine.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -65,19 +66,15 @@ export default function FlowsPage() {
   }, [account]);
 
   const newFlow = useCallback(async () => {
-    const trigger = {
-      id: `trigger_${Date.now().toString(36)}`,
-      type: "trigger",
-      position: { x: 80, y: 80 },
-      data: { actionType: "", agentId: "" },
-    };
+    // Start empty so the canvas offers the one-click "Insert starter flow"
+    // template (a full trigger → condition → block/allow guardrail).
     const res = await fetch("/api/governance/flows", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         account_id: account,
         name: `Flow ${flows.length + 1}`,
-        graph: { nodes: [trigger], edges: [] },
+        graph: { nodes: [], edges: [] },
       }),
     });
     const d = await res.json();

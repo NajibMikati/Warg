@@ -16,19 +16,35 @@ import { createContext, useContext, useEffect, useState } from "react";
 export type SidebarMode = "hover" | "expanded" | "collapsed";
 
 const STORAGE_KEY = "warg-sidebar-mode";
+const PANEL_KEY = "warg-panel-collapsed";
 const MODES: SidebarMode[] = ["hover", "expanded", "collapsed"];
 
-type Ctx = { mode: SidebarMode; setMode: (m: SidebarMode) => void };
+type Ctx = {
+  mode: SidebarMode;
+  setMode: (m: SidebarMode) => void;
+  /** Level-2 sub-nav panel collapsed (gives the page full width). */
+  panelCollapsed: boolean;
+  setPanelCollapsed: (v: boolean) => void;
+  togglePanel: () => void;
+};
 
-const SidebarPrefContext = createContext<Ctx>({ mode: "hover", setMode: () => {} });
+const SidebarPrefContext = createContext<Ctx>({
+  mode: "hover",
+  setMode: () => {},
+  panelCollapsed: false,
+  setPanelCollapsed: () => {},
+  togglePanel: () => {},
+});
 
 export function SidebarPrefProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<SidebarMode>("hover");
+  const [panelCollapsed, setPanelCollapsedState] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY) as SidebarMode | null;
       if (saved && MODES.includes(saved)) setModeState(saved);
+      setPanelCollapsedState(localStorage.getItem(PANEL_KEY) === "1");
     } catch {
       /* ignore */
     }
@@ -43,8 +59,27 @@ export function SidebarPrefProvider({ children }: { children: React.ReactNode })
     }
   };
 
+  const setPanelCollapsed = (v: boolean) => {
+    setPanelCollapsedState(v);
+    try {
+      localStorage.setItem(PANEL_KEY, v ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
-    <SidebarPrefContext.Provider value={{ mode, setMode }}>{children}</SidebarPrefContext.Provider>
+    <SidebarPrefContext.Provider
+      value={{
+        mode,
+        setMode,
+        panelCollapsed,
+        setPanelCollapsed,
+        togglePanel: () => setPanelCollapsed(!panelCollapsed),
+      }}
+    >
+      {children}
+    </SidebarPrefContext.Provider>
   );
 }
 

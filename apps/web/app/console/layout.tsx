@@ -31,6 +31,9 @@ import {
   ShieldCheck,
   FlowArrow,
   ChartLineUp,
+  ArrowUUpLeft,
+  CaretLineLeft,
+  CaretLineRight,
   Sun,
   Moon,
   SidebarSimple,
@@ -64,7 +67,6 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       : pathname.startsWith("/console/monitor")
         ? "monitor"
         : "overview";
-  const hasPanel = area === "monitor" || area === "settings" || area === "governance";
 
   return (
     <SidebarPrefProvider>
@@ -72,14 +74,73 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         <CommandMenu />
         <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
           <TopBar />
-          <div className="relative flex min-h-0 flex-1">
-            <Rail area={area} />
-            {hasPanel && <Panel area={area} pathname={pathname} />}
-            <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
-          </div>
+          <Shell area={area} pathname={pathname}>
+            {children}
+          </Shell>
         </div>
       </TooltipProvider>
     </SidebarPrefProvider>
+  );
+}
+
+/* Inner shell — reads the sidebar preference so the level-2 panel can collapse
+ * independently of the rail (gives canvas/table pages full width). */
+function Shell({
+  area,
+  pathname,
+  children,
+}: {
+  area: Area;
+  pathname: string;
+  children: React.ReactNode;
+}) {
+  const { panelCollapsed, togglePanel } = useSidebarPref();
+  const hasPanel = area === "monitor" || area === "settings" || area === "governance";
+
+  // ⌘. / Ctrl+. toggles the sub-nav panel (progressive disclosure for big canvases).
+  useEffect(() => {
+    if (!hasPanel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ".") {
+        e.preventDefault();
+        togglePanel();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasPanel, togglePanel]);
+
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      <Rail area={area} />
+      {hasPanel && !panelCollapsed && (
+        <Panel area={area} pathname={pathname} onCollapse={togglePanel} />
+      )}
+      {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
+      <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
+    </div>
+  );
+}
+
+/* Slim strip shown when the sub-nav is collapsed — keeps re-open one click away
+ * while surrendering ~92% of the panel's width back to the page. */
+function PanelReopen({ onExpand }: { onExpand: () => void }) {
+  return (
+    <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-surface pt-2.5">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={onExpand}
+            aria-label="Expand sidebar (⌘.)"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <CaretLineRight size={16} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right">Expand sidebar (⌘.)</TooltipContent>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -308,11 +369,32 @@ function SidebarModeControl({ mode }: { mode: SidebarMode }) {
 }
 
 /* ── Level 2: sub-nav panel ──────────────────────────────────────── */
-function Panel({ area, pathname }: { area: Area; pathname: string }) {
+function Panel({
+  area,
+  pathname,
+  onCollapse,
+}: {
+  area: Area;
+  pathname: string;
+  onCollapse: () => void;
+}) {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
-      <div className="flex h-12 shrink-0 items-center border-b border-border px-4 text-[14px] font-semibold capitalize">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold capitalize">
         {area}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label="Collapse sidebar (⌘.)"
+              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <CaretLineLeft size={15} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">Collapse sidebar (⌘.)</TooltipContent>
+        </Tooltip>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {area === "monitor" ? (
@@ -353,6 +435,12 @@ function MonitorNav({ pathname }: { pathname: string }) {
       />
       <Group label="Review" />
       <ApprovalsItem active={pathname.startsWith("/console/monitor/approvals")} />
+      <PanelItem
+        icon={ArrowUUpLeft}
+        label="Reversibility"
+        href="/console/monitor/reversibility"
+        active={pathname.startsWith("/console/monitor/reversibility")}
+      />
       <Group label="Agents" />
       <PanelItem
         icon={Robot}

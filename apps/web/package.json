@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@accountability/core": "workspace:*",
+    "@dagrejs/dagre": "^3.0.0",
     "@icons-pack/react-simple-icons": "^13.13.0",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-dialog": "^1.1.15",

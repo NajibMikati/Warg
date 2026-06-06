@@ -43,6 +43,9 @@ import {
   XCircle,
   Info,
   Plus,
+  TreeStructure,
+  PencilSimple,
+  Sparkle,
 } from "@phosphor-icons/react";
 import { nodeTypes, OUTCOME_META } from "./nodes";
 import {
@@ -54,10 +57,29 @@ import {
   type Outcome,
   type PolicyOperator,
 } from "@/lib/governance-compile";
+import { layoutGraph } from "@/lib/flow-layout";
 import type { StoredFlow } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const OPERATORS: PolicyOperator[] = [">", ">=", "<", "<=", "==", "!="];
+/* Common numeric fields agents expose — offered as options so building a rule is
+ * a choice, not a guess. A free-text escape hatch stays available. */
+const FIELD_OPTIONS = [
+  "amount_usd",
+  "amount",
+  "risk_score",
+  "quantity",
+  "total",
+  "price",
+  "score",
+  "count",
+  "confidence",
+];
+
+interface Facets {
+  agents: string[];
+  actionTypes: string[];
+}
 
 let seq = 0;
 const nid = (k: string) => `${k}_${Date.now().toString(36)}_${seq++}`;
@@ -117,10 +139,23 @@ function Editor({
   const [saving, setSaving] = useState(false);
   const [live, setLive] = useState(false);
   const [events, setEvents] = useState<FlowEventLike[]>([]);
+  const [facets, setFacets] = useState<Facets>({ agents: [], actionTypes: [] });
   const wrapper = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
 
   const markDirty = useCallback(() => setDirty(true), []);
+
+  // Populate the trigger/agent dropdowns from real distinct values.
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/events/facets?account_id=${accountId}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => alive && setFacets({ agents: d.agents ?? [], actionTypes: d.actionTypes ?? [] }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [accountId]);
 
   // Compile live → rules + diagnostics (the real enforcement preview).
   const { rules, diagnostics } = useMemo(
@@ -219,6 +254,37 @@ function Editor({
     [setNodes, setEdges, markDirty],
   );
 
+  // Tidy — dagre top-to-bottom layout, then fit. Reads measured node sizes.
+  const tidy = useCallback(() => {
+    setNodes((ns) => layoutGraph(ns, edges, "TB"));
+    markDirty();
+    requestAnimationFrame(() => fitView({ duration: 300, padding: 0.2 }));
+  }, [edges, setNodes, fitView, markDirty]);
+
+  // Insert a ready-made starter so a first flow is one click, not blank-canvas paralysis.
+  const insertStarter = useCallback(() => {
+    const t = nid("trigger");
+    const c = nid("condition");
+    const block = nid("outcome");
+    const allow = nid("outcome");
+    const starterNodes: Node[] = [
+      { id: t, type: "trigger", position: { x: 0, y: 0 }, data: defaultData("trigger") },
+      { id: c, type: "condition", position: { x: 0, y: 120 }, data: defaultData("condition") },
+      { id: block, type: "outcome", position: { x: -120, y: 260 }, data: defaultData("outcome", "block") },
+      { id: allow, type: "outcome", position: { x: 140, y: 260 }, data: defaultData("outcome", "allow") },
+    ] as Node[];
+    const starterEdges: Edge[] = [
+      { id: nid("e"), source: t, target: c },
+      { id: nid("e"), source: c, sourceHandle: "match", target: block },
+      { id: nid("e"), source: c, sourceHandle: "nomatch", target: allow },
+    ];
+    setNodes(layoutGraph(starterNodes, starterEdges, "TB"));
+    setEdges(starterEdges);
+    setSelectedId(c);
+    markDirty();
+    requestAnimationFrame(() => fitView({ duration: 300, padding: 0.2 }));
+  }, [setNodes, setEdges, fitView, markDirty]);
+
   /* ── persistence ── */
   const save = useCallback(async () => {
     setSaving(true);
@@ -258,17 +324,30 @@ function Editor({
     <div className="flex h-full flex-col">
       {/* Toolbar */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-        <input
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            markDirty();
-          }}
-          className="min-w-0 max-w-[260px] flex-1 rounded-md bg-transparent px-1.5 py-1 text-[13px] font-semibold text-foreground outline-none hover:bg-foreground/[0.04] focus:bg-foreground/[0.05]"
-          aria-label="Flow name"
-        />
+        <label className="group flex min-w-0 max-w-[280px] flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.05]">
+          <PencilSimple size={13} className="shrink-0 text-faint group-hover:text-muted" />
+          <input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              markDirty();
+            }}
+            placeholder="Name this flow…"
+            className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-faint"
+            aria-label="Flow name"
+          />
+        </label>
         <span className="font-mono text-[11px] text-faint">v{flow.version}</span>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={tidy}
+            title="Tidy layout"
+            className="flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-[12px] text-muted transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <TreeStructure size={14} />
+            Tidy
+          </button>
           <button
             type="button"
             onClick={() => setLive((v) => !v)}
@@ -379,11 +458,35 @@ function Editor({
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
 
+          {/* Empty-state — a one-click starter beats a blank canvas. */}
+          {nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center">
+              <div className="pointer-events-auto flex max-w-xs flex-col items-center gap-3 rounded-xl border border-border bg-card/95 px-6 py-5 text-center">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-accent/10 text-accent">
+                  <Sparkle size={18} weight="fill" />
+                </span>
+                <div className="text-[13px] font-medium text-foreground">Build a guardrail</div>
+                <p className="text-[12px] leading-relaxed text-muted">
+                  Start from a template — a trigger, a condition, and block / allow branches — then
+                  tune it. Or drag nodes from the palette.
+                </p>
+                <button
+                  type="button"
+                  onClick={insertStarter}
+                  className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white transition-colors hover:bg-accent-hover"
+                >
+                  <Sparkle size={14} weight="fill" /> Insert starter flow
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Config / detail slide-in panel (evidence-panel feel) */}
           <SlideIn open={Boolean(selectedNode) || Boolean(selectedEdge)}>
             {selectedNode ? (
               <NodeConfig
                 node={selectedNode}
+                facets={facets}
                 onChange={(patch) => patchNodeData(selectedNode.id, patch)}
                 onDelete={() => deleteNode(selectedNode.id)}
               />
@@ -448,13 +551,43 @@ function ConfigRow({
 
 const inputCls =
   "h-7 w-36 rounded-md border border-border bg-card px-2 text-right font-mono text-[12px] text-foreground outline-none focus:border-accent";
+const selectCls =
+  "h-7 w-40 rounded-md border border-border bg-card px-2 font-mono text-[12px] text-foreground outline-none focus:border-accent";
+
+/* A select that always includes the current value (even if it isn't in the
+ * suggested list) so saved flows never lose data, plus an "any/custom" option. */
+function ChoiceSelect({
+  value,
+  options,
+  anyLabel,
+  onChange,
+}: {
+  value: string;
+  options: string[];
+  anyLabel: string;
+  onChange: (v: string) => void;
+}) {
+  const merged = Array.from(new Set([value, ...options].filter(Boolean)));
+  return (
+    <select className={selectCls} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{anyLabel}</option>
+      {merged.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 function NodeConfig({
   node,
+  facets,
   onChange,
   onDelete,
 }: {
   node: Node;
+  facets: Facets;
   onChange: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
 }) {
@@ -476,20 +609,20 @@ function NodeConfig({
       <div className="divide-y divide-border">
         {node.type === "trigger" && (
           <>
-            <ConfigRow label="Action type" description="The tool/action this flow governs (e.g. issue_refund).">
-              <input
-                className={inputCls}
+            <ConfigRow label="Action type" description="The tool/action this flow governs.">
+              <ChoiceSelect
                 value={(d.actionType as string) ?? ""}
-                placeholder="any"
-                onChange={(e) => onChange({ actionType: e.target.value })}
+                options={facets.actionTypes}
+                anyLabel="Any action"
+                onChange={(v) => onChange({ actionType: v })}
               />
             </ConfigRow>
-            <ConfigRow label="Agent scope" description="Limit to one agent_id. Leave blank for all agents.">
-              <input
-                className={inputCls}
+            <ConfigRow label="Agent scope" description="Limit to one agent, or govern all agents.">
+              <ChoiceSelect
                 value={(d.agentId as string) ?? ""}
-                placeholder="any"
-                onChange={(e) => onChange({ agentId: e.target.value })}
+                options={facets.agents}
+                anyLabel="All agents"
+                onChange={(v) => onChange({ agentId: v })}
               />
             </ConfigRow>
           </>
@@ -497,16 +630,16 @@ function NodeConfig({
         {node.type === "condition" && (
           <>
             <ConfigRow label="Field" description="Numeric input inspected on the action.">
-              <input
-                className={inputCls}
+              <ChoiceSelect
                 value={(d.field as string) ?? ""}
-                placeholder="amount_usd"
-                onChange={(e) => onChange({ field: e.target.value })}
+                options={FIELD_OPTIONS}
+                anyLabel="Choose field…"
+                onChange={(v) => onChange({ field: v })}
               />
             </ConfigRow>
             <ConfigRow label="Operator">
               <select
-                className={cn(inputCls, "w-20 text-center")}
+                className={cn(selectCls, "w-20 text-center")}
                 value={(d.operator as string) ?? ">="}
                 onChange={(e) => onChange({ operator: e.target.value })}
               >
@@ -535,7 +668,7 @@ function NodeConfig({
         {node.type === "outcome" && (
           <ConfigRow label="Outcome" description="ALLOW/BLOCK/APPROVAL enforce; ALERT/LOG are observational.">
             <select
-              className={cn(inputCls, "w-40 text-left")}
+              className={cn(selectCls, "text-left")}
               value={(d.outcome as string) ?? "block"}
               onChange={(e) => onChange({ outcome: e.target.value })}
             >
