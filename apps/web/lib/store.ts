@@ -174,6 +174,14 @@ class SupabaseStore implements EventStore {
   constructor(url: string, serviceKey: string) {
     this.client = createClient(url, serviceKey, {
       auth: { persistSession: false },
+      // Next.js patches global fetch and caches it by default. supabase-js uses
+      // fetch, so an identical read (e.g. the Agents aggregation) would be served
+      // from the stale Data Cache forever. Force every server read to no-store so
+      // the console always reflects live evidence — these routes are dynamic anyway.
+      global: {
+        fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+          fetch(input, { ...init, cache: "no-store" }),
+      },
     });
   }
 
