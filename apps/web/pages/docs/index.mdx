@@ -1,41 +1,68 @@
-import { Callout } from "nextra/components";
+import { Cards, Callout } from "nextra/components";
+import {
+  RocketLaunch,
+  Plugs,
+  Code,
+  ClockCounterClockwise,
+  ShieldCheck,
+  Gavel,
+  Tray,
+  BookOpen,
+  Key,
+  ListChecks,
+  BracketsCurly,
+} from "@phosphor-icons/react";
 
-# Introduction
+# Warg Documentation
 
-**Warg is the accountability and interception layer for AI agents.** It sits in
-the path of what your agents do, captures every action as tamper-evident
-evidence, and lets you govern high-stakes actions before they happen.
+Learn how to record, intercept, and govern every action your AI agents take.
+Warg sits in the path of what your agents do, captures each action as
+tamper-evident evidence, and lets you stop high-stakes actions before they happen
+— without rewriting your agent.
 
-Most agent stacks can _act_ but can't _account_: once an agent calls a tool,
-issues a refund, or sends a wire, there's no verifiable record of what it did,
-under whose authority, or why — and no way to stop a bad action in the moment.
-Warg adds that layer without rewriting your agent.
+## Get started
 
-## The model: record → intercept → govern
+Set up capture and interception in a few minutes.
 
-- **Record.** Every action an agent takes is written as an event into a
-  per-session, tamper-evident hash chain. Any later edit to the history is
-  detectable. See [Concepts](/docs/concepts).
-- **Intercept.** A synchronous policy check runs _before_ an action is forwarded.
-  It can **block** the action outright or **hold it for human approval**. The
-  check fails open — if Warg's own code errors, your agent is never blocked.
-  See [Policies & Interception](/docs/policies).
-- **Govern.** Held actions surface in an approvals queue where a human approves
-  or denies them, and every decision is itself recorded as verifiable evidence.
-  See [Approvals](/docs/approvals).
+<Cards>
+  <Cards.Card icon={<RocketLaunch />} title="Quickstart" href="/docs/quickstart" />
+  <Cards.Card icon={<Plugs />} title="Gateway" href="/docs/gateway" />
+  <Cards.Card icon={<Code />} title="SDK (@accountability/core)" href="/docs/concepts" />
+</Cards>
 
-## How agents connect
+## The model
 
-The fastest path is the **[Gateway](/docs/gateway)**: a transparent proxy that
-speaks the OpenAI and Anthropic APIs. Point any agent at a Warg base URL, swap
-in a Warg key, and you get capture + interception with no code changes beyond
-the base URL.
+Three layers, one verifiable chain: record → intercept → govern.
+
+<Cards>
+  <Cards.Card
+    icon={<ClockCounterClockwise />}
+    title="Record"
+    href="/docs/concepts"
+  />
+  <Cards.Card icon={<ShieldCheck />} title="Intercept" href="/docs/policies" />
+  <Cards.Card icon={<Gavel />} title="Govern" href="/docs/approvals" />
+</Cards>
 
 <Callout type="info">
-  Code agents and non-LLM tool actions (DB writes, shell, custom tools) can also
-  use the `@accountability/core` SDK for deeper in-process capture. Both paths
-  produce the same event schema and the same verifiable chain.
+  The Gateway and the SDK produce the **same event schema** and the **same
+  tamper-evident chain** — start with whichever fits your agent, mix them freely.
 </Callout>
 
-Start with the **[Quickstart](/docs/quickstart)** — it's a two-line change to an
-existing client.
+## Reference
+
+<Cards>
+  <Cards.Card icon={<BookOpen />} title="Concepts" href="/docs/concepts" />
+  <Cards.Card icon={<Key />} title="Authentication" href="/docs/authentication" />
+  <Cards.Card
+    icon={<ListChecks />}
+    title="Policies & Interception"
+    href="/docs/policies"
+  />
+  <Cards.Card icon={<Tray />} title="Approvals" href="/docs/approvals" />
+  <Cards.Card
+    icon={<BracketsCurly />}
+    title="API Reference"
+    href="/docs/api-reference"
+  />
+</Cards>

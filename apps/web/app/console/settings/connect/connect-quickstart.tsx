@@ -25,8 +25,8 @@ type Provider = "openai" | "anthropic" | "n8n";
 const PROVIDER_LOGO: Partial<
   Record<Provider, React.ComponentType<{ size?: number; className?: string }>>
 > = {
-  anthropic: SiAnthropic,
-  n8n: SiN8n,
+  anthropic: SiAnthropic as React.ComponentType<{ size?: number; className?: string }>,
+  n8n: SiN8n as React.ComponentType<{ size?: number; className?: string }>,
 };
 
 export function ConnectQuickstart({

@@ -55,7 +55,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   const hasPanel = area === "monitor" || area === "settings";
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
         <TopBar />
         <div className="flex min-h-0 flex-1">

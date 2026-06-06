@@ -1,4 +1,4 @@
-import { CreditCard } from "@phosphor-icons/react";
+import { CreditCard } from "@phosphor-icons/react/dist/ssr";
 import { ComingSoon } from "../ui";
 
 export default function BillingPage() {

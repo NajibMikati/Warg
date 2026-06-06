@@ -1,4 +1,4 @@
-import { Users } from "@phosphor-icons/react";
+import { Users } from "@phosphor-icons/react/dist/ssr";
 import { ComingSoon } from "../ui";
 
 export default function MembersPage() {

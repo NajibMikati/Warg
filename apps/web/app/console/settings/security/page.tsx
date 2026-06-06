@@ -1,4 +1,4 @@
-import { ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
+import { ShieldCheck, ShieldWarning } from "@phosphor-icons/react/dist/ssr";
 import { Section, Row, Divider, Switch } from "../ui";
 
 export const dynamic = "force-dynamic";
