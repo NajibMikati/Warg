@@ -6,23 +6,21 @@ import { cn } from "@/lib/utils";
 
 export type Status = "completed" | "failed" | "pending" | "blocked";
 
-const STATUS_STYLES: Record<Status, string> = {
-  completed: "text-verified bg-verified/10",
-  failed: "text-failed bg-failed/10",
-  blocked: "text-blocked bg-blocked/10",
-  pending: "text-pending bg-pending/10",
+const DOT: Record<Status, string> = {
+  completed: "bg-verified",
+  failed: "bg-failed",
+  blocked: "bg-blocked",
+  pending: "bg-pending",
 };
 
-/** Status pill — pill-shaped is fine for badges; vivid semantic color + dot. */
+/**
+ * Status badge — Supabase-style: a neutral, bordered chip whose only color is a
+ * small leading dot. Keeps the table calm and monochrome.
+ */
 export function StatusBadge({ status }: { status: Status }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
-        STATUS_STYLES[status],
-      )}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium capitalize text-muted">
+      <span className={cn("h-1.5 w-1.5 rounded-full", DOT[status])} />
       {status}
     </span>
   );
@@ -51,19 +49,22 @@ export function IntegrityBadge({ valid }: { valid: boolean | null }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-[filter,opacity] duration-200 ease-out",
+        "inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-[filter,opacity] duration-200 ease-out",
         blur ? "opacity-70 blur-[2px]" : "opacity-100 blur-0",
-        display === null && "text-muted bg-foreground/5",
-        display === true && "text-verified bg-verified/10",
-        display === false &&
-          "text-tampered bg-tampered/10 ring-1 ring-tampered/40 font-semibold",
+        display === null && "border-border bg-surface text-muted",
+        display === true && "border-border bg-surface text-muted",
+        // Tampered is the one place we let color shout.
+        display === false && "border-tampered/30 bg-tampered/10 text-tampered",
       )}
     >
       {display === null ? (
-        "checking…"
+        <>
+          <span className="h-1.5 w-1.5 rounded-full bg-pending" />
+          checking…
+        </>
       ) : display ? (
         <>
-          <Check className="h-3 w-3" strokeWidth={2.5} /> Verified
+          <Check className="h-3 w-3 text-verified" strokeWidth={2.5} /> Verified
         </>
       ) : (
         <>

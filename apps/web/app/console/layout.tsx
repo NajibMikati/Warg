@@ -21,11 +21,18 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+type NavItemDef = { href: string; label: string; icon: typeof Activity; exact: boolean };
+
+const MONITOR: NavItemDef[] = [
   { href: "/console", label: "Events", icon: Activity, exact: true },
   { href: "/console/policies", label: "Policies", icon: ShieldCheck, exact: false },
-  { href: "/console/settings", label: "Settings", icon: Settings, exact: false },
 ];
+const SETTINGS: NavItemDef = {
+  href: "/console/settings",
+  label: "Settings",
+  icon: Settings,
+  exact: false,
+};
 
 const RAIL = 56;
 const EXPANDED = 248;
@@ -51,8 +58,8 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         >
           {/* Brand */}
           <div className="flex h-14 items-center gap-2.5 px-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <ScrollText className="h-4 w-4" strokeWidth={2} />
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground">
+              <ScrollText className="h-[15px] w-[15px]" strokeWidth={2} />
             </div>
             <div
               className={cn(
@@ -65,53 +72,30 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
             </div>
           </div>
 
-          {/* Nav */}
-          <nav className="flex flex-1 flex-col gap-1 px-2 pt-2">
-            {NAV.map((item) => {
-              const active = item.exact
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
-              const Icon = item.icon;
-              const link = (
-                <Link
-                  href={item.href}
-                  className={cn(
-                    "group relative flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:active:scale-100",
-                    active
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
-                  )}
-                >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center">
-                    <Icon
-                      className="h-[18px] w-[18px] transition-transform duration-150 ease-out [@media(hover:hover)and(pointer:fine)]:group-hover:scale-110"
-                      strokeWidth={2}
-                    />
-                  </span>
-                  <span
-                    className={cn(
-                      "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
-                      expanded ? "opacity-100" : "opacity-0",
-                    )}
-                  >
-                    {item.label}
-                  </span>
-                </Link>
-              );
-              // When collapsed, a tooltip names the icon-only item.
-              return expanded ? (
-                <div key={item.href}>{link}</div>
-              ) : (
-                <Tooltip key={item.href}>
-                  <TooltipTrigger asChild>{link}</TooltipTrigger>
-                  <TooltipContent side="right">{item.label}</TooltipContent>
-                </Tooltip>
-              );
-            })}
+          {/* Nav — Monitor group at top */}
+          <nav className="flex flex-1 flex-col px-2 pt-2">
+            <SectionLabel expanded={expanded}>Monitor</SectionLabel>
+            <div className="flex flex-col gap-1">
+              {MONITOR.map((item) => (
+                <NavItem
+                  key={item.href}
+                  item={item}
+                  expanded={expanded}
+                  pathname={pathname}
+                />
+              ))}
+            </div>
           </nav>
 
+          {/* Settings pinned to bottom, separated by a divider */}
+          <div className="px-2">
+            <div className="my-1 h-px bg-border" />
+            <SectionLabel expanded={expanded}>Settings</SectionLabel>
+            <NavItem item={SETTINGS} expanded={expanded} pathname={pathname} />
+          </div>
+
           {/* Lock toggle */}
-          <div className="px-2 pb-3">
+          <div className="px-2 pb-3 pt-1">
             <button
               onClick={() => setLocked((l) => !l)}
               aria-label={locked ? "Unlock sidebar" : "Lock sidebar open"}
@@ -147,5 +131,78 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+/* Tiny uppercase section label, shown only when the rail is expanded. */
+function SectionLabel({
+  expanded,
+  children,
+}: {
+  expanded: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden px-2.5 transition-[height,opacity] duration-150",
+        expanded ? "h-5 opacity-100" : "h-0 opacity-0",
+      )}
+    >
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted/70">
+        {children}
+      </span>
+    </div>
+  );
+}
+
+/* A single nav link; tooltip names it when the rail is collapsed. */
+function NavItem({
+  item,
+  expanded,
+  pathname,
+}: {
+  item: NavItemDef;
+  expanded: boolean;
+  pathname: string;
+}) {
+  const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  const Icon = item.icon;
+  const link = (
+    <Link
+      href={item.href}
+      className={cn(
+        "group relative flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40",
+        active
+          ? "bg-foreground/[0.06] text-foreground"
+          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+      )}
+    >
+      {active && (
+        <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-accent" />
+      )}
+      <span className="grid h-5 w-5 shrink-0 place-items-center">
+        <Icon
+          className="h-[17px] w-[17px] transition-transform duration-150 ease-out [@media(hover:hover)and(pointer:fine)]:group-hover:translate-x-px"
+          strokeWidth={1.75}
+        />
+      </span>
+      <span
+        className={cn(
+          "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
+          expanded ? "opacity-100" : "opacity-0",
+        )}
+      >
+        {item.label}
+      </span>
+    </Link>
+  );
+  return expanded ? (
+    link
+  ) : (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right">{item.label}</TooltipContent>
+    </Tooltip>
   );
 }

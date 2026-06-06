@@ -15,8 +15,10 @@ const config: Config = {
         surface: "rgb(var(--surface) / <alpha-value>)",
         card: "rgb(var(--card) / <alpha-value>)",
         border: "rgb(var(--border) / <alpha-value>)",
+        "border-strong": "rgb(var(--border-strong) / <alpha-value>)",
         foreground: "rgb(var(--foreground) / <alpha-value>)",
         muted: "rgb(var(--muted-foreground) / <alpha-value>)",
+        accent: "rgb(var(--accent) / <alpha-value>)",
         primary: {
           DEFAULT: "rgb(var(--primary) / <alpha-value>)",
           hover: "rgb(var(--primary-hover) / <alpha-value>)",
@@ -33,8 +35,9 @@ const config: Config = {
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
-        md: "8px",
-        lg: "12px",
+        sm: "4px",
+        md: "6px",
+        lg: "8px",
       },
       transitionTimingFunction: {
         // Strong custom curves — the built-in CSS easings are too weak.

@@ -82,9 +82,7 @@ export default function PoliciesPage() {
                 </td>
               </tr>
             ) : (
-              policies.map((p, i) => (
-                <PolicyRow key={p.id} policy={p} index={i} />
-              ))
+              policies.map((p) => <PolicyRow key={p.id} policy={p} />)
             )}
           </tbody>
         </table>
@@ -104,20 +102,9 @@ export default function PoliciesPage() {
   );
 }
 
-function PolicyRow({ policy: p, index }: { policy: Policy; index: number }) {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const r = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(r);
-  }, []);
+function PolicyRow({ policy: p }: { policy: Policy }) {
   return (
-    <tr
-      style={{ transitionDelay: `${Math.min(index, 10) * 35}ms` }}
-      className={cn(
-        "border-b border-border/60 transition-[opacity,transform] duration-300 ease-out last:border-0 hover:bg-foreground/[0.03] motion-reduce:translate-y-0",
-        shown ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0",
-      )}
-    >
+    <tr className="border-b border-border transition-colors duration-150 last:border-0 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.035]">
       <td className="px-4 py-2.5">
         <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
           {p.action_type}
@@ -127,14 +114,13 @@ function PolicyRow({ policy: p, index }: { policy: Policy; index: number }) {
         {p.field} {p.operator} {p.threshold}
       </td>
       <td className="px-4 py-2.5">
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[11px] font-medium",
-            p.mode === "block"
-              ? "bg-tampered/10 text-tampered"
-              : "bg-blocked/10 text-blocked",
-          )}
-        >
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              p.mode === "block" ? "bg-tampered" : "bg-blocked",
+            )}
+          />
           {p.mode === "block" ? "block" : "require approval"}
         </span>
       </td>

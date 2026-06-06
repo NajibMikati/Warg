@@ -9,11 +9,41 @@
  */
 
 import { NextResponse } from "next/server";
-import { verifyChain } from "@accountability/core";
+import { verifyChain, type AgentEvent } from "@accountability/core";
 import { getStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/*
+ * Reconstruct true chain order by following prev_hash → hash links, rather than
+ * trusting the stored sort. Seeded/batched events can share an identical
+ * timestamp, which makes "ORDER BY timestamp" non-deterministic and would make
+ * a perfectly valid chain look tampered. Ordering by the links is stable.
+ *
+ * This does NOT hide tampering: verifyChain still recomputes each event's hash
+ * from its content, so any altered field is still detected. If the links don't
+ * form a single clean chain, we fall back to the original order.
+ */
+function orderByChain(events: AgentEvent[]): AgentEvent[] {
+  if (events.length < 2) return events;
+  const byPrev = new Map<string | null, AgentEvent>();
+  for (const e of events) byPrev.set(e.prev_hash ?? null, e);
+
+  const genesis = events.find((e) => !e.prev_hash);
+  if (!genesis) return events;
+
+  const ordered: AgentEvent[] = [];
+  const seen = new Set<string>();
+  let current: AgentEvent | undefined = genesis;
+  while (current && !seen.has(current.id)) {
+    ordered.push(current);
+    seen.add(current.id);
+    current = current.hash ? byPrev.get(current.hash) : undefined;
+  }
+
+  return ordered.length === events.length ? ordered : events;
+}
 
 export async function GET(request: Request): Promise<NextResponse> {
   const sessionId = new URL(request.url).searchParams.get("session_id");
@@ -25,7 +55,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const events = await getStore().bySession(sessionId);
+    const events = orderByChain(await getStore().bySession(sessionId));
     const result = await verifyChain(events);
     // Map per-event validity by id for easy lookup in the UI.
     const byId: Record<string, { valid: boolean; reason?: string }> = {};

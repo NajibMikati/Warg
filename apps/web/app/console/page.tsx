@@ -1,10 +1,16 @@
 "use client";
 
 /*
- * EVENTS — the live evidence feed as a dense data table (TanStack Table) with a
- * right slide-in Evidence panel. Integrity is recomputed (not trusted): each
- * visible session's chain is re-verified via /api/verify, and on tamper the
- * panel shows STORED vs RECOMPUTED hash. Data wiring is unchanged from before.
+ * EVENTS — the live evidence feed as a dense data grid (TanStack Table drives
+ * the model; rows are rendered as CSS-grid divs, NOT a <table>, because
+ * transforms on <tr> elements are not reliably painted in production builds,
+ * which left rows blank). Integrity is recomputed (not trusted): each visible
+ * session's chain is re-verified via /api/verify, and on tamper the panel shows
+ * STORED vs RECOMPUTED hash.
+ *
+ * Live feed: Supabase Realtime (postgres_changes on the events table) triggers
+ * an immediate refresh when configured; a slow poll remains as a fallback so
+ * the feed is live even without Realtime. Data wiring is otherwise unchanged.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -17,6 +23,7 @@ import {
 import { computeHash } from "@accountability/core/integrity";
 import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { EvidencePanel } from "./evidence-panel";
+import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { cn } from "@/lib/utils";
 
 export interface AgentEvent {
@@ -42,8 +49,9 @@ interface VerifyResult {
   byId: Record<string, { valid: boolean; reason?: string }>;
 }
 
-const POLL_MS = 3000;
+const POLL_MS = 5000;
 const ACCOUNT = "default";
+const GRID = "grid grid-cols-[96px_150px_150px_minmax(0,1fr)_124px_124px] items-center";
 const STATUS_FILTERS: { value: "" | Status; label: string }[] = [
   { value: "", label: "All" },
   { value: "completed", label: "Completed" },
@@ -105,9 +113,27 @@ export default function EventsPage() {
     void load();
   }, [load]);
 
+  // Fallback poll — slow, since Realtime handles the fast path when available.
   useEffect(() => {
     const id = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(id);
+  }, [load]);
+
+  // Supabase Realtime: refresh immediately on any change to the events table.
+  useEffect(() => {
+    const supabase = getBrowserSupabase();
+    if (!supabase) return;
+    const channel = supabase
+      .channel("events-feed")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "events" },
+        () => void load(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, [load]);
 
   const integrityOf = useCallback(
@@ -119,6 +145,29 @@ export default function EventsPage() {
     () => events.find((e) => e.id === selectedId) ?? null,
     [events, selectedId],
   );
+
+  const kpis = useMemo(() => {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    let today = 0;
+    let blocked = 0;
+    let failed = 0;
+    let verified = 0;
+    let tampered = 0;
+    let checked = 0;
+    for (const e of events) {
+      if (new Date(e.timestamp) >= startOfDay) today += 1;
+      if (e.status === "blocked") blocked += 1;
+      if (e.status === "failed") failed += 1;
+      const v = integrityOf(e);
+      if (v !== null) {
+        checked += 1;
+        if (v) verified += 1;
+        else tampered += 1;
+      }
+    }
+    return { today, blocked, failed, verified, tampered, checked, total: events.length };
+  }, [events, integrityOf]);
 
   const columns = useMemo<ColumnDef<AgentEvent>[]>(
     () => [
@@ -135,7 +184,7 @@ export default function EventsPage() {
         header: "Agent",
         accessorKey: "agent_id",
         cell: ({ getValue }) => (
-          <span className="font-mono text-[12px]">{getValue<string>()}</span>
+          <span className="truncate font-mono text-[12px]">{getValue<string>()}</span>
         ),
       },
       {
@@ -175,6 +224,8 @@ export default function EventsPage() {
     getRowId: (e) => e.id,
   });
 
+  const allVerified = kpis.tampered === 0;
+
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
@@ -183,33 +234,43 @@ export default function EventsPage() {
           <h1 className="text-xl font-semibold tracking-tight">Events</h1>
           <p className="text-[13px] text-muted">Tamper-evident agent action ledger</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-verified/60" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-verified" />
-          </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-[11px] text-muted">
+          <span className="h-1.5 w-1.5 rounded-full bg-verified" />
           Live
         </span>
       </header>
 
+      {/* Status strip — "is everything okay?" — calm, monochrome, dot-coded. */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+        <Kpi label="Events today" value={kpis.today} />
+        <Kpi label="Blocked" value={kpis.blocked} dot={kpis.blocked > 0 ? "blocked" : undefined} />
+        <Kpi label="Failed" value={kpis.failed} dot={kpis.failed > 0 ? "failed" : undefined} />
+        <Kpi
+          label="Integrity"
+          value={kpis.checked ? `${kpis.verified}/${kpis.checked}` : "—"}
+          hint={kpis.checked ? (allVerified ? "verified" : "tampered") : "verifying"}
+          dot={!kpis.checked ? undefined : allVerified ? "verified" : "tampered"}
+        />
+      </div>
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <input
-          className="h-8 w-56 rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 placeholder:text-muted focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="h-8 w-56 rounded-md border border-border bg-card px-2.5 text-[13px] outline-none transition-colors duration-150 placeholder:text-muted focus:border-border-strong focus:ring-2 focus:ring-accent/20"
           placeholder="Filter agent_id…"
           value={agent}
           onChange={(e) => setAgent(e.target.value)}
         />
-        <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-0.5">
+        <div className="flex items-center gap-0.5 rounded-md border border-border bg-surface p-0.5">
           {STATUS_FILTERS.map((s) => (
             <button
               key={s.value || "all"}
               onClick={() => setStatus(s.value)}
               className={cn(
-                "rounded-[6px] px-2.5 py-1 text-[12px] font-medium outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100",
+                "rounded-sm px-2.5 py-1 text-[12px] font-medium outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100",
                 status === s.value
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted hover:text-foreground",
               )}
             >
               {s.label}
@@ -217,7 +278,7 @@ export default function EventsPage() {
           ))}
         </div>
         <select
-          className="h-8 rounded-md border border-border bg-background px-2 text-[13px] outline-none transition-colors duration-150 focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+          className="h-8 rounded-md border border-border bg-card px-2 text-[13px] outline-none transition-colors duration-150 focus:border-border-strong focus:ring-2 focus:ring-accent/20"
           value={sinceMinutes}
           onChange={(e) => setSinceMinutes(e.target.value)}
         >
@@ -231,50 +292,45 @@ export default function EventsPage() {
         </span>
       </div>
 
-      {/* Table */}
+      {/* Data grid */}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <table className="w-full border-collapse text-left text-[13px]">
-          <thead>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-border">
-                {hg.headers.map((h) => (
-                  <th
-                    key={h.id}
-                    className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-muted"
-                  >
-                    {flexRender(h.column.columnDef.header, h.getContext())}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {loading && events.length === 0 ? (
-              <EmptyRow colSpan={columns.length}>Loading…</EmptyRow>
-            ) : events.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length}>
-                  <EmptyState />
-                </td>
-              </tr>
-            ) : (
-              table.getRowModel().rows.map((row, i) => (
-                <EventRow
-                  key={row.id}
-                  index={i}
-                  selected={row.id === selectedId}
-                  onSelect={() => setSelectedId(row.id)}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-2.5 align-middle">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </EventRow>
-              ))
+        {/* Header row */}
+        {table.getHeaderGroups().map((hg) => (
+          <div
+            key={hg.id}
+            className={cn(
+              GRID,
+              "border-b border-border bg-surface/60 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-muted",
             )}
-          </tbody>
-        </table>
+          >
+            {hg.headers.map((h) => (
+              <div key={h.id} className="min-w-0">
+                {flexRender(h.column.columnDef.header, h.getContext())}
+              </div>
+            ))}
+          </div>
+        ))}
+
+        {/* Body */}
+        {loading && events.length === 0 ? (
+          <div className="px-4 py-10 text-center text-[13px] text-muted">Loading…</div>
+        ) : events.length === 0 ? (
+          <EmptyState />
+        ) : (
+          table.getRowModel().rows.map((row) => (
+            <EventRow
+              key={row.id}
+              selected={row.id === selectedId}
+              onSelect={() => setSelectedId(row.id)}
+            >
+              {row.getVisibleCells().map((cell) => (
+                <div key={cell.id} className="min-w-0 px-4">
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </div>
+              ))}
+            </EventRow>
+          ))
+        )}
       </div>
 
       <EvidencePanel
@@ -290,45 +346,72 @@ export default function EventsPage() {
   );
 }
 
-/* Row with a staggered, interruptible (transition-based) entrance. */
+/* Compact KPI tile — monochrome number; a small dot is the only color. */
+function Kpi({
+  label,
+  value,
+  hint,
+  dot,
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+  dot?: "verified" | "tampered" | "blocked" | "failed";
+}) {
+  const dotColor =
+    dot === "verified"
+      ? "bg-verified"
+      : dot === "tampered" || dot === "failed"
+        ? "bg-failed"
+        : dot === "blocked"
+          ? "bg-blocked"
+          : "bg-transparent";
+  return (
+    <div className="bg-card px-4 py-3">
+      <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
+        {label}
+      </span>
+      <div className="mt-1.5 flex items-baseline gap-2">
+        <span className="font-mono text-[19px] font-medium tabular-nums text-foreground">
+          {value}
+        </span>
+        {(hint || dot) && (
+          <span className="flex items-center gap-1.5 text-[11px] text-muted">
+            {dot && <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />}
+            {hint}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* Rows render statically (no transform-based entrance). A per-row translateY
+ * stagger was tried twice and reliably broke in the production build: the rows'
+ * composited layers were laid out but not painted until a reflow, leaving the
+ * table blank. Only safe transitions remain (background-color on hover). */
 function EventRow({
-  index,
   selected,
   onSelect,
   children,
 }: {
-  index: number;
   selected: boolean;
   onSelect: () => void;
   children: React.ReactNode;
 }) {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const r = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(r);
-  }, []);
   return (
-    <tr
+    <div
       onClick={onSelect}
-      style={{ transitionDelay: `${Math.min(index, 10) * 35}ms` }}
       className={cn(
-        "cursor-pointer border-b border-border/60 transition-[opacity,transform,background-color] duration-300 ease-out last:border-0 motion-reduce:translate-y-0",
-        shown ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0",
-        selected ? "bg-primary/[0.06]" : "hover:bg-foreground/[0.03]",
+        GRID,
+        "cursor-pointer border-b border-border py-2.5 text-[13px] transition-colors duration-150 ease-out last:border-0",
+        selected
+          ? "bg-foreground/[0.04]"
+          : "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.035]",
       )}
     >
       {children}
-    </tr>
-  );
-}
-
-function EmptyRow({ children, colSpan }: { children: React.ReactNode; colSpan: number }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="px-4 py-10 text-center text-muted">
-        {children}
-      </td>
-    </tr>
+    </div>
   );
 }
 
