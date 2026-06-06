@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getStore } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
+import { compiledFlowRules } from "@/lib/governance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,11 +29,19 @@ const PolicyBody = z.object({
 });
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const accountId =
-    new URL(request.url).searchParams.get("account_id") ?? "default";
+  const url = new URL(request.url);
+  const accountId = url.searchParams.get("account_id") ?? "default";
+  // The console's Policies management page passes authored=1 to see ONLY
+  // hand-authored rules. Enforcement consumers (the SDK PolicyEngine) omit it,
+  // so they also receive rules compiled from enabled governance flows.
+  const authoredOnly = url.searchParams.get("authored") === "1";
   try {
-    const policies = await getStore().listPolicies(accountId);
-    return NextResponse.json({ policies });
+    const authored = await getStore().listPolicies(accountId);
+    if (authoredOnly) {
+      return NextResponse.json({ policies: authored });
+    }
+    const compiled = await compiledFlowRules(accountId);
+    return NextResponse.json({ policies: [...compiled, ...authored] });
   } catch (err) {
     return NextResponse.json(
       { error: "store_error", message: String(err) },

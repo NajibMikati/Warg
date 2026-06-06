@@ -33,6 +33,7 @@ import {
   type SealedEvent,
 } from "@accountability/core";
 import { getStore } from "./store";
+import { loadEnforcementRules } from "./governance";
 import { hashApiKey } from "./api-key";
 import { decryptSecret, isEncryptionConfigured } from "./crypto";
 
@@ -175,12 +176,13 @@ interface GatewayDecision {
  * once rules are loaded, and FAILS OPEN: any error → allow + log. We only block
  * on an explicit, successful match.
  */
-function decide(rules: Policy[], calls: ToolCall[]): GatewayDecision {
+function decide(rules: Policy[], calls: ToolCall[], agentId: string): GatewayDecision {
   try {
     const engine = new PolicyEngine({ rules });
     let pending: GatewayDecision | null = null;
     for (const call of calls) {
-      const d = engine.evaluate(call.name, call.inputs);
+      // Pass the acting agent so agent-scoped flow rules evaluate correctly.
+      const d = engine.evaluate(call.name, call.inputs, { agentId });
       if (d.decision === "block") {
         return { decision: "block", call, rule: d.rule, observed: d.observed };
       }
@@ -312,8 +314,9 @@ export async function handleGateway(
   try {
     const calls = cfg.extractToolCalls(body);
     if (calls.length > 0) {
-      const rules = await getStore().listPolicies(accountSlug);
-      decision = decide(rules, calls);
+      // Authored policies + compiled governance-flow rules, one real engine.
+      const rules = await loadEnforcementRules(accountSlug);
+      decision = decide(rules, calls, agentId);
     }
   } catch (err) {
     console.error("[warg:gateway] pre-forward policy path threw — failing open", err);

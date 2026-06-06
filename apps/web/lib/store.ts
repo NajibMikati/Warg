@@ -60,6 +60,25 @@ export interface EventFacets {
 /** A policy row as stored (always has an id + account_id). */
 export type StoredPolicy = Policy & { id: string; account_id: string };
 
+/** The React Flow graph persisted for a governance flow. Loosely typed at the
+ * storage layer; the canonical shape + compiler live in lib/governance-compile. */
+export interface FlowGraphJSON {
+  nodes: unknown[];
+  edges: unknown[];
+}
+
+/** A governance flow row (the Governance Canvas's saved guardrail). */
+export interface StoredFlow {
+  id: string;
+  account_id: string;
+  name: string;
+  enabled: boolean;
+  version: number;
+  graph: FlowGraphJSON;
+  created_at: string;
+  updated_at: string;
+}
+
 /**
  * Per-agent roll-up for the Agents overview. An agent "exists" purely by having
  * sent ≥1 event — derived, never registered. Counts are exact; integrity is
@@ -139,6 +158,26 @@ export interface EventStore {
   ): Promise<StoredPolicy | null>;
   /** Delete a policy. Returns true if a row was removed. */
   deletePolicy(id: string, accountId: string): Promise<boolean>;
+
+  /** List governance flows for an account (newest first). */
+  listGovernanceFlows(accountId: string): Promise<StoredFlow[]>;
+  /** Fetch one flow by id (account-scoped). */
+  getGovernanceFlow(id: string, accountId: string): Promise<StoredFlow | null>;
+  /** Create a flow. Returns the stored row. */
+  insertGovernanceFlow(input: {
+    account_id: string;
+    name: string;
+    enabled?: boolean;
+    graph: FlowGraphJSON;
+  }): Promise<StoredFlow>;
+  /** Update a flow (partial). Bumps version when the graph changes. */
+  updateGovernanceFlow(
+    id: string,
+    accountId: string,
+    patch: Partial<Pick<StoredFlow, "name" | "enabled" | "graph">>,
+  ): Promise<StoredFlow | null>;
+  /** Delete a flow. Returns true if removed. */
+  deleteGovernanceFlow(id: string, accountId: string): Promise<boolean>;
 
   /** List all accounts (tenants). */
   listAccounts(): Promise<Account[]>;
@@ -458,6 +497,92 @@ class SupabaseStore implements EventStore {
     return (count ?? 0) > 0;
   }
 
+  async listGovernanceFlows(accountId: string): Promise<StoredFlow[]> {
+    const { data, error } = await this.client
+      .from("governance_flows")
+      .select("*")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(`listGovernanceFlows failed: ${error.message}`);
+    return (data ?? []).map(toFlow);
+  }
+
+  async getGovernanceFlow(id: string, accountId: string): Promise<StoredFlow | null> {
+    const { data, error } = await this.client
+      .from("governance_flows")
+      .select("*")
+      .eq("id", id)
+      .eq("account_id", accountId)
+      .maybeSingle();
+    if (error) throw new Error(`getGovernanceFlow failed: ${error.message}`);
+    return data ? toFlow(data) : null;
+  }
+
+  async insertGovernanceFlow(input: {
+    account_id: string;
+    name: string;
+    enabled?: boolean;
+    graph: FlowGraphJSON;
+  }): Promise<StoredFlow> {
+    const { data, error } = await this.client
+      .from("governance_flows")
+      .insert({
+        account_id: input.account_id,
+        name: input.name,
+        enabled: input.enabled ?? false,
+        graph: input.graph,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(`insertGovernanceFlow failed: ${error.message}`);
+    return toFlow(data);
+  }
+
+  async updateGovernanceFlow(
+    id: string,
+    accountId: string,
+    patch: Partial<Pick<StoredFlow, "name" | "enabled" | "graph">>,
+  ): Promise<StoredFlow | null> {
+    const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patch.name !== undefined) row.name = patch.name;
+    if (patch.enabled !== undefined) row.enabled = patch.enabled;
+    if (patch.graph !== undefined) row.graph = patch.graph;
+    // Bump the version on any graph change (cheap optimistic versioning).
+    const { data, error } = await this.client
+      .from("governance_flows")
+      .update(
+        patch.graph !== undefined
+          ? { ...row, version: await this.nextFlowVersion(id, accountId) }
+          : row,
+      )
+      .eq("id", id)
+      .eq("account_id", accountId)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(`updateGovernanceFlow failed: ${error.message}`);
+    return data ? toFlow(data) : null;
+  }
+
+  private async nextFlowVersion(id: string, accountId: string): Promise<number> {
+    const { data } = await this.client
+      .from("governance_flows")
+      .select("version")
+      .eq("id", id)
+      .eq("account_id", accountId)
+      .maybeSingle();
+    return ((data?.version as number) ?? 1) + 1;
+  }
+
+  async deleteGovernanceFlow(id: string, accountId: string): Promise<boolean> {
+    const { error, count } = await this.client
+      .from("governance_flows")
+      .delete({ count: "exact" })
+      .eq("id", id)
+      .eq("account_id", accountId);
+    if (error) throw new Error(`deleteGovernanceFlow failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
   async listAccounts(): Promise<Account[]> {
     const { data, error } = await this.client
       .from("accounts")
@@ -642,6 +767,24 @@ function fromRow(row: Record<string, unknown>): AgentEvent {
   } as AgentEvent;
 }
 
+/** Map a DB governance_flows row to StoredFlow, defaulting an empty graph. */
+function toFlow(row: Record<string, unknown>): StoredFlow {
+  const graph = row.graph as FlowGraphJSON | null;
+  return {
+    id: row.id as string,
+    account_id: row.account_id as string,
+    name: (row.name as string) ?? "Untitled flow",
+    enabled: Boolean(row.enabled),
+    version: Number(row.version ?? 1),
+    graph:
+      graph && Array.isArray(graph.nodes) && Array.isArray(graph.edges)
+        ? graph
+        : { nodes: [], edges: [] },
+    created_at: new Date((row.created_at as string) ?? Date.now()).toISOString(),
+    updated_at: new Date((row.updated_at as string) ?? Date.now()).toISOString(),
+  };
+}
+
 // ── Local file backend (dev fallback) ────────────────────────────────────────
 
 /** Local stored event: the sealed event plus a NON-hashed account sidecar. */
@@ -654,6 +797,7 @@ class LocalFileStore implements EventStore {
   private readonly accountsFile: string;
   private readonly keysFile: string;
   private readonly providerKeysFile: string;
+  private readonly flowsFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
@@ -665,6 +809,7 @@ class LocalFileStore implements EventStore {
       ".local-store",
       "provider_keys.json",
     );
+    this.flowsFile = path.join(process.cwd(), ".local-store", "governance_flows.json");
   }
 
   private async readAll(): Promise<LocalEvent[]> {
@@ -861,6 +1006,84 @@ class LocalFileStore implements EventStore {
   private async writePolicies(policies: StoredPolicy[]): Promise<void> {
     await fs.mkdir(path.dirname(this.policiesFile), { recursive: true });
     await fs.writeFile(this.policiesFile, JSON.stringify(policies, null, 2), "utf8");
+  }
+
+  // ── governance flows (dev fallback) ─────────────────────────────────────────
+  private async readFlows(): Promise<StoredFlow[]> {
+    try {
+      return JSON.parse(await fs.readFile(this.flowsFile, "utf8")) as StoredFlow[];
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeFlows(flows: StoredFlow[]): Promise<void> {
+    await fs.mkdir(path.dirname(this.flowsFile), { recursive: true });
+    await fs.writeFile(this.flowsFile, JSON.stringify(flows, null, 2), "utf8");
+  }
+
+  async listGovernanceFlows(accountId: string): Promise<StoredFlow[]> {
+    return (await this.readFlows())
+      .filter((f) => f.account_id === accountId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async getGovernanceFlow(id: string, accountId: string): Promise<StoredFlow | null> {
+    return (
+      (await this.readFlows()).find((f) => f.id === id && f.account_id === accountId) ?? null
+    );
+  }
+
+  async insertGovernanceFlow(input: {
+    account_id: string;
+    name: string;
+    enabled?: boolean;
+    graph: FlowGraphJSON;
+  }): Promise<StoredFlow> {
+    const flows = await this.readFlows();
+    const now = new Date().toISOString();
+    const flow: StoredFlow = {
+      id: crypto.randomUUID(),
+      account_id: input.account_id,
+      name: input.name,
+      enabled: input.enabled ?? false,
+      version: 1,
+      graph: input.graph,
+      created_at: now,
+      updated_at: now,
+    };
+    flows.push(flow);
+    await this.writeFlows(flows);
+    return flow;
+  }
+
+  async updateGovernanceFlow(
+    id: string,
+    accountId: string,
+    patch: Partial<Pick<StoredFlow, "name" | "enabled" | "graph">>,
+  ): Promise<StoredFlow | null> {
+    const flows = await this.readFlows();
+    const idx = flows.findIndex((f) => f.id === id && f.account_id === accountId);
+    if (idx === -1) return null;
+    const prev = flows[idx]!;
+    flows[idx] = {
+      ...prev,
+      name: patch.name ?? prev.name,
+      enabled: patch.enabled ?? prev.enabled,
+      graph: patch.graph ?? prev.graph,
+      version: patch.graph !== undefined ? prev.version + 1 : prev.version,
+      updated_at: new Date().toISOString(),
+    };
+    await this.writeFlows(flows);
+    return flows[idx]!;
+  }
+
+  async deleteGovernanceFlow(id: string, accountId: string): Promise<boolean> {
+    const flows = await this.readFlows();
+    const next = flows.filter((f) => !(f.id === id && f.account_id === accountId));
+    if (next.length === flows.length) return false;
+    await this.writeFlows(next);
+    return true;
   }
 
   // ── accounts + keys (dev fallback) ─────────────────────────────────────────

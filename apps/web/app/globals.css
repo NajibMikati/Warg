@@ -264,3 +264,46 @@ body {
   font-size: 13px;
   color: rgb(var(--muted-foreground));
 }
+
+/* ── Governance Canvas (React Flow) — themed to the console design system ──── */
+.warg-flow .react-flow__edge-path {
+  stroke: rgb(var(--border-strong));
+  stroke-width: 1.5;
+}
+.warg-flow .react-flow__edge.selected .react-flow__edge-path,
+.warg-flow .react-flow__edge:focus .react-flow__edge-path,
+.warg-flow .react-flow__edge.animated .react-flow__edge-path {
+  stroke: rgb(var(--accent));
+}
+.warg-flow .react-flow__edge-text {
+  fill: rgb(var(--muted-foreground));
+  font-size: 10px;
+  font-weight: 600;
+}
+.warg-flow .react-flow__edge-textbg {
+  fill: rgb(var(--card));
+}
+.warg-flow .react-flow__attribution {
+  display: none;
+}
+.warg-flow .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid rgb(var(--border));
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgb(var(--card));
+}
+.warg-flow .react-flow__controls-button {
+  background: rgb(var(--card));
+  border-bottom: 1px solid rgb(var(--border));
+  color: rgb(var(--muted-foreground));
+  width: 26px;
+  height: 26px;
+}
+.warg-flow .react-flow__controls-button:hover {
+  background: rgb(var(--foreground) / 0.05);
+  color: rgb(var(--foreground));
+}
+.warg-flow .react-flow__controls-button svg {
+  fill: currentColor;
+}

@@ -29,10 +29,26 @@ export type PolicyOperator = ">" | ">=" | "<" | "<=" | "==" | "!=";
 /** What to do when a rule matches. */
 export type PolicyMode = "block" | "require_approval";
 
+/** One numeric comparison (field op threshold). */
+export interface PolicyCondition {
+  field: string;
+  operator: PolicyOperator;
+  threshold: number;
+}
+
 /**
  * A single policy rule. `action` matches the tool/action name (e.g.
  * "issue_refund"). The DB column is `action_type` for forward-compatibility; the
  * SDK matches it against the specific tool name being invoked.
+ *
+ * v0 hand-authored rules use only the primary `field`/`operator`/`threshold`.
+ * The Governance Canvas compiles richer flows into the SAME shape using two
+ * optional, backward-compatible extensions evaluated by the SAME engine:
+ *   • `agent_id` — scope the rule to one agent (undefined = every agent).
+ *   • `all`      — extra conditions ALL of which must also hold (logical AND),
+ *                  so a branching flow ("amount >= 1000 AND agent is X") becomes
+ *                  one enforceable rule. Multiple flow paths become multiple
+ *                  rules (logical OR, first match wins).
  */
 export interface Policy {
   id?: string;
@@ -46,6 +62,15 @@ export interface Policy {
   mode: PolicyMode;
   /** Disabled rules are ignored. Defaults to true. */
   enabled?: boolean;
+  /** Optional agent scope. When set, the rule only applies to this agent_id. */
+  agent_id?: string | null;
+  /** Optional additional ANDed conditions (all must also hold to fire). */
+  all?: PolicyCondition[];
+}
+
+/** Per-call context for evaluation (e.g. which agent is acting). */
+export interface PolicyEvalContext {
+  agentId?: string;
 }
 
 /** The result of evaluating an action against the loaded rules. */
@@ -104,6 +129,19 @@ function compare(value: number, op: PolicyOperator, threshold: number): boolean 
     default:
       return false;
   }
+}
+
+/** True iff the numeric input `field` satisfies `op threshold`. Non-numeric → false. */
+function matches(
+  inputs: Record<string, unknown> | undefined,
+  field: string,
+  op: PolicyOperator,
+  threshold: number,
+): boolean {
+  const raw = inputs?.[field];
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(value)) return false;
+  return compare(value, op, threshold);
 }
 
 export interface PolicyEngineOptions {
@@ -198,21 +236,40 @@ export class PolicyEngine {
    *
    * @param toolName the specific tool/action being invoked
    * @param inputs   the tool's input arguments
+   * @param ctx      optional per-call context (e.g. the acting agent_id), used
+   *                 by agent-scoped rules. When omitted, agent-scoped rules are
+   *                 skipped (we never over-enforce without knowing the agent).
    */
-  evaluate(toolName: string, inputs: Record<string, unknown>): PolicyDecision {
+  evaluate(
+    toolName: string,
+    inputs: Record<string, unknown>,
+    ctx?: PolicyEvalContext,
+  ): PolicyDecision {
     try {
       for (const rule of this.rules) {
         if (rule.action_type !== toolName) continue;
-        const raw = inputs?.[rule.field];
-        const value = typeof raw === "number" ? raw : Number(raw);
-        if (!Number.isFinite(value)) continue; // non-numeric → rule doesn't apply
-        if (compare(value, rule.operator, rule.threshold)) {
-          return {
-            decision: rule.mode === "block" ? "block" : "require_approval",
-            rule,
-            observed: value,
-          };
+        // Agent scope: a set agent_id must equal the acting agent.
+        if (rule.agent_id != null && rule.agent_id !== ctx?.agentId) continue;
+        // Primary condition.
+        if (!matches(inputs, rule.field, rule.operator, rule.threshold)) continue;
+        // Additional ANDed conditions — every one must also hold.
+        if (rule.all && rule.all.length > 0) {
+          let allHold = true;
+          for (const c of rule.all) {
+            if (!matches(inputs, c.field, c.operator, c.threshold)) {
+              allHold = false;
+              break;
+            }
+          }
+          if (!allHold) continue;
         }
+        const raw = inputs?.[rule.field];
+        const observed = typeof raw === "number" ? raw : Number(raw);
+        return {
+          decision: rule.mode === "block" ? "block" : "require_approval",
+          rule,
+          observed,
+        };
       }
       return ALLOW;
     } catch (err) {

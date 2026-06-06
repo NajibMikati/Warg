@@ -100,7 +100,11 @@ export class Recorder {
     inputs: Record<string, unknown>,
   ): PolicyDecision {
     if (!this.policyEngine) return { decision: "allow" };
-    return this.policyEngine.evaluate(toolName, inputs);
+    // Pass the acting agent so agent-scoped rules (e.g. from a Governance flow)
+    // evaluate correctly in-process.
+    return this.policyEngine.evaluate(toolName, inputs, {
+      agentId: this.ctx.agent_id,
+    });
   }
 
   /**

@@ -28,6 +28,9 @@ import {
   ListChecks,
   Tray,
   Robot,
+  ShieldCheck,
+  FlowArrow,
+  ChartLineUp,
   Sun,
   Moon,
   SidebarSimple,
@@ -50,16 +53,18 @@ import { cn } from "@/lib/utils";
 
 const DEMO_ACCOUNT = "Northwind Trading Co.";
 
-type Area = "overview" | "monitor" | "settings";
+type Area = "overview" | "monitor" | "governance" | "settings";
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const area: Area = pathname.startsWith("/console/settings")
     ? "settings"
-    : pathname.startsWith("/console/monitor")
-      ? "monitor"
-      : "overview";
-  const hasPanel = area === "monitor" || area === "settings";
+    : pathname.startsWith("/console/governance")
+      ? "governance"
+      : pathname.startsWith("/console/monitor")
+        ? "monitor"
+        : "overview";
+  const hasPanel = area === "monitor" || area === "settings" || area === "governance";
 
   return (
     <SidebarPrefProvider>
@@ -149,6 +154,13 @@ function Rail({ area }: { area: Area }) {
       <div className="flex flex-1 flex-col gap-0.5">
         <RailIcon icon={House} label="Overview" href="/console" active={area === "overview"} mode={mode} />
         <RailIcon icon={Pulse} label="Monitor" href="/console/monitor" active={area === "monitor"} mode={mode} />
+        <RailIcon
+          icon={ShieldCheck}
+          label="Governance"
+          href="/console/governance/flows"
+          active={area === "governance"}
+          mode={mode}
+        />
       </div>
       <div className="flex flex-col gap-0.5">
         <RailIcon
@@ -305,6 +317,8 @@ function Panel({ area, pathname }: { area: Area; pathname: string }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {area === "monitor" ? (
           <MonitorNav pathname={pathname} />
+        ) : area === "governance" ? (
+          <GovernanceNav pathname={pathname} />
         ) : (
           <SettingsNav pathname={pathname} />
         )}
@@ -345,6 +359,27 @@ function MonitorNav({ pathname }: { pathname: string }) {
         label="Agents"
         href="/console/monitor/agents"
         active={pathname.startsWith("/console/monitor/agents")}
+      />
+    </nav>
+  );
+}
+
+function GovernanceNav({ pathname }: { pathname: string }) {
+  return (
+    <nav className="flex flex-col gap-px">
+      <Group label="Build" />
+      <PanelItem
+        icon={FlowArrow}
+        label="Flows"
+        href="/console/governance/flows"
+        active={pathname.startsWith("/console/governance/flows")}
+      />
+      <Group label="Review" />
+      <PanelItem
+        icon={ChartLineUp}
+        label="Activity"
+        href="/console/governance/activity"
+        active={pathname.startsWith("/console/governance/activity")}
       />
     </nav>
   );

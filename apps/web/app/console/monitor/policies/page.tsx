@@ -51,7 +51,7 @@ export default function PoliciesPage() {
 
   const load = useCallback(() => {
     setLoading(true);
-    fetch(`/api/policies?account_id=${ACCOUNT}`, { cache: "no-store" })
+    fetch(`/api/policies?account_id=${ACCOUNT}&authored=1`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setPolicies(d.policies ?? []))
       .catch(() => {})
