@@ -114,6 +114,25 @@ export interface EventStore {
   /** Revoke a key (scoped to its account). Returns true if updated. */
   revokeApiKey(id: string, accountSlug: string): Promise<boolean>;
 
+  /**
+   * Upsert an account's provider key (gateway forwarding credential). Stores the
+   * already-ENCRYPTED ciphertext only — encryption happens in the API layer.
+   */
+  saveProviderKey(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedKey: string;
+  }): Promise<boolean>;
+  /** Get the stored ciphertext for an account's provider key (server decrypts). */
+  getProviderKeyCiphertext(
+    accountSlug: string,
+    provider: string,
+  ): Promise<string | null>;
+  /** List which providers an account has configured (never the key material). */
+  listProviderKeys(
+    accountSlug: string,
+  ): Promise<{ provider: string; updated_at: string }[]>;
+
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
 }
@@ -350,6 +369,55 @@ class SupabaseStore implements EventStore {
     if (error) throw new Error(`revokeApiKey failed: ${error.message}`);
     return (count ?? 0) > 0;
   }
+
+  async saveProviderKey(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedKey: string;
+  }): Promise<boolean> {
+    const accountId = await this.accountIdForSlug(input.accountSlug);
+    if (!accountId) return false;
+    const { error } = await this.client.from("provider_keys").upsert(
+      {
+        account_id: accountId,
+        provider: input.provider,
+        encrypted_key: input.encryptedKey,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id,provider" },
+    );
+    if (error) throw new Error(`saveProviderKey failed: ${error.message}`);
+    return true;
+  }
+
+  async getProviderKeyCiphertext(
+    accountSlug: string,
+    provider: string,
+  ): Promise<string | null> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("provider_keys")
+      .select("encrypted_key")
+      .eq("account_id", accountId)
+      .eq("provider", provider)
+      .limit(1);
+    if (error) throw new Error(`getProviderKeyCiphertext failed: ${error.message}`);
+    return data && data.length > 0 ? (data[0]!.encrypted_key as string) : null;
+  }
+
+  async listProviderKeys(
+    accountSlug: string,
+  ): Promise<{ provider: string; updated_at: string }[]> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return [];
+    const { data, error } = await this.client
+      .from("provider_keys")
+      .select("provider, updated_at")
+      .eq("account_id", accountId);
+    if (error) throw new Error(`listProviderKeys failed: ${error.message}`);
+    return (data ?? []) as { provider: string; updated_at: string }[];
+  }
 }
 
 /** Map a canonical event to a DB row (drops the in-memory `received_at`). */
@@ -407,12 +475,18 @@ class LocalFileStore implements EventStore {
   private readonly policiesFile: string;
   private readonly accountsFile: string;
   private readonly keysFile: string;
+  private readonly providerKeysFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
     this.policiesFile = path.join(process.cwd(), ".local-store", "policies.json");
     this.accountsFile = path.join(process.cwd(), ".local-store", "accounts.json");
     this.keysFile = path.join(process.cwd(), ".local-store", "api_keys.json");
+    this.providerKeysFile = path.join(
+      process.cwd(),
+      ".local-store",
+      "provider_keys.json",
+    );
   }
 
   private async readAll(): Promise<LocalEvent[]> {
@@ -643,6 +717,63 @@ class LocalFileStore implements EventStore {
     k.revoked = true;
     await this.writeKeys(keys);
     return true;
+  }
+
+  // ── provider keys (dev fallback) ───────────────────────────────────────────
+  private async readProviderKeys(): Promise<
+    { account_slug: string; provider: string; encrypted_key: string; updated_at: string }[]
+  > {
+    try {
+      return JSON.parse(await fs.readFile(this.providerKeysFile, "utf8"));
+    } catch {
+      return [];
+    }
+  }
+
+  async saveProviderKey(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedKey: string;
+  }): Promise<boolean> {
+    const rows = await this.readProviderKeys();
+    const now = new Date().toISOString();
+    const idx = rows.findIndex(
+      (r) => r.account_slug === input.accountSlug && r.provider === input.provider,
+    );
+    if (idx === -1) {
+      rows.push({
+        account_slug: input.accountSlug,
+        provider: input.provider,
+        encrypted_key: input.encryptedKey,
+        updated_at: now,
+      });
+    } else {
+      rows[idx]!.encrypted_key = input.encryptedKey;
+      rows[idx]!.updated_at = now;
+    }
+    await fs.mkdir(path.dirname(this.providerKeysFile), { recursive: true });
+    await fs.writeFile(this.providerKeysFile, JSON.stringify(rows, null, 2), "utf8");
+    return true;
+  }
+
+  async getProviderKeyCiphertext(
+    accountSlug: string,
+    provider: string,
+  ): Promise<string | null> {
+    const rows = await this.readProviderKeys();
+    const row = rows.find(
+      (r) => r.account_slug === accountSlug && r.provider === provider,
+    );
+    return row ? row.encrypted_key : null;
+  }
+
+  async listProviderKeys(
+    accountSlug: string,
+  ): Promise<{ provider: string; updated_at: string }[]> {
+    const rows = await this.readProviderKeys();
+    return rows
+      .filter((r) => r.account_slug === accountSlug)
+      .map((r) => ({ provider: r.provider, updated_at: r.updated_at }));
   }
 }
 

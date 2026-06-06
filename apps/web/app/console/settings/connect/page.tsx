@@ -5,5 +5,7 @@ import { ConnectQuickstart } from "./connect-quickstart";
 export const dynamic = "force-dynamic";
 
 export default function ConnectPage() {
-  return <ConnectQuickstart endpoint={getIngestEndpoint()} account={CONSOLE_ACCOUNT} />;
+  const endpoint = getIngestEndpoint();
+  const origin = endpoint.replace(/\/api\/events$/, "");
+  return <ConnectQuickstart origin={origin} account={CONSOLE_ACCOUNT} />;
 }

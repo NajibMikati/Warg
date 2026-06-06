@@ -1,100 +1,324 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, RefreshCw } from "lucide-react";
+/*
+ * CONNECT — "Connect any agent in one line."
+ *
+ * The gateway lets any LLM agent route through Warg by swapping its base URL.
+ * This tab shows: the gateway base URL, a provider-tabbed quickstart with the
+ * account's REAL warg key auto-filled (copy-paste ready), the provider-key field
+ * (encrypted on save, shown masked), and a live "waiting for first request"
+ * indicator that lights up when the first call hits the gateway.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Copy, RefreshCw, Lock, Circle } from "lucide-react";
 import { Section, Row } from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
+import { cn } from "@/lib/utils";
+
+type Provider = "openai" | "anthropic" | "n8n";
 
 export function ConnectQuickstart({
-  endpoint,
+  origin,
   account,
 }: {
-  endpoint: string;
+  origin: string;
   account: string;
 }) {
-  const { rawKey, prefix, loading, roll } = useQuickstartKey(account);
-  const [copied, setCopied] = useState(false);
-  const [rolling, setRolling] = useState(false);
-
-  // Auto-filled with the account's real key once provisioned (copy-paste ready).
+  const { rawKey, prefix, loading } = useQuickstartKey(account);
   const keyValue = rawKey ?? (prefix ? `${prefix}••••••••••••••••` : "warg_sk_…");
-  const snippet = `import { track } from "@accountability/core";
 
-const tracked = track(agent, {
-  agentId: "support-agent",
-  sessionId: crypto.randomUUID(),
-  authority: "user:you@company.com",
-  endpoint: "${endpoint}",
-  apiKey: "${keyValue}",
-});`;
+  const openaiBase = `${origin}/api/gateway/v1`;
+  const anthropicBase = `${origin}/api/gateway`;
 
-  const copyAll = async () => {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
-    } catch {}
-  };
-
-  const doRoll = async () => {
-    setRolling(true);
-    try {
-      await roll();
-    } finally {
-      setRolling(false);
-    }
-  };
+  const [tab, setTab] = useState<Provider>("openai");
 
   return (
     <Section
       title="Connect"
-      description="Wrap your agent once — every action it takes is captured, chained, and verifiable."
+      description="Route any agent through Warg by changing one thing — its base URL. We capture, verify, and govern every call in the path."
     >
-      <Row label="Ingest endpoint">
-        <CopyField value={endpoint} />
+      <Row label="Gateway base URL (OpenAI)">
+        <CopyField value={openaiBase} />
+      </Row>
+      <Row label="Gateway base URL (Anthropic)">
+        <CopyField value={anthropicBase} />
       </Row>
 
       <div className="h-px bg-border" />
 
+      <WaitingIndicator account={account} />
+
+      <div className="h-px bg-border" />
+
+      {/* Provider-tabbed quickstart */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-foreground">Quickstart</span>
-          <div className="flex items-center gap-1.5">
+        <span className="text-[12px] font-medium text-foreground">Quickstart</span>
+        <div className="flex items-center gap-1">
+          {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => (
             <button
-              onClick={doRoll}
-              disabled={rolling}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+              key={p}
+              onClick={() => setTab(p)}
+              className={cn(
+                "h-7 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 active:scale-[0.97] motion-reduce:active:scale-100",
+                tab === p
+                  ? "bg-accent/10 text-accent"
+                  : "text-muted hover:bg-foreground/5 hover:text-foreground",
+              )}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${rolling ? "animate-spin" : ""}`} strokeWidth={2} />
-              Roll key
+              {p === "n8n" ? "n8n" : p}
             </button>
-            <button
-              onClick={copyAll}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/10 active:scale-[0.97] motion-reduce:active:scale-100"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
+          ))}
         </div>
         <p className="text-[12.5px] text-muted">
           {loading
             ? "Provisioning your workspace key…"
-            : "This snippet is pre-filled with your workspace key — copy it straight into your agent."}
+            : "Pre-filled with your real workspace key — copy it straight in. One key serves any number of agents (set x-warg-agent-id per agent)."}
         </p>
-        <pre className="mt-1 overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed">
-          {snippet}
-        </pre>
-        <p className="text-[11.5px] text-muted">
-          Keep this key secret. Rolling it issues a new key and immediately invalidates the old one.
-        </p>
+        <CodeBlock
+          code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
+        />
       </div>
 
+      <div className="h-px bg-border" />
+
+      <ProviderKeyField account={account} />
+
       <div className="rounded-md border border-dashed border-border bg-background px-3 py-2.5 text-[12px] text-muted">
-        A managed <span className="font-medium text-foreground">gateway</span> (route your
-        agents through Warg with zero SDK changes) is coming soon.
+        Code agents and non-LLM tool actions (DB writes, shell, custom tools) use the{" "}
+        <span className="font-medium text-foreground">@accountability/core</span> SDK
+        instead — deeper in-process capture, same evidence chain.
       </div>
     </Section>
   );
+}
+
+/* ── Live "waiting for first request" indicator ────────────────────────────*/
+function WaitingIndicator({ account }: { account: string }) {
+  const [connected, setConnected] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/events?account_id=${encodeURIComponent(account)}&limit=10`,
+          { cache: "no-store" },
+        );
+        const d = await res.json();
+        const hasGateway = (d.events ?? []).some(
+          (e: { metadata?: { gateway?: string } }) => e.metadata?.gateway,
+        );
+        if (hasGateway && !stopped) {
+          setConnected(true);
+          if (timer.current) clearInterval(timer.current);
+        }
+      } catch {}
+    };
+    void poll();
+    timer.current = setInterval(poll, 4000);
+    return () => {
+      stopped = true;
+      if (timer.current) clearInterval(timer.current);
+    };
+  }, [account]);
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2.5 rounded-md border px-3 py-2.5 transition-colors duration-300 ease-out",
+        connected
+          ? "border-verified/40 bg-verified/10"
+          : "border-border bg-background",
+      )}
+    >
+      <span className="relative flex h-2.5 w-2.5">
+        {!connected && (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted/40 motion-reduce:hidden" />
+        )}
+        <Circle
+          className={cn(
+            "h-2.5 w-2.5 transition-colors duration-300 ease-out",
+            connected ? "fill-verified text-verified" : "fill-muted/40 text-muted/40",
+          )}
+        />
+      </span>
+      <span
+        className={cn(
+          "text-[12.5px] font-medium transition-colors duration-300 ease-out",
+          connected ? "text-verified" : "text-muted",
+        )}
+      >
+        {connected ? "Connected — first gateway request received" : "Waiting for first request…"}
+      </span>
+    </div>
+  );
+}
+
+/* ── Provider key (encrypted on save, shown masked) ────────────────────────*/
+function ProviderKeyField({ account }: { account: string }) {
+  const [provider, setProvider] = useState<"openai" | "anthropic">("openai");
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [configured, setConfigured] = useState<{ provider: string; updated_at: string }[]>([]);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/provider-keys?account_id=${encodeURIComponent(account)}`,
+        { cache: "no-store" },
+      );
+      const d = await res.json();
+      setConfigured(d.providers ?? []);
+    } catch {}
+  }, [account]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const save = async () => {
+    if (!value.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/provider-keys", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ account_id: account, provider, key: value.trim() }),
+      });
+      if (res.ok) {
+        setValue("");
+        void load();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savedFor = (p: string) => configured.find((c) => c.provider === p);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[12px] font-medium text-foreground">Provider key</span>
+      <p className="text-[12.5px] text-muted">
+        Your OpenAI/Anthropic key. Encrypted at rest (AES-256-GCM) and never shown again.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <select
+          value={provider}
+          onChange={(e) => setProvider(e.target.value as "openai" | "anthropic")}
+          className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+        >
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic</option>
+        </select>
+        <input
+          type="password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={provider === "openai" ? "sk-…" : "sk-ant-…"}
+          className="h-9 flex-1 rounded-md border border-border bg-background px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+        />
+        <button
+          onClick={save}
+          disabled={saving || !value.trim()}
+          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100"
+        >
+          <Lock className="h-3.5 w-3.5" strokeWidth={2.2} /> Save
+        </button>
+      </div>
+      <div className="flex flex-col gap-1">
+        {(["openai", "anthropic"] as const).map((p) => {
+          const s = savedFor(p);
+          return (
+            <div key={p} className="flex items-center justify-between text-[12.5px]">
+              <span className="capitalize text-muted">{p}</span>
+              {s ? (
+                <span className="inline-flex items-center gap-1.5 text-verified">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <span className="font-mono text-foreground">saved ••••••••</span>
+                  <span className="text-muted">· updated {new Date(s.updated_at).toLocaleDateString()}</span>
+                </span>
+              ) : (
+                <span className="text-muted">not set</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Code block with copy ──────────────────────────────────────────────────*/
+function CodeBlock({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(code);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1400);
+          } catch {}
+        }}
+        className="absolute right-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/10 active:scale-[0.97] motion-reduce:active:scale-100"
+      >
+        {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+      <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 pr-20 font-mono text-[11.5px] leading-relaxed">
+        {code}
+      </pre>
+    </div>
+  );
+}
+
+function snippetFor(
+  provider: Provider,
+  ctx: { openaiBase: string; anthropicBase: string; keyValue: string },
+): string {
+  if (provider === "openai") {
+    return `from openai import OpenAI
+
+client = OpenAI(
+    base_url="${ctx.openaiBase}",   # ← the only change
+    api_key="${ctx.keyValue}",      # your Warg key
+)
+
+client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "hello"}],
+    extra_headers={                  # identify agents (any number per key)
+        "x-warg-agent-id": "support-bot",
+        "x-warg-session-id": "sess-001",
+    },
+)`;
+  }
+  if (provider === "anthropic") {
+    return `import anthropic
+
+client = anthropic.Anthropic(
+    base_url="${ctx.anthropicBase}",  # ← the only change
+    api_key="${ctx.keyValue}",        # your Warg key
+)
+
+client.messages.create(
+    model="claude-3-5-sonnet-latest",
+    max_tokens=512,
+    messages=[{"role": "user", "content": "hello"}],
+    extra_headers={"x-warg-agent-id": "support-bot"},
+)`;
+  }
+  // n8n
+  return `n8n → OpenAI (or Anthropic) credential:
+
+  Base URL : ${ctx.openaiBase}
+  API Key  : ${ctx.keyValue}
+
+Every call your n8n workflow makes now routes through Warg —
+captured, verified, and policy-checked. No node changes needed.`;
 }
