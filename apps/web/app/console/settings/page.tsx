@@ -33,10 +33,10 @@ const t = track(agent, {
 });`;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 p-8">
       <header className="flex items-end justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-xl font-semibold tracking-tight">General settings</h1>
           <p className="text-[13px] text-muted">Connect your agents to this backend</p>
         </div>
         <ThemeToggle />
@@ -45,9 +45,12 @@ const t = track(agent, {
       <div className="grid max-w-3xl gap-4">
         <Card title="Appearance">
           <p className="text-[13px] text-muted">
-            Light is the default. Toggle dark mode from the button in the header — both
-            themes are tuned for long sessions.
+            Light is the default. Toggle dark mode from the button below or in the left
+            rail — both themes are tuned for long sessions.
           </p>
+          <div className="mt-3">
+            <ThemeToggle />
+          </div>
         </Card>
 
         <Card title="Ingest endpoint">

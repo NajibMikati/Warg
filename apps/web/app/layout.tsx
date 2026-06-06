@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swa
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Ledger — AI Agent Accountability",
+  title: "Warg — AI Agent Accountability",
   description:
     "Tamper-evident, verifiable evidence of every action your autonomous agents take.",
 };

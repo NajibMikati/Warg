@@ -1,208 +1,314 @@
 "use client";
 
 /*
- * Console shell — a fixed icon rail (w-14) that expands to w-64 on hover to
- * reveal labels, and can be pinned open with a lock toggle. Hover-expand
- * OVERLAYS the content; locking PUSHES it. The width transition is driven by
- * Framer Motion so it's interruptible (mouse leaving + returning retargets
- * smoothly rather than "keep sliding").
+ * Console shell — Supabase Studio STRUCTURE, Warg CONTENT.
+ *
+ * Three regions, matching Studio's anatomy:
+ *   1. Full-width top bar: brand → tenant → environment on the left,
+ *      Connect + live status + theme + account on the right.
+ *   2. Left icon rail that EXPANDS ON HOVER to reveal labels (Framer Motion,
+ *      interruptible), with a pin/lock toggle to keep it open.
+ *   3. Secondary panel listing the tables in the active section.
+ *
+ * We borrow the shell, not Studio's features: no SQL editor / schema picker /
+ * insert / branch selector. Everything here maps to something Warg actually does.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import { motion, useReducedMotion } from "framer-motion";
-import { Activity, ShieldCheck, Settings, PanelLeftClose, PanelLeftOpen, ScrollText } from "lucide-react";
+import {
+  Table2,
+  Activity,
+  Settings,
+  Sun,
+  Moon,
+  PanelLeft,
+} from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { SidebarProvider, useSidebar } from "@/components/sidebar-state";
 import { cn } from "@/lib/utils";
 
-type NavItemDef = { href: string; label: string; icon: typeof Activity; exact: boolean };
-
-const MONITOR: NavItemDef[] = [
-  { href: "/console", label: "Events", icon: Activity, exact: true },
-  { href: "/console/policies", label: "Policies", icon: ShieldCheck, exact: false },
+const TABLES = [
+  { name: "events", href: "/console" },
+  { name: "policies", href: "/console/policies" },
 ];
-const SETTINGS: NavItemDef = {
-  href: "/console/settings",
-  label: "Settings",
-  icon: Settings,
-  exact: false,
-};
 
-const RAIL = 56;
-const EXPANDED = 248;
+/*
+ * Demo tenant. Studio's breadcrumb is [logo] Org / Project / Branch.
+ * Our analog is [// warg] Tenant / Environment. Until real multi-tenancy
+ * lands (account_id defaults to 'default') we show a realistic SMB so the
+ * console reads like a live customer account, not a toy.
+ */
+const DEMO_ACCOUNT = "Northwind Trading Co.";
+
+const LOCK_KEY = "warg.sidebar.locked";
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
-  const [locked, setLocked] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const pathname = usePathname();
-  const reduce = useReducedMotion();
+  return (
+    <SidebarProvider>
+      <Shell>{children}</Shell>
+    </SidebarProvider>
+  );
+}
 
-  const expanded = locked || hovered;
+function Shell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isSettings = pathname.startsWith("/console/settings");
+  const isTableEditor = !isSettings;
+  const activeTable = pathname.startsWith("/console/policies") ? "policies" : "events";
+  const { showPanel } = useSidebar();
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground">
-        <motion.aside
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          initial={false}
-          animate={{ width: expanded ? EXPANDED : RAIL }}
-          transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.77, 0, 0.175, 1] }}
-          className="fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-border bg-surface"
-        >
-          {/* Brand */}
-          <div className="flex h-14 items-center gap-2.5 px-3">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground">
-              <ScrollText className="h-[15px] w-[15px]" strokeWidth={2} />
+      <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+        <TopBar />
+        <div className="flex min-h-0 flex-1">
+          <Rail isTableEditor={isTableEditor} isSettings={isSettings} />
+
+          {/* ── Secondary panel (collapsible) ───────────────────── */}
+          <aside
+            className={cn(
+              "flex shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
+              showPanel ? "w-60" : "w-0 overflow-hidden border-r-0",
+            )}
+          >
+            <div className="flex h-11 items-center border-b border-border px-4 text-[13px] font-semibold">
+              {isSettings ? "Settings" : "Monitor"}
             </div>
-            <div
-              className={cn(
-                "flex flex-col leading-tight transition-opacity duration-150",
-                expanded ? "opacity-100" : "opacity-0",
-              )}
-            >
-              <span className="text-[13px] font-semibold">Ledger</span>
-              <span className="text-[11px] text-muted">accountability</span>
-            </div>
-          </div>
 
-          {/* Nav — Monitor group at top */}
-          <nav className="flex flex-1 flex-col px-2 pt-2">
-            <SectionLabel expanded={expanded}>Monitor</SectionLabel>
-            <div className="flex flex-col gap-1">
-              {MONITOR.map((item) => (
-                <NavItem
-                  key={item.href}
-                  item={item}
-                  expanded={expanded}
-                  pathname={pathname}
-                />
-              ))}
-            </div>
-          </nav>
+            {isSettings ? (
+              <nav className="flex flex-col gap-0.5 p-2">
+                <PanelItem href="/console/settings" active label="General" />
+              </nav>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="px-3 pb-1 pt-3 text-[10px] font-medium uppercase tracking-wide text-muted/70">
+                  Tables
+                </div>
+                <nav className="flex flex-col gap-0.5 px-2">
+                  {TABLES.map((t) => (
+                    <Link
+                      key={t.name}
+                      href={t.href}
+                      className={cn(
+                        "flex h-8 items-center gap-2 rounded-md px-2 outline-none transition-colors duration-150",
+                        activeTable === t.name
+                          ? "bg-foreground/[0.07] text-foreground"
+                          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+                      )}
+                    >
+                      <Table2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                      <span className="truncate font-mono text-[12.5px]">{t.name}</span>
+                    </Link>
+                  ))}
+                </nav>
+              </div>
+            )}
+          </aside>
 
-          {/* Settings pinned to bottom, separated by a divider */}
-          <div className="px-2">
-            <div className="my-1 h-px bg-border" />
-            <SectionLabel expanded={expanded}>Settings</SectionLabel>
-            <NavItem item={SETTINGS} expanded={expanded} pathname={pathname} />
-          </div>
-
-          {/* Lock toggle */}
-          <div className="px-2 pb-3 pt-1">
-            <button
-              onClick={() => setLocked((l) => !l)}
-              aria-label={locked ? "Unlock sidebar" : "Lock sidebar open"}
-              className="group flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-muted outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-foreground/5 hover:text-foreground active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:active:scale-100"
-            >
-              <span className="grid h-5 w-5 shrink-0 place-items-center">
-                {locked ? (
-                  <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={2} />
-                ) : (
-                  <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={2} />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
-                  expanded ? "opacity-100" : "opacity-0",
-                )}
-              >
-                {locked ? "Collapse" : "Lock open"}
-              </span>
-            </button>
-          </div>
-        </motion.aside>
-
-        {/* Content: pushed when locked, untouched when hover-expanding (overlay). */}
-        <div
-          className="transition-[margin] duration-200 ease-in-out"
-          style={{ marginLeft: locked ? EXPANDED : RAIL }}
-        >
-          <main className="mx-auto min-h-screen w-full max-w-[1400px] px-6 py-6">
-            {children}
-          </main>
+          <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
         </div>
       </div>
     </TooltipProvider>
   );
 }
 
-/* Tiny uppercase section label, shown only when the rail is expanded. */
-function SectionLabel({
-  expanded,
-  children,
-}: {
-  expanded: boolean;
-  children: React.ReactNode;
-}) {
+/* ── Top bar ─────────────────────────────────────────────────────── */
+function TopBar() {
   return (
-    <div
-      className={cn(
-        "overflow-hidden px-2.5 transition-[height,opacity] duration-150",
-        expanded ? "h-5 opacity-100" : "h-0 opacity-0",
-      )}
+    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-3">
+      <div className="flex items-center gap-2.5 text-[13px]">
+        <Link
+          href="/console"
+          aria-label="Warg home"
+          className="flex items-center gap-1 font-mono text-[15px] font-semibold tracking-tight"
+        >
+          <span className="font-bold text-accent">//</span>
+          <span className="text-foreground">warg</span>
+        </Link>
+        <span className="text-border-strong">/</span>
+        <span className="flex items-center gap-1.5">
+          <span className="text-foreground">{DEMO_ACCOUNT}</span>
+          <span className="rounded bg-foreground/[0.07] px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-muted">
+            Demo
+          </span>
+        </span>
+        <span className="text-border-strong">/</span>
+        <span className="flex items-center gap-1.5 text-muted">
+          production
+          <span className="rounded border border-verified/40 bg-verified/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-verified">
+            Prod
+          </span>
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1">
+        <TopBarTheme />
+        <span className="ml-1 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold text-white">
+          N
+        </span>
+      </div>
+    </header>
+  );
+}
+
+function TopBarTheme() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const dark = resolvedTheme === "dark";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      aria-label="Toggle theme"
+      className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground"
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted/70">
-        {children}
-      </span>
+      {mounted && dark ? (
+        <Sun className="h-4 w-4" strokeWidth={1.75} />
+      ) : (
+        <Moon className="h-4 w-4" strokeWidth={1.75} />
+      )}
+    </button>
+  );
+}
+
+/* ── Left rail (hover-expand + pin) ──────────────────────────────── */
+function Rail({
+  isTableEditor,
+  isSettings,
+}: {
+  isTableEditor: boolean;
+  isSettings: boolean;
+}) {
+  const reduce = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    setLocked(typeof window !== "undefined" && localStorage.getItem(LOCK_KEY) === "1");
+  }, []);
+
+  const open = hovered || locked;
+  const toggleLock = () => {
+    setLocked((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(LOCK_KEY, next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
+
+  return (
+    // Spacer reserves rail width. When pinned it widens to push content;
+    // on hover-only the nav overlays the secondary panel (Studio behavior).
+    <div className="relative shrink-0" style={{ width: locked ? 224 : 56 }}>
+      <motion.nav
+        initial={false}
+        animate={{ width: open ? 224 : 56 }}
+        transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.77, 0, 0.175, 1] }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={cn(
+          "absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-border bg-surface",
+          open && !locked && "shadow-[2px_0_16px_-4px_rgba(0,0,0,0.12)]",
+        )}
+      >
+        <div className="flex flex-1 flex-col gap-0.5 p-2">
+          <RailItem icon={Activity} label="Monitor" href="/console" active={isTableEditor} open={open} />
+        </div>
+        <div className="flex flex-col gap-0.5 border-t border-border p-2">
+          <RailItem icon={Settings} label="Settings" href="/console/settings" active={isSettings} open={open} />
+          <button
+            type="button"
+            onClick={toggleLock}
+            aria-label={locked ? "Unpin sidebar" : "Pin sidebar"}
+            className="flex h-9 items-center gap-2.5 rounded-md px-[9px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground"
+          >
+            <PanelLeft
+              className={cn("h-[18px] w-[18px] shrink-0", locked && "text-foreground")}
+              strokeWidth={1.75}
+            />
+            <span
+              className={cn(
+                "whitespace-nowrap text-[13px] transition-opacity duration-150",
+                open ? "opacity-100" : "opacity-0",
+              )}
+            >
+              {locked ? "Unpin" : "Pin sidebar"}
+            </span>
+          </button>
+        </div>
+      </motion.nav>
     </div>
   );
 }
 
-/* A single nav link; tooltip names it when the rail is collapsed. */
-function NavItem({
-  item,
-  expanded,
-  pathname,
+function RailItem({
+  icon: Icon,
+  label,
+  href,
+  active,
+  open,
 }: {
-  item: NavItemDef;
-  expanded: boolean;
-  pathname: string;
+  icon: typeof Table2;
+  label: string;
+  href: string;
+  active: boolean;
+  open: boolean;
 }) {
-  const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-  const Icon = item.icon;
-  const link = (
+  return (
     <Link
-      href={item.href}
+      href={href}
       className={cn(
-        "group relative flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-[background-color,color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40",
+        "flex h-9 items-center gap-2.5 rounded-md px-[9px] outline-none transition-colors duration-150",
         active
-          ? "bg-foreground/[0.06] text-foreground"
-          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+          ? "bg-foreground/[0.07] text-foreground"
+          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.05] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
       )}
     >
-      {active && (
-        <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full bg-accent" />
-      )}
-      <span className="grid h-5 w-5 shrink-0 place-items-center">
-        <Icon
-          className="h-[17px] w-[17px] transition-transform duration-150 ease-out [@media(hover:hover)and(pointer:fine)]:group-hover:translate-x-px"
-          strokeWidth={1.75}
-        />
-      </span>
+      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
       <span
         className={cn(
-          "whitespace-nowrap text-[13px] font-medium transition-opacity duration-150",
-          expanded ? "opacity-100" : "opacity-0",
+          "whitespace-nowrap text-[13px] transition-opacity duration-150",
+          open ? "opacity-100" : "opacity-0",
         )}
       >
-        {item.label}
+        {label}
       </span>
     </Link>
   );
-  return expanded ? (
-    link
-  ) : (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{item.label}</TooltipContent>
-    </Tooltip>
+}
+
+function PanelItem({
+  href,
+  label,
+  active,
+}: {
+  href: string;
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex h-8 items-center rounded-md px-2 text-[13px] outline-none transition-colors duration-150",
+        active
+          ? "bg-foreground/[0.07] text-foreground"
+          : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+      )}
+    >
+      {label}
+    </Link>
   );
 }
