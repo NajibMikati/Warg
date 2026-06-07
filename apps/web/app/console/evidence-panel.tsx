@@ -269,23 +269,25 @@ export function EvidencePanel({
           {/* Verdict — a slim line, not a hero chip */}
           <div
             className={cn(
-              "flex items-center gap-2.5 rounded-lg border px-3 py-2.5",
+              "flex items-start gap-2.5 rounded-lg border px-3 py-2.5",
               valid === null && "border-border bg-foreground/[0.03] text-muted",
               valid === true && "border-verified/30 bg-verified/[0.08] text-verified",
               valid === false && "border-tampered/40 bg-tampered/[0.08] text-tampered",
             )}
           >
-            {valid === null ? (
-              <span className="grid h-4 w-4 place-items-center text-current">…</span>
-            ) : valid ? (
-              <Check size={16} weight="bold" />
-            ) : (
-              <ShieldWarning size={16} weight="fill" />
-            )}
-            <span className="text-[13px] font-semibold">
+            <span className="grid h-4 w-4 shrink-0 place-items-center pt-px text-current">
+              {valid === null ? (
+                "…"
+              ) : valid ? (
+                <Check size={16} weight="bold" />
+              ) : (
+                <ShieldWarning size={16} weight="fill" />
+              )}
+            </span>
+            <span className="shrink-0 text-[13px] font-semibold">
               {valid === null ? "Verifying…" : valid ? "Verified" : "Tampered"}
             </span>
-            <span className="text-[12px] opacity-80">
+            <span className="min-w-0 flex-1 pt-px text-[12px] opacity-80 [overflow-wrap:anywhere]">
               {valid === null
                 ? "recomputing the hash chain"
                 : valid
@@ -729,7 +731,7 @@ function ChainRow({
         <div className="text-[10px] font-medium uppercase tracking-wider text-faint">{tag}</div>
         <div className="mt-0.5 flex items-center gap-1.5">
           <span className="break-all font-mono text-[11.5px] text-foreground">{value}</span>
-          {kind !== "prev" || value !== "∅ genesis" ? <CopyBtn text={value} /> : null}
+          {kind !== "prev" || value !== "genesis" ? <CopyBtn text={value} /> : null}
         </div>
       </div>
     </div>
