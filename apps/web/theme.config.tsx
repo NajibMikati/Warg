@@ -1,5 +1,6 @@
 import type { DocsThemeConfig } from "nextra-theme-docs";
 import { WargWordmark } from "@/components/brand/wordmark";
+import { DocsAiTools } from "@/components/docs/ai-tools";
 
 /*
  * Nextra docs theme. We deliberately use Nextra's standardized three-column
@@ -55,11 +56,21 @@ const config: DocsThemeConfig = {
 
   sidebar: { defaultMenuCollapseLevel: 1, toggleButton: true },
 
+  // Right rail: "Ask AI" tools (copy as markdown · ChatGPT · Claude) + a "helpful?"
+  // prompt, floated above "On this page" via CSS — the Supabase docs pattern.
+  toc: {
+    title: "On this page",
+    backToTop: false,
+    extraContent: <DocsAiTools />,
+  },
+
   // Closed-source: no repo-backed affordances.
   editLink: { component: null },
   feedback: { content: null },
   gitTimestamp: null,
 
+  // A quiet, left-aligned footer that sits at the genuine bottom of the page
+  // (CSS pins it below the fold so it never slides up under short pages).
   footer: {
     content: (
       <span style={{ fontSize: 13 }}>

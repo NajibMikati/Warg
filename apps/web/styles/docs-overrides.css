@@ -491,17 +491,223 @@ html[class~="dark"] .nextra-content pre {
   font-size: 14px !important;
 }
 
-/* ── Footer — hidden ─────────────────────────────────────────────────
-   The docs footer intrudes on scroll (it slides up under short pages) and
-   Supabase keeps doc pages footer-free. This stylesheet only loads on /docs
-   (Pages Router), so a bare `footer` rule is safely scoped. */
+/* ── Footer — quiet, left-aligned, pinned to the real bottom ─────────
+   Supabase keeps a small footer at the genuine end of the page. The old
+   problem was Nextra's footer sliding up under short pages; we fix that by
+   forcing the content column to fill the viewport (below), so the footer
+   only ever appears once you've actually scrolled past the content. This
+   stylesheet only loads on /docs (Pages Router), so bare element rules are
+   safely scoped. */
+.nextra-content {
+  min-height: calc(100vh - var(--nextra-navbar-height) - 6.5rem);
+}
 footer {
-  display: none !important;
+  background: var(--w-bg) !important;
+  border-top: 1px solid var(--w-border) !important;
+  box-shadow: none !important;
+  margin-top: 0 !important;
+}
+footer > div {
+  padding-top: 1.25rem !important;
+  padding-bottom: 1.5rem !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+footer,
+footer span,
+footer a {
+  color: var(--w-faint) !important;
+  font-size: 13px !important;
+}
+
+/* ── Right rail: "Ask AI" tools above the TOC (Supabase pattern) ─────
+   Nextra 3 lays the TOC out as a 3-row grid: [title][scrollable headings]
+   [footer]. `toc.extraContent` lands in `.nextra-toc-footer` (the last row).
+   We move the expanding (1fr) row to the bottom and float the footer to the
+   top with `order`, so the AI tools + "helpful?" sit above "On this page"
+   while the headings list still scrolls. */
+.nextra-toc > div {
+  grid-template-rows: min-content min-content 1fr !important;
+}
+.nextra-toc .nextra-toc-footer {
+  order: -1;
+  border-bottom: 1px solid var(--w-border);
+  margin-bottom: 0.85rem !important;
+  padding-top: 0 !important;
+  padding-bottom: 0.85rem !important;
+}
+
+.warg-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.warg-aside-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.warg-aside-label {
+  color: var(--w-faint) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0 0 4px !important;
+}
+.warg-aside-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  color: var(--w-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.warg-aside-action:hover {
+  background: rgba(127, 127, 127, 0.08);
+  color: var(--w-fg);
+}
+.warg-aside-action svg {
+  color: var(--w-muted);
+  flex: none;
+}
+.warg-aside-action:hover svg {
+  color: var(--w-accent);
+}
+.warg-aside-vote {
+  display: inline-flex;
+  gap: 6px;
+}
+.warg-aside-vote button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--w-border);
+  background: var(--w-card);
+  color: var(--w-muted);
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+.warg-aside-vote button:hover {
+  border-color: var(--w-border-strong);
+  color: var(--w-accent);
+}
+.warg-aside-thanks {
+  color: var(--w-muted) !important;
+  font-size: 13px !important;
+  margin: 0 !important;
+}
+
+/* ── Docs home — full-width, no sidebar/TOC (Supabase landing) ───────
+   The page sets `theme: { layout: full, sidebar: false, toc: false }`; this
+   centers the content and lays out the hero + product grid. */
+.warg-home {
+  max-width: 980px;
+  margin: 0 auto;
+  padding-top: 1rem;
+}
+.warg-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+  padding-bottom: 2.5rem;
+  margin-bottom: 2.5rem;
+  border-bottom: 1px solid var(--w-border);
+}
+.warg-home-lede h1 {
+  margin-top: 0 !important;
+  font-size: 34px !important;
+  letter-spacing: -0.025em !important;
+}
+.warg-home-lede h1 + p {
+  font-size: 16px !important;
+  color: var(--w-muted) !important;
+  margin-top: 0.85rem !important;
+}
+.warg-home-start {
+  border: 1px solid var(--w-border);
+  border-radius: 12px;
+  background: var(--w-card);
+  padding: 16px 16px 10px;
+}
+.warg-home-start-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--w-fg);
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.warg-home-start-head svg {
+  color: var(--w-accent);
+}
+.warg-home-start-desc {
+  color: var(--w-muted) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  margin: 6px 0 10px !important;
+}
+.nextra-content a.warg-home-start-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 4px;
+  border-top: 1px solid var(--w-border);
+  color: var(--w-secondary) !important;
+  font-size: 13.5px;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  transition: color 0.12s ease;
+}
+.nextra-content a.warg-home-start-link:hover {
+  color: var(--w-accent) !important;
+  text-decoration: none !important;
+}
+.nextra-content a.warg-home-start-link svg {
+  color: var(--w-faint);
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+.nextra-content a.warg-home-start-link:hover svg {
+  color: var(--w-accent);
+  transform: translateX(2px);
+}
+.warg-home h2.warg-home-section {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase;
+  color: var(--w-faint) !important;
+  border-top: none !important;
+  margin: 2.75rem 0 0 !important;
+}
+.warg-home p.warg-home-sub {
+  color: var(--w-muted) !important;
+  font-size: 14px !important;
+  margin-top: 0.4rem !important;
+}
+.warg-cards-wide {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 }
 
 /* Honor reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
+  }
+  .nextra-content a.warg-home-start-link:hover svg {
+    transform: none;
   }
 }
