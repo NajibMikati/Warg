@@ -139,7 +139,7 @@ export default function ApprovalsPage() {
             </div>
           ) : shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-20 text-center">
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
+              <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-muted">
                 <Tray size={20} />
               </span>
               <p className="text-[14px] font-medium">

@@ -106,7 +106,7 @@ export function ComingSoon({
   return (
     <Section title={title} description={description}>
       <div className="flex flex-col items-center gap-2.5 py-8 text-center">
-        <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-faint">
+        <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
           {icon}
         </span>
         <p className="text-[13px] font-medium text-foreground">Coming soon</p>

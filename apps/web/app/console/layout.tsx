@@ -25,7 +25,6 @@ import {
   GearSix,
   BookOpen,
   Table,
-  ListChecks,
   CurrencyDollar,
   Tray,
   Robot,
@@ -452,12 +451,6 @@ function MonitorNav({ pathname }: { pathname: string }) {
         label="Costs"
         href="/console/monitor/costs"
         active={pathname.startsWith("/console/monitor/costs")}
-      />
-      <PanelItem
-        icon={ListChecks}
-        label="Policies"
-        href="/console/monitor/policies"
-        active={pathname.startsWith("/console/monitor/policies")}
       />
       <Group label="Review" />
       <ApprovalsItem active={pathname.startsWith("/console/monitor/approvals")} />

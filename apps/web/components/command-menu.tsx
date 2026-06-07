@@ -46,7 +46,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     items: [
       { label: "Overview", icon: House, keywords: "home dashboard", perform: (c) => c.go("/console") },
       { label: "Events", icon: Table, keywords: "monitor feed activity log", perform: (c) => c.go("/console/monitor/events") },
-      { label: "Policies", icon: ListChecks, keywords: "rules intercept block", perform: (c) => c.go("/console/monitor/policies") },
+      { label: "Rules", icon: ListChecks, keywords: "policies rules intercept block governance", perform: (c) => c.go("/console/governance/rules") },
       { label: "Approvals", icon: Tray, keywords: "review queue pending approve", perform: (c) => c.go("/console/monitor/approvals") },
       { label: "Agents", icon: Robot, keywords: "bots", perform: (c) => c.go("/console/monitor/agents") },
     ],

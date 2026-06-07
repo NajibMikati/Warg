@@ -401,7 +401,7 @@ function VerifiedPill({
 function EmptyLine({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
     <div className="flex items-center gap-2.5 px-4 py-8 text-[13px] text-muted">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-dashed border-border text-faint">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-border text-faint">
         {icon}
       </span>
       {text}

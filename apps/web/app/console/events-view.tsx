@@ -587,10 +587,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-verified/60 motion-reduce:animate-none" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-verified" />
-            </span>
+            <span className="h-1.5 w-1.5 rounded-full bg-verified" />
             Live
           </span>
           <span className="text-border-strong">·</span>
@@ -787,7 +784,9 @@ function EmptyState({ scoped }: { scoped: boolean }) {
   if (scoped) {
     return (
       <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-        <div className="h-9 w-9 rounded-full border border-dashed border-border" />
+        <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
+          <MagnifyingGlass size={16} />
+        </span>
         <p className="text-[14px] font-medium">No events match these filters</p>
         <p className="max-w-sm text-[13px] text-muted">
           Try a broader search, a different agent, status, or time range.
@@ -797,7 +796,9 @@ function EmptyState({ scoped }: { scoped: boolean }) {
   }
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-      <div className="h-9 w-9 rounded-full border border-dashed border-border" />
+      <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
+        <Robot size={16} />
+      </span>
       <p className="text-[14px] font-medium">Waiting for your first event</p>
       <p className="max-w-sm text-[13px] text-muted">
         Point an agent at this endpoint with{" "}

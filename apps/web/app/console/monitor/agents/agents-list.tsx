@@ -234,7 +234,7 @@ function IntegrityRollup({ integrity }: { integrity: AgentRow["integrity"] }) {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-      <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-border text-muted">
+      <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-muted">
         <Robot size={20} />
       </span>
       <p className="text-[14px] font-medium text-foreground">No agents yet</p>

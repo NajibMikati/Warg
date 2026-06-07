@@ -222,10 +222,7 @@ export default function OverviewPage() {
       {/* Bottom status bar */}
       <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border bg-surface px-3 text-[12px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-verified/60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-verified" />
-          </span>
+          <span className="h-1.5 w-1.5 rounded-full bg-verified" />
           Live
         </span>
         <span className="text-border-strong">·</span>
@@ -266,7 +263,7 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
         </div>
       ) : events.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-          <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-border text-faint">
+          <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
             <Pulse size={16} />
           </span>
           <p className="text-[13px] font-medium text-foreground">No activity yet</p>
