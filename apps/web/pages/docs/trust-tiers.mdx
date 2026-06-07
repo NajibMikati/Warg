@@ -1,0 +1,66 @@
+import { Callout, Steps } from "nextra/components";
+
+# Trust tiers
+
+Uniform governance does not scale: a brand-new agent and one with a long clean
+record should not be held to the same rules. Warg governs by **trust tier**.
+Every monitored agent sits in one tier, each tier carries an inherited policy,
+and tiers are earned or revoked from the agent's own accountable history.
+
+## The four tiers
+
+| Tier         | Autonomy                                                        |
+| ------------ | -------------------------------------------------------------- |
+| `Observed`   | Everything is logged. No autonomous action; all actions need approval. |
+| `Supervised` | Acts within guardrails. High-impact actions need approval.     |
+| `Trusted`    | Autonomous in-domain. Only edge cases escalate.                |
+| `Principal`  | Full autonomy, under continuous monitoring.                    |
+
+You govern by tier, not by hand-writing a rule per agent. A new agent starts at
+`Trusted` by default; promote or demote it as its record warrants.
+
+## Earned and revoked
+
+<Steps>
+
+### Promotion is suggested from history
+
+When an agent has a clean record over a window (days active, zero blocked,
+tampered, or failed incidents), Warg marks it **eligible for promotion**. You
+confirm the change; Warg never silently widens an agent's autonomy.
+
+### A circuit breaker revokes it
+
+If an agent trips repeated violations in a window (blocked actions, tampered
+events, anomalies), the circuit breaker **auto-demotes or suspends** it. This is
+computed continuously from the same tamper-evident record.
+
+</Steps>
+
+Each agent's tier, time-in-tier, recent incidents, and promote/demote history are
+shown on its detail page and on **Governance → Trust tiers**.
+
+## Warg-native conditions
+
+Tiers carry baseline policies, but you can still add explicit rules. The ones
+that matter are conditions only Warg can evaluate, because only Warg holds the
+verified record:
+
+| Condition          | Example                                                          |
+| ------------------ | --------------------------------------------------------------- |
+| reversibility-aware | An irreversible action is attempted, require approval or block. |
+| run/session-aware   | More than N of an action in one run, block.                     |
+| integrity-aware     | The agent has any tampered event, demote or block.              |
+| baseline-aware      | A metric today is N times its recent average, require approval. |
+
+<Callout type="info">
+  Tier baselines are enforced in the gateway's synchronous path, cached so they
+  add no latency to the agent's request. The most restrictive outcome wins when a
+  tier baseline and an explicit rule both apply.
+</Callout>
+
+## How changes are recorded
+
+A tier change is not a hidden flag. Each one is written as a hash-chained
+`trust_assignment` event, so the autonomy an agent holds is itself part of the
+verifiable record. **Governance → Activity** still shows what fired and when.

@@ -3,12 +3,36 @@
 -- ║  (Dashboard → SQL Editor → New query → paste → Run).                     ║
 -- ║                                                                          ║
 -- ║  Project: qxtmsyfhgickextjtcex                                           ║
--- ║  Verified against the live DB on 2026-06-07:                             ║
+-- ║  Verified against the live DB on 2026-06-08:                             ║
 -- ║    • updated_at, reversibility_rules table, accounts, api_keys → APPLIED  ║
+-- ║    • provider_keys table (gateway forwarding credentials)      → MISSING  ║
 -- ║    • reversibility taxonomy (idempotent/reversible rows)       → MISSING  ║
 -- ║    • policies guardrail columns (priority/outcome/...)         → MISSING  ║
 -- ║  Run top-to-bottom. Additive + idempotent; safe to re-run.               ║
 -- ╚════════════════════════════════════════════════════════════════════════╝
+
+
+-- ════════════════════════════════════════════════════════════════════════
+--  0/2 — 20260611000000_provider_keys.sql
+--  The gateway forwards LLM calls to the real provider on the customer's
+--  behalf, so it stores the AES-256-GCM ciphertext of their provider key
+--  (never plaintext). Required for live gateway forwarding + the Costs view.
+-- ════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.provider_keys (
+  id            uuid        primary key default gen_random_uuid(),
+  account_id    uuid        not null references public.accounts (id) on delete cascade,
+  provider      text        not null,
+  encrypted_key text        not null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (account_id, provider)
+);
+
+create index if not exists provider_keys_account_idx
+  on public.provider_keys (account_id);
+
+alter table public.provider_keys enable row level security;
 
 
 -- ════════════════════════════════════════════════════════════════════════

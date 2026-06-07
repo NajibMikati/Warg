@@ -51,14 +51,15 @@ export async function ensureWargKey(): Promise<string> {
 
 /** Push the provider key into warg so the gateway can make REAL LLM calls. */
 export async function ensureProviderKey(): Promise<"saved" | "skipped"> {
-  if (!config.openaiKey) return "skipped";
-  const { ok, status } = await postJson("/api/provider-keys", {
+  if (!config.providerKey) return "skipped";
+  const { ok, status, json } = await postJson("/api/provider-keys", {
     account_id: config.account,
-    provider: "openai",
-    key: config.openaiKey,
+    provider: config.provider,
+    key: config.providerKey,
   });
   if (!ok) {
-    console.warn(`  ! could not save provider key (HTTP ${status}); live LLM calls may fail.`);
+    const why = json?.message ?? `HTTP ${status}`;
+    console.warn(`  ! could not save ${config.provider} provider key (${why}); live LLM calls may fail.`);
     return "skipped";
   }
   return "saved";

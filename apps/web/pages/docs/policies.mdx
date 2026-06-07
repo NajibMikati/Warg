@@ -84,9 +84,10 @@ Hold bulk database writes that touch more than 50 rows:
 }
 ```
 
-Create and toggle rules in the console under **Monitor → Policies**, or via the
-[policies endpoint](/docs/api-reference#policies). Rules apply **account-wide** —
-every agent sending under the account is governed by them.
+Create and toggle rules in the console under **Governance → Rules**, or via the
+[policies endpoint](/docs/api-reference#policies). **Monitor → Policies** shows
+the same rules read-only. Rules apply **account-wide**; to scope autonomy per
+agent, use [Trust tiers](/docs/trust-tiers).
 
 ## Synchronous and fail-open
 
@@ -113,9 +114,15 @@ Both enforcement points share the same engine and rules:
 See the [API Reference](/docs/api-reference#gateway) for the exact response
 shapes your agent should branch on.
 
+## Beyond numeric thresholds
+
+Numeric-field rules are the simplest case. Warg also enforces conditions only it
+can evaluate, because only it holds the verified record: reversibility-aware,
+run/session-aware, integrity-aware, and baseline-aware rules, scoped by agent or
+[trust tier](/docs/trust-tiers).
+
 ## Current limits
 
-- Conditions compare a **single numeric field** to a threshold. Compound
-  boolean logic and string/regex matching are not yet supported — model them as
-  multiple rules on the same `action_type`.
-- Rules are **account-wide**; per-agent scoping is on the roadmap.
+- A single rule compares one **numeric field** to a threshold. Compound boolean
+  logic and string/regex matching are not yet supported — model them as multiple
+  rules on the same `action_type`.

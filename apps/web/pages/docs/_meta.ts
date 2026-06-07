@@ -23,11 +23,13 @@ export default {
     title: "Core concepts",
   },
   concepts: "How Warg works",
+  reversibility: "Reversibility",
   "-- guides": {
     type: "separator",
     title: "Govern",
   },
   policies: "Policies & interception",
+  "trust-tiers": "Trust tiers",
   approvals: "Approvals",
   "-- reference": {
     type: "separator",

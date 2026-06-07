@@ -48,10 +48,11 @@ references the held action and records who decided and when.
 
 ## What approving does (and doesn't) do
 
-Approving records that a human authorized the action; it does **not** retroactively
-forward the original held call to the provider. Design your agent to re-issue the
-action once approved (e.g. poll the event's status, or retry the tool), so the
-decision and the execution are both captured as distinct, linked evidence.
+Approving records that a human authorized the action. It does **not** re-execute
+the held call for you. The agent retries the action on its next run; Warg records
+the decision, not the execution. Design your agent to re-issue the action once
+approved (poll the event's status, or retry the tool), so the decision and the
+execution are both captured as distinct, linked evidence.
 
 ## Reviewing in practice
 

@@ -9,7 +9,7 @@
  */
 
 import { track, type Tracked } from "@accountability/core";
-import { config, eventsEndpoint, gatewayChatUrl } from "./env.js";
+import { config, eventsEndpoint, gatewayChatUrl, gatewayMessagesUrl } from "./env.js";
 
 export interface ChatResult {
   content: string | null;
@@ -72,6 +72,31 @@ export async function gatewayChatRaw(
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${config.wargKey}`,
+      "x-warg-agent-id": opts.agentId,
+      "x-warg-session-id": opts.sessionId,
+    },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => null)) as any;
+  return { status: res.status, json };
+}
+
+/**
+ * Raw Anthropic Messages call through the warg gateway. Carries the full
+ * Anthropic body (model, system, messages, tools, tool_choice) so the model can
+ * do real tool-use. Returns the parsed provider response + HTTP status so the
+ * caller can react to a gateway block (403) / approval hold (202).
+ */
+export async function gatewayMessages(
+  body: Record<string, unknown>,
+  opts: { agentId: string; sessionId: string },
+): Promise<{ status: number; json: any }> {
+  const res = await fetch(gatewayMessagesUrl(), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": config.wargKey ?? "",
+      "anthropic-version": "2023-06-01",
       "x-warg-agent-id": opts.agentId,
       "x-warg-session-id": opts.sessionId,
     },

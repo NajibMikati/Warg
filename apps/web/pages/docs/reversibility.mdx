@@ -1,0 +1,63 @@
+import { Callout, Steps } from "nextra/components";
+
+# Reversibility
+
+Agent failures cascade: a bad step 3 corrupts steps 4 through 7. Warg models
+this directly. It classifies every action by how reversible it is, builds a
+causal graph of a run, and can undo an action by executing real inverses in the
+correct order.
+
+## Classification
+
+Each action type carries a reversibility class. The console colors actions by it.
+
+| Class          | Meaning                                              | Undo                          |
+| -------------- | ---------------------------------------------------- | ----------------------------- |
+| `idempotent`   | Read-only. No state changed.                         | Nothing to undo.              |
+| `reversible`   | Cleanly invertible (create ↔ delete).                | Run the inverse.              |
+| `compensable`  | Not a clean inverse, but offsettable (charge ↔ refund). | Run a compensating action. |
+| `pivot`        | A point of no return for its thread (a sent email).  | Cannot undo past it.          |
+| `irreversible` | No inverse exists.                                   | Manual note only.             |
+
+Edit these in the console under **Reversibility → Edit rules**.
+
+## Causal dependency graph
+
+Within a run, action B depends on A if B used A's output, touched the same
+record or entity, or followed A in the same causal thread. Warg infers these
+edges from shared identifiers in the inputs and outcomes it already records, and
+shows the graph (nodes, edges, pivot line) on the run timeline and the
+Reversibility page.
+
+## Causal-consistent rollback
+
+Undoing an action reverses its **causal cone** — the action plus exactly the
+downstream actions that depend on it — in **reverse causal order**.
+
+<Steps>
+
+### Preview the cone
+
+Before anything runs, Warg shows you the cone: "Undoing `create_record` will also
+reverse these N dependent actions, in this order." Independent actions can undo
+in any order; dependent ones respect the order.
+
+### Execute real inverses
+
+Each reversal executes the actual inverse through the same path the original ran
+(call `delete_record` to undo `create_record`, issue the reversing refund). Each
+compensating call goes through the policy engine and can itself be blocked.
+
+### Stop safely at a pivot or failure
+
+The rollback stops at any pivot or on the first failed step, and surfaces it. It
+never leaves a half-undone cone silently. Irreversible actions keep the honest
+manual-note path.
+
+</Steps>
+
+<Callout type="info">
+  Reversals are idempotent: a `compensate:&lt;id&gt;` key prevents double-execution.
+  Each one is appended as a new hash-chained event linked to the original
+  (`reverses` / `reversed_by`), so the undo is itself verifiable evidence.
+</Callout>
