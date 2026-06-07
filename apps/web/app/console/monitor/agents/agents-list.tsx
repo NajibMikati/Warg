@@ -1,14 +1,14 @@
 "use client";
 
 /*
- * AGENTS — the multi-agent overview and primary entry point. Lists every
- * distinct agent the account has sent events under (derived from events; an
- * agent "exists" once it sends one — no registration). Dense, scannable Studio
- * table: agent_id · last active · total actions · per-status counts · a recomputed
- * integrity roll-up. Clicking a row drills into that agent's scoped events + runs.
+ * AGENTS. The multi-agent overview and primary entry point. Lists every distinct
+ * agent the account has sent events under (derived from events; an agent exists
+ * once it sends one, no registration). Dense, scannable table: agent_id, last
+ * active, total events, per-status counts, and a recomputed verified column.
+ * Clicking a row drills into that agent's scoped events and runs.
  *
- * Agent-count-agnostic: handles any number of agents (the counts come from a
- * server-side GROUP BY). Live via Supabase Realtime, with a slow poll fallback.
+ * Handles any number of agents (counts come from a server-side GROUP BY). Live
+ * via Supabase Realtime, with a slow poll fallback.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -163,23 +163,19 @@ export function AgentsList() {
         </div>
       </div>
 
-      {/* Footer */}
+      {/* Footer. The per-row "verified" column is the single source for
+          verification on this screen; the footer only reports tampering when it
+          actually occurs (a signal worth surfacing), never a duplicate badge. */}
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
         <span className="tabular-nums">
           {agents.length} agent{agents.length === 1 ? "" : "s"}
         </span>
-        {agents.length > 0 &&
-          (tampered === 0 ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-verified">
-              <ShieldCheck size={14} weight="fill" />
-              All agents verified
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
-              <ShieldWarning size={14} weight="fill" />
-              {tampered} agent{tampered === 1 ? "" : "s"} tampered
-            </span>
-          ))}
+        {agents.length > 0 && tampered > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
+            <ShieldWarning size={14} weight="fill" />
+            {tampered} agent{tampered === 1 ? "" : "s"} tampered
+          </span>
+        )}
       </div>
     </div>
   );
@@ -209,7 +205,7 @@ function StatusCounts({ a }: { a: AgentRow }) {
   );
 }
 
-/* High-contrast integrity roll-up — never regress the hero badge. */
+/* High-contrast verified roll-up. Full contrast, never faded. */
 function IntegrityRollup({ integrity }: { integrity: AgentRow["integrity"] }) {
   if (integrity.state === "checking") {
     return (

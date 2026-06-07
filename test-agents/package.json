@@ -6,6 +6,7 @@
   "description": "Real runnable bots that drive live traffic through the warg gateway (LLM calls + tool actions, guardrail blocks, reversals).",
   "scripts": {
     "start": "tsx src/run.ts",
+    "live": "tsx src/live.ts",
     "support": "tsx src/run.ts support",
     "data-sync": "tsx src/run.ts data-sync",
     "research": "tsx src/run.ts research",

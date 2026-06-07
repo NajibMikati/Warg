@@ -282,7 +282,9 @@ function RuleRow({
       className={cn(
         "group grid grid-cols-[28px_minmax(0,1fr)_150px_160px_92px] items-center border-b border-border transition-colors duration-100",
         over ? "bg-accent/[0.05]" : "[@media(hover:hover)]:hover:bg-foreground/[0.02]",
-        !rule.enabled && "opacity-55",
+        // Disabled rules read as "off" via the toggle and a muted background,
+        // never by fading the row. Status badges must always be full-contrast.
+        !rule.enabled && "bg-foreground/[0.015]",
       )}
     >
       {/* Drag handle + priority */}
@@ -328,6 +330,9 @@ function RuleRow({
 
       {/* Toggle + menu */}
       <div className="relative flex items-center justify-end gap-1 px-3 py-3">
+        {!rule.enabled && (
+          <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-faint">Off</span>
+        )}
         <Switch checked={rule.enabled} disabled={busy} onChange={onToggle} />
         <button
           onClick={() => onMenu(!menuOpen)}

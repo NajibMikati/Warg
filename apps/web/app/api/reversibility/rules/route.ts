@@ -9,10 +9,13 @@ export const dynamic = "force-dynamic";
 const RuleBody = z.object({
   account_id: z.string().min(1).default("default"),
   action_type: z.string().min(1),
-  classification: z.enum(["compensable", "pivot", "irreversible"]),
+  classification: z.enum(["idempotent", "reversible", "compensable", "pivot", "irreversible"]),
   inverse_action: z.string().nullish(),
   note: z.string().nullish(),
 });
+
+// Classes that name an inverse (compensating) action.
+const NEEDS_INVERSE = new Set(["compensable", "reversible"]);
 
 /** GET — the merged rule set (defaults ← table) for the Settings tab. */
 export async function GET(request: Request): Promise<NextResponse> {
@@ -44,10 +47,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "invalid_body", issues: parsed.error.issues }, { status: 400 });
   }
   const b = parsed.data;
-  // A compensable rule must name an inverse action.
-  if (b.classification === "compensable" && !b.inverse_action) {
+  // Compensable and reversible rules must name an inverse (compensating) action.
+  if (NEEDS_INVERSE.has(b.classification) && !b.inverse_action) {
     return NextResponse.json(
-      { error: "invalid_body", message: "Compensable rules require an inverse_action." },
+      { error: "invalid_body", message: `${b.classification} rules require an inverse_action.` },
       { status: 400 },
     );
   }
@@ -56,7 +59,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       account_id: b.account_id,
       action_type: b.action_type,
       classification: b.classification,
-      inverse_action: b.classification === "compensable" ? (b.inverse_action ?? null) : null,
+      inverse_action: NEEDS_INVERSE.has(b.classification) ? (b.inverse_action ?? null) : null,
       note: b.note ?? null,
     });
     return NextResponse.json({ rule }, { status: 201 });

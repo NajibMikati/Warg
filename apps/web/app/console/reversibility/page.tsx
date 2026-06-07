@@ -1,17 +1,16 @@
 "use client";
 
 /*
- * REVERSIBILITY — a core pillar, its own top-level area. Leads with PROOF, not
- * theory:
+ * REVERSIBILITY. A core pillar, its own top-level area. Leads with proof, not
+ * theory.
  *
- *   1. Recent reversals (top) — a live log of every undo that actually fired:
- *      the original action ↩ the compensating call, status, links to both
- *      events. This is the feature made visible.
- *   2. Action space by class + ρ — the intelligence: which actions can even be
- *      undone (I/R/K/X + pivot) and the reversibility ratio.
- *   3. Classification rules stay editable HERE (inline "Edit rules" drawer).
+ *   1. Recent reversals: a live log of every undo that actually fired (the
+ *      original action and the compensating call, status, links to both events).
+ *   2. Action space by class: which actions can be undone and the reversible
+ *      share.
+ *   3. Classification rules stay editable here (inline "Edit rules" drawer).
  *
- * The undo ACTION lives where it's triggered — the evidence panel's Undo and the
+ * The undo action lives where it is triggered: the evidence panel's Undo and the
  * run timeline's Reverse run. This page makes the capability legible.
  */
 
@@ -124,7 +123,8 @@ export default function ReversibilityPage() {
             </span>
           </div>
           <p className="mb-3 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-            Reversals run through the gateway as new, hash-chained events.
+            Each reversal runs through the policy engine, executes the inverse, and is recorded as a
+            new hash-chained event linked to the original.
           </p>
 
           <div className="overflow-hidden rounded-lg border border-border">

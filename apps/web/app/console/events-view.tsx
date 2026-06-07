@@ -324,7 +324,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         );
       case "cost": {
         const c = eventCost(e);
-        if (!c) return <span className="font-mono text-[12px] text-faint">—</span>;
+        if (!c) return <span className="font-mono text-[12px] text-faint">·</span>;
         return (
           <span className="flex items-baseline gap-1.5 truncate" title={`${c.totalTokens} tokens`}>
             <span className="font-mono text-[12px] tabular-nums text-foreground">

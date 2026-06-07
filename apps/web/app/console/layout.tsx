@@ -31,6 +31,7 @@ import {
   Robot,
   ShieldCheck,
   Scales,
+  Stack,
   ChartLineUp,
   ArrowCounterClockwise,
   CaretLineLeft,
@@ -475,6 +476,12 @@ function GovernanceNav({ pathname }: { pathname: string }) {
   return (
     <nav className="flex flex-col gap-px">
       <Group label="Build" />
+      <PanelItem
+        icon={Stack}
+        label="Trust tiers"
+        href="/console/governance/tiers"
+        active={pathname.startsWith("/console/governance/tiers")}
+      />
       <PanelItem
         icon={Scales}
         label="Rules"

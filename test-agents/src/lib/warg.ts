@@ -57,6 +57,60 @@ export async function gatewayChat(
   return { content, usage: json?.usage ?? null, status: "completed" };
 }
 
+/**
+ * Raw chat-completions call through the gateway with a full OpenAI body (so it
+ * can carry `tools`/`tool_choice` for real function-calling). Returns the parsed
+ * provider response unchanged, plus the HTTP status so the caller can react to a
+ * gateway block (403) / approval (202) on tool calls embedded in the request.
+ */
+export async function gatewayChatRaw(
+  body: Record<string, unknown>,
+  opts: { agentId: string; sessionId: string },
+): Promise<{ status: number; json: any }> {
+  const res = await fetch(gatewayChatUrl(), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${config.wargKey}`,
+      "x-warg-agent-id": opts.agentId,
+      "x-warg-session-id": opts.sessionId,
+    },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => null)) as any;
+  return { status: res.status, json };
+}
+
+/**
+ * Wait until at least `minTotal` events for a session have been ingested, then
+ * return the current chain head. Used to seed the SDK recorder onto the chain the
+ * gateway just extended (async), so interleaved LLM + tool writes don't 409.
+ */
+export async function waitForSessionTotal(
+  session: string,
+  minTotal: number,
+  timeoutMs = 6000,
+): Promise<string | null> {
+  const base = `${config.baseUrl}/api/events?account_id=${encodeURIComponent(
+    config.account,
+  )}&session_id=${encodeURIComponent(session)}&limit=1`;
+  const deadline = Date.now() + timeoutMs;
+  let head: string | null = null;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    try {
+      const res = await fetch(base);
+      const json = (await res.json()) as any;
+      head = json?.events?.[0]?.hash ?? head;
+      if (Number(json?.total ?? 0) >= minTotal || Date.now() > deadline) break;
+    } catch {
+      if (Date.now() > deadline) break;
+    }
+    await sleep(150);
+  }
+  return head;
+}
+
 /** Build a tracker for one run. Policies load from the same backend. */
 export function makeTracker(agentId: string, sessionId: string, authority: string): Tracked<unknown> {
   return track<unknown>(

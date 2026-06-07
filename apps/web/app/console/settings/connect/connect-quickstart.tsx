@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ArrowsClockwise, Lock, Circle, Eye, EyeSlash, CaretRight } from "@phosphor-icons/react";
+import { Check, Copy, ArrowsClockwise, Lock, Circle, Eye, EyeSlash, CaretRight, Plugs, Code } from "@phosphor-icons/react";
 import { SiAnthropic, SiN8n } from "@icons-pack/react-simple-icons";
 import { Section, Row } from "../ui";
 import { CopyField } from "../copy";
@@ -45,8 +45,13 @@ export function ConnectQuickstart({
   return (
     <Section
       title="Connect"
-      description="Your workspace's gateway configuration. Point any agent at a base URL below, authenticate with your key, and Warg captures, verifies, and governs every call in the path."
+      description="Two ways to connect. Pick the one that matches your agent, then use the values below."
     >
+      {/* DECISION: which path is yours, stated first. */}
+      <PathChooser />
+
+      <div className="h-px bg-border" />
+
       {/* PRIMARY: configuration values a developer copies. */}
       <Row label="Gateway base URL (OpenAI)">
         <CopyField value={openaiBase} />
@@ -74,6 +79,42 @@ export function ConnectQuickstart({
         loading={loading}
       />
     </Section>
+  );
+}
+
+/* ── Path chooser — the one decision a developer makes first ───────────────*/
+function PathChooser() {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="rounded-lg border border-accent/30 bg-accent/[0.04] p-3.5">
+        <div className="flex items-center gap-2">
+          <Plugs size={16} weight="bold" className="text-accent" />
+          <span className="text-[13px] font-semibold text-foreground">Use the gateway</span>
+        </div>
+        <p className="mt-1.5 text-[12.5px] leading-snug text-muted">
+          Calling an LLM API (OpenAI or Anthropic)? Change one base URL. No SDK, no code changes.
+        </p>
+        <p className="mt-1.5 text-[11.5px] text-faint">Use the base URL and key below.</p>
+      </div>
+      <div className="rounded-lg border border-border bg-card p-3.5">
+        <div className="flex items-center gap-2">
+          <Code size={16} weight="bold" className="text-foreground" />
+          <span className="text-[13px] font-semibold text-foreground">Use the SDK</span>
+        </div>
+        <p className="mt-1.5 text-[12.5px] leading-snug text-muted">
+          Wrapping custom tools or code (DB writes, shell, internal actions)? Use{" "}
+          <code className="font-mono text-foreground">@accountability/core</code> to capture them in
+          process.
+        </p>
+        <p className="mt-1.5 text-[11.5px] text-faint">
+          See the{" "}
+          <a href="/docs/sdk" className="text-accent outline-none hover:underline focus-visible:underline">
+            SDK quickstart
+          </a>
+          .
+        </p>
+      </div>
+    </div>
   );
 }
 

@@ -18,6 +18,7 @@
 import { NextResponse } from "next/server";
 import { verifyChain, type AgentEvent } from "@accountability/core";
 import { getStore, type AgentSummary } from "@/lib/store";
+import { GOV_AGENT } from "@/lib/trust";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,8 @@ export async function GET(request: Request): Promise<NextResponse> {
   const store = getStore();
 
   try {
-    const agents = await store.listAgents(accountId);
+    // Exclude the internal governance pseudo-agent that records tier changes.
+    const agents = (await store.listAgents(accountId)).filter((a) => a.agent_id !== GOV_AGENT);
 
     // Recompute integrity over a bounded recent window, per agent.
     const { events } = await store.query({

@@ -26,6 +26,7 @@ import {
   Play,
   Pause,
   ArrowCounterClockwise,
+  Graph as GraphIcon,
 } from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/sheet";
@@ -33,6 +34,7 @@ import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { cn } from "@/lib/utils";
+import { CausalGraphView } from "./causal-graph";
 import type { AgentEvent } from "./types";
 
 interface RunPlanStep {
@@ -267,6 +269,7 @@ export function RunTimeline({
   const integ = useMemo(() => runIntegrity(run, integrityOf), [run, integrityOf]);
   const [reversing, setReversing] = useState(false);
   const [replaying, setReplaying] = useState(false);
+  const [showGraph, setShowGraph] = useState(false);
 
   // Per-step reversibility (classification + whether an Undo can fire) comes
   // from the same run-plan the Reverse-run drawer uses — so the timeline can
@@ -326,6 +329,20 @@ export function RunTimeline({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowGraph((v) => !v)}
+              aria-pressed={showGraph}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                showGraph
+                  ? "border-accent/40 bg-accent/[0.06] text-foreground"
+                  : "border-border-strong bg-card text-foreground hover:bg-foreground/[0.04]",
+              )}
+            >
+              <GraphIcon size={14} weight="bold" />
+              Graph
+            </button>
+            <button
+              type="button"
               onClick={() => setReplaying(true)}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
@@ -342,6 +359,20 @@ export function RunTimeline({
             </button>
           </div>
         </div>
+
+        {showGraph && sessionId && (
+          <section className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                Causal graph
+              </span>
+              <span className="text-[11px] text-muted">edges = dependencies</span>
+            </div>
+            <div className="px-5 py-4">
+              <CausalGraphView sessionId={sessionId} />
+            </div>
+          </section>
+        )}
 
         {reversing && (
           <ReverseRunDrawer
@@ -791,7 +822,7 @@ function ReplayStepper({
             </h3>
             <div className="flex items-center gap-2 font-mono text-[11.5px] text-muted">
               <span className="truncate">
-                {at === 0 ? "∅ genesis" : (run.events[at - 1].hash ?? "—").slice(0, 12)}
+                {at === 0 ? "genesis" : (run.events[at - 1].hash ?? "pending").slice(0, 12)}
               </span>
               <CaretRight size={12} weight="bold" className="shrink-0 text-faint" />
               <span className="truncate text-foreground">{(e.hash ?? "pending").slice(0, 12)}</span>

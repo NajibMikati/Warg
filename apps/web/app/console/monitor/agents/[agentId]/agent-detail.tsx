@@ -48,19 +48,34 @@ interface AgentSummary {
 interface CostTotals {
   totals: { calls: number; totalTokens: number; costUsd: number };
 }
+interface TrustInfo {
+  tier: string;
+  assigned: boolean;
+  suspended: boolean;
+  time_in_tier_days: number | null;
+  incidents: number;
+  history: { tier: string; previous: string | null; at: string; reason: string }[];
+}
+const TIER_LABEL: Record<string, string> = {
+  observed: "Observed",
+  supervised: "Supervised",
+  trusted: "Trusted",
+  principal: "Principal",
+};
 
 export function AgentDetail({ agentId }: { agentId: string }) {
   const [summary, setSummary] = useState<AgentSummary | null>(null);
   const [cost, setCost] = useState<CostTotals["totals"] | null>(null);
   const [rules, setRules] = useState<GuardRule[] | null>(null);
   const [events, setEvents] = useState<AgentEvent[] | null>(null);
+  const [trust, setTrust] = useState<TrustInfo | null>(null);
 
   const enc = encodeURIComponent(agentId);
   const eventsHref = `/console/monitor/events?agent=${enc}`;
 
   const load = useCallback(async () => {
     try {
-      const [agentsRes, costRes, polRes, evRes] = await Promise.all([
+      const [agentsRes, costRes, polRes, evRes, trustRes] = await Promise.all([
         fetch(`/api/agents?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
         fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}&agent_id=${enc}`, {
           cache: "no-store",
@@ -69,10 +84,14 @@ export function AgentDetail({ agentId }: { agentId: string }) {
         fetch(`/api/events?account_id=${encodeURIComponent(ACCOUNT)}&agent_id=${enc}&limit=${RECENT}`, {
           cache: "no-store",
         }),
+        fetch(`/api/governance/trust?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
       ]);
       const agentsData = await agentsRes.json();
       const found = (agentsData.agents ?? []).find((a: AgentSummary) => a.agent_id === agentId);
       setSummary(found ?? null);
+
+      const trustData = await trustRes.json();
+      setTrust((trustData.agents ?? []).find((t: { agent_id: string }) => t.agent_id === agentId) ?? null);
 
       const costData = await costRes.json();
       setCost(costData.totals ?? null);
@@ -187,6 +206,49 @@ export function AgentDetail({ agentId }: { agentId: string }) {
                     {!r.enabled && (
                       <span className="shrink-0 text-[11px] text-faint">disabled</span>
                     )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Trust tier */}
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+              <SectionLabel>Trust tier</SectionLabel>
+              <Link
+                href="/console/governance/tiers"
+                className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                Manage tiers
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
+                {TIER_LABEL[trust?.tier ?? "trusted"] ?? "Trusted"}
+              </span>
+              {trust && !trust.assigned && <span className="text-[11px] text-faint">default</span>}
+              {trust?.suspended && (
+                <span className="text-[11px] font-medium text-tampered">suspended</span>
+              )}
+              <span className="text-[12px] text-muted">
+                {trust?.time_in_tier_days != null ? `${trust.time_in_tier_days}d in tier` : "no tier change yet"}
+              </span>
+              <span className="text-[12px] text-muted">
+                {trust && trust.incidents > 0 ? `${trust.incidents} recent incident${trust.incidents === 1 ? "" : "s"}` : "no recent incidents"}
+              </span>
+            </div>
+            {trust && trust.history.length > 0 && (
+              <div className="divide-y divide-border border-t border-border">
+                {trust.history.slice().reverse().slice(0, 5).map((h, i) => (
+                  <div key={i} className="flex items-center gap-3 px-4 py-2 text-[12px]">
+                    <span className="w-[150px] shrink-0 font-mono tabular-nums text-faint">{fmtTime(h.at)}</span>
+                    <span className="text-muted">
+                      {h.previous ? `${TIER_LABEL[h.previous] ?? h.previous} → ` : ""}
+                      <span className="font-medium text-foreground">{TIER_LABEL[h.tier] ?? h.tier}</span>
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-faint">{h.reason}</span>
                   </div>
                 ))}
               </div>

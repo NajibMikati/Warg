@@ -110,6 +110,13 @@ export default function ApprovalsPage() {
         </div>
       </div>
 
+      {/* Honest expectation: warg records the decision, it does not re-run the
+          held action. The agent retries it on its next run. */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-muted">
+        Approving records the decision as evidence. The agent retries the action on its next run.
+        warg does not re-execute it for you.
+      </div>
+
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-3xl px-6 py-6">
           {loading && shown.length === 0 ? (

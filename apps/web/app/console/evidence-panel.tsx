@@ -48,6 +48,26 @@ interface EventReversibility {
   inverse_preview?: string;
 }
 
+interface ConeStep {
+  event_id: string;
+  action_type: string;
+  classification: Reversibility;
+  status: string;
+  undoable: boolean;
+  skip_reason?: string;
+  inverse_preview?: string;
+  depends_on: string[];
+  is_root: boolean;
+}
+interface UndoCone {
+  root_event_id: string;
+  session_id: string;
+  steps: ConeStep[];
+  fully_reversible: boolean;
+  blocker?: string;
+  pivot_index: number;
+}
+
 export function EvidencePanel({
   event,
   valid,
@@ -79,6 +99,7 @@ export function EvidencePanel({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [cone, setCone] = useState<UndoCone | null>(null);
 
   const loadRev = useCallback(async (id: string) => {
     setRev(null);
@@ -100,8 +121,57 @@ export function EvidencePanel({
     setMode("record");
     setErr(null);
     setNoteText("");
+    setCone(null);
     if (eventId) void loadRev(eventId);
   }, [eventId, loadRev]);
+
+  // Fetch the causal cone for the preview, then switch to the confirm view.
+  const startUndo = useCallback(async (id: string) => {
+    setErr(null);
+    setCone(null);
+    setMode("confirm");
+    try {
+      const r = await fetch(
+        `/api/reversibility/cone?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&event_id=${encodeURIComponent(id)}`,
+        { cache: "no-store" },
+      );
+      if (r.ok) setCone((await r.json()) as UndoCone);
+    } catch {
+      /* preview is best-effort; confirm still works as a single undo */
+    }
+  }, []);
+
+  // Execute the causal-consistent rollback of the cone (dependents first).
+  const runConeReversal = useCallback(
+    async (id: string) => {
+      setBusy(true);
+      setErr(null);
+      try {
+        const r = await fetch("/api/reversibility/reverse-cone", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ account_id: CONSOLE_ACCOUNT, event_id: id }),
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          setErr(d.message ?? "Reversal failed.");
+        } else if (d.stopped) {
+          setErr(d.stop_reason ?? "Rollback stopped before completing.");
+          onReversed?.();
+          await loadRev(id);
+        } else {
+          setMode("record");
+          onReversed?.();
+          await loadRev(id);
+        }
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Reversal failed.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadRev, onReversed],
+  );
 
   const runCompensation = useCallback(
     async (id: string, note?: string) => {
@@ -185,13 +255,14 @@ export function EvidencePanel({
           <ConfirmReverse
             event={e}
             rev={rev}
+            cone={cone}
             busy={busy}
             err={err}
             onCancel={() => {
               setErr(null);
               setMode("record");
             }}
-            onConfirm={() => void runCompensation(e.id)}
+            onConfirm={() => void runConeReversal(e.id)}
           />
         ) : (
         <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
@@ -234,10 +305,7 @@ export function EvidencePanel({
                   err={err}
                   noteText={noteText}
                   onNote={setNoteText}
-                  onUndo={() => {
-                    setErr(null);
-                    setMode("confirm");
-                  }}
+                  onUndo={() => void startUndo(e.id)}
                   onLogNote={() => void runCompensation(e.id, noteText)}
                   onOpenLink={(id) => onSelectEvent?.(id)}
                 />
@@ -248,7 +316,7 @@ export function EvidencePanel({
           {/* Hash chain — the signature visualization */}
           <Block title="Hash chain">
             <div className="rounded-lg border border-border bg-background p-3.5">
-              <ChainRow tag="previous" value={e.prev_hash ?? "∅ genesis"} kind="prev" />
+              <ChainRow tag="previous" value={e.prev_hash ?? "genesis"} kind="prev" />
               <ChainRow
                 tag="this event"
                 value={e.hash ?? "pending"}
@@ -460,6 +528,7 @@ function LinkLine({
 function ConfirmReverse({
   event,
   rev,
+  cone,
   busy,
   err,
   onCancel,
@@ -467,6 +536,7 @@ function ConfirmReverse({
 }: {
   event: AgentEvent;
   rev: EventReversibility;
+  cone: UndoCone | null;
   busy: boolean;
   err: string | null;
   onCancel: () => void;
@@ -474,6 +544,7 @@ function ConfirmReverse({
 }) {
   const key = event.tool_name && event.tool_name.length > 0 ? event.tool_name : event.action_type;
   const originalPreview = callPreview(key, event.inputs as Record<string, unknown>);
+  const dependents = cone ? cone.steps.filter((s) => !s.is_root).length : 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-card">
       <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
@@ -482,10 +553,65 @@ function ConfirmReverse({
           <h2 className="text-[14px] font-semibold text-foreground">Reverse this action</h2>
         </div>
         <p className="text-[12.5px] leading-relaxed text-muted">
-          Undo runs a <span className="font-medium text-foreground">compensating action</span> through
-          the gateway. It is recorded as a new, linked, accountable event. This is not a rollback.
+          {dependents > 0 ? (
+            <>
+              Undoing <code className="font-mono text-foreground">{key}</code> will also reverse{" "}
+              <span className="font-medium text-foreground">{dependents}</span> dependent action
+              {dependents === 1 ? "" : "s"} that used its result, in reverse causal order.
+            </>
+          ) : (
+            <>
+              Undo runs a <span className="font-medium text-foreground">compensating action</span>. It
+              is recorded as a new, linked, accountable event. This is not a database rollback.
+            </>
+          )}
         </p>
 
+        {/* Causal cone in the exact order it will be undone (dependents first). */}
+        {cone && cone.steps.length > 0 && (
+          <div className="mt-4">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              Undo order
+            </div>
+            <ol className="overflow-hidden rounded-lg border border-border">
+              {cone.steps.map((s, i) => (
+                <li
+                  key={s.event_id}
+                  className={cn(
+                    "flex items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0",
+                    s.is_root && "bg-accent/[0.05]",
+                  )}
+                >
+                  <span className="w-4 shrink-0 text-center font-mono text-[11px] tabular-nums text-faint">
+                    {i + 1}
+                  </span>
+                  <ReversibilityBadge kind={s.classification} />
+                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">
+                    {s.inverse_preview ?? s.action_type}
+                  </code>
+                  {s.is_root && (
+                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-accent">
+                      target
+                    </span>
+                  )}
+                  {!s.undoable && (
+                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-pending">
+                      {s.skip_reason?.split(" ")[0] ?? "skip"}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {!cone.fully_reversible && cone.blocker && (
+              <p className="mt-2 flex items-start gap-1.5 text-[11.5px] text-pending">
+                <Warning size={13} weight="fill" className="mt-px shrink-0" />
+                {cone.blocker}. The rollback stops there rather than leave the cone half-undone.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* The single-step diff (root inverse). */}
         <div className="mt-4 overflow-hidden rounded-lg border border-border bg-background font-mono text-[12px]">
           <div className="flex items-start gap-2 border-b border-border px-3 py-2 text-tampered">
             <span className="select-none">−</span>
@@ -498,8 +624,8 @@ function ConfirmReverse({
         </div>
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-          Idempotent: firing twice will not double-apply. The reversal is itself subject to policy. It
-          may be blocked or require approval.
+          Each reversal runs through the policy engine and executes the real inverse. Firing twice
+          will not double-apply. A reversal can itself be blocked or held for approval.
         </p>
 
         {err && (

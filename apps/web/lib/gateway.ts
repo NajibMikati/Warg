@@ -34,6 +34,8 @@ import {
 } from "@accountability/core";
 import { getStore } from "./store";
 import { loadEnforcementRules } from "./governance";
+import { loadRules, classifyEvent, type ReversibilityRule } from "./reversibility";
+import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
 import { hashApiKey } from "./api-key";
 import { decryptSecret, isEncryptionConfigured } from "./crypto";
 
@@ -198,6 +200,83 @@ function decide(rules: Policy[], calls: ToolCall[], agentId: string): GatewayDec
   }
 }
 
+/* ── Trust-tier enforcement (cached; keeps the request path fast) ──────────*/
+
+interface TierEntry {
+  tier: Tier;
+  suspended: boolean;
+}
+interface TierContext {
+  tiers: Map<string, TierEntry>;
+  rules: Map<string, ReversibilityRule>;
+  at: number;
+}
+const TIER_TTL_MS = 30_000;
+const tierCache = new Map<string, TierContext>();
+
+/** Latest assigned tier per agent for an account, read from trust events. */
+async function loadTierMap(accountId: string): Promise<Map<string, TierEntry>> {
+  const store = getStore();
+  const { events } = await store.query({
+    account_id: accountId,
+    action_type: TRUST_ACTION,
+    limit: 1000,
+    offset: 0,
+  });
+  const chron = [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  const map = new Map<string, TierEntry>();
+  for (const e of chron) {
+    const o = (e.outcome ?? {}) as Record<string, unknown>;
+    const target = String(o.target ?? "");
+    if (!target) continue;
+    map.set(target, { tier: (o.tier as Tier) ?? DEFAULT_TIER, suspended: Boolean(o.suspended) });
+  }
+  return map;
+}
+
+/** Cached tier + reversibility context, refreshed in the background. */
+async function tierContext(accountId: string): Promise<TierContext> {
+  const hit = tierCache.get(accountId);
+  if (hit && Date.now() - hit.at < TIER_TTL_MS) return hit;
+  const [tiers, rules] = await Promise.all([loadTierMap(accountId), loadRules(accountId)]);
+  const ctx = { tiers, rules, at: Date.now() };
+  tierCache.set(accountId, ctx);
+  return ctx;
+}
+
+/**
+ * Layer the agent's tier baseline onto the explicit policy decision. Enforcement
+ * engages only for an EXPLICITLY assigned agent (unassigned stays autonomous, so
+ * existing behavior is preserved). The most restrictive verdict wins; a suspended
+ * agent is blocked outright.
+ */
+async function applyTier(
+  accountId: string,
+  agentId: string,
+  calls: ToolCall[],
+  decision: GatewayDecision,
+): Promise<GatewayDecision> {
+  if (agentId === GOV_AGENT) return decision;
+  const ctx = await tierContext(accountId);
+  const entry = ctx.tiers.get(agentId);
+  if (!entry) return decision; // unassigned → tier enforcement is opt-in
+
+  if (entry.suspended) {
+    const call = decision.call ?? calls[0];
+    return { decision: "block", call, rule: decision.rule, observed: decision.observed };
+  }
+  if (decision.decision === "block") return decision; // already most restrictive
+
+  for (const call of calls) {
+    const cls = classifyEvent({ tool_name: call.name, action_type: call.name }, ctx.rules).classification;
+    const baseline = tierBaseline(entry.tier, cls);
+    if (baseline === "require_approval" && decision.decision === "allow") {
+      return { decision: "require_approval", call, rule: decision.rule, observed: decision.observed };
+    }
+  }
+  return decision;
+}
+
 /* ── Recording (fire-and-forget, never delays the response) ────────────────*/
 
 interface RecordParams {
@@ -314,9 +393,10 @@ export async function handleGateway(
   try {
     const calls = cfg.extractToolCalls(body);
     if (calls.length > 0) {
-      // Authored policies + compiled governance-flow rules, one real engine.
+      // Explicit rules first, then the agent's tier baseline (most restrictive wins).
       const rules = await loadEnforcementRules(accountSlug);
       decision = decide(rules, calls, agentId);
+      decision = await applyTier(accountSlug, agentId, calls, decision);
     }
   } catch (err) {
     console.error("[warg:gateway] pre-forward policy path threw — failing open", err);

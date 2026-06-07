@@ -34,6 +34,8 @@ import {
 } from "@accountability/core";
 import { getStore, type ReversibilityClass } from "./store";
 import { loadEnforcementRules } from "./governance";
+import { deriveWorld, executeInverse } from "./world-state";
+import { buildCausalGraph, causalCone, type CausalGraph } from "./causal";
 
 export type Classification = ReversibilityClass;
 
@@ -186,6 +188,7 @@ export function previewCall(name: string, inputs: Record<string, unknown>): stri
 
 export type CompensateStatus =
   | "completed"
+  | "failed"
   | "blocked"
   | "pending"
   | "already_compensated"
@@ -266,16 +269,10 @@ export async function compensateEvent(
   }
 
   // ── Interception: run the inverse through the SAME engine the gateway uses. ──
+  // A compensation is itself a governed action — it can be blocked or held.
   const enforce = await loadEnforcementRules(accountId);
   const engine = new PolicyEngine({ rules: enforce });
   const decision = engine.evaluate(inverse.name, inverse.inputs, { agentId: original.agent_id });
-
-  const status: AgentEvent["status"] =
-    decision.decision === "block"
-      ? "blocked"
-      : decision.decision === "require_approval"
-        ? "pending"
-        : "completed";
 
   const policySummary = decision.rule
     ? {
@@ -286,6 +283,51 @@ export async function compensateEvent(
         observed: decision.observed,
       }
     : undefined;
+
+  // Blocked / held: do NOT execute. Record the attempt honestly (applied:false).
+  if (decision.decision !== "allow") {
+    const status: AgentEvent["status"] =
+      decision.decision === "block" ? "blocked" : "pending";
+    const compensation = await recordCompensation({
+      accountId,
+      original,
+      toolName: inverse.name,
+      inputs: inverse.inputs,
+      reasoning: `Compensating action: reverse ${key} (${originalId}) via ${inverse.name}.`,
+      status,
+      idemKey,
+      extraOutcome: {
+        reverses_action: key,
+        inverse_action: inverse.name,
+        decision: decision.decision,
+        applied: false,
+        executed: false,
+        ...(policySummary ? { policy: policySummary } : {}),
+      },
+      extraMeta: { compensation: true, classification: rule.classification },
+    });
+    return {
+      ok: false,
+      status: status === "blocked" ? "blocked" : "pending",
+      compensation,
+      inverse,
+      reason:
+        status === "blocked"
+          ? "Compensation was blocked by a policy."
+          : "Compensation requires approval.",
+    };
+  }
+
+  // ── Execution: actually apply the inverse against the world state derived
+  // from this session's effective events. Real preconditions can fail (you
+  // cannot delete a record that no longer exists) — a failure is recorded and
+  // surfaced, and the caller stops the rollback rather than leave it half-undone.
+  const sessionEvents = (await store.bySession(original.session_id)).filter(
+    (e) => eventAccount(e) === accountId,
+  );
+  const world = deriveWorld(sessionEvents);
+  const exec = executeInverse(world, inverse.name, inverse.inputs);
+  const status: AgentEvent["status"] = exec.ok ? "completed" : "failed";
 
   const compensation = await recordCompensation({
     accountId,
@@ -298,25 +340,22 @@ export async function compensateEvent(
     extraOutcome: {
       reverses_action: key,
       inverse_action: inverse.name,
-      decision: decision.decision,
-      applied: status === "completed",
+      decision: "allow",
+      applied: exec.ok,
+      executed: exec.ok,
+      effect: exec.effect,
+      ...(exec.error ? { error: exec.error } : {}),
       ...(policySummary ? { policy: policySummary } : {}),
     },
     extraMeta: { compensation: true, classification: rule.classification },
   });
 
   return {
-    ok: status === "completed",
-    status:
-      status === "completed" ? "completed" : status === "blocked" ? "blocked" : "pending",
+    ok: exec.ok,
+    status: exec.ok ? "completed" : "failed",
     compensation,
     inverse,
-    reason:
-      status === "blocked"
-        ? "Compensation was blocked by a policy."
-        : status === "pending"
-          ? "Compensation requires approval."
-          : undefined,
+    reason: exec.error,
   };
 }
 
@@ -467,18 +506,190 @@ export interface ReverseRunResult {
   session_id: string;
   pivot_index: number;
   compensated: { event_id: string; status: CompensateStatus; reason?: string }[];
+  stopped: boolean;
 }
 
-/** Execute a run reversal: compensate undoable steps in reverse causal order. */
+/**
+ * Execute a run reversal: compensate undoable steps in reverse causal order.
+ * Stops at the first compensation that does not complete (failed/blocked/held),
+ * so a run is never left half-undone silently.
+ */
 export async function reverseRun(accountId: string, sessionId: string): Promise<ReverseRunResult> {
   const plan = await buildRunPlan(accountId, sessionId);
   const targets = plan.steps.filter((s) => s.undoable).reverse();
   const compensated: ReverseRunResult["compensated"] = [];
+  let stopped = false;
   for (const step of targets) {
     const res = await compensateEvent(accountId, step.event_id);
     compensated.push({ event_id: step.event_id, status: res.status, reason: res.reason });
+    if (res.status !== "completed" && res.status !== "already_compensated") {
+      stopped = true;
+      break;
+    }
   }
-  return { session_id: sessionId, pivot_index: plan.pivot_index, compensated };
+  return { session_id: sessionId, pivot_index: plan.pivot_index, compensated, stopped };
+}
+
+/* ── Causal cone: reverse exactly the consequences of one action ──────────── */
+
+export interface ConeStep {
+  event_id: string;
+  action_type: string;
+  classification: Classification;
+  status: string;
+  undoable: boolean;
+  skip_reason?: string;
+  inverse_action: string | null;
+  inverse_preview?: string;
+  /** Causes this step depends on, within the cone (drives the cone's edges). */
+  depends_on: string[];
+  is_root: boolean;
+}
+
+export interface UndoCone {
+  root_event_id: string;
+  session_id: string;
+  /** Steps in REVERSE CAUSAL ORDER — the exact order they will be undone. */
+  steps: ConeStep[];
+  /** True when every step in the cone can be undone. */
+  fully_reversible: boolean;
+  /** Why the cone cannot be fully reversed, when applicable. */
+  blocker?: string;
+  pivot_index: number;
+}
+
+/** Reasons that let a cone rollback continue past a step rather than stop. */
+const SKIPPABLE = new Set(["already reversed", "idempotent — nothing to undo", "compensation"]);
+
+/**
+ * Build the causal cone for one event: the action plus exactly the downstream
+ * actions that depend on it, in the order they would be undone (reverse causal).
+ * This is what we show the user BEFORE executing an undo.
+ */
+export async function buildUndoCone(accountId: string, eventId: string): Promise<UndoCone | null> {
+  const store = getStore();
+  const root = await store.getById(eventId);
+  if (!root || eventAccount(root) !== accountId) return null;
+
+  const events = (await store.bySession(root.session_id)).filter(
+    (e) => eventAccount(e) === accountId,
+  );
+  const rules = await loadRules(accountId);
+  const graph = buildCausalGraph(events, rules);
+  const coneNodes = causalCone(graph, eventId);
+
+  const boundary = graph.pivot_index === -1 ? events.length : graph.pivot_index;
+  const reversedIds = collectReversed(events);
+  const byId = new Map(events.map((e) => [e.id, e]));
+
+  const steps: ConeStep[] = coneNodes.map((n) => {
+    const ev = byId.get(n.event_id) as AgentEvent;
+    const rule = classifyEvent(ev, rules);
+    const key = actionKey(ev);
+    const inverse = buildInverse(key, ev.inputs, rule);
+    const already = reversedIds.has(ev.id);
+    let undoable = true;
+    let skip: string | undefined;
+    if (isCompensation(ev)) (undoable = false), (skip = "compensation");
+    else if (rule.classification === "idempotent") (undoable = false), (skip = "idempotent — nothing to undo");
+    else if (rule.classification === "pivot") (undoable = false), (skip = "pivot — point of no return");
+    else if (rule.classification === "irreversible") (undoable = false), (skip = "irreversible");
+    else if (n.index >= boundary) (undoable = false), (skip = "past the pivot");
+    else if (already) (undoable = false), (skip = "already reversed");
+    else if (!inverse) (undoable = false), (skip = "no inverse configured");
+
+    const depends_on = graph.edges
+      .filter((e) => e.to === n.event_id && coneNodes.some((c) => c.event_id === e.from))
+      .map((e) => e.from);
+
+    return {
+      event_id: n.event_id,
+      action_type: key,
+      classification: rule.classification,
+      status: ev.status,
+      undoable,
+      skip_reason: skip,
+      inverse_action: rule.inverse_action,
+      inverse_preview: inverse ? previewCall(inverse.name, inverse.inputs) : undefined,
+      depends_on,
+      is_root: n.event_id === eventId,
+    };
+  });
+
+  // The cone is fully reversible only if no step is blocked by a hard reason.
+  const blockingStep = steps.find((s) => !s.undoable && !SKIPPABLE.has(s.skip_reason ?? ""));
+  return {
+    root_event_id: eventId,
+    session_id: root.session_id,
+    steps,
+    fully_reversible: !blockingStep,
+    blocker: blockingStep
+      ? `${blockingStep.action_type} is ${blockingStep.skip_reason}`
+      : undefined,
+    pivot_index: graph.pivot_index,
+  };
+}
+
+export interface ReverseConeResult {
+  root_event_id: string;
+  session_id: string;
+  compensated: { event_id: string; action_type: string; status: CompensateStatus; reason?: string }[];
+  stopped: boolean;
+  stop_reason?: string;
+}
+
+/**
+ * Execute a causal-consistent rollback of one action's cone: undo each dependent
+ * in reverse causal order, then the action itself. Stops safely at the first
+ * hard-blocked or failed step (never a half-undone cone).
+ */
+export async function reverseCone(accountId: string, eventId: string): Promise<ReverseConeResult | null> {
+  const cone = await buildUndoCone(accountId, eventId);
+  if (!cone) return null;
+  const compensated: ReverseConeResult["compensated"] = [];
+  let stopped = false;
+  let stop_reason: string | undefined;
+
+  for (const step of cone.steps) {
+    if (!step.undoable) {
+      if (SKIPPABLE.has(step.skip_reason ?? "")) continue;
+      stopped = true;
+      stop_reason = `${step.action_type} is ${step.skip_reason}; stopping before its causes.`;
+      break;
+    }
+    const res = await compensateEvent(accountId, step.event_id);
+    compensated.push({
+      event_id: step.event_id,
+      action_type: step.action_type,
+      status: res.status,
+      reason: res.reason,
+    });
+    if (res.status !== "completed" && res.status !== "already_compensated") {
+      stopped = true;
+      stop_reason = res.reason ?? `${step.action_type} could not be reversed (${res.status}).`;
+      break;
+    }
+  }
+  return { root_event_id: eventId, session_id: cone.session_id, compensated, stopped, stop_reason };
+}
+
+/** The causal graph for a session, for visualization (nodes + dependency edges). */
+export async function runCausalGraph(accountId: string, sessionId: string): Promise<CausalGraph> {
+  const store = getStore();
+  const events = (await store.bySession(sessionId)).filter((e) => eventAccount(e) === accountId);
+  const rules = await loadRules(accountId);
+  return buildCausalGraph(events, rules);
+}
+
+function collectReversed(events: AgentEvent[]): Set<string> {
+  const reversedIds = new Set<string>();
+  for (const e of events) {
+    const m = e.metadata as { reverses?: string } | undefined;
+    if (m?.reverses && (e.status === "completed" || e.status === "pending")) {
+      reversedIds.add(m.reverses);
+    }
+  }
+  return reversedIds;
 }
 
 /* ── Per-event status for the evidence panel ─────────────────────────────── */
