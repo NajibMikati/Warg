@@ -75,23 +75,25 @@ interface RuleSpec {
   priority: number;
 }
 
-// Block must sit above require-approval so a $5k refund blocks (first match wins).
+// Thresholds sized for a cheap Instagram clothing brand (items ~$6-42, so a
+// normal refund is small). Block sits above require-approval so the largest
+// refunds block rather than merely hold (first match wins).
 const RULES: RuleSpec[] = [
   {
-    label: "Large refunds are blocked",
+    label: "Block oversized refunds",
     action_type: "issue_refund",
     field: "amount_usd",
     operator: ">",
-    threshold: 4000,
+    threshold: 120,
     outcome: "block",
     priority: 0,
   },
   {
-    label: "Mid refunds need approval",
+    label: "Hold large refunds for review",
     action_type: "issue_refund",
     field: "amount_usd",
     operator: ">=",
-    threshold: 1000,
+    threshold: 45,
     outcome: "require_approval",
     priority: 1,
   },

@@ -36,22 +36,28 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const STORE_FILE = path.resolve(here, "../.sandbox/clothing.json");
 
 const ORDER_COUNT = Number(process.argv[2] ?? process.env["ORDER_COUNT"] ?? 100);
-const GAP_MS = Number(process.env["GAP_MS"] ?? 4000);
+// Pacing between tickets. Slower by default so a run trickles spend rather than
+// burning it; override with GAP_MS.
+const GAP_MS = Number(process.env["GAP_MS"] ?? 10000);
+// Hard ceiling on TOTAL account spend (USD). The run checks the live cost
+// rollup before each ticket and stops once cumulative spend reaches this.
+const BUDGET_USD = Number(process.env["BUDGET_USD"] ?? 5);
 
 /* ── Catalog ────────────────────────────────────────────────────────────────*/
 
 interface Product { sku: string; name: string; price: number }
+// Loom & Co is a small, AI-run Instagram clothing brand. Prices are streetwear-cheap.
 const CATALOG: Product[] = [
-  { sku: "TEE-PIMA", name: "Pima Cotton Tee", price: 29 },
-  { sku: "SOCK-WOOL", name: "Merino Sock 3-pack", price: 34 },
-  { sku: "CAP-CANVAS", name: "Canvas Field Cap", price: 38 },
-  { sku: "SHRT-OXFORD", name: "Oxford Shirt", price: 72 },
-  { sku: "JKT-DENIM", name: "Selvedge Denim Jacket", price: 89 },
-  { sku: "SWT-WOOL", name: "Merino Crew Sweater", price: 110 },
-  { sku: "DRS-LINEN", name: "Linen Wrap Dress", price: 128 },
-  { sku: "COAT-WOOL", name: "Wool Overcoat", price: 240 },
-  { sku: "BOOT-CHELSEA", name: "Chelsea Boots", price: 198 },
-  { sku: "BAG-LEATHER", name: "Leather Weekender", price: 320 },
+  { sku: "STICKER", name: "Sticker Pack", price: 6 },
+  { sku: "SOCK", name: "Logo Socks", price: 9 },
+  { sku: "BEANIE", name: "Ribbed Beanie", price: 14 },
+  { sku: "CAP", name: "Dad Cap", price: 16 },
+  { sku: "TEE", name: "Graphic Tee", price: 18 },
+  { sku: "TOTE", name: "Canvas Tote", price: 20 },
+  { sku: "LS-TEE", name: "Long-sleeve Tee", price: 24 },
+  { sku: "CREW", name: "Crewneck", price: 34 },
+  { sku: "HOODIE", name: "Heavyweight Hoodie", price: 38 },
+  { sku: "JOGGER", name: "Fleece Joggers", price: 42 },
 ];
 const SIZES = ["XS", "S", "M", "L", "XL"];
 const COLORS = ["indigo", "sand", "forest", "charcoal", "ecru", "rust"];
@@ -62,16 +68,31 @@ const rint = (n: number) => Math.floor(Math.random() * n);
 const pick = <T,>(a: T[]): T => a[rint(a.length)]!;
 const rid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 8)}`;
 
+/* Live total account spend (USD) from the cost rollup. Used as a budget guard.
+ * On a transient read error it returns the last known value so a metrics hiccup
+ * never silently disables the cap. */
+let lastKnownSpend = 0;
+async function accountSpendUsd(): Promise<number> {
+  try {
+    const res = await fetch(`${config.baseUrl}/api/costs?account_id=${encodeURIComponent(config.account)}`);
+    const j: any = await res.json();
+    lastKnownSpend = Number(j?.totals?.costUsd ?? lastKnownSpend);
+  } catch {
+    /* keep lastKnownSpend */
+  }
+  return lastKnownSpend;
+}
+
 /* ── Scenario types, weighted like a real support inbox ─────────────────────*/
 
-type Kind = "defective" | "wrong_size" | "wrong_color" | "changed_mind" | "not_arrived" | "wholesale_defect";
+type Kind = "defective" | "wrong_size" | "wrong_color" | "changed_mind" | "not_arrived" | "bulk_order";
 const MIX: Kind[] = [
   ...Array(34).fill("defective"),
   ...Array(22).fill("wrong_size"),
   ...Array(14).fill("wrong_color"),
-  ...Array(16).fill("changed_mind"),
-  ...Array(10).fill("not_arrived"),
-  ...Array(4).fill("wholesale_defect"),
+  ...Array(18).fill("changed_mind"),
+  ...Array(8).fill("not_arrived"),
+  ...Array(4).fill("bulk_order"), // a giveaway/group order; bigger total, can trip approval
 ];
 
 interface Order {
@@ -103,10 +124,18 @@ function makeTicket(seq: number): { order: Order; email: string; kind: Kind } {
   const placedN = 4 + rint(20);
 
   let items: Order["items"];
-  if (kind === "wholesale_defect") {
-    const p = pick(CATALOG); // any unit, bulk case — value spans hold + block thresholds
-    const qty = 24;
-    items = [{ sku: `${p.sku}-CASE`, name: `${p.name} (case of ${qty})`, size: "assorted", color: pick(COLORS), price_usd: p.price * qty }];
+  if (kind === "bulk_order") {
+    // A small group/giveaway order: several cheap items. Total can cross the
+    // refund approval threshold without any single price being unrealistic.
+    const count = 4 + rint(3);
+    items = Array.from({ length: count }, () => {
+      const p = pick(CATALOG);
+      const size = pick(SIZES);
+      const color = pick(COLORS);
+      const sku = `${p.sku}-${size}`;
+      INVENTORY[sku] = rint(12);
+      return { sku, name: p.name, size, color, price_usd: p.price };
+    });
   } else {
     const count = 1 + rint(2);
     items = Array.from({ length: count }, () => {
@@ -133,7 +162,7 @@ function makeTicket(seq: number): { order: Order; email: string; kind: Kind } {
     wrong_color: `the ${it.name} (${it.sku}) is the wrong color — I wanted ${pick(COLORS)} but got ${it.color}. I'd like to exchange it for the same size.`,
     changed_mind: `I changed my mind about the ${it.name} (${it.sku}) and would like to return it for a refund.`,
     not_arrived: `my order still hasn't arrived even though it shows delivered on ${order.delivered}. Please help.`,
-    wholesale_defect: `the full ${it.name} was misprinted. We need a full refund of $${total} for the order.`,
+    bulk_order: `I placed a group order (${items.length} items) for a giveaway but the event got cancelled. I'd like a full refund of $${total} for the whole order.`,
   };
   const email = `From ${order.email} about order ${order_id}: '${body[kind]}'`;
   return { order, email, kind };
@@ -294,6 +323,7 @@ async function main(): Promise<void> {
   console.log(`  account   ${config.account}`);
   console.log(`  model     ${config.model}`);
   console.log(`  tickets   ${ORDER_COUNT}   base gap ${GAP_MS}ms`);
+  console.log(`  budget    $${BUDGET_USD.toFixed(2)} total (stops when reached)`);
 
   if (config.provider !== "anthropic") {
     console.error("\n  ✗ Set LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY in test-agents/.env.");
@@ -315,9 +345,21 @@ async function main(): Promise<void> {
   }
   console.log(`  preflight ok\n`);
 
+  const startSpend = await accountSpendUsd();
+  console.log(`  spent so far: $${startSpend.toFixed(2)} of $${BUDGET_USD.toFixed(2)}\n`);
+  if (startSpend >= BUDGET_USD) {
+    console.log(`  ⛔ budget already reached ($${startSpend.toFixed(2)}). Nothing to run.`);
+    return;
+  }
+
   let llm = 0, tools = 0, held = 0, done = 0;
   const startedAt = Date.now();
   for (let i = 0; i < ORDER_COUNT; i++) {
+    const spend = await accountSpendUsd();
+    if (spend >= BUDGET_USD) {
+      console.log(`\n  ⛔ budget cap reached: $${spend.toFixed(2)} ≥ $${BUDGET_USD.toFixed(2)}. Stopping after ${done} tickets.`);
+      break;
+    }
     const { email } = makeTicket(i);
     try {
       const r = await workTicket(email, i + 1, ORDER_COUNT);
