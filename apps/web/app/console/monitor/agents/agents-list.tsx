@@ -195,7 +195,7 @@ function StatusCounts({ a }: { a: AgentRow }) {
     { key: "pending", n: a.pending, dot: "bg-pending" },
   ].filter((x) => x.n > 0);
 
-  if (items.length === 0) return <span className="text-[12px] text-muted">—</span>;
+  if (items.length === 0) return <span className="text-[12px] text-faint">none</span>;
 
   return (
     <span className="flex items-center gap-2.5 truncate">
@@ -244,7 +244,7 @@ function EmptyState() {
       </span>
       <p className="text-[14px] font-medium text-foreground">No agents yet</p>
       <p className="max-w-sm text-[13px] text-muted">
-        Any agent that sends events under this account&apos;s key appears here — set a
+        Any agent that sends events under this account&apos;s key appears here. Set a
         distinct <code className="font-mono text-secondary">x-warg-agent-id</code> per agent.
       </p>
       <Link

@@ -349,7 +349,7 @@ function SidebarModeControl({ mode }: { mode: SidebarMode }) {
     <button
       type="button"
       onClick={() => setMode(MODE_NEXT[mode])}
-      aria-label={`Sidebar display: ${MODE_LABEL[mode]} — click to change`}
+      aria-label={`Sidebar display: ${MODE_LABEL[mode]}. Click to change`}
       className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <span className="grid w-5 shrink-0 place-items-center">

@@ -116,7 +116,7 @@ export default function PoliciesPage() {
         <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
           Scope
         </span>
-        Rules apply <span className="font-medium text-foreground">account-wide</span> — every
+        Rules apply <span className="font-medium text-foreground">account-wide</span>. Every
         agent that sends under this account is governed by these rules.
       </div>
 
@@ -383,8 +383,8 @@ function PolicyDialog({
               value={draft.mode}
               onChange={(v) => set("mode", v as Draft["mode"])}
               options={[
-                ["block", "Block — stop the action"],
-                ["require_approval", "Require approval — hold for a human"],
+                ["block", "Block: stop the action"],
+                ["require_approval", "Require approval: hold for a human"],
               ]}
             />
           </Labeled>

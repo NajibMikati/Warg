@@ -309,7 +309,7 @@ export function RunTimeline({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold">
-              {integ.state === "intact" && `Chain intact — all ${integ.total} actions verified`}
+              {integ.state === "intact" && `Chain intact. All ${integ.total} actions verified`}
               {integ.state === "tampered" && `Tampered at step ${integ.step}`}
               {integ.state === "verifying" && "Verifying chain…"}
             </div>
@@ -565,7 +565,7 @@ function ReverseRunDrawer({
                           </div>
                         ) : (
                           <div className="mt-1 text-[11.5px] text-faint">
-                            not undoable{s.skip_reason ? ` — ${s.skip_reason}` : ""}
+                            not undoable{s.skip_reason ? ` (${s.skip_reason})` : ""}
                           </div>
                         )}
                       </div>

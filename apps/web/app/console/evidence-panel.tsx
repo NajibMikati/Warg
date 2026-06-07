@@ -251,7 +251,7 @@ export function EvidencePanel({
               <ChainRow tag="previous" value={e.prev_hash ?? "∅ genesis"} kind="prev" />
               <ChainRow
                 tag="this event"
-                value={e.hash ?? "—"}
+                value={e.hash ?? "pending"}
                 kind={valid === false ? "bad" : "good"}
                 last
               />
@@ -289,7 +289,7 @@ export function EvidencePanel({
                 {e.reasoning ? (
                   <span className="text-[12.5px] leading-relaxed">{e.reasoning}</span>
                 ) : (
-                  <span className="text-[12px] text-faint">— none captured —</span>
+                  <span className="text-[12px] text-faint">None captured</span>
                 )}
               </DlRow>
             </Dl>
@@ -392,20 +392,20 @@ function RevBody({
 
       {rev.classification === "idempotent" && !rev.reverses && (
         <p className="text-[12px] text-faint">
-          Idempotent — read-only, nothing to undo.
+          Read-only. Nothing to undo.
         </p>
       )}
 
       {rev.classification === "pivot" && (
         <p className="text-[12px] text-pending">
-          Pivot — point of no return. This step is committed and cannot be undone.
+          Point of no return. This step is already committed and cannot be undone.
         </p>
       )}
 
       {rev.classification === "irreversible" && !rev.reverses && (
         <div className="flex flex-col gap-2">
           <p className="text-[12px] text-faint">
-            Irreversible — {rev.note ?? "this action cannot be undone."}
+            {rev.note ?? "This action cannot be undone."}
           </p>
           <div className="flex items-center gap-2">
             <input
@@ -482,9 +482,8 @@ function ConfirmReverse({
           <h2 className="text-[14px] font-semibold text-foreground">Reverse this action</h2>
         </div>
         <p className="text-[12.5px] leading-relaxed text-muted">
-          Undo runs a <span className="font-medium text-foreground">compensating action</span> — the
-          logical inverse — through the gateway. It is recorded as a new, linked, accountable event.
-          This is not a rollback.
+          Undo runs a <span className="font-medium text-foreground">compensating action</span> through
+          the gateway. It is recorded as a new, linked, accountable event. This is not a rollback.
         </p>
 
         <div className="mt-4 overflow-hidden rounded-lg border border-border bg-background font-mono text-[12px]">
@@ -499,8 +498,8 @@ function ConfirmReverse({
         </div>
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-          Idempotent: firing twice will not double-apply. The reversal is itself subject to policy —
-          it may be blocked or require approval.
+          Idempotent: firing twice will not double-apply. The reversal is itself subject to policy. It
+          may be blocked or require approval.
         </p>
 
         {err && (

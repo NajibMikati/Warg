@@ -20,11 +20,11 @@ interface Rule {
 }
 
 const CLASSES: { value: Reversibility; label: string }[] = [
-  { value: "idempotent", label: "Idempotent — read-only, no-op undo" },
-  { value: "reversible", label: "Reversible — exact inverse" },
-  { value: "compensable", label: "Compensable — forward inverse" },
-  { value: "pivot", label: "Pivot — point of no return" },
-  { value: "irreversible", label: "Irreversible — no undo" },
+  { value: "idempotent", label: "Idempotent: read-only, no-op undo" },
+  { value: "reversible", label: "Reversible: exact inverse" },
+  { value: "compensable", label: "Compensable: forward inverse" },
+  { value: "pivot", label: "Pivot: point of no return" },
+  { value: "irreversible", label: "Irreversible: no undo" },
 ];
 
 const needsInverse = (c: Reversibility) => c === "compensable" || c === "reversible";

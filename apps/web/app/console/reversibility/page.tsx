@@ -48,11 +48,11 @@ interface Reversal {
 
 const ORDER: Reversibility[] = ["idempotent", "reversible", "compensable", "pivot", "irreversible"];
 const COPY: Record<Reversibility, string> = {
-  idempotent: "Read-only or commutative — nothing to undo (the safest class).",
-  reversible: "Exact inverse restores the prior state (create ↔ delete).",
-  compensable: "Externally observable — undo runs a forward compensating action.",
-  pivot: "Point of no return — committed; undo is no longer meaningful.",
-  irreversible: "Cannot be undone — handled honestly, no automatic inverse.",
+  idempotent: "Read-only. Nothing to undo.",
+  reversible: "Has an exact inverse (create ↔ delete).",
+  compensable: "Undo runs a forward compensating action.",
+  pivot: "Point of no return. Already committed.",
+  irreversible: "Cannot be undone. No automatic inverse.",
 };
 const FREE: Reversibility[] = ["idempotent", "reversible"];
 
@@ -124,8 +124,7 @@ export default function ReversibilityPage() {
             </span>
           </div>
           <p className="mb-3 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-            Every undo warg has actually run — the logical inverse executed through the gateway as a
-            new, accountable, hash-chained event. Not a database rollback.
+            Reversals run through the gateway as new, hash-chained events.
           </p>
 
           <div className="overflow-hidden rounded-lg border border-border">
@@ -143,27 +142,25 @@ export default function ReversibilityPage() {
               <div className="px-4 py-10 text-center text-[13px] text-muted">
                 No reversals yet. Open an event and use{" "}
                 <span className="font-medium text-foreground">Undo</span>, or reverse a whole run from
-                the run timeline — it&apos;ll appear here instantly.
+                the run timeline. It appears here instantly.
               </div>
             ) : (
               reversals.map((rv) => <ReversalRow key={rv.id} rv={rv} />)
             )}
           </div>
 
-          {/* ── 2. ACTION SPACE BY CLASS + ρ — the intelligence ────────────── */}
+          {/* ── 2. Action space by class + reversible share ────────────────── */}
           <div className="mt-9 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-1.5">
               <span className="font-mono text-[32px] font-semibold leading-none tabular-nums text-foreground">
-                {rho === null ? "—" : `${Math.round(rho * 100)}%`}
+                {rho === null ? "0%" : `${Math.round(rho * 100)}%`}
               </span>
-              <span className="font-mono text-[15px] text-accent">ρ</span>
+              <span className="text-[13px] text-muted">reversible</span>
             </div>
             <div className="min-w-0 sm:border-l sm:border-border sm:pl-4">
               <div className="text-[12.5px] font-medium text-foreground">Reversibility ratio</div>
               <p className="mt-0.5 max-w-xl text-[12px] leading-snug text-muted">
-                <code className="font-mono text-secondary">ρ = |I ∪ R| / |T|</code> — the share of the
-                action space that is idempotent or reversible. An agent&apos;s ability to adapt to
-                mid-run changes is bounded by ρ; higher means cheaper, safer corrections.
+                Share of action types that can be undone automatically.
               </p>
             </div>
           </div>
@@ -171,13 +168,19 @@ export default function ReversibilityPage() {
           <h2 className="mb-2 mt-7 text-[11px] font-semibold uppercase tracking-wider text-faint">
             Action space by class
           </h2>
+          {!loading && rules.length === 0 ? (
+            <div className="rounded-lg border border-border bg-card px-4 py-10 text-center text-[13px] text-muted">
+              No action types classified yet. Use <span className="font-medium text-foreground">Edit rules</span> to
+              classify the actions your agents take.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ORDER.map((c) => (
               <div key={c} className="rounded-lg border border-border bg-card p-3.5">
                 <div className="flex items-center justify-between">
                   <ReversibilityBadge kind={c} />
                   <span className="font-mono text-[15px] tabular-nums text-foreground">
-                    {loading ? "—" : grouped[c].length}
+                    {loading ? "…" : grouped[c].length}
                   </span>
                 </div>
                 <p className="mt-2 text-[12px] leading-snug text-muted">{COPY[c]}</p>
@@ -199,6 +202,7 @@ export default function ReversibilityPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
 

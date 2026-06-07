@@ -158,8 +158,8 @@ export default function RulesPage() {
         <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
           Top-down
         </span>
-        Rules judge actions agents already take. Evaluated top to bottom —{" "}
-        <span className="font-medium text-foreground">first match wins</span>. Drag to reorder.
+        Rules are evaluated top to bottom.{" "}
+        <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
       </div>
 
       {/* List */}
@@ -177,8 +177,8 @@ export default function RulesPage() {
           <div className="flex flex-col items-center gap-2 px-4 py-20 text-center">
             <p className="text-[14px] font-medium text-foreground">No rules yet</p>
             <p className="max-w-sm text-[13px] text-muted">
-              Create a guardrail to judge agent actions — e.g. block a refund over $1,000, or require
-              approval when a finance agent deletes records.
+              Create a guardrail. For example: block refunds over $1,000, or require approval when a
+              finance agent deletes records.
             </p>
             <button
               onClick={() => setCreating(true)}

@@ -231,7 +231,7 @@ export default function OverviewPage() {
         <span className="font-mono text-[11px] text-faint">public.events</span>
         <span className="text-border-strong">·</span>
         <span className="tabular-nums">
-          {metrics ? `${fmtInt(metrics.eventsToday)} today` : "—"}
+          {metrics ? `${fmtInt(metrics.eventsToday)} today` : "…"}
         </span>
       </div>
     </div>
@@ -313,7 +313,7 @@ function GetConnected() {
         <GetConnectedCard
           icon={<Plug size={16} />}
           title="Connect an agent"
-          description="Point your client's base URL at the warg gateway and add your API key — a two-line change."
+          description="Point your client's base URL at the warg gateway and add your API key. A two-line change."
           href="/console/settings/connect"
           cta="Open Connect"
         />

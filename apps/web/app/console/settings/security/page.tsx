@@ -36,8 +36,8 @@ export default function SecurityPage() {
       </Row>
 
       <p className="mt-1 text-[12px] text-muted">
-        Every action is sealed with a tamper-evident hash chain and verified on ingest —
-        so evidence can be proven authentic regardless of key settings.
+        Every action is sealed with a tamper-evident hash chain and verified on ingest.
+        Evidence can be proven authentic regardless of key settings.
       </p>
     </Section>
   );

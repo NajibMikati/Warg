@@ -24,11 +24,11 @@ interface Rule {
 }
 
 const CLASSES: { value: Reversibility; label: string }[] = [
-  { value: "idempotent", label: "Idempotent — read-only, no-op undo" },
-  { value: "reversible", label: "Reversible — exact inverse" },
-  { value: "compensable", label: "Compensable — forward inverse" },
-  { value: "pivot", label: "Pivot — point of no return" },
-  { value: "irreversible", label: "Irreversible — no undo" },
+  { value: "idempotent", label: "Idempotent: read-only, no-op undo" },
+  { value: "reversible", label: "Reversible: exact inverse" },
+  { value: "compensable", label: "Compensable: forward inverse" },
+  { value: "pivot", label: "Pivot: point of no return" },
+  { value: "irreversible", label: "Irreversible: no undo" },
 ];
 
 /** Classes that carry an inverse (compensating) action. */
@@ -54,7 +54,7 @@ export default function ReversibilitySettingsPage() {
   return (
     <Section
       title="Reversibility"
-      description="Classify each action type with the I/R/K/X reversibility taxonomy (Revisable by Design, 2026). Undo never rolls back the database — it runs the inverse (compensating) action through the gateway as a new, accountable event."
+      description="Classify each action type by how it can be undone. Undo never rolls back the database. It runs the inverse (compensating) action through the gateway as a new, accountable event."
     >
       {loading && rules.length === 0 ? (
         <div className="flex items-center gap-2 py-6 text-[13px] text-muted">

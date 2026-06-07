@@ -48,7 +48,7 @@ const OUTCOME_DESC: Record<Outcome, string> = {
   require_approval: "Hold the action for a human to approve.",
   alert: "Let it run, but flag it in Activity.",
   log: "Let it run, record it quietly.",
-  allow: "Explicitly allow — short-circuits lower block rules.",
+  allow: "Explicitly allow it. Short-circuits lower block rules.",
 };
 
 function toDraft(rule: GuardRule | null): Draft {
@@ -168,7 +168,7 @@ export function RuleDrawer({
               {isEdit ? "Edit rule" : "New rule"}
             </SheetTitle>
             <p className="mt-0.5 text-[12px] text-muted">
-              Judge an action that already happens — compose the sentence below.
+              Compose the sentence below.
             </p>
           </div>
           <button
@@ -233,7 +233,7 @@ export function RuleDrawer({
           </div>
           {draft.conditions.length === 0 ? (
             <p className="rounded-md border border-dashed border-border px-3 py-2.5 text-[12px] text-faint">
-              No conditions — the rule fires on every <span className="font-mono">{draft.action_type || "action"}</span>.
+              No conditions. The rule fires on every <span className="font-mono">{draft.action_type || "action"}</span>.
             </p>
           ) : (
             <div className="flex flex-col gap-2">

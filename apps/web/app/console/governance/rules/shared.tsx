@@ -150,11 +150,11 @@ export function RuleSentence({
   );
 }
 
-/** Compact relative time ("3m", "2h", "4d", "—"). */
+/** Compact relative time ("3m", "2h", "4d", "never"). */
 export function relTime(ts: string | null): string {
-  if (!ts) return "—";
+  if (!ts) return "never";
   const d = new Date(ts).getTime();
-  if (Number.isNaN(d)) return "—";
+  if (Number.isNaN(d)) return "never";
   const s = Math.max(0, Math.floor((Date.now() - d) / 1000));
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);

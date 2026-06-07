@@ -227,7 +227,7 @@ function QuickstartDisclosure({
             <p className="text-[11.5px] text-muted">
               Code agents and non-LLM tool actions (DB writes, shell, custom tools) use the{" "}
               <span className="font-medium text-foreground">@accountability/core</span> SDK
-              instead — deeper in-process capture, same evidence chain.
+              instead. Deeper in-process capture, same evidence chain.
             </p>
           </div>
         </div>
@@ -295,7 +295,7 @@ function WaitingIndicator({ account }: { account: string }) {
           connected ? "text-verified" : "text-muted",
         )}
       >
-        {connected ? "Connected — first gateway request received" : "Waiting for first request…"}
+        {connected ? "Connected. First gateway request received" : "Waiting for first request…"}
       </span>
     </div>
   );
@@ -463,6 +463,6 @@ client.messages.create(
   Base URL : ${ctx.openaiBase}
   API Key  : ${ctx.keyValue}
 
-Every call your n8n workflow makes now routes through Warg —
+Every call your n8n workflow makes now routes through Warg:
 captured, verified, and policy-checked. No node changes needed.`;
 }

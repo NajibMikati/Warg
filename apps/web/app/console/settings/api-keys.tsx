@@ -182,7 +182,7 @@ export function ApiKeysSection() {
         <div className="rounded-md border border-accent/30 bg-accent/[0.06] p-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-accent">
             <Warning size={16} />
-            Copy “{revealed.label}” now — it won&apos;t be shown again.
+            Copy “{revealed.label}” now. It won&apos;t be shown again.
           </div>
           <div className="flex items-center gap-2 rounded-md border border-border bg-background p-1 pl-2.5">
             <code className="flex-1 truncate font-mono text-[12px]">{revealed.raw}</code>
@@ -254,7 +254,7 @@ export function ApiKeysSection() {
       </div>
 
       <p className="text-[11.5px] text-muted">
-        Keys are stored hashed — only the prefix is shown. Lost a key? Roll it to mint a
+        Keys are stored hashed. Only the prefix is shown. Lost a key? Roll it to mint a
         new one.
       </p>
     </Section>

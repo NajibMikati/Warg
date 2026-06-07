@@ -74,21 +74,24 @@ export default function ActivityPage() {
         </button>
       </div>
 
-      {/* Outcome filter chips */}
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2">
-        <FunnelSimple size={13} className="text-faint" />
-        <Chip label="All" count={firings.length} active={filter === "all"} onClick={() => setFilter("all")} />
-        {OUTCOME_ORDER.map((o) => (
-          <Chip
-            key={o}
-            label={OUTCOME_META[o].label}
-            count={counts[o] ?? 0}
-            dot={OUTCOME_META[o].dot}
-            active={filter === o}
-            onClick={() => setFilter(o)}
-          />
-        ))}
-      </div>
+      {/* Outcome filter chips. Only show outcomes that have actually fired, so an
+          empty log never reads as a row of zero-count template chips. */}
+      {firings.length > 0 && (
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2">
+          <FunnelSimple size={13} className="text-faint" />
+          <Chip label="All" count={firings.length} active={filter === "all"} onClick={() => setFilter("all")} />
+          {OUTCOME_ORDER.filter((o) => (counts[o] ?? 0) > 0).map((o) => (
+            <Chip
+              key={o}
+              label={OUTCOME_META[o].label}
+              count={counts[o] ?? 0}
+              dot={OUTCOME_META[o].dot}
+              active={filter === o}
+              onClick={() => setFilter(o)}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="grid grid-cols-[120px_minmax(0,1fr)_150px_150px_140px_40px] border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-faint">
