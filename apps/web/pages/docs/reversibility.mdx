@@ -4,8 +4,8 @@ import { Callout, Steps } from "nextra/components";
 
 Agent failures cascade: a bad step 3 corrupts steps 4 through 7. Warg models
 this directly. It classifies every action by how reversible it is, builds a
-causal graph of a run, and can undo an action by executing real inverses in the
-correct order.
+causal graph of a run, and can undo an action by reversing its causal cone in
+the correct order, recording each reversal as new verifiable evidence.
 
 ## Classification
 
@@ -26,8 +26,7 @@ Edit these in the console under **Reversibility → Edit rules**.
 Within a run, action B depends on A if B used A's output, touched the same
 record or entity, or followed A in the same causal thread. Warg infers these
 edges from shared identifiers in the inputs and outcomes it already records, and
-shows the graph (nodes, edges, pivot line) on the run timeline and the
-Reversibility page.
+shows the graph (nodes, edges, pivot line) on the run timeline.
 
 ## Causal-consistent rollback
 
@@ -42,11 +41,17 @@ Before anything runs, Warg shows you the cone: "Undoing `create_record` will als
 reverse these N dependent actions, in this order." Independent actions can undo
 in any order; dependent ones respect the order.
 
-### Execute real inverses
+### Apply the inverse
 
-Each reversal executes the actual inverse through the same path the original ran
-(call `delete_record` to undo `create_record`, issue the reversing refund). Each
-compensating call goes through the policy engine and can itself be blocked.
+Warg observes your agent; it does not own your database, so it does not reach into
+external systems. Instead it derives a deterministic projection of entity state from
+the run's recorded events and applies the inverse against that projection, with real
+preconditions that can fail (you cannot delete a record that no longer exists). Action
+types with a defined inverse are applied automatically (`delete_record` undoes
+`create_record`; a `charge` offsets an `issue_refund`); the rest fall back to the
+manual-note path. Every compensating action is evaluated by the same policy engine as
+the original, so a reversal can itself be blocked or held, and is recorded as a new
+hash-chained event.
 
 ### Stop safely at a pivot or failure
 
@@ -61,3 +66,15 @@ manual-note path.
   Each one is appended as a new hash-chained event linked to the original
   (`reverses` / `reversed_by`), so the undo is itself verifiable evidence.
 </Callout>
+
+## Where undo lives
+
+Undo is triggered from two places, and both show the causal-cone preview before you
+confirm:
+
+- **Evidence panel** — open any event and use **Undo** to reverse it and its cone.
+- **Run timeline** — undo a single step, or **Reverse run** to roll a whole run back in
+  reverse causal order.
+
+The **Reversibility** page is the reference view: it lists the classification rules and
+your recent reversals. The causal graph itself lives on the run timeline.

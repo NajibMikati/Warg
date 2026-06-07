@@ -21,6 +21,8 @@ import {
   Key,
   ListChecks,
   BracketsCurly,
+  ArrowUUpLeft,
+  Stack,
 } from "@phosphor-icons/react";
 
 <div className="warg-home">
@@ -49,6 +51,23 @@ to your agent.
 </aside>
 
 </header>
+
+<h2 className="warg-home-section">What makes Warg different</h2>
+
+<p className="warg-home-sub">Two things no other accountability layer does: undo an agent action along its causal graph, and grade each agent's autonomy from its own verified history.</p>
+
+<div className="warg-cards warg-cards-wide">
+  <a className="warg-card" href="/docs/reversibility">
+    <ArrowUUpLeft className="warg-card-icon" size={22} weight="duotone" />
+    <div className="warg-card-title">Reversibility</div>
+    <div className="warg-card-desc">Undo an agent action. Warg computes the causal cone and reverses it in order.</div>
+  </a>
+  <a className="warg-card" href="/docs/trust-tiers">
+    <Stack className="warg-card-icon" size={22} weight="duotone" />
+    <div className="warg-card-title">Trust tiers</div>
+    <div className="warg-card-desc">Grade each agent's autonomy from its verified history.</div>
+  </a>
+</div>
 
 <h2 className="warg-home-section">How it works</h2>
 

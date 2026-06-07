@@ -7,23 +7,30 @@ decides what happens to it **before** it runs — allow, block, or hold for a hu
 
 ## How a rule works
 
-A rule inspects a **numeric input field** of a named action and compares it to a
-threshold. When it matches, the rule's **mode** decides the outcome:
+A rule matches a named action, optionally compares a **numeric input field** to a
+threshold, and applies an **outcome**. Warg supports five outcomes:
 
-- **`block`** — the action is refused. It is not forwarded and is recorded as a
-  `blocked` event (gateway returns `403`).
-- **`require_approval`** — the action is held. It is recorded as `pending` and
-  appears in [Approvals](/docs/approvals) for a human to approve or deny
-  (gateway returns `202`).
+- **`block`** — refuse the action before it runs. It is not forwarded and is recorded
+  as a `blocked` event (gateway returns `403`).
+- **`require_approval`** — hold the action for a human. It is recorded as `pending` and
+  appears in [Approvals](/docs/approvals) to approve or deny (gateway returns `202`).
+- **`alert`** — let the action run, and flag the match in **Governance → Activity**.
+- **`log`** — let the action run and record the match quietly, with no flag.
+- **`allow`** — explicitly allow the action and stop evaluating. An `allow`
+  short-circuits any lower-priority `block` rule, so you can carve out exceptions.
 
-| Field         | Meaning                                                        |
-| ------------- | ------------------------------------------------------------- |
-| `action_type` | The action/tool name to match (e.g. `issue_refund`).         |
-| `field`       | The numeric input to inspect (e.g. `amount_usd`).            |
-| `operator`    | One of `>`, `>=`, `<`, `<=`, `==`, `!=`.                      |
-| `threshold`   | The number to compare against.                               |
-| `mode`        | `block` or `require_approval`.                                |
-| `enabled`     | Disabled rules are skipped during evaluation.                |
+Only `block`, `require_approval`, and `allow` change the verdict. `alert` and `log` are
+observational: they note that a rule matched without changing whether the action runs.
+
+| Field         | Meaning                                                                  |
+| ------------- | ----------------------------------------------------------------------- |
+| `action_type` | The action/tool name to match (e.g. `issue_refund`).                     |
+| `field`       | Optional numeric input to inspect. Empty fires on every matching action. |
+| `operator`    | One of `>`, `>=`, `<`, `<=`, `==`, `!=`.                                 |
+| `threshold`   | The number to compare against.                                           |
+| `outcome`     | One of `block`, `require_approval`, `alert`, `log`, `allow`.              |
+| `priority`    | Lower runs first. The first matching rule decides the outcome.           |
+| `enabled`     | Disabled rules are skipped during evaluation.                            |
 
 ## Evaluation
 
@@ -39,10 +46,13 @@ LLM completion with no tool call matches nothing and always proceeds.
 The rule reads `field` from the action's inputs and applies `operator` against
 `threshold`. A missing or non-numeric field does not match.
 
-### Apply the strictest outcome
+### First match wins
 
-If several enabled rules match, `block` wins over `require_approval`, which wins
-over allow. The matched rule is recorded on the event.
+Rules are evaluated top-down by **priority** (lower runs first). The first matching
+rule with an enforcing outcome (`block`, `require_approval`, or `allow`) decides what
+happens, and that rule is recorded on the event. An `alert` or `log` match does not
+stop evaluation; an `allow` match stops it immediately. Reorder rules under
+**Governance → Rules** (drag to reorder) to change which one takes precedence.
 
 </Steps>
 
@@ -56,7 +66,7 @@ Block any refund over $4,000:
   "field": "amount_usd",
   "operator": ">",
   "threshold": 4000,
-  "mode": "block"
+  "outcome": "block"
 }
 ```
 
@@ -68,7 +78,7 @@ Hold any wire transfer over $1,000 for human approval:
   "field": "amount_usd",
   "operator": ">",
   "threshold": 1000,
-  "mode": "require_approval"
+  "outcome": "require_approval"
 }
 ```
 
@@ -80,7 +90,7 @@ Hold bulk database writes that touch more than 50 rows:
   "field": "rows",
   "operator": ">",
   "threshold": 50,
-  "mode": "require_approval"
+  "outcome": "require_approval"
 }
 ```
 
