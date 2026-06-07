@@ -89,23 +89,42 @@ export function eventModel(e: AgentEvent): string | null {
 }
 
 /**
- * Cost + tokens for ONE event. Returns null for anything that is not a priced
- * LLM completion with usage (tool actions, blocked calls, streamed events that
- * never reported usage) — callers render those as "no cost".
+ * Cost + tokens for ONE event. Returns null for anything that is not an LLM
+ * completion carrying token counts (tool actions, blocked calls, streamed events
+ * that never reported usage) — callers render those as "no cost".
+ *
+ * Two outcome shapes are accepted: the rich provider `usage` object the gateway
+ * records ({prompt,completion,total}_tokens / {input,output}_tokens), and a flat
+ * total (e.g. {tokens: 480}). With the input/output split we price each leg;
+ * with only a total we price it at the model's blended midpoint rate.
  */
 export function eventCost(e: AgentEvent): TokenCost | null {
   if (e.action_type !== "llm_completion") return null;
-  const usage = (e.outcome as { usage?: RawUsage | null })?.usage;
-  if (!usage || typeof usage !== "object") return null;
+  const outcome = (e.outcome ?? {}) as Record<string, unknown>;
+  const usage = outcome.usage as RawUsage | null | undefined;
 
-  const inputTokens = num(usage.input_tokens) || num(usage.prompt_tokens);
-  const outputTokens = num(usage.output_tokens) || num(usage.completion_tokens);
-  const totalTokens = num(usage.total_tokens) || inputTokens + outputTokens;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let totalTokens = 0;
+  if (usage && typeof usage === "object") {
+    inputTokens = num(usage.input_tokens) || num(usage.prompt_tokens);
+    outputTokens = num(usage.output_tokens) || num(usage.completion_tokens);
+    totalTokens = num(usage.total_tokens) || inputTokens + outputTokens;
+  } else {
+    // Flat fallback shapes recorded directly on outcome (e.g. {tokens: 480}).
+    inputTokens = num(outcome.input_tokens) || num(outcome.prompt_tokens);
+    outputTokens = num(outcome.output_tokens) || num(outcome.completion_tokens);
+    totalTokens =
+      num(outcome.total_tokens) || num(outcome.tokens) || inputTokens + outputTokens;
+  }
   if (totalTokens === 0) return null;
 
   const model = eventModel(e);
   const price = priceFor(model);
-  const costUsd = (inputTokens / 1e6) * price.in + (outputTokens / 1e6) * price.out;
+  const costUsd =
+    inputTokens + outputTokens > 0
+      ? (inputTokens / 1e6) * price.in + (outputTokens / 1e6) * price.out
+      : (totalTokens / 1e6) * ((price.in + price.out) / 2);
 
   return { model, inputTokens, outputTokens, totalTokens, costUsd, priced: price.known };
 }
