@@ -23,11 +23,15 @@ import {
   ArrowUUpLeft,
   CircleNotch,
   Warning,
+  Play,
+  Pause,
+  ArrowCounterClockwise,
 } from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/sheet";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
+import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
@@ -262,6 +266,7 @@ export function RunTimeline({
 }) {
   const integ = useMemo(() => runIntegrity(run, integrityOf), [run, integrityOf]);
   const [reversing, setReversing] = useState(false);
+  const [replaying, setReplaying] = useState(false);
 
   // Per-step reversibility (classification + whether an Undo can fire) comes
   // from the same run-plan the Reverse-run drawer uses — so the timeline can
@@ -318,14 +323,24 @@ export function RunTimeline({
               {fmtDuration(run.start, run.end)}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setReversing(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
-          >
-            <ArrowUUpLeft size={14} weight="bold" />
-            Reverse run
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setReplaying(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <Play size={14} weight="fill" />
+              Replay
+            </button>
+            <button
+              type="button"
+              onClick={() => setReversing(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <ArrowUUpLeft size={14} weight="bold" />
+              Reverse run
+            </button>
+          </div>
         </div>
 
         {reversing && (
@@ -333,6 +348,15 @@ export function RunTimeline({
             run={run}
             onClose={() => setReversing(false)}
             onDone={() => onReversed?.()}
+          />
+        )}
+
+        {replaying && (
+          <ReplayStepper
+            run={run}
+            integrityOf={integrityOf}
+            stepByEvent={stepByEvent}
+            onClose={() => setReplaying(false)}
           />
         )}
 
@@ -621,6 +645,227 @@ function ReverseRunDrawer({
         </footer>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/* ── Replay stepper ──────────────────────────────────────────────────────────
+ *
+ * Walks the run's events in true causal order, one step at a time, so a
+ * developer can watch the agent's reasoning unfold: inputs → outcome, the
+ * verdict, the step's cost, and how it links to the prior step. Play auto-
+ * advances; arrow keys or Prev/Next step manually. Read-only — replaying never
+ * re-executes anything.
+ */
+const REPLAY_INTERVAL_MS = 1500;
+
+function ReplayStepper({
+  run,
+  integrityOf,
+  stepByEvent,
+  onClose,
+}: {
+  run: Run;
+  integrityOf: IntegrityOf;
+  stepByEvent: Record<string, RunPlanStep>;
+  onClose: () => void;
+}) {
+  const total = run.events.length;
+  const [i, setI] = useState(0);
+  const [playing, setPlaying] = useState(false);
+
+  const at = Math.min(i, total - 1);
+  const e = run.events[at];
+  const atEnd = at >= total - 1;
+
+  // Auto-advance while playing; stop cleanly at the last step.
+  useEffect(() => {
+    if (!playing) return;
+    if (atEnd) {
+      setPlaying(false);
+      return;
+    }
+    const id = setTimeout(() => setI((x) => Math.min(total - 1, x + 1)), REPLAY_INTERVAL_MS);
+    return () => clearTimeout(id);
+  }, [playing, at, atEnd, total]);
+
+  // Arrow keys step through.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "ArrowRight") {
+        setPlaying(false);
+        setI((x) => Math.min(total - 1, x + 1));
+      } else if (ev.key === "ArrowLeft") {
+        setPlaying(false);
+        setI((x) => Math.max(0, x - 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [total]);
+
+  const valid = integrityOf(e);
+  const step = stepByEvent[e.id];
+  const cost = eventCost(e);
+
+  const restart = () => {
+    setI(0);
+    setPlaying(true);
+  };
+  const togglePlay = () => {
+    if (atEnd) restart();
+    else setPlaying((p) => !p);
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Play size={16} weight="fill" className="text-accent" />
+            <SheetTitle asChild>
+              <h2 className="text-[14px] font-semibold text-foreground">Replay</h2>
+            </SheetTitle>
+            <span className="font-mono text-[12px] tabular-nums text-muted">
+              step {at + 1} / {total}
+            </span>
+          </div>
+          <SheetClose
+            aria-label="Close"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
+          >
+            <CaretLeft size={16} className="rotate-180" />
+          </SheetClose>
+        </header>
+
+        {/* Progress segments — one per step, the played ones filled. */}
+        <div className="flex shrink-0 items-center gap-1 border-b border-border px-5 py-2.5">
+          {run.events.map((ev, idx) => (
+            <button
+              key={ev.id}
+              type="button"
+              aria-label={`Go to step ${idx + 1}`}
+              onClick={() => {
+                setPlaying(false);
+                setI(idx);
+              }}
+              className={cn(
+                "h-1 flex-1 rounded-full transition-colors duration-150",
+                idx < at ? "bg-accent/40" : idx === at ? "bg-accent" : "bg-border",
+              )}
+            />
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {/* Step identity */}
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[13px] font-medium text-foreground">
+              {e.action_type}
+            </code>
+            <StatusBadge status={e.status as Status} />
+            {step && <ReversibilityBadge kind={step.classification} />}
+            <IntegrityBadge valid={valid} />
+          </div>
+          <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[12px] tabular-nums text-muted">
+            {fmtClock(e.timestamp)}
+            {cost && (
+              <>
+                <span className="text-border-strong">·</span>
+                <span>{fmtUsd(cost.costUsd)}</span>
+                <span className="text-faint">{fmtTokens(cost.totalTokens)} tok</span>
+              </>
+            )}
+          </div>
+
+          {e.reasoning && (
+            <p className="mt-3 text-[12.5px] leading-relaxed text-secondary">{e.reasoning}</p>
+          )}
+
+          <StepJson title="Inputs" value={e.inputs} />
+          <StepJson title="Outcome" value={e.outcome} />
+
+          {/* Causal link to the prior step */}
+          <div className="mt-5">
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              Causal link
+            </h3>
+            <div className="flex items-center gap-2 font-mono text-[11.5px] text-muted">
+              <span className="truncate">
+                {at === 0 ? "∅ genesis" : (run.events[at - 1].hash ?? "—").slice(0, 12)}
+              </span>
+              <CaretRight size={12} weight="bold" className="shrink-0 text-faint" />
+              <span className="truncate text-foreground">{(e.hash ?? "pending").slice(0, 12)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Transport controls */}
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-5 py-3.5">
+          <button
+            type="button"
+            onClick={restart}
+            aria-label="Restart"
+            className="grid h-8 w-8 place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
+          >
+            <ArrowCounterClockwise size={15} />
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false);
+                setI((x) => Math.max(0, x - 1));
+              }}
+              disabled={at === 0}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-3 text-[12.5px] text-foreground outline-none transition-colors duration-150 hover:border-border-strong disabled:opacity-40"
+            >
+              <CaretLeft size={14} weight="bold" /> Prev
+            </button>
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="inline-flex h-8 w-[92px] items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              {playing ? (
+                <>
+                  <Pause size={14} weight="fill" /> Pause
+                </>
+              ) : atEnd ? (
+                <>
+                  <ArrowCounterClockwise size={14} weight="bold" /> Replay
+                </>
+              ) : (
+                <>
+                  <Play size={14} weight="fill" /> Play
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false);
+                setI((x) => Math.min(total - 1, x + 1));
+              }}
+              disabled={atEnd}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-3 text-[12.5px] text-foreground outline-none transition-colors duration-150 hover:border-border-strong disabled:opacity-40"
+            >
+              Next <CaretRight size={14} weight="bold" />
+            </button>
+          </div>
+        </footer>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function StepJson({ title, value }: { title: string; value: unknown }) {
+  return (
+    <div className="mt-5">
+      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">{title}</h3>
+      <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
+        {JSON.stringify(value ?? null, null, 2)}
+      </pre>
+    </div>
   );
 }
 
