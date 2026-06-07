@@ -9,8 +9,8 @@
 import dagre from "@dagrejs/dagre";
 import { Position, type Edge, type Node } from "@xyflow/react";
 
-const NOMINAL_W = 168;
-const NOMINAL_H = 64;
+const NOMINAL_W = 144;
+const NOMINAL_H = 48;
 
 export function layoutGraph(
   nodes: Node[],
@@ -20,7 +20,8 @@ export function layoutGraph(
   if (nodes.length === 0) return nodes;
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: direction, nodesep: 40, ranksep: 64, marginx: 24, marginy: 24 });
+  // Spacing on the 16px grid (n8n geometry): tight columns, clear ranks.
+  g.setGraph({ rankdir: direction, nodesep: 32, ranksep: 56, marginx: 16, marginy: 16 });
 
   const horizontal = direction === "LR";
   for (const n of nodes) {

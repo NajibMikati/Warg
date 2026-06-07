@@ -26,18 +26,26 @@ export function StatusBadge({ status }: { status: Status }) {
   );
 }
 
-export type Reversibility = "compensable" | "pivot" | "irreversible";
+export type Reversibility =
+  | "idempotent"
+  | "reversible"
+  | "compensable"
+  | "pivot"
+  | "irreversible";
 
 const REV_META: Record<Reversibility, { dot: string; label: string }> = {
-  compensable: { dot: "bg-verified", label: "Compensable" },
+  idempotent: { dot: "bg-verified", label: "Idempotent" },
+  reversible: { dot: "bg-verified", label: "Reversible" },
+  compensable: { dot: "bg-accent", label: "Compensable" },
   pivot: { dot: "bg-pending", label: "Pivot" },
   irreversible: { dot: "bg-muted", label: "Irreversible" },
 };
 
 /**
- * Reversibility badge — the saga classification of an action. Same calm chip as
- * StatusBadge: a neutral bordered pill whose only color is the leading dot.
- * Compensable = green, Pivot = amber, Irreversible = grey.
+ * Reversibility badge — the I/R/K/X classification of an action. Same calm chip
+ * as StatusBadge: a neutral bordered pill whose only color is the leading dot.
+ * Idempotent/Reversible = green (free to undo), Compensable = indigo (undo runs
+ * a forward inverse), Pivot = amber, Irreversible = grey.
  */
 export function ReversibilityBadge({ kind }: { kind: Reversibility | null }) {
   if (!kind) return null;

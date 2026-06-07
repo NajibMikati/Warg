@@ -32,12 +32,16 @@ interface Reversal {
   outcome?: { reverses?: string; reverses_action?: string };
 }
 
-const ORDER: Reversibility[] = ["compensable", "pivot", "irreversible"];
+const ORDER: Reversibility[] = ["idempotent", "reversible", "compensable", "pivot", "irreversible"];
 const COPY: Record<Reversibility, string> = {
-  compensable: "Has a defined inverse — undo runs the compensating action.",
+  idempotent: "Read-only or commutative — nothing to undo (the safest class).",
+  reversible: "Exact inverse restores the prior state (create ↔ delete).",
+  compensable: "Externally observable — undo runs a forward compensating action.",
   pivot: "Point of no return — committed; undo is no longer meaningful.",
   irreversible: "Cannot be undone — handled honestly, no automatic inverse.",
 };
+/** Idempotent + Reversible are the "free to undo" classes (I ∪ R). */
+const FREE: Reversibility[] = ["idempotent", "reversible"];
 
 export default function ReversibilityPage() {
   const [rules, setRules] = useState<Rule[]>([]);
@@ -62,9 +66,23 @@ export default function ReversibilityPage() {
   useEffect(load, [load]);
 
   const grouped = useMemo(() => {
-    const g: Record<Reversibility, Rule[]> = { compensable: [], pivot: [], irreversible: [] };
+    const g: Record<Reversibility, Rule[]> = {
+      idempotent: [],
+      reversible: [],
+      compensable: [],
+      pivot: [],
+      irreversible: [],
+    };
     for (const r of rules) g[r.classification]?.push(r);
     return g;
+  }, [rules]);
+
+  // Reversibility ratio ρ(T) = |I ∪ R| / |T| over the classified action space —
+  // a structural property that lower-bounds adaptation cost (Revisable by Design).
+  const rho = useMemo(() => {
+    if (rules.length === 0) return null;
+    const free = rules.filter((r) => FREE.includes(r.classification)).length;
+    return free / rules.length;
   }, [rules]);
 
   return (
@@ -92,11 +110,33 @@ export default function ReversibilityPage() {
           <p className="max-w-2xl text-[13px] leading-relaxed text-muted">
             Undo for agent actions is a <span className="font-medium text-foreground">compensating
             transaction</span>, not a rollback: the logical inverse runs through the gateway as a new,
-            accountable event linked to the original. Each action type is classified below.
+            accountable event linked to the original. Every action type is classified with the{" "}
+            <span className="font-medium text-foreground">I/R/K/X taxonomy</span> below.
           </p>
 
+          {/* Reversibility ratio ρ — the headline, math-backed metric. */}
+          <div className="mt-5 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-[34px] font-semibold leading-none tabular-nums text-foreground">
+                {rho === null ? "—" : `${Math.round(rho * 100)}%`}
+              </span>
+              <span className="font-mono text-[15px] text-accent">ρ</span>
+            </div>
+            <div className="min-w-0 sm:border-l sm:border-border sm:pl-4">
+              <div className="text-[12.5px] font-medium text-foreground">Reversibility ratio</div>
+              <p className="mt-0.5 max-w-xl text-[12px] leading-snug text-muted">
+                <code className="font-mono text-secondary">ρ = |I ∪ R| / |T|</code> — the share of the
+                action space that is idempotent or reversible. An agent&apos;s ability to adapt to
+                mid-run changes is bounded by ρ; a higher ratio means cheaper, safer corrections.
+              </p>
+            </div>
+          </div>
+
           {/* Classification summary */}
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <h2 className="mb-2 mt-7 text-[11px] font-semibold uppercase tracking-wider text-faint">
+            Action space by class
+          </h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ORDER.map((c) => (
               <div key={c} className="rounded-lg border border-border bg-card p-3.5">
                 <div className="flex items-center justify-between">

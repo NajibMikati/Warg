@@ -3,10 +3,11 @@
 /*
  * SETTINGS · REVERSIBILITY
  *
- * The editable saga classification table: every action_type → compensable /
- * pivot / irreversible, plus the inverse (compensating) action for compensable
- * rows. These rules drive the Undo affordance on the evidence panel and the
- * reverse-causal-order run reversal. Defaults are seeded; edits override.
+ * The editable reversibility table: every action_type → its I/R/K/X class
+ * (idempotent / reversible / compensable / pivot / irreversible), plus the
+ * inverse (compensating) action for the undoable classes. These rules drive the
+ * Undo affordance on the evidence panel and the reverse-causal-order run
+ * reversal. Defaults are seeded; edits override.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,7 +15,6 @@ import { Plus, Trash, CircleNotch, FloppyDisk } from "@phosphor-icons/react";
 import { Section } from "../ui";
 import { type Reversibility } from "@/components/badges";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { cn } from "@/lib/utils";
 
 interface Rule {
   action_type: string;
@@ -24,10 +24,15 @@ interface Rule {
 }
 
 const CLASSES: { value: Reversibility; label: string }[] = [
-  { value: "compensable", label: "Compensable" },
-  { value: "pivot", label: "Pivot" },
-  { value: "irreversible", label: "Irreversible" },
+  { value: "idempotent", label: "Idempotent — read-only, no-op undo" },
+  { value: "reversible", label: "Reversible — exact inverse" },
+  { value: "compensable", label: "Compensable — forward inverse" },
+  { value: "pivot", label: "Pivot — point of no return" },
+  { value: "irreversible", label: "Irreversible — no undo" },
 ];
+
+/** Classes that carry an inverse (compensating) action. */
+const needsInverse = (c: Reversibility) => c === "compensable" || c === "reversible";
 
 export default function ReversibilitySettingsPage() {
   const [rules, setRules] = useState<Rule[]>([]);
@@ -49,7 +54,7 @@ export default function ReversibilitySettingsPage() {
   return (
     <Section
       title="Reversibility"
-      description="Classify each action type with the saga taxonomy. Undo never rolls back the database — it runs the inverse (compensating) action through the gateway as a new, accountable event."
+      description="Classify each action type with the I/R/K/X reversibility taxonomy (Revisable by Design, 2026). Undo never rolls back the database — it runs the inverse (compensating) action through the gateway as a new, accountable event."
     >
       {loading && rules.length === 0 ? (
         <div className="flex items-center gap-2 py-6 text-[13px] text-muted">
@@ -96,8 +101,8 @@ function RuleRow({
     [draft, rule],
   );
 
-  const compensable = draft.classification === "compensable";
-  const valid = !compensable || Boolean(draft.inverse_action?.trim());
+  const withInverse = needsInverse(draft.classification);
+  const valid = !withInverse || Boolean(draft.inverse_action?.trim());
 
   const save = useCallback(async () => {
     setBusy(true);
@@ -109,7 +114,7 @@ function RuleRow({
           account_id: ACCOUNT,
           action_type: draft.action_type,
           classification: draft.classification,
-          inverse_action: compensable ? draft.inverse_action : null,
+          inverse_action: withInverse ? draft.inverse_action : null,
           note: draft.note,
         }),
       });
@@ -117,7 +122,7 @@ function RuleRow({
     } finally {
       setBusy(false);
     }
-  }, [draft, compensable, onSaved]);
+  }, [draft, withInverse, onSaved]);
 
   const remove = useCallback(async () => {
     setBusy(true);
@@ -144,7 +149,7 @@ function RuleRow({
         />
       </div>
       <div className="flex flex-col justify-center gap-1 border-r border-border px-3 py-2">
-        {compensable ? (
+        {withInverse ? (
           <input
             value={draft.inverse_action ?? ""}
             onChange={(e) => setDraft((d) => ({ ...d, inverse_action: e.target.value }))}
@@ -194,23 +199,17 @@ function ClassPicker({
   onChange: (v: Reversibility) => void;
 }) {
   return (
-    <div className="inline-flex items-center rounded-md border border-border bg-background p-0.5">
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as Reversibility)}
+      className="h-7 w-full rounded-md border border-border bg-background px-2 text-[12px] font-medium text-foreground outline-none focus-visible:border-accent"
+    >
       {CLASSES.map((c) => (
-        <button
-          key={c.value}
-          type="button"
-          onClick={() => onChange(c.value)}
-          className={cn(
-            "rounded px-2 py-0.5 text-[11.5px] font-medium outline-none transition-colors duration-150",
-            value === c.value
-              ? "bg-accent/10 text-accent"
-              : "text-muted hover:text-foreground",
-          )}
-        >
+        <option key={c.value} value={c.value}>
           {c.label}
-        </button>
+        </option>
       ))}
-    </div>
+    </select>
   );
 }
 
@@ -222,10 +221,7 @@ function AddRule({ existing, onAdded }: { existing: string[]; onAdded: () => voi
   const [busy, setBusy] = useState(false);
 
   const dup = existing.includes(actionType.trim());
-  const valid =
-    actionType.trim() &&
-    !dup &&
-    (classification !== "compensable" || inverse.trim());
+  const valid = actionType.trim() && !dup && (!needsInverse(classification) || inverse.trim());
 
   const add = useCallback(async () => {
     setBusy(true);
@@ -237,7 +233,7 @@ function AddRule({ existing, onAdded }: { existing: string[]; onAdded: () => voi
           account_id: ACCOUNT,
           action_type: actionType.trim(),
           classification,
-          inverse_action: classification === "compensable" ? inverse.trim() : null,
+          inverse_action: needsInverse(classification) ? inverse.trim() : null,
         }),
       });
       setActionType("");
@@ -271,9 +267,11 @@ function AddRule({ existing, onAdded }: { existing: string[]; onAdded: () => voi
           placeholder="action_type"
           className="h-8 w-48 rounded-md border border-border bg-background px-2.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent"
         />
-        <ClassPicker value={classification} onChange={setClassification} />
+        <div className="w-64">
+          <ClassPicker value={classification} onChange={setClassification} />
+        </div>
       </div>
-      {classification === "compensable" && (
+      {needsInverse(classification) && (
         <input
           value={inverse}
           onChange={(e) => setInverse(e.target.value)}

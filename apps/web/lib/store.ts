@@ -67,8 +67,22 @@ export interface FlowGraphJSON {
   edges: unknown[];
 }
 
-/** Saga classification of an action type for the Reversibility engine. */
-export type ReversibilityClass = "compensable" | "pivot" | "irreversible";
+/**
+ * Reversibility classification of an action type. Follows the I/R/K/X taxonomy
+ * from "Revisable by Design" (Zhai et al., 2026, arXiv:2604.23283) plus the
+ * saga `pivot` (point of no return):
+ *   idempotent   (I) — read-only / commutative; undo is a no-op
+ *   reversible   (R) — has an exact inverse (restore the prior internal state)
+ *   compensable  (K) — externally observable, but a forward compensating action exists
+ *   pivot            — committed; once done the saga proceeds (no backward undo)
+ *   irreversible (X) — no compensation possible
+ */
+export type ReversibilityClass =
+  | "idempotent"
+  | "reversible"
+  | "compensable"
+  | "pivot"
+  | "irreversible";
 
 /** A reversibility rule row: action_type -> classification + inverse action. */
 export interface StoredReversibilityRule {

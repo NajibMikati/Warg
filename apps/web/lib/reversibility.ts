@@ -8,10 +8,14 @@
  * it is a COMPENSATING ACTION — the business-specific logical inverse, run as
  * a brand-new, accountable, intercepted, hash-chained event.
  *
- * Saga taxonomy (per action_type):
- *   • compensable  — has a defined inverse (create_record → delete_record …)
- *   • pivot        — point of no return; committed, undo no longer meaningful
- *   • irreversible — cannot be undone (email delivered, payment settled)
+ * Taxonomy (per action_type) — the I/R/K/X classes from "Revisable by Design"
+ * (Zhai et al., 2026, arXiv:2604.23283), which proves an agent's flexibility is
+ * bounded by the reversibility of its action space, plus the saga `pivot`:
+ *   • idempotent  (I) — read-only / commutative; undo is a no-op (search, lookup)
+ *   • reversible  (R) — exact inverse restores prior state (create↔delete record)
+ *   • compensable (K) — externally observable; a forward inverse exists (refund↔charge)
+ *   • pivot           — point of no return; committed, undo no longer meaningful
+ *   • irreversible(X) — cannot be undone (email delivered, payment settled)
  *
  * Properties we guarantee:
  *   • Compensation runs THROUGH the same policy engine the gateway uses, so a
@@ -46,17 +50,30 @@ export interface ReversibilityRule {
  * Settings. The table (when present) overrides per action_type.
  */
 export const DEFAULT_RULES: ReversibilityRule[] = [
-  { action_type: "create_record", classification: "compensable", inverse_action: "delete_record", note: "Delete the record that was created." },
-  { action_type: "delete_record", classification: "compensable", inverse_action: "create_record", note: "Recreate the deleted record from captured fields." },
-  { action_type: "update_record", classification: "compensable", inverse_action: "update_record", note: "Restore the previous field values when captured." },
+  // Idempotent (I) — reads; nothing to undo.
+  { action_type: "search", classification: "idempotent", inverse_action: null, note: "Read-only query — no state changed, nothing to undo." },
+  { action_type: "lookup", classification: "idempotent", inverse_action: null, note: "Read-only lookup — no state changed, nothing to undo." },
+  { action_type: "get_record", classification: "idempotent", inverse_action: null, note: "Read-only fetch — no state changed, nothing to undo." },
+  // Reversible (R) — exact inverse restores internal state.
+  { action_type: "create_record", classification: "reversible", inverse_action: "delete_record", note: "Delete the record that was created." },
+  { action_type: "delete_record", classification: "reversible", inverse_action: "create_record", note: "Recreate the deleted record from captured fields." },
+  { action_type: "update_record", classification: "reversible", inverse_action: "update_record", note: "Restore the previous field values when captured." },
+  { action_type: "add_to_list", classification: "reversible", inverse_action: "remove_from_list", note: "Remove the item that was added." },
+  { action_type: "remove_from_list", classification: "reversible", inverse_action: "add_to_list", note: "Re-add the item that was removed." },
+  // Compensable (K) — externally observable; undo runs a forward inverse.
   { action_type: "issue_refund", classification: "compensable", inverse_action: "charge", note: "Re-charge the customer to reverse the refund." },
   { action_type: "charge", classification: "compensable", inverse_action: "issue_refund", note: "Refund the charge." },
-  { action_type: "add_to_list", classification: "compensable", inverse_action: "remove_from_list", note: "Remove the item that was added." },
-  { action_type: "remove_from_list", classification: "compensable", inverse_action: "add_to_list", note: "Re-add the item that was removed." },
+  // Pivot — point of no return.
   { action_type: "place_order", classification: "pivot", inverse_action: null, note: "Order placement is the point of no return." },
+  // Irreversible (X) — no compensation possible.
   { action_type: "send_email", classification: "irreversible", inverse_action: null, note: "External email already delivered; cannot be unsent." },
   { action_type: "settle_payment", classification: "irreversible", inverse_action: null, note: "Settled payment cannot be reversed automatically." },
 ];
+
+/** Classes whose undo we can construct and apply (a forward inverse exists). */
+export function isUndoableClass(c: Classification): boolean {
+  return c === "compensable" || c === "reversible";
+}
 
 /** The action a rule keys on: the specific tool when present, else action_type. */
 export function actionKey(ev: { tool_name?: string | null; action_type: string }): string {
@@ -120,7 +137,7 @@ export function buildInverse(
   inputs: Record<string, unknown> | undefined,
   rule: ReversibilityRule,
 ): { name: string; inputs: Record<string, unknown> } | null {
-  if (rule.classification !== "compensable" || !rule.inverse_action) return null;
+  if (!isUndoableClass(rule.classification) || !rule.inverse_action) return null;
   const name = rule.inverse_action;
   const i = inputs ?? {};
   const id = (i.id ?? i.record_id ?? i.recordId) as unknown;
@@ -219,8 +236,9 @@ export async function compensateEvent(
     return { ok: true, status: "already_compensated", compensation: settled };
   }
 
-  // Irreversible with a manual note: record an honest, non-applying log entry.
-  if (rule.classification !== "compensable") {
+  // Not undoable (idempotent / pivot / irreversible): a manual note records an
+  // honest, non-applying log entry (idempotent needs no undo at all).
+  if (!isUndoableClass(rule.classification)) {
     if (opts.manualNote && opts.manualNote.trim()) {
       const note = await recordCompensation({
         accountId,
@@ -284,7 +302,7 @@ export async function compensateEvent(
       applied: status === "completed",
       ...(policySummary ? { policy: policySummary } : {}),
     },
-    extraMeta: { compensation: true, classification: "compensable" },
+    extraMeta: { compensation: true, classification: rule.classification },
   });
 
   return {
@@ -410,6 +428,9 @@ export async function buildRunPlan(accountId: string, sessionId: string): Promis
     if (isCompensation(e)) {
       undoable = false;
       skip = "compensation";
+    } else if (rule.classification === "idempotent") {
+      undoable = false;
+      skip = "idempotent — nothing to undo";
     } else if (rule.classification === "pivot") {
       undoable = false;
       skip = "pivot — point of no return";
@@ -491,15 +512,14 @@ export async function eventReversibility(
   const settled = comps.find((c) => c.status === "completed" || c.status === "pending");
 
   const reverses = (ev.metadata as { reverses?: string })?.reverses ?? null;
-  const inverse =
-    rule.classification === "compensable" ? buildInverse(key, ev.inputs, rule) : null;
+  const inverse = isUndoableClass(rule.classification) ? buildInverse(key, ev.inputs, rule) : null;
 
   return {
     classification: rule.classification,
     inverse_action: rule.inverse_action,
     note: rule.note,
     can_undo:
-      rule.classification === "compensable" &&
+      isUndoableClass(rule.classification) &&
       !isCompensation(ev) &&
       !settled &&
       Boolean(inverse),

@@ -38,10 +38,12 @@ export const OUTCOME_META: Record<
 };
 
 const HANDLE =
-  "!h-2 !w-2 !rounded-full !border !border-card !bg-border-strong transition-colors";
+  "!h-1.5 !w-1.5 !rounded-full !border !border-card !bg-border-strong transition-colors";
 
+/* Compact, icon-first cards on a 16px grid (n8n geometry: small nodes, detail in
+ * the side panel). 144px = 9 grid units; tight padding keeps them dense. */
 const CARD_BASE =
-  "w-[168px] rounded-[10px] border bg-card px-2.5 py-2 text-foreground transition-colors";
+  "w-[144px] rounded-lg border bg-card px-2 py-1.5 text-foreground transition-colors";
 
 /* ── Trigger ─────────────────────────────────────────────────────────────── */
 export function TriggerNode({ data, selected }: NodeProps) {
@@ -53,19 +55,18 @@ export function TriggerNode({ data, selected }: NodeProps) {
     <div
       className={cn(
         CARD_BASE,
-        "relative rounded-l-[20px] pl-4",
+        "relative rounded-l-[14px] pl-3",
         selected ? "border-accent" : "border-border",
       )}
     >
-      <span className="absolute inset-y-2 left-1.5 w-[3px] rounded-full bg-border-strong" />
-      <div className="flex items-center gap-1.5">
-        <Lightning size={13} weight="fill" className="text-muted" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+      <span className="absolute inset-y-1.5 left-1 w-[2.5px] rounded-full bg-border-strong" />
+      <div className="flex items-center gap-1.5 pl-0.5">
+        <Lightning size={12} weight="fill" className="text-muted" />
+        <span className="text-[9.5px] font-semibold uppercase tracking-wider text-faint">
           Trigger
         </span>
       </div>
-      <div className="mt-1 text-[12px] font-medium leading-tight">Incoming agent action</div>
-      <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted">
+      <div className="mt-0.5 truncate pl-0.5 font-mono text-[10.5px] leading-tight text-secondary">
         {scope || "any action · any agent"}
       </div>
       <Handle type="source" position={Position.Bottom} className={HANDLE} />
@@ -78,21 +79,21 @@ export function ConditionNode({ data, selected }: NodeProps) {
   const d = data as { field?: string; operator?: PolicyOperator; value?: number };
   const value = Number.isFinite(d.value) ? d.value : 0;
   return (
-    <div className={cn(CARD_BASE, "relative pb-5", selected ? "border-accent" : "border-border")}>
+    <div className={cn(CARD_BASE, "relative pb-4", selected ? "border-accent" : "border-border")}>
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <div className="flex items-center gap-1.5">
-        <Funnel size={13} weight={selected ? "fill" : "regular"} className="text-accent" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+        <Funnel size={12} weight={selected ? "fill" : "regular"} className="text-accent" />
+        <span className="text-[9.5px] font-semibold uppercase tracking-wider text-faint">
           Condition
         </span>
       </div>
-      <div className="mt-1 font-mono text-[12px] font-medium leading-tight text-foreground">
+      <div className="mt-0.5 truncate font-mono text-[11px] font-medium leading-tight text-foreground">
         {d.field || "field"} <span className="text-muted">{d.operator || ">="}</span>{" "}
         <span className="tabular-nums">{value}</span>
       </div>
 
       {/* Two labelled outputs: match (left) / no-match (right). */}
-      <div className="pointer-events-none absolute -bottom-px left-0 right-0 flex justify-between px-3 text-[9px] font-medium uppercase tracking-wide">
+      <div className="pointer-events-none absolute -bottom-px left-0 right-0 flex justify-between px-2 text-[8.5px] font-medium uppercase tracking-wide">
         <span className="text-verified">match</span>
         <span className="text-muted">no&#8209;match</span>
       </div>
@@ -123,20 +124,20 @@ export function OutcomeNode({ data, selected }: NodeProps) {
     <div className={cn(CARD_BASE, "relative", selected ? "border-accent" : "border-border")}>
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <div className="flex items-center gap-1.5">
-        <Icon size={13} className={meta.tone} weight="regular" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+        <Icon size={12} className={meta.tone} weight="regular" />
+        <span className="text-[9.5px] font-semibold uppercase tracking-wider text-faint">
           Outcome
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-1.5">
-        <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.dot)} />
-        <span className={cn("text-[12px] font-semibold leading-tight", meta.tone)}>
+      <div className="mt-0.5 flex items-center gap-1.5">
+        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} />
+        <span className={cn("text-[11px] font-semibold leading-tight", meta.tone)}>
           {meta.label}
         </span>
+        {!meta.enforced && (
+          <span className="ml-auto text-[8.5px] uppercase tracking-wide text-faint">obs</span>
+        )}
       </div>
-      {!meta.enforced && (
-        <div className="mt-0.5 text-[10px] text-faint">observational — records, doesn’t block</div>
-      )}
     </div>
   );
 }

@@ -109,14 +109,26 @@ function toGraph(nodes: Node[], edges: Edge[]): FlowGraph {
 }
 
 /* ── Palette ─────────────────────────────────────────────────────────────── */
-const PALETTE: { kind: string; outcome?: Outcome; label: string; icon: typeof Lightning; tone?: string }[] = [
-  { kind: "trigger", label: "Trigger", icon: Lightning },
-  { kind: "condition", label: "Condition", icon: Funnel, tone: "text-accent" },
-  { kind: "outcome", outcome: "allow", label: "Allow", icon: CheckCircle, tone: "text-verified" },
-  { kind: "outcome", outcome: "block", label: "Block", icon: Prohibit, tone: "text-blocked" },
-  { kind: "outcome", outcome: "require_approval", label: "Require approval", icon: Hourglass, tone: "text-pending" },
-  { kind: "outcome", outcome: "alert", label: "Alert", icon: Bell, tone: "text-accent" },
-  { kind: "outcome", outcome: "log", label: "Log", icon: Note, tone: "text-muted" },
+type PaletteItem = { kind: string; outcome?: Outcome; label: string; icon: typeof Lightning; tone?: string };
+const PALETTE_GROUPS: { group: string; items: PaletteItem[] }[] = [
+  {
+    group: "Trigger",
+    items: [{ kind: "trigger", label: "Trigger", icon: Lightning }],
+  },
+  {
+    group: "Logic",
+    items: [{ kind: "condition", label: "Condition", icon: Funnel, tone: "text-accent" }],
+  },
+  {
+    group: "Outcomes",
+    items: [
+      { kind: "outcome", outcome: "allow", label: "Allow", icon: CheckCircle, tone: "text-verified" },
+      { kind: "outcome", outcome: "block", label: "Block", icon: Prohibit, tone: "text-blocked" },
+      { kind: "outcome", outcome: "require_approval", label: "Require approval", icon: Hourglass, tone: "text-pending" },
+      { kind: "outcome", outcome: "alert", label: "Alert", icon: Bell, tone: "text-accent" },
+      { kind: "outcome", outcome: "log", label: "Log", icon: Note, tone: "text-muted" },
+    ],
+  },
 ];
 
 function Editor({
@@ -389,30 +401,34 @@ function Editor({
       </div>
 
       <div className="flex min-h-0 flex-1">
-        {/* Palette */}
-        <div className="flex w-[200px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-border bg-surface p-3">
-          <div className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-faint">
-            Palette
-          </div>
-          <p className="px-1 pb-2 text-[11px] leading-relaxed text-muted">
-            Drag onto the canvas. Connect a condition’s match / no-match handle to branch.
+        {/* Palette — compact, grouped node list (n8n feel). Drag or double-click. */}
+        <div className="flex w-[172px] shrink-0 flex-col overflow-y-auto border-r border-border bg-surface px-2 py-2.5">
+          <p className="px-1 pb-1.5 text-[11px] leading-snug text-muted">
+            Drag onto the canvas, or double-click to add.
           </p>
-          {PALETTE.map((p) => (
-            <div
-              key={p.label}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(
-                  "application/warg-node",
-                  JSON.stringify({ kind: p.kind, outcome: p.outcome }),
-                );
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDoubleClick={() => addNode(p.kind, p.outcome, { x: 120, y: 80 + Math.random() * 200 })}
-              className="flex cursor-grab items-center gap-2 rounded-md border border-border bg-card px-2.5 py-2 text-[12.5px] text-foreground transition-colors hover:border-border-strong active:cursor-grabbing"
-            >
-              <p.icon size={15} className={p.tone ?? "text-muted"} weight="regular" />
-              {p.label}
+          {PALETTE_GROUPS.map((g) => (
+            <div key={g.group} className="flex flex-col gap-0.5">
+              <div className="px-1 pb-0.5 pt-2.5 text-[9.5px] font-semibold uppercase tracking-wider text-faint">
+                {g.group}
+              </div>
+              {g.items.map((p) => (
+                <div
+                  key={p.label}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(
+                      "application/warg-node",
+                      JSON.stringify({ kind: p.kind, outcome: p.outcome }),
+                    );
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDoubleClick={() => addNode(p.kind, p.outcome, { x: 120, y: 80 + Math.random() * 200 })}
+                  className="flex cursor-grab items-center gap-2 rounded-md border border-transparent px-1.5 py-1 text-[12px] text-secondary transition-colors hover:border-border hover:bg-card hover:text-foreground active:cursor-grabbing"
+                >
+                  <p.icon size={14} className={p.tone ?? "text-muted"} weight="regular" />
+                  {p.label}
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -450,11 +466,13 @@ function Editor({
               setSelectedEdge(null);
             }}
             fitView
+            snapToGrid
+            snapGrid={[16, 16]}
             proOptions={{ hideAttribution: true }}
             defaultEdgeOptions={{ type: "smoothstep" }}
             className="bg-background"
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="rgb(var(--border-strong) / 0.5)" />
+            <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="rgb(var(--border-strong) / 0.45)" />
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
 
