@@ -272,7 +272,7 @@ function Switch({
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        "relative inline-flex h-5 w-9 items-center rounded-full outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50",
+        "relative inline-flex h-5 w-9 items-center rounded-full outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
         checked ? "bg-accent" : "bg-foreground/15",
       )}
     >

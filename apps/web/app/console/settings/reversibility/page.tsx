@@ -251,7 +251,7 @@ function AddRule({ existing, onAdded }: { existing: string[]; onAdded: () => voi
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <Plus size={14} weight="bold" /> Add rule
       </button>

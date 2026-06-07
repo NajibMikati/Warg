@@ -320,7 +320,7 @@ export function RuleDrawer({
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
           >
             {saving ? <><CircleNotch size={14} weight="bold" className="animate-spin" /> Saving…</> : isEdit ? "Save changes" : "Create rule"}
           </button>

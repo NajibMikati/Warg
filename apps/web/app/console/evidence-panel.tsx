@@ -375,7 +375,7 @@ function RevBody({
           type="button"
           onClick={onUndo}
           disabled={busy}
-          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           <ArrowUUpLeft size={14} weight="bold" />
           {rev.classification === "compensable" ? "Compensate this action" : "Undo this action"}
@@ -522,7 +522,7 @@ function ConfirmReverse({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
         >
           {busy ? (
             <>
@@ -695,7 +695,7 @@ function CopyBtn({ text }: { text: string }) {
           () => {},
         );
       }}
-      className="grid h-5 w-5 shrink-0 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="grid h-5 w-5 shrink-0 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       {done ? <Check size={12} weight="bold" className="text-verified" /> : <Copy size={12} />}
     </button>

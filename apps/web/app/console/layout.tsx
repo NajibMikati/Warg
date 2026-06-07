@@ -136,7 +136,7 @@ function PanelReopen({ onExpand }: { onExpand: () => void }) {
             type="button"
             onClick={onExpand}
             aria-label="Expand sidebar (⌘.)"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <CaretLineRight size={16} />
           </button>
@@ -284,27 +284,33 @@ function RailIcon({
   mode: "hover" | "expanded" | "collapsed";
   external?: boolean;
 }) {
+  const collapsed = mode === "collapsed";
   const className = cn(
-    "flex h-9 items-center gap-3 rounded-md px-2 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    // No horizontal padding on the row itself: the fixed-width icon column below
+    // (w-8 inside the 48px rail) keeps the glyph dead-centered in EVERY mode, and
+    // the label flows after it — so the icon never shifts between rest/hover/open.
+    "flex h-9 items-center gap-1 rounded-md outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     active
       ? "bg-foreground/[0.07] text-foreground"
       : "text-muted hover:bg-foreground/[0.05] hover:text-foreground",
   );
   const inner = (
     <>
-      <span className="grid w-5 shrink-0 place-items-center">
+      <span className="grid h-9 w-8 shrink-0 place-items-center">
         <Icon size={18} weight={active ? "fill" : "regular"} />
       </span>
-      <span
-        className={cn(
-          "whitespace-nowrap text-[13px]",
-          active && "font-medium",
-          // In hover mode labels fade in only while the rail is expanded.
-          mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
-        )}
-      >
-        {label}
-      </span>
+      {!collapsed && (
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate pr-2 text-[13px]",
+            active && "font-medium",
+            // In hover mode labels fade in only while the rail is expanded.
+            mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
+          )}
+        >
+          {label}
+        </span>
+      )}
     </>
   );
 
@@ -346,24 +352,27 @@ const MODE_LABEL: Record<SidebarMode, string> = {
 
 function SidebarModeControl({ mode }: { mode: SidebarMode }) {
   const { setMode } = useSidebarPref();
+  const collapsed = mode === "collapsed";
   const button = (
     <button
       type="button"
       onClick={() => setMode(MODE_NEXT[mode])}
       aria-label={`Sidebar display: ${MODE_LABEL[mode]}. Click to change`}
-      className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="flex h-9 w-full items-center gap-1 rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <span className="grid w-5 shrink-0 place-items-center">
+      <span className="grid h-9 w-8 shrink-0 place-items-center">
         <SidebarSimple size={18} weight={mode === "expanded" ? "fill" : "regular"} />
       </span>
-      <span
-        className={cn(
-          "whitespace-nowrap text-[13px]",
-          mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
-        )}
-      >
-        {MODE_LABEL[mode]}
-      </span>
+      {!collapsed && (
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate pr-2 text-left text-[13px]",
+            mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
+          )}
+        >
+          {MODE_LABEL[mode]}
+        </span>
+      )}
     </button>
   );
 
@@ -398,7 +407,7 @@ function Panel({
               type="button"
               onClick={onCollapse}
               aria-label="Collapse sidebar (⌘.)"
-              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <CaretLineLeft size={15} />
             </button>
@@ -498,7 +507,7 @@ function PanelItem({
     <Link
       href={href}
       className={cn(
-        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/40",
+        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
         active
           ? "bg-foreground/[0.07] font-medium text-foreground"
           : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -532,7 +541,7 @@ function ApprovalsItem({ active }: { active: boolean }) {
     <Link
       href="/console/monitor/approvals"
       className={cn(
-        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/40",
+        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
         active
           ? "bg-foreground/[0.07] font-medium text-foreground"
           : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -591,7 +600,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
               key={t.href}
               href={t.href}
               className={cn(
-                "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/40",
+                "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                 isActive(t.href, t.exact)
                   ? "bg-foreground/[0.07] font-medium text-foreground"
                   : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",

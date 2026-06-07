@@ -117,7 +117,7 @@ export function AgentsList() {
           </div>
 
           {loading && agents.length === 0 ? (
-            <SkeletonRows grid={GRID} cols={6} rows={8} rowClassName="h-11" />
+            <SkeletonRows grid={GRID} cols={6} rows={8} rowClassName="h-10" />
           ) : agents.length === 0 ? (
             <EmptyState />
           ) : (
@@ -127,7 +127,7 @@ export function AgentsList() {
                 href={`/console/monitor/agents/${encodeURIComponent(a.agent_id)}`}
                 className={cn(
                   GRID,
-                  "h-11 cursor-pointer transition-colors duration-100",
+                  "h-10 cursor-pointer transition-colors duration-100",
                   "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                 )}
               >

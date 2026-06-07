@@ -188,7 +188,7 @@ export function RunsList({
                 onClick={() => onOpen(run)}
                 className={cn(
                   RUNS_GRID,
-                  "h-11 cursor-pointer transition-colors duration-100",
+                  "h-10 cursor-pointer transition-colors duration-100",
                   "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                 )}
               >
@@ -327,7 +327,7 @@ export function RunTimeline({
             <button
               type="button"
               onClick={() => setReplaying(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <Play size={14} weight="fill" />
               Replay
@@ -335,7 +335,7 @@ export function RunTimeline({
             <button
               type="button"
               onClick={() => setReversing(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <ArrowUUpLeft size={14} weight="bold" />
               Reverse run
@@ -399,7 +399,7 @@ export function RunTimeline({
                         }
                       }}
                       className={cn(
-                        "mb-3 flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left outline-none transition-[background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40",
+                        "mb-3 flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left outline-none transition-[background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/50",
                         active
                           ? "border-accent/40 bg-accent/[0.06]"
                           : "border-border bg-card [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02]",
@@ -422,7 +422,7 @@ export function RunTimeline({
                             ev.stopPropagation();
                             onSelectEvent(e.id);
                           }}
-                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border-strong bg-card px-2 text-[11.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border-strong bg-card px-2 text-[11.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
                         >
                           <ArrowUUpLeft size={12} weight="bold" />
                           {step.classification === "compensable" ? "Compensate" : "Undo"}
@@ -630,7 +630,7 @@ function ReverseRunDrawer({
                 type="button"
                 onClick={() => void execute()}
                 disabled={busy || loading || undoableCount === 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
               >
                 {busy ? (
                   <>
@@ -824,7 +824,7 @@ function ReplayStepper({
             <button
               type="button"
               onClick={togglePlay}
-              className="inline-flex h-8 w-[92px] items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex h-8 w-[92px] items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               {playing ? (
                 <>

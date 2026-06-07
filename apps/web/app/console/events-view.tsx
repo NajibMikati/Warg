@@ -498,7 +498,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
               key={c.key}
               type="button"
               onClick={c.clear}
-              className="group inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/[0.07] py-0.5 pl-2 pr-1 text-[11.5px] text-accent outline-none transition-colors duration-150 hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="group inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/[0.07] py-0.5 pl-2 pr-1 text-[11.5px] text-accent outline-none transition-colors duration-150 hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <span className="max-w-[220px] truncate">{c.label}</span>
               <X size={12} weight="bold" className="opacity-70 group-hover:opacity-100" />
@@ -672,7 +672,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search agent, action, authority, reasoning…"
-        className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/50"
       />
       {value && (
         <button
