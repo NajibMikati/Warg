@@ -4,7 +4,7 @@
  * cost/token rollups per agent and run.
  */
 
-import { gatewayChat, makeTracker, newSession, sleep } from "../lib/warg.js";
+import { gatewayChat, makeTracker, newSession, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, newResult } from "./types.js";
 
 const NAME = "research-agent";
@@ -40,7 +40,7 @@ async function run(): Promise<AgentResult> {
       const tok = r.usage?.total_tokens ?? 0;
       console.log(`    step ok (${tok} tokens)`);
     }
-    await sleep(150);
+    await think();
   }
 
   await t.flush(8000);

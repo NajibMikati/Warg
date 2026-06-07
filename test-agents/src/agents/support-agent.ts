@@ -5,7 +5,7 @@
  * completed ones.
  */
 
-import { gatewayChat, makeTracker, newSession, seedFromHead, sleep } from "../lib/warg.js";
+import { gatewayChat, makeTracker, newSession, seedFromHead, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, callTool, newResult } from "./types.js";
 
 const NAME = "support-agent";
@@ -29,7 +29,7 @@ async function run(): Promise<AgentResult> {
       { agentId: NAME, sessionId: session, maxTokens: 120 },
     );
     if (r.status === "completed") result.llmCalls += 1;
-    await sleep(120);
+    await think();
   }
 
   // Continue the same session/chain the gateway just wrote the LLM events into.
@@ -68,7 +68,7 @@ async function run(): Promise<AgentResult> {
   for (const rf of refunds) {
     const verdict = await callTool(issueRefund, [rf], result);
     console.log(`    refund $${rf.amount_usd} → ${verdict}`);
-    await sleep(120);
+    await think();
   }
 
   await t.flush(10000);

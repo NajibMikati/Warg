@@ -4,7 +4,7 @@
  * of these should be blocked; the run shows steady, healthy activity.
  */
 
-import { gatewayChat, makeTracker, newSession, seedFromHead, sleep } from "../lib/warg.js";
+import { gatewayChat, makeTracker, newSession, seedFromHead, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, callTool, newResult } from "./types.js";
 
 const NAME = "ops-agent";
@@ -45,9 +45,9 @@ async function run(): Promise<AgentResult> {
   );
 
   await callTool(sendEmail, [{ to: "status@example.com", subject: "Scheduled maintenance tonight" }], result);
-  await sleep(120);
+  await think();
   await callTool(sendEmail, [{ to: "oncall@example.com", subject: "Heads up: billing migration" }], result);
-  await sleep(120);
+  await think();
   await callTool(bulkUpdate, [{ table: "subscriptions", count: 42 }], result);
 
   await t.flush(10000);

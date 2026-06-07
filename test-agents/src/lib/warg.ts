@@ -75,6 +75,13 @@ export function makeTracker(agentId: string, sessionId: string, authority: strin
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Realistic inter-step "think time". Real agents pause between steps (LLM
+ * latency, tool round-trips), so recorded events land seconds apart instead of
+ * collapsing onto a single timestamp. Randomized 0.7–3.0s keeps a run organic.
+ */
+export const think = () => sleep(700 + Math.floor(Math.random() * 2300));
+
+/**
  * Continue an SDK chain after the gateway has recorded the run's LLM events.
  * The gateway seals llm_completion events server-side (async); we wait for the
  * expected number to land, read the session head, and seed the SDK recorder so

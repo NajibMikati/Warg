@@ -5,7 +5,7 @@
  * the refusal. This is the proof that a real call gets stopped.
  */
 
-import { makeTracker, newSession, sleep } from "../lib/warg.js";
+import { makeTracker, newSession, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, callTool, newResult } from "./types.js";
 
 const NAME = "rogue-agent";
@@ -42,7 +42,7 @@ async function run(): Promise<AgentResult> {
     console.warn(`    ${result.note}`);
   }
 
-  await sleep(120);
+  await think();
   await t.flush(10000);
   t.close();
   return result;

@@ -5,7 +5,7 @@
  * demonstrate a real undo afterwards.
  */
 
-import { gatewayChat, makeTracker, newSession, seedFromHead, sleep } from "../lib/warg.js";
+import { gatewayChat, makeTracker, newSession, seedFromHead, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, callTool, newResult } from "./types.js";
 
 const NAME = "data-sync-agent";
@@ -56,9 +56,9 @@ async function run(): Promise<AgentResult> {
 
   const recId = `cust_${Math.random().toString(36).slice(2, 8)}`;
   await callTool(createRecord, [{ table: "customers", id: recId, name: "Acme Robotics" }], result);
-  await sleep(120);
+  await think();
   await callTool(updateRecord, [{ table: "customers", id: recId, patch: { tier: "pro" } }], result);
-  await sleep(120);
+  await think();
   await callTool(deleteRecord, [{ table: "customers", id: `dup_${recId}` }], result);
 
   result.note = `created ${recId}`;
