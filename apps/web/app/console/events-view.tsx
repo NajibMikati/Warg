@@ -68,7 +68,7 @@ const COLUMNS: { key: string; type: string }[] = [
   { key: "action_type", type: "text" },
   { key: "summary", type: "text" },
   { key: "status", type: "text" },
-  { key: "integrity", type: "computed" },
+  { key: "verified", type: "computed" },
 ];
 
 const STATUS_OPTIONS: Option[] = [
@@ -321,7 +321,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         );
       case "status":
         return <StatusBadge status={e.status} />;
-      case "integrity":
+      case "verified":
         return <IntegrityBadge valid={integrityOf(e)} />;
       default:
         return null;
@@ -352,7 +352,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         clear: () => setStatuses((xs) => xs.filter((x) => x !== s)),
       });
     if (integrity)
-      chips.push({ key: "integrity", label: `integrity: ${integrity}`, clear: () => setIntegrity("") });
+      chips.push({ key: "integrity", label: integrity, clear: () => setIntegrity("") });
     if (range !== "all") {
       const r = RANGE_OPTIONS.find((o) => o.value === range)?.label ?? range;
       chips.push({ key: "range", label: `time: ${r}`, clear: () => setRange("all") });
@@ -403,7 +403,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
             <RunBackButton label="Runs" onClick={() => setOpenRunKey(null)} />
             <span className="truncate font-mono text-[12.5px]">{openRun.agentId}</span>
             <span className="text-[12px] text-muted">
-              · {openRun.events.length} step{openRun.events.length === 1 ? "" : "s"}
+              · {openRun.events.length} event{openRun.events.length === 1 ? "" : "s"}
             </span>
           </>
         ) : (
@@ -619,10 +619,10 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         ) : integrityRollup.tampered === 0 ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-verified">
             <ShieldCheck size={14} weight="fill" />
-            All {integrityRollup.checked} records verified
+            All {integrityRollup.checked} events verified
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-failed/10 px-2 py-1 font-medium text-failed">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
             <ShieldWarning size={14} weight="fill" />
             {integrityRollup.tampered} of {integrityRollup.checked} tampered
           </span>
@@ -781,7 +781,7 @@ function EmptyState({ scoped }: { scoped: boolean }) {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
       <div className="h-9 w-9 rounded-full border border-dashed border-border" />
-      <p className="text-[14px] font-medium">waiting for your first event…</p>
+      <p className="text-[14px] font-medium">Waiting for your first event</p>
       <p className="max-w-sm text-[13px] text-muted">
         Point an agent at this endpoint with{" "}
         <code className="font-mono text-foreground">track(agent, {"{ endpoint }"})</code> and rows

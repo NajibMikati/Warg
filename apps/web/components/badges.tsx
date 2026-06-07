@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Check, ShieldWarning } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -59,42 +58,27 @@ export function ReversibilityBadge({ kind }: { kind: Reversibility | null }) {
 }
 
 /**
- * Integrity badge — the product's signature element. When it flips between
- * Verified and Tampered we crossfade with a subtle blur so it reads as one
- * smooth change, not two states swapping.
+ * Verified / Tampered badge — the product's signature element, recomputed from
+ * the hash chain (never trusted from a flag). It must always read crisp and at
+ * full contrast: colors transition on a flip, but the text is never blurred or
+ * dropped below full opacity.
  */
 export function IntegrityBadge({ valid }: { valid: boolean | null }) {
-  const [display, setDisplay] = useState<boolean | null>(valid);
-  const [blur, setBlur] = useState(false);
-
-  useEffect(() => {
-    if (valid === display) return;
-    setBlur(true);
-    const swap = setTimeout(() => setDisplay(valid), 110);
-    const clear = setTimeout(() => setBlur(false), 230);
-    return () => {
-      clearTimeout(swap);
-      clearTimeout(clear);
-    };
-  }, [valid, display]);
-
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition-[filter,opacity] duration-200 ease-out",
-        blur ? "opacity-70 blur-[2px]" : "opacity-100 blur-0",
-        display === null && "border-border bg-surface font-medium text-muted",
-        // Integrity is the hero — Verified reads clearly green, not faded.
-        display === true && "border-verified/30 bg-verified/10 text-verified",
-        display === false && "border-tampered/40 bg-tampered/10 text-tampered",
+        "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition-colors duration-200 ease-out",
+        valid === null && "border-border bg-surface font-medium text-muted",
+        valid === true && "border-verified/30 bg-verified/10 text-verified",
+        valid === false && "border-tampered/40 bg-tampered/10 text-tampered",
       )}
     >
-      {display === null ? (
+      {valid === null ? (
         <>
           <span className="h-1.5 w-1.5 rounded-full bg-pending" />
           checking…
         </>
-      ) : display ? (
+      ) : valid ? (
         <>
           <Check size={14} weight="bold" /> Verified
         </>

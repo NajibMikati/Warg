@@ -129,7 +129,7 @@ export default function OverviewPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-12 shrink-0 items-center border-b border-border bg-surface px-6">
+      <div className="flex h-12 shrink-0 items-center border-b border-border bg-surface px-4">
         <span className="text-[13px] font-medium text-foreground">Overview</span>
       </div>
 
@@ -189,19 +189,20 @@ export default function OverviewPage() {
                 loading={loading}
               />
               <Stat
-                label="Integrity"
-                value={metrics ? (tampered > 0 ? fmtInt(tampered) : fmtInt(metrics.integrityChecked)) : ""}
+                label="Verified"
+                value={metrics ? fmtInt(metrics.integrityChecked - metrics.integrityTampered) : ""}
+                dotClass={tampered > 0 ? "bg-tampered" : undefined}
                 href="/console/monitor/agents"
                 loading={loading}
                 sub={
                   metrics ? (
                     tampered > 0 ? (
                       <span className="inline-flex items-center gap-1 text-tampered">
-                        <ShieldWarning size={12} weight="fill" /> records tampered
+                        <ShieldWarning size={12} weight="fill" /> {fmtInt(tampered)} tampered
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-verified">
-                        <ShieldCheck size={12} weight="fill" /> all records verified
+                        <ShieldCheck size={12} weight="fill" /> all events verified
                       </span>
                     )
                   ) : undefined

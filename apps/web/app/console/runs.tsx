@@ -141,7 +141,7 @@ function runIntegrity(run: Run, integrityOf: IntegrityOf): RunIntegrity {
 
 const RUNS_GRID =
   "grid grid-cols-[48px_minmax(150px,1fr)_180px_90px_110px_minmax(230px,1.4fr)]";
-const RUNS_COLS = ["agent_id", "started", "actions", "duration", "integrity"];
+const RUNS_COLS = ["agent_id", "started", "events", "duration", "verified"];
 
 export function RunsList({
   runs,
@@ -224,7 +224,7 @@ export function RunsList({
 }
 
 function RunRollup({ run, integ }: { run: Run; integ: RunIntegrity }) {
-  const parts: string[] = [`${run.events.length} action${run.events.length === 1 ? "" : "s"}`];
+  const parts: string[] = [`${run.events.length} event${run.events.length === 1 ? "" : "s"}`];
   if (run.blocked) parts.push(`${run.blocked} blocked`);
   if (run.failed) parts.push(`${run.failed} failed`);
   return (
@@ -309,7 +309,7 @@ export function RunTimeline({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold">
-              {integ.state === "intact" && `Chain intact. All ${integ.total} actions verified`}
+              {integ.state === "intact" && `Chain intact. All ${integ.total} events verified`}
               {integ.state === "tampered" && `Tampered at step ${integ.step}`}
               {integ.state === "verifying" && "Verifying chain…"}
             </div>

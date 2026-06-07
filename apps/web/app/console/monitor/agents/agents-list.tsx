@@ -41,7 +41,7 @@ interface AgentRow {
 const POLL_MS = 8000;
 const GRID =
   "grid grid-cols-[48px_minmax(160px,1.2fr)_180px_90px_minmax(220px,1fr)_150px_40px]";
-const COLS = ["agent_id", "last_active", "actions", "status", "integrity", ""];
+const COLS = ["agent_id", "last_active", "events", "status", "verified", ""];
 
 export function AgentsList() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
@@ -86,8 +86,7 @@ export function AgentsList() {
     <div className="flex h-full flex-col">
       {/* Toolbar */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        <Robot size={16} className="text-muted" />
-        <span className="text-[12.5px] font-medium">Agents</span>
+        <span className="text-[13px] font-medium">Agents</span>
         <span className="rounded-full bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-muted">
           {agents.length}
         </span>

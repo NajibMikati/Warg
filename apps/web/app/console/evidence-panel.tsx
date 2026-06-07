@@ -150,7 +150,7 @@ export function EvidencePanel({
 
   return (
     <Sheet open={!!event} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="max-w-[520px]">
+      <SheetContent className="max-w-[480px]">
         {/* Header — identity first */}
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
