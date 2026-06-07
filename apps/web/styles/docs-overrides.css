@@ -241,32 +241,32 @@ html {
 }
 .nextra-content h1 {
   color: var(--w-fg) !important;
-  font-size: 30px !important;
-  font-weight: 700 !important;
+  font-size: 27px !important;
+  font-weight: 600 !important;
   line-height: 1.2 !important;
-  letter-spacing: -0.022em !important;
+  letter-spacing: -0.02em !important;
   margin-bottom: 0.5rem !important;
 }
 /* First paragraph after h1 reads as a lede. */
 .nextra-content h1 + p {
-  font-size: 16.5px !important;
+  font-size: 15.5px !important;
   line-height: 1.6 !important;
   color: var(--w-muted) !important;
 }
 .nextra-content h2 {
   color: var(--w-fg) !important;
-  font-size: 21px !important;
+  font-size: 19px !important;
   font-weight: 600 !important;
-  letter-spacing: -0.017em !important;
+  letter-spacing: -0.015em !important;
   margin-top: 2.75rem !important;
   padding-top: 0 !important;
   border-top: none !important;
 }
 .nextra-content h3 {
   color: var(--w-fg) !important;
-  font-size: 16.5px !important;
+  font-size: 15.5px !important;
   font-weight: 600 !important;
-  letter-spacing: -0.011em !important;
+  letter-spacing: -0.009em !important;
   margin-top: 2rem !important;
 }
 .nextra-content h4 {
@@ -474,14 +474,34 @@ html[class~="dark"] .nextra-content pre {
 .warg-card .warg-card-title {
   color: var(--w-fg);
   font-weight: 600;
-  font-size: 14.5px;
-  letter-spacing: -0.006em;
+  font-size: 13.5px;
+  letter-spacing: -0.004em;
 }
 .warg-card .warg-card-desc {
   color: var(--w-muted);
   font-size: 13px;
   line-height: 1.5;
   margin-top: 4px;
+}
+
+/* ── Prev / next pagination — quiet, small, not chunky "buttons" ─────
+   Nextra renders these as <a class="… _max-w-[50%] … _text-base _font-medium
+   md:_text-lg">; default is a large bold link. Match Supabase: a small, calm
+   text link that only brightens on hover. */
+a[class*="_max-w-[50%]"] {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--w-secondary) !important;
+}
+a[class*="_max-w-[50%]"]:hover {
+  color: var(--w-accent) !important;
+}
+a[class*="_max-w-[50%]"] svg {
+  height: 1rem !important;
+  color: var(--w-faint) !important;
+}
+a[class*="_max-w-[50%]"]:hover svg {
+  color: var(--w-accent) !important;
 }
 
 /* ── Callouts — semantic borders matching the console ────────────── */
@@ -629,13 +649,15 @@ footer a {
 }
 .warg-home-lede h1 {
   margin-top: 0 !important;
-  font-size: 34px !important;
-  letter-spacing: -0.025em !important;
+  font-size: 27px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
 }
 .warg-home-lede h1 + p {
-  font-size: 16px !important;
+  font-size: 14.5px !important;
+  line-height: 1.6 !important;
   color: var(--w-muted) !important;
-  margin-top: 0.85rem !important;
+  margin-top: 0.75rem !important;
 }
 .warg-home-start {
   border: 1px solid var(--w-border);
@@ -649,7 +671,7 @@ footer a {
   gap: 8px;
   color: var(--w-fg);
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 .warg-home-start-head svg {
   color: var(--w-accent);
@@ -663,26 +685,17 @@ footer a {
 .nextra-content a.warg-home-start-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 4px;
+  padding: 7px 4px;
   border-top: 1px solid var(--w-border);
   color: var(--w-secondary) !important;
-  font-size: 13.5px;
-  font-weight: 500 !important;
+  font-size: 13px;
+  font-weight: 400 !important;
   text-decoration: none !important;
   transition: color 0.12s ease;
 }
 .nextra-content a.warg-home-start-link:hover {
   color: var(--w-accent) !important;
   text-decoration: none !important;
-}
-.nextra-content a.warg-home-start-link svg {
-  color: var(--w-faint);
-  transition: transform 0.12s ease, color 0.12s ease;
-}
-.nextra-content a.warg-home-start-link:hover svg {
-  color: var(--w-accent);
-  transform: translateX(2px);
 }
 .warg-home h2.warg-home-section {
   font-size: 13px !important;
@@ -695,7 +708,7 @@ footer a {
 }
 .warg-home p.warg-home-sub {
   color: var(--w-muted) !important;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   margin-top: 0.4rem !important;
 }
 .warg-cards-wide {
@@ -706,8 +719,5 @@ footer a {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
-  }
-  .nextra-content a.warg-home-start-link:hover svg {
-    transform: none;
   }
 }

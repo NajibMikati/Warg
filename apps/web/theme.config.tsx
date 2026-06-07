@@ -74,7 +74,7 @@ const config: DocsThemeConfig = {
   footer: {
     content: (
       <span style={{ fontSize: 13 }}>
-        © {new Date().getFullYear()} Warg — the accountability layer for AI agents.
+        © {new Date().getFullYear()} Warg. The accountability layer for AI agents.
       </span>
     ),
   },
