@@ -1,52 +1,48 @@
 "use client";
 
 /*
- * Governance → Activity. Which flows fired on what. Recent real events are
- * replayed through each flow's compiled rules using the SAME policy engine, so
- * this is honest analytics over real evidence — not a separate simulation.
+ * GOVERNANCE → ACTIVITY — proof the rules work.
+ *
+ * A filterable log of every time a guardrail rule CAUGHT a real event: when, the
+ * rule, the agent + action, the verdict, and a link to the triggering event's
+ * evidence. Recent events are replayed through the authored rules with the SAME
+ * matcher the gateway uses — honest analytics over real evidence, not a sim.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { Prohibit, Hourglass, ChartLineUp, ArrowClockwise } from "@phosphor-icons/react";
-import { CONSOLE_ACCOUNT } from "@/lib/account";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowsClockwise, ArrowSquareOut, FunnelSimple } from "@phosphor-icons/react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import { OUTCOME_META, OUTCOME_ORDER, OutcomeBadge, OP_GLYPH, type Outcome, type Operator } from "../rules/shared";
 
-interface ActivityEvent {
+interface Firing {
   event_id: string;
+  rule_id: string;
+  rule_label: string;
   agent_id: string;
-  action_type: string;
-  outcome: "block" | "require_approval";
-  field: string;
-  operator: string;
-  threshold: number;
+  action: string;
+  outcome: Outcome;
+  field: string | null;
+  operator: Operator | null;
+  threshold: number | null;
   observed?: number;
   timestamp: string;
 }
-interface ActivityRow {
-  flow_id: string;
-  flow_name: string;
-  enabled: boolean;
-  rules: number;
-  fired: number;
-  blocked: number;
-  approvals: number;
-  last_fired: string | null;
-  recent: ActivityEvent[];
-}
 
 export default function ActivityPage() {
-  const account = CONSOLE_ACCOUNT;
-  const [rows, setRows] = useState<ActivityRow[]>([]);
+  const [firings, setFirings] = useState<Firing[]>([]);
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Outcome | "all">("all");
 
   const load = useCallback(() => {
-    fetch(`/api/governance/activity?account_id=${account}`, { cache: "no-store" })
+    fetch(`/api/governance/activity?account_id=${ACCOUNT}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setRows((d.activity ?? []) as ActivityRow[]))
+      .then((d) => setFirings((d.firings ?? []) as Firing[]))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [account]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -54,116 +50,145 @@ export default function ActivityPage() {
     return () => clearInterval(t);
   }, [load]);
 
+  const shown = useMemo(
+    () => (filter === "all" ? firings : firings.filter((f) => f.outcome === filter)),
+    [firings, filter],
+  );
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const f of firings) c[f.outcome] = (c[f.outcome] ?? 0) + 1;
+    return c;
+  }, [firings]);
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-4">
-        <div>
-          <h1 className="text-[14px] font-semibold text-foreground">Activity</h1>
-        </div>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+        <span className="text-[13px] font-medium">Activity</span>
         <button
-          type="button"
           onClick={load}
-          className="flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-[12px] text-muted transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+          aria-label="Refresh"
+          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors hover:border-border-strong hover:text-foreground"
         >
-          <ArrowClockwise size={13} /> Refresh
+          <ArrowsClockwise size={14} />
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <p className="mb-4 max-w-2xl text-[13px] text-muted">
-          Recent events replayed through each flow’s compiled rules. Counts reflect how often a flow
-          would fire on the latest events.
-        </p>
+      {/* Outcome filter chips */}
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2">
+        <FunnelSimple size={13} className="text-faint" />
+        <Chip label="All" count={firings.length} active={filter === "all"} onClick={() => setFilter("all")} />
+        {OUTCOME_ORDER.map((o) => (
+          <Chip
+            key={o}
+            label={OUTCOME_META[o].label}
+            count={counts[o] ?? 0}
+            dot={OUTCOME_META[o].dot}
+            active={filter === o}
+            onClick={() => setFilter(o)}
+          />
+        ))}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="grid grid-cols-[120px_minmax(0,1fr)_150px_150px_140px_40px] border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-faint">
+          <div className="px-4 py-2.5">When</div>
+          <div className="px-2 py-2.5">Rule</div>
+          <div className="px-2 py-2.5">Agent</div>
+          <div className="px-2 py-2.5">Action</div>
+          <div className="px-2 py-2.5">Verdict</div>
+          <div className="px-2 py-2.5" />
+        </div>
 
         {loading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-lg bg-foreground/[0.04]" />
+          <div className="flex flex-col">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="border-b border-border px-4 py-3">
+                <Skeleton className="h-4 w-full" />
+              </div>
             ))}
           </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <ChartLineUp size={28} className="text-faint" />
-            <p className="text-[13px] text-muted">No flows yet. Create one in Flows.</p>
+        ) : shown.length === 0 ? (
+          <div className="px-4 py-16 text-center text-[13px] text-muted">
+            No rule firings yet. When a rule matches real traffic it shows up here, linked to the
+            triggering event.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="border-b border-border bg-surface text-left text-[11px] uppercase tracking-wide text-faint">
-                  <th className="px-3 py-2 font-semibold">Flow</th>
-                  <th className="px-3 py-2 font-semibold">Status</th>
-                  <th className="px-3 py-2 text-right font-semibold">Rules</th>
-                  <th className="px-3 py-2 text-right font-semibold">Fired</th>
-                  <th className="px-3 py-2 text-right font-semibold">Blocked</th>
-                  <th className="px-3 py-2 text-right font-semibold">Approvals</th>
-                  <th className="px-3 py-2 text-right font-semibold">Last fired</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <FlowRows key={r.flow_id} row={r} open={open === r.flow_id} onToggle={() => setOpen(open === r.flow_id ? null : r.flow_id)} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          shown.map((f, i) => (
+            <Link
+              key={`${f.rule_id}-${f.event_id}-${i}`}
+              href={`/console/monitor/events?event=${encodeURIComponent(f.event_id)}`}
+              className="group grid grid-cols-[120px_minmax(0,1fr)_150px_150px_140px_40px] items-center border-b border-border transition-colors hover:bg-foreground/[0.03]"
+            >
+              <div className="px-4 py-2.5 font-mono text-[11.5px] tabular-nums text-muted">{fmt(f.timestamp)}</div>
+              <div className="min-w-0 px-2 py-2.5">
+                <div className="truncate text-[12.5px] text-foreground">{f.rule_label}</div>
+                {f.field && (
+                  <div className="truncate font-mono text-[11px] text-faint">
+                    {f.field} {f.operator ? OP_GLYPH[f.operator] : ""} {f.threshold}
+                    {f.observed !== undefined ? ` · obs ${f.observed}` : ""}
+                  </div>
+                )}
+              </div>
+              <div className="truncate px-2 py-2.5 font-mono text-[11.5px] text-muted">{f.agent_id}</div>
+              <div className="truncate px-2 py-2.5 font-mono text-[12px] text-foreground">{f.action}</div>
+              <div className="px-2 py-2.5">
+                <OutcomeBadge outcome={f.outcome} />
+              </div>
+              <div className="flex justify-center px-2 py-2.5 text-faint opacity-0 transition-opacity group-hover:opacity-100">
+                <ArrowSquareOut size={14} />
+              </div>
+            </Link>
+          ))
         )}
+      </div>
+
+      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
+        <span className="tabular-nums">{shown.length} firing{shown.length === 1 ? "" : "s"}</span>
+        <span className="text-[11px] text-faint">replayed over recent evidence</span>
       </div>
     </div>
   );
 }
 
-function FlowRows({ row, open, onToggle }: { row: ActivityRow; open: boolean; onToggle: () => void }) {
+function Chip({
+  label,
+  count,
+  active,
+  dot,
+  onClick,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  dot?: string;
+  onClick: () => void;
+}) {
   return (
-    <>
-      <tr
-        className="cursor-pointer border-b border-border transition-colors hover:bg-foreground/[0.03]"
-        onClick={onToggle}
-      >
-        <td className="px-3 py-2.5 font-medium text-foreground">{row.flow_name}</td>
-        <td className="px-3 py-2.5">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium",
-              row.enabled ? "bg-verified/10 text-verified" : "bg-foreground/[0.06] text-muted",
-            )}
-          >
-            <span className={cn("h-1.5 w-1.5 rounded-full", row.enabled ? "bg-verified" : "bg-muted")} />
-            {row.enabled ? "enabled" : "disabled"}
-          </span>
-        </td>
-        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted">{row.rules}</td>
-        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground">{row.fired}</td>
-        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-blocked">{row.blocked}</td>
-        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-pending">{row.approvals}</td>
-        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted">
-          {row.last_fired ? new Date(row.last_fired).toLocaleString() : "—"}
-        </td>
-      </tr>
-      {open && row.recent.length > 0 && (
-        <tr className="border-b border-border bg-surface/50">
-          <td colSpan={7} className="px-3 py-2">
-            <ul className="divide-y divide-border">
-              {row.recent.map((e) => (
-                <li key={e.event_id} className="flex items-center gap-3 py-1.5 font-mono text-[11.5px]">
-                  {e.outcome === "block" ? (
-                    <Prohibit size={13} className="text-blocked" />
-                  ) : (
-                    <Hourglass size={13} className="text-pending" />
-                  )}
-                  <span className="text-foreground">{e.action_type}</span>
-                  <span className="text-muted">{e.agent_id}</span>
-                  <span className="text-faint">
-                    {e.field} {e.operator} {e.threshold}
-                    {e.observed !== undefined ? ` · observed ${e.observed}` : ""}
-                  </span>
-                  <span className="ml-auto text-faint">{new Date(e.timestamp).toLocaleTimeString()}</span>
-                </li>
-              ))}
-            </ul>
-          </td>
-        </tr>
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex h-[26px] items-center gap-1.5 rounded-md border px-2 text-[12px] outline-none transition-colors",
+        active
+          ? "border-accent/40 bg-accent/[0.08] text-foreground"
+          : "border-border bg-card text-muted hover:border-border-strong hover:text-foreground",
       )}
-    </>
+    >
+      {dot && <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />}
+      {label}
+      <span className="font-mono text-[11px] tabular-nums text-faint">{count}</span>
+    </button>
   );
+}
+
+function fmt(ts: string): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }

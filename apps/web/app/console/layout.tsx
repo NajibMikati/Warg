@@ -29,9 +29,9 @@ import {
   Tray,
   Robot,
   ShieldCheck,
-  FlowArrow,
+  Scales,
   ChartLineUp,
-  ArrowUUpLeft,
+  ArrowCounterClockwise,
   CaretLineLeft,
   CaretLineRight,
   Sun,
@@ -56,7 +56,7 @@ import { cn } from "@/lib/utils";
 
 const DEMO_ACCOUNT = "Northwind Trading Co.";
 
-type Area = "overview" | "monitor" | "governance" | "settings";
+type Area = "overview" | "monitor" | "governance" | "reversibility" | "settings";
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -64,9 +64,11 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     ? "settings"
     : pathname.startsWith("/console/governance")
       ? "governance"
-      : pathname.startsWith("/console/monitor")
-        ? "monitor"
-        : "overview";
+      : pathname.startsWith("/console/reversibility")
+        ? "reversibility"
+        : pathname.startsWith("/console/monitor")
+          ? "monitor"
+          : "overview";
 
   return (
     <SidebarPrefProvider>
@@ -218,8 +220,15 @@ function Rail({ area }: { area: Area }) {
         <RailIcon
           icon={ShieldCheck}
           label="Governance"
-          href="/console/governance/flows"
+          href="/console/governance/rules"
           active={area === "governance"}
+          mode={mode}
+        />
+        <RailIcon
+          icon={ArrowCounterClockwise}
+          label="Reversibility"
+          href="/console/reversibility"
+          active={area === "reversibility"}
           mode={mode}
         />
       </div>
@@ -435,12 +444,6 @@ function MonitorNav({ pathname }: { pathname: string }) {
       />
       <Group label="Review" />
       <ApprovalsItem active={pathname.startsWith("/console/monitor/approvals")} />
-      <PanelItem
-        icon={ArrowUUpLeft}
-        label="Reversibility"
-        href="/console/monitor/reversibility"
-        active={pathname.startsWith("/console/monitor/reversibility")}
-      />
       <Group label="Agents" />
       <PanelItem
         icon={Robot}
@@ -457,10 +460,10 @@ function GovernanceNav({ pathname }: { pathname: string }) {
     <nav className="flex flex-col gap-px">
       <Group label="Build" />
       <PanelItem
-        icon={FlowArrow}
-        label="Flows"
-        href="/console/governance/flows"
-        active={pathname.startsWith("/console/governance/flows")}
+        icon={Scales}
+        label="Rules"
+        href="/console/governance/rules"
+        active={pathname.startsWith("/console/governance/rules")}
       />
       <Group label="Review" />
       <PanelItem
@@ -556,7 +559,6 @@ const SETTINGS_GROUPS: {
     items: [
       { href: "/console/settings/connect", label: "Connect" },
       { href: "/console/settings/keys", label: "API keys" },
-      { href: "/console/settings/reversibility", label: "Reversibility" },
       { href: "/console/settings/security", label: "Security" },
     ],
   },

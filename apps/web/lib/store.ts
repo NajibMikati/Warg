@@ -17,7 +17,12 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { AgentEvent, Policy, SealedEvent } from "@accountability/core";
+import type {
+  AgentEvent,
+  Policy,
+  PolicyOutcome,
+  SealedEvent,
+} from "@accountability/core";
 
 export interface EventQuery {
   account_id?: string;
@@ -487,28 +492,20 @@ class SupabaseStore implements EventStore {
       .from("policies")
       .select("*")
       .eq("account_id", accountId)
+      .order("priority", { ascending: true })
       .order("created_at", { ascending: false });
     if (error) throw new Error(`listPolicies failed: ${error.message}`);
-    return (data ?? []) as StoredPolicy[];
+    return (data ?? []).map(rowToPolicy);
   }
 
   async insertPolicy(policy: Policy): Promise<StoredPolicy> {
-    const row = {
-      account_id: policy.account_id ?? "default",
-      action_type: policy.action_type,
-      field: policy.field,
-      operator: policy.operator,
-      threshold: policy.threshold,
-      mode: policy.mode,
-      enabled: policy.enabled ?? true,
-    };
     const { data, error } = await this.client
       .from("policies")
-      .insert(row)
+      .insert(policyToRow(policy))
       .select()
       .single();
     if (error) throw new Error(`insertPolicy failed: ${error.message}`);
-    return data as StoredPolicy;
+    return rowToPolicy(data);
   }
 
   async updatePolicy(
@@ -516,19 +513,15 @@ class SupabaseStore implements EventStore {
     accountId: string,
     patch: Partial<Omit<StoredPolicy, "id" | "account_id">>,
   ): Promise<StoredPolicy | null> {
-    // NOTE: we intentionally do NOT write `updated_at` here. The column is added
-    // by an additive migration for auditing, but the workflow must not break if
-    // that migration hasn't been applied yet, so updates depend only on columns
-    // that have always existed.
     const { data, error } = await this.client
       .from("policies")
-      .update(patch)
+      .update(policyPatchToRow(patch))
       .eq("id", id)
       .eq("account_id", accountId)
       .select()
       .maybeSingle();
     if (error) throw new Error(`updatePolicy failed: ${error.message}`);
-    return (data as StoredPolicy) ?? null;
+    return data ? rowToPolicy(data) : null;
   }
 
   async deletePolicy(id: string, accountId: string): Promise<boolean> {
@@ -868,6 +861,78 @@ function fromRow(row: Record<string, unknown>): AgentEvent {
   } as AgentEvent;
 }
 
+/* ── policy row mapping ────────────────────────────────────────────────────
+ * The `policies` table now carries the richer guardrail model (outcome, scope,
+ * extra conditions, priority, label). `mode` is kept in sync with `outcome` for
+ * backward-compatible enforcement; `all[]` ↔ the `conditions` JSONB column. */
+
+function outcomeToMode(outcome: PolicyOutcome): "block" | "require_approval" {
+  return outcome === "require_approval" ? "require_approval" : "block";
+}
+
+function policyToRow(p: Policy): Record<string, unknown> {
+  const outcome: PolicyOutcome = p.outcome ?? p.mode ?? "block";
+  return {
+    account_id: p.account_id ?? "default",
+    action_type: p.action_type,
+    field: p.field ?? "",
+    operator: p.operator,
+    threshold: Number.isFinite(p.threshold) ? p.threshold : 0,
+    mode: outcomeToMode(outcome),
+    outcome,
+    enabled: p.enabled ?? true,
+    agent_id: p.agent_id ?? null,
+    conditions: p.all ?? [],
+    priority: p.priority ?? 0,
+    label: p.label ?? null,
+  };
+}
+
+function policyPatchToRow(
+  patch: Partial<Omit<StoredPolicy, "id" | "account_id">>,
+): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (patch.action_type !== undefined) row.action_type = patch.action_type;
+  if (patch.field !== undefined) row.field = patch.field ?? "";
+  if (patch.operator !== undefined) row.operator = patch.operator;
+  if (patch.threshold !== undefined) row.threshold = patch.threshold;
+  if (patch.outcome !== undefined) {
+    row.outcome = patch.outcome;
+    row.mode = outcomeToMode(patch.outcome);
+  } else if (patch.mode !== undefined) {
+    row.mode = patch.mode;
+    row.outcome = patch.mode;
+  }
+  if (patch.enabled !== undefined) row.enabled = patch.enabled;
+  if (patch.agent_id !== undefined) row.agent_id = patch.agent_id;
+  if (patch.all !== undefined) row.conditions = patch.all ?? [];
+  if (patch.priority !== undefined) row.priority = patch.priority;
+  if (patch.label !== undefined) row.label = patch.label;
+  return row;
+}
+
+function rowToPolicy(row: Record<string, unknown>): StoredPolicy {
+  const outcome: PolicyOutcome =
+    (row.outcome as PolicyOutcome) ??
+    ((row.mode as string) === "require_approval" ? "require_approval" : "block");
+  const conditions = row.conditions;
+  return {
+    id: row.id as string,
+    account_id: row.account_id as string,
+    action_type: row.action_type as string,
+    field: (row.field as string | null) ?? "",
+    operator: row.operator as Policy["operator"],
+    threshold: Number(row.threshold ?? 0),
+    mode: outcomeToMode(outcome),
+    outcome,
+    enabled: (row.enabled as boolean | null) ?? true,
+    agent_id: (row.agent_id as string | null) ?? null,
+    all: Array.isArray(conditions) && conditions.length > 0 ? (conditions as Policy["all"]) : undefined,
+    priority: Number(row.priority ?? 0),
+    label: (row.label as string | null) ?? null,
+  };
+}
+
 /** Map a DB governance_flows row to StoredFlow, defaulting an empty graph. */
 function toFlow(row: Record<string, unknown>): StoredFlow {
   const graph = row.graph as FlowGraphJSON | null;
@@ -1048,7 +1113,10 @@ class LocalFileStore implements EventStore {
       policies = [seedDefaultPolicy()];
       await this.writePolicies(policies);
     }
-    return policies.filter((p) => p.account_id === accountId);
+    return policies
+      .filter((p) => p.account_id === accountId)
+      .map((p) => rowToPolicy(p as unknown as Record<string, unknown>))
+      .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
   }
 
   async insertPolicy(policy: Policy): Promise<StoredPolicy> {
@@ -1058,15 +1126,26 @@ class LocalFileStore implements EventStore {
     } catch {
       policies = [];
     }
+    const account = policy.account_id ?? "default";
+    // New rules append to the bottom of the account's ordered list by default.
+    const maxPriority = policies
+      .filter((p) => p.account_id === account)
+      .reduce((m, p) => Math.max(m, p.priority ?? 0), -1);
+    const outcome = policy.outcome ?? policy.mode ?? "block";
     const stored: StoredPolicy = {
       id: crypto.randomUUID(),
-      account_id: policy.account_id ?? "default",
+      account_id: account,
       action_type: policy.action_type,
-      field: policy.field,
+      field: policy.field ?? "",
       operator: policy.operator,
-      threshold: policy.threshold,
-      mode: policy.mode,
+      threshold: Number.isFinite(policy.threshold) ? policy.threshold : 0,
+      mode: outcomeToMode(outcome),
+      outcome,
       enabled: policy.enabled ?? true,
+      agent_id: policy.agent_id ?? null,
+      all: policy.all && policy.all.length > 0 ? policy.all : undefined,
+      priority: policy.priority ?? maxPriority + 1,
+      label: policy.label ?? null,
     };
     policies.push(stored);
     await this.writePolicies(policies);
@@ -1433,7 +1512,11 @@ function seedDefaultPolicy(): StoredPolicy {
     operator: ">",
     threshold: 4000,
     mode: "block",
+    outcome: "block",
     enabled: true,
+    agent_id: null,
+    priority: 0,
+    label: "Block large refunds",
   };
 }
 

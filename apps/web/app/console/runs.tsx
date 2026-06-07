@@ -263,6 +263,31 @@ export function RunTimeline({
   const integ = useMemo(() => runIntegrity(run, integrityOf), [run, integrityOf]);
   const [reversing, setReversing] = useState(false);
 
+  // Per-step reversibility (classification + whether an Undo can fire) comes
+  // from the same run-plan the Reverse-run drawer uses — so the timeline can
+  // badge each step and offer an inline Undo for the undoable ones.
+  const sessionId = run.events[0]?.session_id ?? "";
+  const [stepByEvent, setStepByEvent] = useState<Record<string, RunPlanStep>>({});
+  useEffect(() => {
+    if (!sessionId) return;
+    let alive = true;
+    fetch(
+      `/api/reversibility/run-plan?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&session_id=${encodeURIComponent(sessionId)}`,
+      { cache: "no-store" },
+    )
+      .then((r) => r.json())
+      .then((d: RunPlan) => {
+        if (!alive || !Array.isArray(d?.steps)) return;
+        const map: Record<string, RunPlanStep> = {};
+        for (const s of d.steps) map[s.event_id] = s;
+        setStepByEvent(map);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sessionId, run.events.length]);
+
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <div className="mx-auto max-w-3xl px-6 py-6">
@@ -336,26 +361,54 @@ export function RunTimeline({
                 </div>
 
                 {/* Step card */}
-                <button
-                  type="button"
-                  onClick={() => onSelectEvent(e.id)}
-                  className={cn(
-                    "mb-3 flex flex-1 items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left outline-none transition-[background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40",
-                    active
-                      ? "border-accent/40 bg-accent/[0.06]"
-                      : "border-border bg-card [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02]",
-                  )}
-                >
-                  <span className="w-16 shrink-0 font-mono text-[11.5px] text-muted">
-                    {fmtClock(e.timestamp)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-mono text-[12.5px]">{e.action_type}</div>
-                    <div className="truncate text-[12px] text-muted">{summarize(e)}</div>
-                  </div>
-                  <StatusBadge status={e.status as Status} />
-                  <IntegrityBadge valid={valid} />
-                </button>
+                {(() => {
+                  const step = stepByEvent[e.id];
+                  return (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onSelectEvent(e.id)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === "Enter" || ev.key === " ") {
+                          ev.preventDefault();
+                          onSelectEvent(e.id);
+                        }
+                      }}
+                      className={cn(
+                        "mb-3 flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left outline-none transition-[background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent/40",
+                        active
+                          ? "border-accent/40 bg-accent/[0.06]"
+                          : "border-border bg-card [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02]",
+                      )}
+                    >
+                      <span className="w-16 shrink-0 font-mono text-[11.5px] text-muted">
+                        {fmtClock(e.timestamp)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[12.5px]">{e.action_type}</span>
+                          {step && <ReversibilityBadge kind={step.classification} />}
+                        </div>
+                        <div className="truncate text-[12px] text-muted">{summarize(e)}</div>
+                      </div>
+                      {step?.undoable && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSelectEvent(e.id);
+                          }}
+                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border-strong bg-card px-2 text-[11.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40"
+                        >
+                          <ArrowUUpLeft size={12} weight="bold" />
+                          {step.classification === "compensable" ? "Compensate" : "Undo"}
+                        </button>
+                      )}
+                      <StatusBadge status={e.status as Status} />
+                      <IntegrityBadge valid={valid} />
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

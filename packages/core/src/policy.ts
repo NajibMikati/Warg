@@ -26,8 +26,21 @@
 /** Comparison operators for the numeric-threshold rule. */
 export type PolicyOperator = ">" | ">=" | "<" | "<=" | "==" | "!=";
 
-/** What to do when a rule matches. */
+/** What to do when a rule matches (legacy enforcement field — see `outcome`). */
 export type PolicyMode = "block" | "require_approval";
+
+/**
+ * The full Stripe-Radar-style verdict a guardrail rule can render. Only `block`,
+ * `require_approval` and `allow` change the gateway decision; `alert` and `log`
+ * are OBSERVATIONAL (they show up in Activity but never stop the action). The
+ * engine resolves a rule's outcome from `outcome` when present, else `mode`.
+ */
+export type PolicyOutcome =
+  | "block"
+  | "require_approval"
+  | "alert"
+  | "log"
+  | "allow";
 
 /** One numeric comparison (field op threshold). */
 export interface PolicyCondition {
@@ -55,17 +68,63 @@ export interface Policy {
   account_id?: string;
   /** Tool/action name this rule applies to (matched against the tool name). */
   action_type: string;
-  /** Numeric input field to inspect (e.g. "amount_usd"). */
+  /**
+   * Numeric input field to inspect (e.g. "amount_usd"). An EMPTY string means
+   * "no condition" — the rule fires on every call to `action_type` (optionally
+   * scoped by `agent_id`), e.g. "when agent X does delete_record → block".
+   */
   field: string;
   operator: PolicyOperator;
   threshold: number;
   mode: PolicyMode;
+  /**
+   * The rendered verdict. Authoritative when present; falls back to `mode` for
+   * legacy rows. block/require_approval/allow steer the gateway; alert/log are
+   * observational.
+   */
+  outcome?: PolicyOutcome;
+  /**
+   * Top-down evaluation order. Lower fires first (first match wins). Unset = 0,
+   * which preserves insertion order via a stable sort.
+   */
+  priority?: number;
+  /** Optional human label for the rule (shown in Activity / stats). */
+  label?: string | null;
   /** Disabled rules are ignored. Defaults to true. */
   enabled?: boolean;
   /** Optional agent scope. When set, the rule only applies to this agent_id. */
   agent_id?: string | null;
   /** Optional additional ANDed conditions (all must also hold to fire). */
   all?: PolicyCondition[];
+}
+
+/** Resolve a rule's effective outcome (new `outcome` wins over legacy `mode`). */
+export function resolveOutcome(rule: Policy): PolicyOutcome {
+  return rule.outcome ?? (rule.mode === "require_approval" ? "require_approval" : "block");
+}
+
+/**
+ * Pure predicate: does `rule` apply to this call? Checks action name, agent
+ * scope, the (optional) primary numeric condition and every ANDed condition.
+ * Exported so observational consumers (Activity replay) can attribute firings
+ * without running the full enforcement decision.
+ */
+export function ruleMatches(
+  rule: Policy,
+  toolName: string,
+  inputs: Record<string, unknown>,
+  ctx?: PolicyEvalContext,
+): boolean {
+  if (rule.action_type !== toolName) return false;
+  if (rule.agent_id != null && rule.agent_id !== ctx?.agentId) return false;
+  const hasPrimary = typeof rule.field === "string" && rule.field.length > 0;
+  if (hasPrimary && !matches(inputs, rule.field, rule.operator, rule.threshold)) return false;
+  if (rule.all && rule.all.length > 0) {
+    for (const c of rule.all) {
+      if (!matches(inputs, c.field, c.operator, c.threshold)) return false;
+    }
+  }
+  return true;
 }
 
 /** Per-call context for evaluation (e.g. which agent is acting). */
@@ -98,10 +157,14 @@ export class PolicyBlockedError extends Error {
 
   constructor(toolName: string, decision: PolicyDecision) {
     const rule = decision.rule!;
+    const cond =
+      typeof rule.field === "string" && rule.field.length > 0
+        ? `${rule.field} ${rule.operator} ${rule.threshold}`
+        : rule.label ?? rule.action_type;
     super(
       `Action "${toolName}" ${
         decision.decision === "require_approval" ? "requires approval" : "blocked"
-      } by policy: ${rule.field} ${rule.operator} ${rule.threshold}` +
+      } by policy: ${cond}` +
         (decision.observed !== undefined ? ` (observed ${decision.observed})` : ""),
     );
     this.name = "PolicyBlockedError";
@@ -179,7 +242,7 @@ export class PolicyEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: PolicyEngineOptions = {}) {
-    this.rules = (options.rules ?? []).filter((r) => r.enabled !== false);
+    this.rules = PolicyEngine.prepare(options.rules ?? []);
     this.endpoint = options.endpoint;
     this.accountId = options.accountId ?? "default";
     this.secret = options.secret;
@@ -218,7 +281,7 @@ export class PolicyEngine {
       }
       const body = (await res.json()) as { policies?: Policy[] };
       if (Array.isArray(body.policies)) {
-        this.rules = body.policies.filter((r) => r.enabled !== false);
+        this.rules = PolicyEngine.prepare(body.policies);
         this.log(`loaded ${this.rules.length} rule(s)`);
       }
     } catch (err) {
@@ -228,7 +291,16 @@ export class PolicyEngine {
 
   /** Replace the in-memory rule set directly (tests / manual control). */
   setRules(rules: Policy[]): void {
-    this.rules = rules.filter((r) => r.enabled !== false);
+    this.rules = PolicyEngine.prepare(rules);
+  }
+
+  /** Drop disabled rules and order by priority (top-down, stable). */
+  private static prepare(rules: Policy[]): Policy[] {
+    return rules
+      .filter((r) => r.enabled !== false)
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => (a.r.priority ?? 0) - (b.r.priority ?? 0) || a.i - b.i)
+      .map(({ r }) => r);
   }
 
   /**
@@ -246,29 +318,22 @@ export class PolicyEngine {
     ctx?: PolicyEvalContext,
   ): PolicyDecision {
     try {
+      // Rules are pre-sorted by priority (top-down): first match wins.
       for (const rule of this.rules) {
-        if (rule.action_type !== toolName) continue;
-        // Agent scope: a set agent_id must equal the acting agent.
-        if (rule.agent_id != null && rule.agent_id !== ctx?.agentId) continue;
-        // Primary condition.
-        if (!matches(inputs, rule.field, rule.operator, rule.threshold)) continue;
-        // Additional ANDed conditions — every one must also hold.
-        if (rule.all && rule.all.length > 0) {
-          let allHold = true;
-          for (const c of rule.all) {
-            if (!matches(inputs, c.field, c.operator, c.threshold)) {
-              allHold = false;
-              break;
-            }
-          }
-          if (!allHold) continue;
-        }
-        const raw = inputs?.[rule.field];
+        if (!ruleMatches(rule, toolName, inputs, ctx)) continue;
+        const outcome = resolveOutcome(rule);
+        // alert / log are OBSERVATIONAL — they never change the gateway verdict.
+        if (outcome === "alert" || outcome === "log") continue;
+        const raw = rule.field ? inputs?.[rule.field] : undefined;
         const observed = typeof raw === "number" ? raw : Number(raw);
+        if (outcome === "allow") {
+          // An explicit allow short-circuits lower-priority block rules.
+          return { decision: "allow", rule, observed: Number.isFinite(observed) ? observed : undefined };
+        }
         return {
-          decision: rule.mode === "block" ? "block" : "require_approval",
+          decision: outcome === "block" ? "block" : "require_approval",
           rule,
-          observed,
+          observed: Number.isFinite(observed) ? observed : undefined,
         };
       }
       return ALLOW;

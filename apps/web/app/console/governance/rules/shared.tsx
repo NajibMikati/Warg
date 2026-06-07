@@ -1,0 +1,165 @@
+"use client";
+
+/*
+ * Shared guardrail-rule primitives — the plain-language sentence renderer and
+ * the outcome badge, reused by the Rules list, the rule builder drawer and the
+ * Activity log. A rule reads as ONE legible sentence + a colored verdict, the
+ * Stripe-Radar mental model: warg JUDGES actions, it does not orchestrate them.
+ */
+
+import { cn } from "@/lib/utils";
+
+export type Operator = ">" | ">=" | "<" | "<=" | "==" | "!=";
+export type Outcome = "block" | "require_approval" | "alert" | "log" | "allow";
+
+export interface Condition {
+  field: string;
+  operator: Operator;
+  threshold: number;
+}
+
+export interface GuardRule {
+  id: string;
+  account_id: string;
+  action_type: string;
+  field: string;
+  operator: Operator;
+  threshold: number;
+  outcome: Outcome;
+  enabled: boolean;
+  agent_id: string | null;
+  all?: Condition[];
+  priority: number;
+  label: string | null;
+}
+
+/** Pretty math glyphs for the operators (the "fonts for numbers" detail). */
+export const OP_GLYPH: Record<Operator, string> = {
+  ">": ">",
+  ">=": "≥",
+  "<": "<",
+  "<=": "≤",
+  "==": "=",
+  "!=": "≠",
+};
+
+export const OUTCOME_META: Record<
+  Outcome,
+  { label: string; dot: string; text: string; ring: string }
+> = {
+  block: { label: "Block", dot: "bg-tampered", text: "text-tampered", ring: "border-tampered/30 bg-tampered/10" },
+  require_approval: { label: "Require approval", dot: "bg-pending", text: "text-pending", ring: "border-pending/30 bg-pending/10" },
+  alert: { label: "Alert", dot: "bg-accent", text: "text-accent", ring: "border-accent/30 bg-accent/10" },
+  allow: { label: "Allow", dot: "bg-verified", text: "text-verified", ring: "border-verified/30 bg-verified/10" },
+  log: { label: "Log", dot: "bg-muted", text: "text-muted", ring: "border-border bg-foreground/[0.05]" },
+};
+
+export const OUTCOME_ORDER: Outcome[] = ["block", "require_approval", "alert", "log", "allow"];
+
+export function OutcomeBadge({ outcome, className }: { outcome: Outcome; className?: string }) {
+  const m = OUTCOME_META[outcome];
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+        m.ring,
+        m.text,
+        className,
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", m.dot)} />
+      {m.label}
+    </span>
+  );
+}
+
+function Mono({ children }: { children: React.ReactNode }) {
+  return (
+    <code className="rounded bg-foreground/[0.06] px-1 py-px font-mono text-[12px] text-foreground">
+      {children}
+    </code>
+  );
+}
+
+function condText(c: { field: string; operator: Operator; threshold: number }): string {
+  return `${c.field} ${OP_GLYPH[c.operator]} ${c.threshold}`;
+}
+
+/** All conditions of a rule (primary + ANDed), skipping the empty primary. */
+export function ruleConditions(rule: {
+  field: string;
+  operator: Operator;
+  threshold: number;
+  all?: Condition[];
+}): string[] {
+  const out: string[] = [];
+  if (rule.field && rule.field.length > 0) out.push(condText(rule));
+  for (const c of rule.all ?? []) out.push(condText(c));
+  return out;
+}
+
+/**
+ * Render the rule as a readable sentence: condition(s) + action + verdict.
+ * "When amount_usd ≥ 1000 on issue_refund → Require approval"
+ * "When agent finance-agent runs delete_record → Block"
+ * "When send_email is called → Alert"
+ */
+export function RuleSentence({
+  rule,
+  withOutcome = true,
+}: {
+  rule: GuardRule;
+  withOutcome?: boolean;
+}) {
+  const conds = ruleConditions(rule);
+  const agent = rule.agent_id;
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-relaxed text-foreground">
+      <span className="text-muted">When</span>
+      {agent && (
+        <>
+          <span className="text-muted">agent</span>
+          <Mono>{agent}</Mono>
+        </>
+      )}
+      {conds.length > 0 ? (
+        <>
+          {conds.map((c, i) => (
+            <span key={i} className="flex items-center gap-1.5">
+              {i > 0 && <span className="text-muted">and</span>}
+              <Mono>{c}</Mono>
+            </span>
+          ))}
+          <span className="text-muted">on</span>
+          <Mono>{rule.action_type}</Mono>
+        </>
+      ) : (
+        <>
+          {agent ? <span className="text-muted">runs</span> : null}
+          <Mono>{rule.action_type}</Mono>
+          {!agent && <span className="text-muted">is called</span>}
+        </>
+      )}
+      {withOutcome && (
+        <>
+          <span className="text-faint">→</span>
+          <OutcomeBadge outcome={rule.outcome} />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Compact relative time ("3m", "2h", "4d", "—"). */
+export function relTime(ts: string | null): string {
+  if (!ts) return "—";
+  const d = new Date(ts).getTime();
+  if (Number.isNaN(d)) return "—";
+  const s = Math.max(0, Math.floor((Date.now() - d) / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}

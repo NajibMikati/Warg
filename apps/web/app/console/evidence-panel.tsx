@@ -368,8 +368,9 @@ function RevBody({
         </p>
       )}
 
-      {/* Action area by classification */}
-      {rev.classification === "compensable" && rev.can_undo && (
+      {/* Action area by classification — Undo for the undoable classes
+          (compensable + reversible), both surfaced by `can_undo`. */}
+      {rev.can_undo && (
         <button
           type="button"
           onClick={onUndo}
@@ -377,13 +378,21 @@ function RevBody({
           className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
         >
           <ArrowUUpLeft size={14} weight="bold" />
-          Undo this action
+          {rev.classification === "compensable" ? "Compensate this action" : "Undo this action"}
         </button>
       )}
 
-      {rev.classification === "compensable" && !rev.can_undo && !rev.reverses && (
+      {(rev.classification === "compensable" || rev.classification === "reversible") &&
+        !rev.can_undo &&
+        !rev.reverses && (
+          <p className="text-[12px] text-faint">
+            {rev.reversed_by ? "Already reversed." : "No automatic inverse available."}
+          </p>
+        )}
+
+      {rev.classification === "idempotent" && !rev.reverses && (
         <p className="text-[12px] text-faint">
-          {rev.reversed_by ? "Already compensated." : "No automatic inverse available."}
+          Idempotent — read-only, nothing to undo.
         </p>
       )}
 

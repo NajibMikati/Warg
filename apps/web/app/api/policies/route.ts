@@ -13,35 +13,45 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getStore } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
-import { compiledFlowRules } from "@/lib/governance";
+import { ruleStats } from "@/lib/governance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const OPERATOR = z.enum([">", ">=", "<", "<=", "==", "!="]);
+const OUTCOME = z.enum(["block", "require_approval", "alert", "log", "allow"]);
+const Condition = z.object({
+  field: z.string().min(1),
+  operator: OPERATOR,
+  threshold: z.number().finite(),
+});
+
 const PolicyBody = z.object({
   account_id: z.string().min(1).optional(),
   action_type: z.string().min(1),
-  field: z.string().min(1),
-  operator: z.enum([">", ">=", "<", "<=", "==", "!="]),
-  threshold: z.number().finite(),
-  mode: z.enum(["block", "require_approval"]).optional().default("block"),
+  // Empty field = "no condition" (fires on every matching action).
+  field: z.string().optional().default(""),
+  operator: OPERATOR.optional().default(">"),
+  threshold: z.number().finite().optional().default(0),
+  outcome: OUTCOME.optional().default("block"),
   enabled: z.boolean().optional().default(true),
+  agent_id: z.string().min(1).nullable().optional(),
+  all: z.array(Condition).optional(),
+  priority: z.number().int().optional(),
+  label: z.string().optional(),
 });
 
 export async function GET(request: Request): Promise<NextResponse> {
   const url = new URL(request.url);
   const accountId = url.searchParams.get("account_id") ?? "default";
-  // The console's Policies management page passes authored=1 to see ONLY
-  // hand-authored rules. Enforcement consumers (the SDK PolicyEngine) omit it,
-  // so they also receive rules compiled from enabled governance flows.
-  const authoredOnly = url.searchParams.get("authored") === "1";
+  const withStats = url.searchParams.get("stats") === "1";
   try {
-    const authored = await getStore().listPolicies(accountId);
-    if (authoredOnly) {
-      return NextResponse.json({ policies: authored });
+    const policies = await getStore().listPolicies(accountId);
+    if (withStats) {
+      const stats = await ruleStats(accountId).catch(() => ({}));
+      return NextResponse.json({ policies, stats });
     }
-    const compiled = await compiledFlowRules(accountId);
-    return NextResponse.json({ policies: [...compiled, ...authored] });
+    return NextResponse.json({ policies });
   } catch (err) {
     return NextResponse.json(
       { error: "store_error", message: String(err) },
@@ -81,14 +91,20 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
+    const d = parsed.data;
     const policy = await getStore().insertPolicy({
-      account_id: parsed.data.account_id ?? "default",
-      action_type: parsed.data.action_type,
-      field: parsed.data.field,
-      operator: parsed.data.operator,
-      threshold: parsed.data.threshold,
-      mode: parsed.data.mode,
-      enabled: parsed.data.enabled,
+      account_id: d.account_id ?? "default",
+      action_type: d.action_type,
+      field: d.field,
+      operator: d.operator,
+      threshold: d.threshold,
+      mode: d.outcome === "require_approval" ? "require_approval" : "block",
+      outcome: d.outcome,
+      enabled: d.enabled,
+      agent_id: d.agent_id ?? null,
+      all: d.all,
+      priority: d.priority,
+      label: d.label,
     });
     return NextResponse.json({ ok: true, policy }, { status: 201 });
   } catch (err) {
@@ -103,11 +119,15 @@ const PolicyPatch = z.object({
   id: z.string().min(1),
   account_id: z.string().min(1).optional(),
   action_type: z.string().min(1).optional(),
-  field: z.string().min(1).optional(),
-  operator: z.enum([">", ">=", "<", "<=", "==", "!="]).optional(),
+  field: z.string().optional(),
+  operator: OPERATOR.optional(),
   threshold: z.number().finite().optional(),
-  mode: z.enum(["block", "require_approval"]).optional(),
+  outcome: OUTCOME.optional(),
   enabled: z.boolean().optional(),
+  agent_id: z.string().min(1).nullable().optional(),
+  all: z.array(Condition).optional(),
+  priority: z.number().int().optional(),
+  label: z.string().optional(),
 });
 
 export async function PATCH(request: Request): Promise<NextResponse> {

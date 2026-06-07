@@ -177,18 +177,31 @@ html {
   background: rgba(127, 127, 127, 0.08) !important;
   color: var(--w-fg) !important;
 }
-/* Active item — Supabase treatment: soft tint + brand text + medium weight,
-   with a slim accent rail instead of a heavy bar. */
+/* Active item — Supabase treatment: a quiet gray fill + brand text. No heavy
+   indigo pill, no left bar. */
 .nextra-sidebar-container a.active,
 .nextra-sidebar-container li.active > a {
-  background: var(--w-accent-soft) !important;
+  background: var(--w-inset) !important;
   color: var(--w-accent) !important;
   font-weight: 500 !important;
-  box-shadow: inset 2px 0 0 var(--w-accent) !important;
+  box-shadow: none !important;
 }
-/* Nested children indent a touch more so depth reads. */
-.nextra-sidebar-container .nextra-menu-list .nextra-menu-list a {
-  padding-left: 1.1rem !important;
+
+/* ── Flatten Nextra's redundant top-level "docs" folder ───────────────────
+   All our pages live under pages/docs/, so Nextra wraps the whole tree in a
+   collapsible "docs" folder — a white chevron box at the top plus an _ml-3
+   indent and a vertical guide line on EVERY row. Supabase shows sections
+   directly, so we hide the folder toggle and remove the wrapper's indent/line. */
+.nextra-sidebar-container button[data-href="/docs"],
+.nextra-sidebar-container a[href="/docs"][title="docs"] {
+  display: none !important;
+}
+.nextra-sidebar-container .nextra-menu-desktop ul {
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}
+.nextra-sidebar-container .nextra-menu-desktop ul::before {
+  display: none !important;
 }
 
 /* ── Right TOC — "On this page" ──────────────────────────────────── */
@@ -478,13 +491,12 @@ html[class~="dark"] .nextra-content pre {
   font-size: 14px !important;
 }
 
-/* ── Footer ──────────────────────────────────────────────────────── */
-.nextra-nav-container ~ footer,
-footer.nextra-footer,
-.nextra-footer {
-  background: var(--w-surface) !important;
-  border-top: 1px solid var(--w-border) !important;
-  color: var(--w-muted) !important;
+/* ── Footer — hidden ─────────────────────────────────────────────────
+   The docs footer intrudes on scroll (it slides up under short pages) and
+   Supabase keeps doc pages footer-free. This stylesheet only loads on /docs
+   (Pages Router), so a bare `footer` rule is safely scoped. */
+footer {
+  display: none !important;
 }
 
 /* Honor reduced motion. */
