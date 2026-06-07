@@ -26,6 +26,7 @@ import {
   BookOpen,
   Table,
   ListChecks,
+  CurrencyDollar,
   Tray,
   Robot,
   ShieldCheck,
@@ -435,6 +436,12 @@ function MonitorNav({ pathname }: { pathname: string }) {
         label="Events"
         href="/console/monitor/events"
         active={pathname.startsWith("/console/monitor/events")}
+      />
+      <PanelItem
+        icon={CurrencyDollar}
+        label="Costs"
+        href="/console/monitor/costs"
+        active={pathname.startsWith("/console/monitor/costs")}
       />
       <PanelItem
         icon={ListChecks}

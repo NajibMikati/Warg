@@ -45,6 +45,7 @@ import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
 import { fmtTime, summarize } from "@/lib/event-format";
+import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -61,12 +62,14 @@ const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Grid template: row-number gutter + data columns.
-const GRID = "grid grid-cols-[48px_180px_150px_160px_minmax(280px,1fr)_150px_150px]";
+const GRID =
+  "grid grid-cols-[48px_170px_150px_150px_minmax(240px,1fr)_130px_120px_130px]";
 const COLUMNS: { key: string; type: string }[] = [
   { key: "timestamp", type: "timestamptz" },
   { key: "agent_id", type: "text" },
   { key: "action_type", type: "text" },
   { key: "summary", type: "text" },
+  { key: "cost", type: "usd" },
   { key: "status", type: "text" },
   { key: "verified", type: "computed" },
 ];
@@ -319,6 +322,20 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
             {summarize(e)}
           </span>
         );
+      case "cost": {
+        const c = eventCost(e);
+        if (!c) return <span className="font-mono text-[12px] text-faint">—</span>;
+        return (
+          <span className="flex items-baseline gap-1.5 truncate" title={`${c.totalTokens} tokens`}>
+            <span className="font-mono text-[12px] tabular-nums text-foreground">
+              {fmtUsd(c.costUsd)}
+            </span>
+            <span className="font-mono text-[11px] tabular-nums text-faint">
+              {fmtTokens(c.totalTokens)}
+            </span>
+          </span>
+        );
+      }
       case "status":
         return <StatusBadge status={e.status} />;
       case "verified":
@@ -515,7 +532,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       ) : (
         /* Events grid */
         <div className="min-h-0 flex-1 overflow-auto">
-          <div className="min-w-[900px]">
+          <div className="min-w-[1040px]">
             <div className={cn(GRID, "h-9 bg-surface")}>
               <div className="border-b border-r border-border" />
               {COLUMNS.map((c) => (
