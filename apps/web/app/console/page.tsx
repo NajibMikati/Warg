@@ -361,16 +361,17 @@ function ExploreGrid() {
               <Link
                 key={it.href}
                 href={it.href}
-                className="group flex items-start gap-3 rounded-lg border border-border bg-card p-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:border-accent"
+                className="group flex items-start gap-2.5 rounded-lg border border-border bg-card p-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:border-accent"
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
-                  <it.icon size={16} />
-                </span>
+                <it.icon
+                  size={15}
+                  className="mt-0.5 shrink-0 text-faint transition-colors duration-150 group-hover:text-foreground"
+                />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1 text-[13px] font-medium text-foreground">
                     {it.title}
                     <ArrowUpRight
-                      size={13}
+                      size={12}
                       className="text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
                     />
                   </span>
