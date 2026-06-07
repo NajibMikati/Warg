@@ -177,4 +177,14 @@ export class Recorder {
   head(): string | null {
     return this.prevHash;
   }
+
+  /**
+   * Seed the running chain head. Use when another writer (e.g. the gateway,
+   * recording llm_completion events) has already appended to this session and
+   * the SDK now needs to continue the SAME chain instead of starting at null.
+   * Only safe before any record() in this recorder is in flight.
+   */
+  seed(prevHash: string | null): void {
+    this.prevHash = prevHash;
+  }
 }

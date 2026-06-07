@@ -9,7 +9,8 @@
     "test": "pnpm --filter @accountability/core test",
     "web": "pnpm --filter web dev",
     "demo:openai": "pnpm --filter @accountability/examples demo:openai",
-    "demo:langchain": "pnpm --filter @accountability/examples demo:langchain"
+    "demo:langchain": "pnpm --filter @accountability/examples demo:langchain",
+    "test-agents": "pnpm --filter @accountability/test-agents start"
   },
   "devDependencies": {
     "typescript": "^5.5.4"

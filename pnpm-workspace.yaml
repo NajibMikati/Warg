@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "examples"
+  - "test-agents"
 
 # esbuild (pulled in transitively by vitest/tsx) ships prebuilt binaries; its
 # build script is effectively a no-op for us. Allow it so pnpm@10+/11 does not

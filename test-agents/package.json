@@ -1,0 +1,23 @@
+{
+  "name": "@accountability/test-agents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real runnable bots that drive live traffic through the warg gateway (LLM calls + tool actions, guardrail blocks, reversals).",
+  "scripts": {
+    "start": "tsx src/run.ts",
+    "support": "tsx src/run.ts support",
+    "data-sync": "tsx src/run.ts data-sync",
+    "research": "tsx src/run.ts research",
+    "ops": "tsx src/run.ts ops",
+    "rogue": "tsx src/run.ts rogue"
+  },
+  "dependencies": {
+    "@accountability/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.5",
+    "typescript": "^5.5.4"
+  }
+}

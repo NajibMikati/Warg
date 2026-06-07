@@ -1,0 +1,117 @@
+/*
+ * Thin helpers over the two warg capture paths:
+ *   • gatewayChat()  — a REAL LLM completion routed through the warg gateway
+ *     (recorded server-side as an llm_completion event with token usage).
+ *   • makeTracker()  — the @accountability/core SDK handle for tool actions
+ *     (policy-checked in-process, recorded async to /api/events).
+ *
+ * Both use the same agentId + sessionId so a run groups together in the console.
+ */
+
+import { track, type Tracked } from "@accountability/core";
+import { config, eventsEndpoint, gatewayChatUrl } from "./env.js";
+
+export interface ChatResult {
+  content: string | null;
+  usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
+  status: "completed" | "blocked" | "pending" | "error";
+}
+
+/** A real chat completion through the gateway. Soft-fails so agents keep running. */
+export async function gatewayChat(
+  messages: { role: string; content: string }[],
+  opts: { agentId: string; sessionId: string; maxTokens?: number },
+): Promise<ChatResult> {
+  let res: Response;
+  try {
+    res = await fetch(gatewayChatUrl(), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.wargKey}`,
+        "x-warg-agent-id": opts.agentId,
+        "x-warg-session-id": opts.sessionId,
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        max_tokens: opts.maxTokens ?? 256,
+      }),
+    });
+  } catch (e) {
+    console.warn(`    · LLM call failed to reach gateway: ${(e as Error).message}`);
+    return { content: null, usage: null, status: "error" };
+  }
+
+  if (res.status === 403) return { content: null, usage: null, status: "blocked" };
+  if (res.status === 202) return { content: null, usage: null, status: "pending" };
+
+  const json = (await res.json().catch(() => null)) as any;
+  if (!res.ok) {
+    const msg = json?.error?.message ?? `HTTP ${res.status}`;
+    console.warn(`    · LLM call not completed (${msg}). Tool actions will still run.`);
+    return { content: null, usage: null, status: "error" };
+  }
+
+  const content = json?.choices?.[0]?.message?.content ?? null;
+  return { content, usage: json?.usage ?? null, status: "completed" };
+}
+
+/** Build a tracker for one run. Policies load from the same backend. */
+export function makeTracker(agentId: string, sessionId: string, authority: string): Tracked<unknown> {
+  return track<unknown>(
+    {},
+    {
+      agentId,
+      sessionId,
+      authority,
+      endpoint: eventsEndpoint(),
+      apiKey: config.wargKey ?? undefined,
+      accountId: config.account,
+    },
+  );
+}
+
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Continue an SDK chain after the gateway has recorded the run's LLM events.
+ * The gateway seals llm_completion events server-side (async); we wait for the
+ * expected number to land, read the session head, and seed the SDK recorder so
+ * its tool events link onto the SAME chain (no 409 broken_chain). Sequential
+ * phases (all LLM, then all tools) make this race-free.
+ */
+export async function seedFromHead(
+  t: Tracked<unknown>,
+  session: string,
+  expectedLlm: number,
+): Promise<void> {
+  const base = `${config.baseUrl}/api/events?account_id=${encodeURIComponent(
+    config.account,
+  )}&session_id=${encodeURIComponent(session)}`;
+  const deadline = Date.now() + 5000;
+  let head: string | null = null;
+  // Poll until the gateway's events have all been ingested (or timeout).
+  // newest-first; events[0].hash is the current chain head.
+  // total reflects how many of this session's events have landed.
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    try {
+      const res = await fetch(`${base}&limit=1`);
+      const json = (await res.json()) as any;
+      const total = Number(json?.total ?? 0);
+      head = json?.events?.[0]?.hash ?? null;
+      if (total >= expectedLlm || Date.now() > deadline) break;
+    } catch {
+      if (Date.now() > deadline) break;
+    }
+    await sleep(150);
+  }
+  t.recorder.seed(head);
+}
+
+export function newSession(prefix: string): string {
+  return `${prefix}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}-${Math.random()
+    .toString(36)
+    .slice(2, 6)}`;
+}
