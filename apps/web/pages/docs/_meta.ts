@@ -18,16 +18,20 @@ export default {
   gateway: "Gateway",
   sdk: "SDK",
   authentication: "Authentication",
+  "-- concepts": {
+    type: "separator",
+    title: "Core concepts",
+  },
+  concepts: "How Warg works",
   "-- guides": {
     type: "separator",
     title: "Govern",
   },
-  policies: "Policies & Interception",
+  policies: "Policies & interception",
   approvals: "Approvals",
   "-- reference": {
     type: "separator",
     title: "Reference",
   },
-  concepts: "Concepts",
-  "api-reference": "API Reference",
+  "api-reference": "API reference",
 };

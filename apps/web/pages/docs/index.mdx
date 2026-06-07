@@ -1,4 +1,4 @@
-import { Cards, Callout } from "nextra/components";
+import { Callout } from "nextra/components";
 import {
   RocketLaunch,
   Plugs,
@@ -13,56 +13,91 @@ import {
   BracketsCurly,
 } from "@phosphor-icons/react";
 
-# Warg Documentation
+# Warg documentation
 
-Learn how to record, intercept, and govern every action your AI agents take.
-Warg sits in the path of what your agents do, captures each action as
-tamper-evident evidence, and lets you stop high-stakes actions before they happen
-— without rewriting your agent.
+Warg is the accountability layer for AI agents. It sits in the path of what your
+agents do, captures each action as tamper-evident evidence, and lets you stop
+high-stakes actions before they happen — without rewriting your agent.
 
 ## Get started
 
-Set up capture and interception in a few minutes.
+Set up capture and interception in a few minutes — through the Gateway (no code)
+or the SDK.
 
-<Cards>
-  <Cards.Card icon={<RocketLaunch />} title="Quickstart" href="/docs/quickstart" />
-  <Cards.Card icon={<Plugs />} title="Gateway" href="/docs/gateway" />
-  <Cards.Card icon={<Code />} title="SDK (@accountability/core)" href="/docs/sdk" />
-</Cards>
+<div className="warg-cards">
+  <a className="warg-card" href="/docs/quickstart">
+    <RocketLaunch className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Quickstart</div>
+    <div className="warg-card-desc">Record and intercept your first agent action in five minutes.</div>
+  </a>
+  <a className="warg-card" href="/docs/gateway">
+    <Plugs className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Gateway</div>
+    <div className="warg-card-desc">Point your agent's base URL at Warg — capture with zero code changes.</div>
+  </a>
+  <a className="warg-card" href="/docs/sdk">
+    <Code className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">SDK</div>
+    <div className="warg-card-desc">Wrap tool calls with @accountability/core for typed, in-process control.</div>
+  </a>
+</div>
 
-## The model
+## How it works
 
-Three layers, one verifiable chain: record → intercept → govern.
+Three layers over one verifiable chain: **record → intercept → govern**. The
+Gateway and the SDK emit the same event schema into the same hash-chained log, so
+you can mix them freely.
 
-<Cards>
-  <Cards.Card
-    icon={<ClockCounterClockwise />}
-    title="Record"
-    href="/docs/concepts"
-  />
-  <Cards.Card icon={<ShieldCheck />} title="Intercept" href="/docs/policies" />
-  <Cards.Card icon={<Gavel />} title="Govern" href="/docs/approvals" />
-</Cards>
+<div className="warg-cards">
+  <a className="warg-card" href="/docs/concepts">
+    <ClockCounterClockwise className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Record</div>
+    <div className="warg-card-desc">Every action becomes a tamper-evident, hash-chained event.</div>
+  </a>
+  <a className="warg-card" href="/docs/policies">
+    <ShieldCheck className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Intercept</div>
+    <div className="warg-card-desc">Policies evaluate each action and can block it before it runs.</div>
+  </a>
+  <a className="warg-card" href="/docs/approvals">
+    <Gavel className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Govern</div>
+    <div className="warg-card-desc">Route risky actions to a human and approve or deny with a full trail.</div>
+  </a>
+</div>
 
 <Callout type="info">
-  The Gateway and the SDK produce the **same event schema** and the **same
-  tamper-evident chain** — start with whichever fits your agent, mix them freely.
+  Already capturing events? Jump to **[Policies & interception](/docs/policies)**
+  to start enforcing rules, or the **[API reference](/docs/api-reference)** for
+  the event schema.
 </Callout>
 
 ## Reference
 
-<Cards>
-  <Cards.Card icon={<BookOpen />} title="Concepts" href="/docs/concepts" />
-  <Cards.Card icon={<Key />} title="Authentication" href="/docs/authentication" />
-  <Cards.Card
-    icon={<ListChecks />}
-    title="Policies & Interception"
-    href="/docs/policies"
-  />
-  <Cards.Card icon={<Tray />} title="Approvals" href="/docs/approvals" />
-  <Cards.Card
-    icon={<BracketsCurly />}
-    title="API Reference"
-    href="/docs/api-reference"
-  />
-</Cards>
+<div className="warg-cards">
+  <a className="warg-card" href="/docs/concepts">
+    <BookOpen className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">How Warg works</div>
+    <div className="warg-card-desc">The event model, the hash chain, and the trust boundary.</div>
+  </a>
+  <a className="warg-card" href="/docs/authentication">
+    <Key className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Authentication</div>
+    <div className="warg-card-desc">Keys, secrets, and how agents identify themselves to Warg.</div>
+  </a>
+  <a className="warg-card" href="/docs/policies">
+    <ListChecks className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Policies & interception</div>
+    <div className="warg-card-desc">Define the conditions that block or hold an action.</div>
+  </a>
+  <a className="warg-card" href="/docs/approvals">
+    <Tray className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">Approvals</div>
+    <div className="warg-card-desc">The human-in-the-loop queue for actions that need a sign-off.</div>
+  </a>
+  <a className="warg-card" href="/docs/api-reference">
+    <BracketsCurly className="warg-card-icon" size={20} weight="duotone" />
+    <div className="warg-card-title">API reference</div>
+    <div className="warg-card-desc">Endpoints, the event schema, and response shapes.</div>
+  </a>
+</div>

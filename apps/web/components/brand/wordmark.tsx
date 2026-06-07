@@ -15,8 +15,9 @@
 
 const INDIGO = "#5b5bd6"; // matches the console --accent
 
-/** Shared nav height (px). Supabase-ish thin header; reuse for the landing nav. */
-export const WARG_NAV_HEIGHT = 52;
+/** Shared nav height (px). Supabase-ish thin header; matches the docs navbar
+ * (--nextra-navbar-height) so the mark sits flush. Reuse for the landing nav. */
+export const WARG_NAV_HEIGHT = 56;
 
 export function WargWordmark({ docs = false }: { docs?: boolean }) {
   return (
@@ -25,7 +26,8 @@ export function WargWordmark({ docs = false }: { docs?: boolean }) {
         display: "inline-flex",
         alignItems: "center",
         gap: 8,
-        fontFamily: "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+        fontFamily:
+          "var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace)",
         fontSize: 15,
         fontWeight: 600,
         letterSpacing: "-0.015em",

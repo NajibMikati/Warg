@@ -76,11 +76,12 @@ const config: DocsThemeConfig = {
         property="og:description"
         content="Record, intercept, and govern every action your AI agents take."
       />
-      {/* Inter — match the console's sans so docs read as the same product. */}
+      {/* Inter (UI) + JetBrains Mono (code) — match the console exactly so docs
+          read as the same product. Full weight range so headings aren't clamped. */}
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
         rel="stylesheet"
       />
     </>
