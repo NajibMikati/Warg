@@ -154,6 +154,9 @@ export interface ResolvedKey {
   account_slug: string;
 }
 
+/** Outcome of an atomic session append (see EventStore.appendBatch). */
+export type AppendResult = { status: "ok" } | { status: "conflict" };
+
 export interface EventStore {
   /** The current chain head (latest event's hash) for a session, or null. */
   sessionHead(sessionId: string): Promise<string | null>;
@@ -165,6 +168,22 @@ export interface EventStore {
    * hashed event content, so verifyChain stays intact.
    */
   insert(events: SealedEvent[], accountIdOverride?: string): Promise<number>;
+  /**
+   * Atomically append pre-sealed events to ONE session iff the chain slot right
+   * after `expectedPrev` is still empty (no sibling already chained off it).
+   * Serializes concurrent appends to the same session so the chain cannot fork.
+   *
+   * Returns `{ status: "ok" }` when appended, `{ status: "conflict" }` when
+   * another writer took the slot first (re-read the head and retry — see
+   * `appendToSession`). Events within the batch must chain to one another and
+   * the first must have `prev_hash === expectedPrev`.
+   */
+  appendBatch(
+    sessionId: string,
+    expectedPrev: string | null,
+    events: SealedEvent[],
+    accountIdOverride?: string,
+  ): Promise<AppendResult>;
   /** Filtered, paginated, newest-first query for the console feed. */
   query(q: EventQuery): Promise<QueryResult>;
   /** Distinct agents + action types for an account (filter dropdowns). */
@@ -285,6 +304,18 @@ function sanitizeIlike(raw?: string): string {
     .slice(0, 100);
 }
 
+/**
+ * True when a PostgREST/Postgres error means the RPC function does not exist
+ * (migration not yet applied). PostgREST returns PGRST202 for "function not
+ * found"; Postgres uses SQLSTATE 42883 ("undefined_function").
+ */
+function isMissingFunction(error: { code?: string; message?: string }): boolean {
+  const code = error.code ?? "";
+  if (code === "PGRST202" || code === "42883") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return msg.includes("could not find the function") || msg.includes("append_batch");
+}
+
 /** Extract the tenancy scope an event belongs to (from metadata, default). */
 function accountIdOf(e: SealedEvent): string {
   const fromMeta = (e.metadata as Record<string, unknown>)?.account_id;
@@ -332,6 +363,41 @@ class SupabaseStore implements EventStore {
     if (error) throw new Error(`insert failed: ${error.message}`);
     return count ?? events.length;
   }
+
+  async appendBatch(
+    sessionId: string,
+    expectedPrev: string | null,
+    events: SealedEvent[],
+    accountIdOverride?: string,
+  ): Promise<AppendResult> {
+    if (events.length === 0) return { status: "ok" };
+    const rows = events.map((e) => toRow(e, accountIdOverride));
+    const { data, error } = await this.client.rpc("append_batch", {
+      p_session_id: sessionId,
+      p_expected_prev: expectedPrev,
+      p_rows: rows,
+    });
+    if (error) {
+      // Graceful degradation: if the append_batch migration has not been applied
+      // yet (function missing), fall back to a plain insert so recording never
+      // breaks. This loses the fork guarantee until the SQL is run, which is no
+      // worse than the pre-migration behavior.
+      if (isMissingFunction(error)) {
+        if (!this.warnedMissingAppend) {
+          this.warnedMissingAppend = true;
+          console.warn(
+            "[warg:store] append_batch() not found — falling back to non-atomic insert. " +
+              "Apply migration 20260617000000_atomic_append.sql to enable fork-proof appends.",
+          );
+        }
+        await this.insert(events, accountIdOverride);
+        return { status: "ok" };
+      }
+      throw new Error(`appendBatch failed: ${error.message}`);
+    }
+    return data === true ? { status: "ok" } : { status: "conflict" };
+  }
+  private warnedMissingAppend = false;
 
   async query(q: EventQuery): Promise<QueryResult> {
     let builder = this.client
@@ -978,6 +1044,14 @@ class LocalFileStore implements EventStore {
     this.flowsFile = path.join(process.cwd(), ".local-store", "governance_flows.json");
   }
 
+  /**
+   * Append serialization tail. The file store is single-process, so chaining
+   * every appendBatch onto one promise makes read-modify-write atomic and
+   * mirrors the Supabase per-session advisory lock (here it is store-wide,
+   * which is fine for a dev fallback).
+   */
+  private appendTail: Promise<unknown> = Promise.resolve();
+
   private async readAll(): Promise<LocalEvent[]> {
     try {
       const raw = await fs.readFile(this.file, "utf8");
@@ -1010,6 +1084,32 @@ class LocalFileStore implements EventStore {
       .map((e) => (accountIdOverride ? { ...e, __account: accountIdOverride } : e));
     await this.writeAll([...all, ...fresh]);
     return fresh.length;
+  }
+
+  async appendBatch(
+    sessionId: string,
+    expectedPrev: string | null,
+    events: SealedEvent[],
+    accountIdOverride?: string,
+  ): Promise<AppendResult> {
+    if (events.length === 0) return { status: "ok" };
+    const run = this.appendTail.then(async (): Promise<AppendResult> => {
+      const all = await this.readAll();
+      // Fork guard: the slot after expectedPrev must be empty for this session.
+      const sibling = all.some(
+        (e) => e.session_id === sessionId && (e.prev_hash ?? null) === expectedPrev,
+      );
+      if (sibling) return { status: "conflict" };
+      const seen = new Set(all.map((e) => e.hash));
+      const fresh: LocalEvent[] = events
+        .filter((e) => !seen.has(e.hash))
+        .map((e) => (accountIdOverride ? { ...e, __account: accountIdOverride } : e));
+      if (fresh.length > 0) await this.writeAll([...all, ...fresh]);
+      return { status: "ok" };
+    });
+    // Keep the tail alive even if this append throws, so the lock never wedges.
+    this.appendTail = run.catch(() => undefined);
+    return run;
   }
 
   async query(q: EventQuery): Promise<QueryResult> {
@@ -1343,8 +1443,7 @@ class LocalFileStore implements EventStore {
       return JSON.parse(await fs.readFile(this.accountsFile, "utf8")) as Account[];
     } catch {
       const seeded: Account[] = [
-        { id: crypto.randomUUID(), slug: "default", name: "Default Workspace" },
-        { id: crypto.randomUUID(), slug: "acme", name: "Acme Robotics" },
+        { id: crypto.randomUUID(), slug: "default", name: "Loom & Co" },
       ];
       await fs.mkdir(path.dirname(this.accountsFile), { recursive: true });
       await fs.writeFile(this.accountsFile, JSON.stringify(seeded, null, 2), "utf8");
@@ -1521,6 +1620,42 @@ function seedDefaultPolicy(): StoredPolicy {
 }
 
 // ── Selection ────────────────────────────────────────────────────────────────
+
+/**
+ * Atomically append ONE server-built event to a session's hash chain.
+ *
+ * Read head → build (seal) → append, retrying on conflict. A conflict means a
+ * concurrent writer extended the chain after we read the head; we re-read and
+ * rebuild so the new event chains onto the true tip instead of forking it.
+ *
+ * `build` is called with the freshly-read head on every attempt and must return
+ * the sealed event whose `prev_hash === prevHash` and `hash = computeHash(...)`.
+ */
+export async function appendToSession(
+  store: EventStore,
+  sessionId: string,
+  build: (prevHash: string | null) => Promise<SealedEvent>,
+  accountIdOverride?: string,
+  retries = 5,
+): Promise<SealedEvent> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const prevHash = await store.sessionHead(sessionId);
+    const sealed = await build(prevHash);
+    try {
+      const res = await store.appendBatch(sessionId, prevHash, [sealed], accountIdOverride);
+      if (res.status === "ok") return sealed;
+    } catch (err) {
+      lastErr = err;
+    }
+    // Conflict (or transient error): brief jittered backoff, then re-read head.
+    await new Promise((r) => setTimeout(r, 15 * (attempt + 1) + Math.random() * 20));
+  }
+  throw new Error(
+    `appendToSession: could not append to ${sessionId} after ${retries + 1} attempts` +
+      (lastErr ? ` (${String(lastErr)})` : " (chain head kept moving)"),
+  );
+}
 
 let cached: EventStore | null = null;
 

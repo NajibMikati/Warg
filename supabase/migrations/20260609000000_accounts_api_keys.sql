@@ -24,12 +24,9 @@ create table if not exists public.accounts (
   created_at  timestamptz not null default now()
 );
 
--- Keep the existing 'default' account working, and seed one real pilot account.
+-- Seed the live workspace. The 'default' slug is what events/policies carry.
 insert into public.accounts (slug, name)
-  values ('default', 'Default Workspace')
-  on conflict (slug) do nothing;
-insert into public.accounts (slug, name)
-  values ('acme', 'Acme Robotics')
+  values ('default', 'Loom & Co')
   on conflict (slug) do nothing;
 
 -- 2. API keys ─────────────────────────────────────────────────────────────────
