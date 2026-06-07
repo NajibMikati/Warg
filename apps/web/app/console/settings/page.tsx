@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Section, Row, Divider } from "./ui";
 
 const NAME_KEY = "warg.workspace.name";
-const DEFAULT_NAME = "Northwind Trading Co.";
+const DEFAULT_NAME = "Loom & Co";
 
 export default function GeneralPage() {
   const [name, setName] = useState(DEFAULT_NAME);

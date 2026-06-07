@@ -31,7 +31,7 @@ import {
 import { StatusBadge, IntegrityBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/sheet";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
-import { fmtTime, fmtClock, fmtDuration, summarize } from "@/lib/event-format";
+import { fmtTime, fmtClock, fmtDuration, summarize, describeEvent } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { cn } from "@/lib/utils";
 import { CausalGraphView } from "./causal-graph";
@@ -808,8 +808,10 @@ function ReplayStepper({
             )}
           </div>
 
-          {e.reasoning && (
-            <p className="mt-3 text-[12.5px] leading-relaxed text-secondary">{e.reasoning}</p>
+          <p className="mt-3 text-[12.5px] leading-relaxed text-secondary">{describeEvent(e)}</p>
+
+          {e.reasoning && e.action_type !== "llm_completion" && (
+            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{e.reasoning}</p>
           )}
 
           <StepJson title="Inputs" value={e.inputs} />

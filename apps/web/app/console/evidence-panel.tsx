@@ -34,6 +34,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
+import { describeEvent } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
@@ -295,6 +296,11 @@ export function EvidencePanel({
                   : reason ?? "hash chain broken"}
             </span>
           </div>
+
+          {/* What happened — a plain-English sentence describing the action */}
+          <p className="mt-3 text-[13px] leading-relaxed text-secondary">
+            {describeEvent(e)}
+          </p>
 
           {/* Reversibility — saga classification + undo / link affordances */}
           {rev && (

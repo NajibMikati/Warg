@@ -55,7 +55,7 @@ import {
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
-const DEMO_ACCOUNT = "Northwind Trading Co.";
+const WORKSPACE_NAME = "Loom & Co";
 
 type Area = "overview" | "monitor" | "governance" | "reversibility" | "settings";
 
@@ -162,10 +162,7 @@ function TopBar() {
         </Link>
         <span className="text-border-strong">/</span>
         <span className="flex items-center gap-1.5">
-          <span className="text-foreground">{DEMO_ACCOUNT}</span>
-          <span className="rounded bg-foreground/[0.07] px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-muted">
-            Demo
-          </span>
+          <span className="text-foreground">{WORKSPACE_NAME}</span>
         </span>
         <span className="text-border-strong">/</span>
         <span className="flex items-center gap-1.5 text-muted">
@@ -180,7 +177,7 @@ function TopBar() {
         <CommandSearchButton />
         <TopBarTheme />
         <span className="ml-0.5 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold text-white">
-          N
+          L
         </span>
       </div>
     </header>

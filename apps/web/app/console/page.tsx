@@ -2,10 +2,12 @@
 
 /*
  * OVERVIEW — the console home (default landing). Mirrors Supabase Studio's project
- * home: status-first, dense, grounded. Identity row → 5-card KPI status strip →
- * recent activity → get-connected (only until the workspace has agents).
+ * home: status-first, dense, grounded. Identity row → KPI status strip →
+ * recent activity → explore directory → get-connected (until the workspace has
+ * agents).
  *
- * All data is read-only via existing APIs (/api/agents, /api/events, /api/approvals)
+ * All data is read-only via existing APIs (/api/agents, /api/events, /api/approvals,
+ * /api/costs)
  * and recomputed/aggregated client-side; integrity is never trusted from a flag.
  * Live via Supabase Realtime with a slow poll fallback. Skeletons, not spinners.
  */
@@ -19,6 +21,15 @@ import {
   ArrowUpRight,
   Plug,
   BookOpen,
+  Table,
+  CurrencyDollar,
+  Tray,
+  Robot,
+  ListChecks,
+  Stack,
+  ChartLineUp,
+  ArrowCounterClockwise,
+  type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
@@ -30,7 +41,7 @@ import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
 const NAME_KEY = "warg.workspace.name";
-const DEFAULT_NAME = "Northwind Trading Co.";
+const DEFAULT_NAME = "Loom & Co";
 const POLL_MS = 8000;
 const RECENT_LIMIT = 8;
 
@@ -50,6 +61,8 @@ interface Metrics {
   integrityChecked: number;
   integrityTampered: number;
   agentCount: number;
+  spendUsd: number;
+  modelCalls: number;
 }
 
 export default function OverviewPage() {
@@ -68,7 +81,7 @@ export default function OverviewPage() {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     try {
-      const [agentsRes, todayRes, recentRes, approvalsRes] = await Promise.all([
+      const [agentsRes, todayRes, recentRes, approvalsRes, costsRes] = await Promise.all([
         fetch(`/api/agents?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
         fetch(
           `/api/events?account_id=${encodeURIComponent(ACCOUNT)}&from=${encodeURIComponent(
@@ -80,11 +93,13 @@ export default function OverviewPage() {
           cache: "no-store",
         }),
         fetch(`/api/approvals?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
+        fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
       ]);
       const agentsData = await agentsRes.json();
       const todayData = await todayRes.json();
       const recentData = await recentRes.json();
       const approvalsData = await approvalsRes.json();
+      const costsData = await costsRes.json();
 
       const agents: AgentRow[] = agentsData.agents ?? [];
       const dayAgo = Date.now() - 24 * 60 * 60_000;
@@ -97,6 +112,8 @@ export default function OverviewPage() {
         integrityChecked: agents.reduce((n, a) => n + a.integrity.checked, 0),
         integrityTampered: agents.reduce((n, a) => n + a.integrity.tampered, 0),
         agentCount: agents.length,
+        spendUsd: costsData.totals?.costUsd ?? 0,
+        modelCalls: costsData.totals?.calls ?? 0,
       });
       setRecent(recentData.events ?? []);
     } catch {
@@ -144,9 +161,6 @@ export default function OverviewPage() {
               </p>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                Demo
-              </span>
               <span className="rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified">
                 Production
               </span>
@@ -158,7 +172,7 @@ export default function OverviewPage() {
               view. Numbers stay neutral; color lives only in the small sub-line
               or a leading status dot — never on the value itself. */}
           <div className="overflow-hidden rounded-lg border border-border bg-border">
-            <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-6">
               <Stat
                 label="Events today"
                 value={metrics ? fmtInt(metrics.eventsToday) : ""}
@@ -208,11 +222,21 @@ export default function OverviewPage() {
                   ) : undefined
                 }
               />
+              <Stat
+                label="Spend"
+                value={metrics ? fmtUsd(metrics.spendUsd) : ""}
+                sub={metrics ? `${fmtInt(metrics.modelCalls)} model calls` : undefined}
+                href="/console/monitor/costs"
+                loading={loading}
+              />
             </div>
           </div>
 
           {/* Recent activity */}
           <RecentActivity events={recent} />
+
+          {/* Explore — one tap into every part of the console */}
+          <ExploreGrid />
 
           {/* Get connected — only until the workspace has agents. */}
           {showGetConnected && <GetConnected />}
@@ -294,6 +318,69 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/* Explore — a calm directory of every console area, so the home page leads
+ * everywhere. Grouped by Monitor / Govern / Reverse to match the rail. */
+const EXPLORE: { group: string; items: { icon: PhosphorIcon; title: string; desc: string; href: string }[] }[] = [
+  {
+    group: "Monitor",
+    items: [
+      { icon: Table, title: "Events", desc: "The full, verifiable log of every action.", href: "/console/monitor/events" },
+      { icon: CurrencyDollar, title: "Costs", desc: "Spend and tokens by agent, model, and run.", href: "/console/monitor/costs" },
+      { icon: Tray, title: "Approvals", desc: "The human-in-the-loop queue for held actions.", href: "/console/monitor/approvals" },
+      { icon: Robot, title: "Agents", desc: "Per-agent activity, integrity, and trust.", href: "/console/monitor/agents" },
+    ],
+  },
+  {
+    group: "Govern",
+    items: [
+      { icon: ListChecks, title: "Rules", desc: "Guardrails that block or hold actions.", href: "/console/governance/rules" },
+      { icon: Stack, title: "Trust tiers", desc: "Graduated autonomy per agent.", href: "/console/governance/tiers" },
+      { icon: ChartLineUp, title: "Activity", desc: "Every time a rule fired and why.", href: "/console/governance/activity" },
+    ],
+  },
+  {
+    group: "Reverse",
+    items: [
+      { icon: ArrowCounterClockwise, title: "Reversibility", desc: "Undo actions along the causal graph.", href: "/console/reversibility" },
+    ],
+  },
+];
+
+function ExploreGrid() {
+  return (
+    <section className="flex flex-col gap-4">
+      {EXPLORE.map((g) => (
+        <div key={g.group}>
+          <SectionLabel>{g.group}</SectionLabel>
+          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {g.items.map((it) => (
+              <Link
+                key={it.href}
+                href={it.href}
+                className="group flex items-start gap-3 rounded-lg border border-border bg-card p-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:border-accent"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
+                  <it.icon size={16} />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 text-[13px] font-medium text-foreground">
+                    {it.title}
+                    <ArrowUpRight
+                      size={13}
+                      className="text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
+                    />
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-muted">{it.desc}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }
@@ -404,4 +491,9 @@ function Stat({
 
 function fmtInt(n: number): string {
   return n.toLocaleString("en-US");
+}
+
+function fmtUsd(n: number): string {
+  if (n > 0 && n < 0.01) return "<$0.01";
+  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
