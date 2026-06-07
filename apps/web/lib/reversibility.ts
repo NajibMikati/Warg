@@ -32,7 +32,7 @@ import {
   type AgentEvent,
   type SealedEvent,
 } from "@accountability/core";
-import { getStore, type ReversibilityClass } from "./store";
+import { getStore, appendToSession, type ReversibilityClass } from "./store";
 import { loadEnforcementRules } from "./governance";
 import { deriveWorld, executeInverse } from "./world-state";
 import { buildCausalGraph, causalCone, type CausalGraph } from "./causal";
@@ -376,36 +376,43 @@ async function recordCompensation(args: {
 }): Promise<AgentEvent> {
   const store = getStore();
   const { original } = args;
-  const prevHash = await store.sessionHead(original.session_id);
-  const draft: AgentEvent = {
-    id: crypto.randomUUID(),
-    timestamp: new Date().toISOString(),
-    agent_id: original.agent_id,
-    session_id: original.session_id,
-    action_type: "compensation",
-    tool_name: args.toolName,
-    inputs: args.inputs,
-    reasoning: args.reasoning,
-    authority: original.authority,
-    outcome: {
-      reverses: original.id,
-      idempotency_key: args.idemKey,
-      ...(args.extraOutcome ?? {}),
+  // Atomic append so a compensation cannot fork the session chain when other
+  // writes land concurrently (e.g. a run reversal touching the same session).
+  const sealed = await appendToSession(
+    store,
+    original.session_id,
+    async (prevHash) => {
+      const draft: AgentEvent = {
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        agent_id: original.agent_id,
+        session_id: original.session_id,
+        action_type: "compensation",
+        tool_name: args.toolName,
+        inputs: args.inputs,
+        reasoning: args.reasoning,
+        authority: original.authority,
+        outcome: {
+          reverses: original.id,
+          idempotency_key: args.idemKey,
+          ...(args.extraOutcome ?? {}),
+        },
+        status: args.status,
+        metadata: {
+          account_id: args.accountId,
+          reverses: original.id,
+          idempotency_key: args.idemKey,
+          saga: "compensation",
+          ...(args.extraMeta ?? {}),
+        },
+        prev_hash: prevHash,
+        hash: null,
+      };
+      const hash = await computeHash(draft, prevHash);
+      return { ...draft, hash } satisfies SealedEvent;
     },
-    status: args.status,
-    metadata: {
-      account_id: args.accountId,
-      reverses: original.id,
-      idempotency_key: args.idemKey,
-      saga: "compensation",
-      ...(args.extraMeta ?? {}),
-    },
-    prev_hash: prevHash,
-    hash: null,
-  };
-  const hash = await computeHash(draft, prevHash);
-  const sealed: SealedEvent = { ...draft, hash };
-  await store.insert([sealed], args.accountId);
+    args.accountId,
+  );
   return sealed;
 }
 

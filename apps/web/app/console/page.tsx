@@ -12,7 +12,7 @@
  * Live via Supabase Realtime with a slow poll fallback. Skeletons, not spinners.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Pulse,
@@ -21,15 +21,6 @@ import {
   ArrowUpRight,
   Plug,
   BookOpen,
-  Table,
-  CurrencyDollar,
-  Tray,
-  Robot,
-  ListChecks,
-  Stack,
-  ChartLineUp,
-  ArrowCounterClockwise,
-  type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
@@ -37,13 +28,15 @@ import { StatusBadge, type Status } from "@/components/badges";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
-const NAME_KEY = "warg.workspace.name";
-const DEFAULT_NAME = "Loom & Co";
 const POLL_MS = 8000;
 const RECENT_LIMIT = 8;
+// A bounded recent window powers the activity chart + the action/outcome mix.
+const WINDOW_LIMIT = 500;
+const ACTIVITY_BUCKETS = 28;
 
 interface AgentRow {
   agent_id: string;
@@ -66,16 +59,10 @@ interface Metrics {
 }
 
 export default function OverviewPage() {
-  const [workspace, setWorkspace] = useState(DEFAULT_NAME);
+  const { workspace } = useWorkspace();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [recent, setRecent] = useState<AgentEvent[] | null>(null);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(NAME_KEY);
-      if (stored) setWorkspace(stored);
-    } catch {}
-  }, []);
+  const [recentWindow, setRecentWindow] = useState<AgentEvent[] | null>(null);
 
   const load = useCallback(async () => {
     const startOfToday = new Date();
@@ -89,7 +76,7 @@ export default function OverviewPage() {
           )}&limit=1`,
           { cache: "no-store" },
         ),
-        fetch(`/api/events?account_id=${encodeURIComponent(ACCOUNT)}&limit=${RECENT_LIMIT}`, {
+        fetch(`/api/events?account_id=${encodeURIComponent(ACCOUNT)}&limit=${WINDOW_LIMIT}`, {
           cache: "no-store",
         }),
         fetch(`/api/approvals?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
@@ -115,7 +102,9 @@ export default function OverviewPage() {
         spendUsd: costsData.totals?.costUsd ?? 0,
         modelCalls: costsData.totals?.calls ?? 0,
       });
-      setRecent(recentData.events ?? []);
+      const windowEvents: AgentEvent[] = recentData.events ?? [];
+      setRecentWindow(windowEvents);
+      setRecent(windowEvents.slice(0, RECENT_LIMIT));
     } catch {
       /* keep last good state */
     }
@@ -155,14 +144,20 @@ export default function OverviewPage() {
           {/* Identity row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <PageTitle>{workspace}</PageTitle>
+              <PageTitle>{workspace.name}</PageTitle>
               <p className="mt-0.5 text-[13px] text-muted">
                 Accountability for every action your agents take.
               </p>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified">
-                Production
+              <span
+                className={
+                  workspace.env === "production"
+                    ? "rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified"
+                    : "rounded border border-border bg-foreground/[0.05] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted"
+                }
+              >
+                {workspace.env === "production" ? "Production" : "Development"}
               </span>
             </div>
           </div>
@@ -232,11 +227,17 @@ export default function OverviewPage() {
             </div>
           </div>
 
+          {/* Activity over time — the signature "view" of the home page */}
+          <ActivityChart events={recentWindow} />
+
+          {/* Mix breakdowns — what the agents did and how it resolved */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <ActionMix events={recentWindow} />
+            <OutcomeMix events={recentWindow} />
+          </div>
+
           {/* Recent activity */}
           <RecentActivity events={recent} />
-
-          {/* Explore — one tap into every part of the console */}
-          <ExploreGrid />
 
           {/* Get connected — only until the workspace has agents. */}
           {showGetConnected && <GetConnected />}
@@ -322,66 +323,204 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
   );
 }
 
-/* Explore — a calm directory of every console area, so the home page leads
- * everywhere. Grouped by Monitor / Govern / Reverse to match the rail. */
-const EXPLORE: { group: string; items: { icon: PhosphorIcon; title: string; desc: string; href: string }[] }[] = [
-  {
-    group: "Monitor",
-    items: [
-      { icon: Table, title: "Events", desc: "The full, verifiable log of every action.", href: "/console/monitor/events" },
-      { icon: CurrencyDollar, title: "Costs", desc: "Spend and tokens by agent, model, and run.", href: "/console/monitor/costs" },
-      { icon: Tray, title: "Approvals", desc: "The human-in-the-loop queue for held actions.", href: "/console/monitor/approvals" },
-      { icon: Robot, title: "Agents", desc: "Per-agent activity, integrity, and trust.", href: "/console/monitor/agents" },
-    ],
-  },
-  {
-    group: "Govern",
-    items: [
-      { icon: ListChecks, title: "Rules", desc: "Guardrails that block or hold actions.", href: "/console/governance/rules" },
-      { icon: Stack, title: "Trust tiers", desc: "Graduated autonomy per agent.", href: "/console/governance/tiers" },
-      { icon: ChartLineUp, title: "Activity", desc: "Every time a rule fired and why.", href: "/console/governance/activity" },
-    ],
-  },
-  {
-    group: "Reverse",
-    items: [
-      { icon: ArrowCounterClockwise, title: "Reversibility", desc: "Undo actions along the causal graph.", href: "/console/reversibility" },
-    ],
-  },
-];
+/* ── Activity over time ───────────────────────────────────────────────
+ * The signature "view" of the home: events bucketed across the recent window
+ * into a calm, monochrome bar chart. Hovering a bar reads out its count and
+ * time. No fills beyond foreground tints, so it stays on the clean vibe. */
+function bucketEvents(events: AgentEvent[], n: number): { count: number; start: number }[] {
+  const times = events
+    .map((e) => new Date(e.timestamp).getTime())
+    .filter((t) => Number.isFinite(t));
+  if (times.length === 0) return [];
+  const min = Math.min(...times);
+  const max = Math.max(...times);
+  const width = Math.max((max - min) / n, 1);
+  const buckets = Array.from({ length: n }, (_, i) => ({ count: 0, start: min + i * width }));
+  for (const t of times) {
+    let idx = Math.floor((t - min) / width);
+    if (idx >= n) idx = n - 1;
+    if (idx < 0) idx = 0;
+    buckets[idx]!.count += 1;
+  }
+  return buckets;
+}
 
-function ExploreGrid() {
+function fmtHM(ms?: number): string {
+  if (ms == null) return "";
+  const d = new Date(ms);
+  const p = (x: number) => String(x).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function ActivityChart({ events }: { events: AgentEvent[] | null }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const buckets = useMemo(() => (events ? bucketEvents(events, ACTIVITY_BUCKETS) : []), [events]);
+  const max = Math.max(1, ...buckets.map((b) => b.count));
+  const total = buckets.reduce((n, b) => n + b.count, 0);
+  const active = hover != null ? buckets[hover] : null;
+
   return (
-    <section className="flex flex-col gap-4">
-      {EXPLORE.map((g) => (
-        <div key={g.group}>
-          <SectionLabel>{g.group}</SectionLabel>
-          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {g.items.map((it) => (
-              <Link
-                key={it.href}
-                href={it.href}
-                className="group flex items-start gap-2.5 rounded-lg border border-border bg-card p-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:border-accent"
-              >
-                <it.icon
-                  size={15}
-                  className="mt-0.5 shrink-0 text-faint transition-colors duration-150 group-hover:text-foreground"
-                />
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1 text-[13px] font-medium text-foreground">
-                    {it.title}
-                    <ArrowUpRight
-                      size={12}
-                      className="text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
-                    />
-                  </span>
-                  <span className="mt-0.5 block text-[12px] leading-snug text-muted">{it.desc}</span>
-                </span>
-              </Link>
+    <section className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+        <SectionLabel>Activity</SectionLabel>
+        <span className="font-mono text-[11px] tabular-nums text-faint">
+          {active
+            ? `${fmtInt(active.count)} events · ${fmtHM(active.start)}`
+            : `${fmtInt(total)} events in window`}
+        </span>
+      </div>
+      <div className="px-4 py-4">
+        {events === null ? (
+          <Skeleton className="h-28 w-full" />
+        ) : total === 0 ? (
+          <div className="flex h-28 items-center justify-center text-[13px] text-muted">
+            No activity in the recent window
+          </div>
+        ) : (
+          <>
+            <div className="flex h-28 items-end gap-[3px]" onMouseLeave={() => setHover(null)}>
+              {buckets.map((b, i) => (
+                <div
+                  key={i}
+                  className="flex h-full flex-1 items-end"
+                  onMouseEnter={() => setHover(i)}
+                >
+                  <div
+                    className={cn(
+                      "w-full rounded-sm transition-colors duration-100",
+                      hover === i ? "bg-foreground/70" : "bg-foreground/15",
+                    )}
+                    style={{ height: `${Math.max(3, (b.count / max) * 100)}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 flex justify-between font-mono text-[10.5px] tabular-nums text-faint">
+              <span>{fmtHM(buckets[0]?.start)}</span>
+              <span>{fmtHM(buckets[buckets.length - 1]?.start)}</span>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ── Mix breakdowns ───────────────────────────────────────────────────*/
+function topCounts(events: AgentEvent[], key: (e: AgentEvent) => string, n: number) {
+  const m = new Map<string, number>();
+  for (const e of events) {
+    const k = key(e) || "unknown";
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return Array.from(m.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, n);
+}
+
+function ActionMix({ events }: { events: AgentEvent[] | null }) {
+  const rows = useMemo(() => topCounts(events ?? [], (e) => e.action_type, 6), [events]);
+  const max = Math.max(1, ...rows.map((r) => r.count));
+
+  return (
+    <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+      <div className="border-b border-border bg-surface px-4 py-2.5">
+        <SectionLabel>By action</SectionLabel>
+      </div>
+      <div className="flex-1 px-4 py-3.5">
+        {events === null ? (
+          <div className="flex flex-col gap-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
             ))}
           </div>
-        </div>
-      ))}
+        ) : rows.length === 0 ? (
+          <div className="py-8 text-center text-[13px] text-muted">No actions yet</div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {rows.map((r) => (
+              <div key={r.label} className="flex items-center gap-3">
+                <span className="w-[120px] shrink-0 truncate font-mono text-[12px] text-secondary">
+                  {r.label}
+                </span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+                  <span
+                    className="block h-full rounded-full bg-foreground/35"
+                    style={{ width: `${(r.count / max) * 100}%` }}
+                  />
+                </span>
+                <span className="w-10 shrink-0 text-right font-mono text-[12px] tabular-nums text-foreground">
+                  {fmtInt(r.count)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const OUTCOME_META: { key: Status; label: string; color: string }[] = [
+  { key: "completed", label: "Completed", color: "bg-verified" },
+  { key: "blocked", label: "Blocked", color: "bg-blocked" },
+  { key: "pending", label: "Pending", color: "bg-pending" },
+  { key: "failed", label: "Failed", color: "bg-failed" },
+];
+
+function OutcomeMix({ events }: { events: AgentEvent[] | null }) {
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const e of events ?? []) m[e.status] = (m[e.status] ?? 0) + 1;
+    return m;
+  }, [events]);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  return (
+    <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+      <div className="border-b border-border bg-surface px-4 py-2.5">
+        <SectionLabel>By outcome</SectionLabel>
+      </div>
+      <div className="flex-1 px-4 py-3.5">
+        {events === null ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-2.5 w-full rounded-full" />
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-4 w-full" />
+            ))}
+          </div>
+        ) : total === 0 ? (
+          <div className="py-8 text-center text-[13px] text-muted">No outcomes yet</div>
+        ) : (
+          <>
+            <div className="flex h-2.5 overflow-hidden rounded-full bg-foreground/[0.06]">
+              {OUTCOME_META.map((o) => {
+                const c = counts[o.key] ?? 0;
+                if (!c) return null;
+                return (
+                  <span key={o.key} className={o.color} style={{ width: `${(c / total) * 100}%` }} />
+                );
+              })}
+            </div>
+            <div className="mt-3.5 flex flex-col gap-2">
+              {OUTCOME_META.map((o) => {
+                const c = counts[o.key] ?? 0;
+                return (
+                  <div key={o.key} className="flex items-center gap-2 text-[12.5px]">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", o.color)} />
+                    <span className="text-muted">{o.label}</span>
+                    <span className="ml-auto font-mono tabular-nums text-foreground">{fmtInt(c)}</span>
+                    <span className="w-10 text-right font-mono tabular-nums text-faint">
+                      {total ? Math.round((c / total) * 100) : 0}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

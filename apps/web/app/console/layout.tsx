@@ -52,10 +52,11 @@ import {
   useSidebarPref,
   type SidebarMode,
 } from "@/components/sidebar-pref";
+import { WorkspaceProvider } from "@/components/workspace-provider";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { useWorkspace } from "@/lib/workspace";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
-
-const WORKSPACE_NAME = "Loom & Co";
 
 type Area = "overview" | "monitor" | "governance" | "reversibility" | "settings";
 
@@ -72,17 +73,19 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           : "overview";
 
   return (
-    <SidebarPrefProvider>
-      <TooltipProvider>
-        <CommandMenu />
-        <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-          <TopBar />
-          <Shell area={area} pathname={pathname}>
-            {children}
-          </Shell>
-        </div>
-      </TooltipProvider>
-    </SidebarPrefProvider>
+    <WorkspaceProvider>
+      <SidebarPrefProvider>
+        <TooltipProvider>
+          <CommandMenu />
+          <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+            <TopBar />
+            <Shell area={area} pathname={pathname}>
+              {children}
+            </Shell>
+          </div>
+        </TooltipProvider>
+      </SidebarPrefProvider>
+    </WorkspaceProvider>
   );
 }
 
@@ -149,9 +152,10 @@ function PanelReopen({ onExpand }: { onExpand: () => void }) {
 
 /* ── Top bar ─────────────────────────────────────────────────────── */
 function TopBar() {
+  const { workspace } = useWorkspace();
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-3">
-      <div className="flex items-center gap-2.5 text-[13px]">
+      <div className="flex items-center gap-2 text-[13px]">
         <Link
           href="/console"
           aria-label="Warg home"
@@ -161,23 +165,14 @@ function TopBar() {
           <span className="text-foreground">warg</span>
         </Link>
         <span className="text-border-strong">/</span>
-        <span className="flex items-center gap-1.5">
-          <span className="text-foreground">{WORKSPACE_NAME}</span>
-        </span>
-        <span className="text-border-strong">/</span>
-        <span className="flex items-center gap-1.5 text-muted">
-          production
-          <span className="rounded border border-verified/40 bg-verified/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-verified">
-            Prod
-          </span>
-        </span>
+        <WorkspaceSwitcher />
       </div>
 
       <div className="flex items-center gap-2">
         <CommandSearchButton />
         <TopBarTheme />
-        <span className="ml-0.5 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold text-white">
-          L
+        <span className="ml-0.5 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold uppercase text-white">
+          {workspace.name.slice(0, 1)}
         </span>
       </div>
     </header>

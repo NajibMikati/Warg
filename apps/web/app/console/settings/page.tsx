@@ -2,26 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Section, Row, Divider } from "./ui";
-
-const NAME_KEY = "warg.workspace.name";
-const DEFAULT_NAME = "Loom & Co";
+import { useWorkspace } from "@/lib/workspace";
 
 export default function GeneralPage() {
-  const [name, setName] = useState(DEFAULT_NAME);
+  const { workspace, rename } = useWorkspace();
+  const [name, setName] = useState(workspace.name);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(NAME_KEY);
-      if (stored) setName(stored);
-    } catch {}
-  }, []);
+    setName(workspace.name);
+  }, [workspace.name]);
 
   const save = (v: string) => {
     setName(v);
-    try {
-      localStorage.setItem(NAME_KEY, v);
-    } catch {}
+    rename(workspace.id, v);
   };
+
+  const prod = workspace.env === "production";
 
   return (
     <Section title="General" description="Your workspace identity and environment.">
@@ -33,15 +29,20 @@ export default function GeneralPage() {
         />
       </Row>
       <Divider />
+      <Row label="Account ID">
+        <span className="font-mono text-[12.5px] text-secondary">{workspace.accountId}</span>
+      </Row>
+      <Divider />
       <Row label="Environment">
-        <div className="flex items-center gap-2">
-          <span className="rounded bg-foreground/[0.07] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
-            Demo
-          </span>
-          <span className="rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified">
-            Production
-          </span>
-        </div>
+        <span
+          className={
+            prod
+              ? "rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified"
+              : "rounded border border-border bg-foreground/[0.05] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted"
+          }
+        >
+          {prod ? "Production" : "Development"}
+        </span>
       </Row>
     </Section>
   );

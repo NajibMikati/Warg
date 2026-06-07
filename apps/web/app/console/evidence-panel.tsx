@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sheet";
 import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { describeEvent } from "@/lib/event-format";
+import { explainIntegrity } from "@/lib/integrity-explain";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
@@ -218,6 +219,7 @@ export function EvidencePanel({
   if (!last) return null;
   const e = last;
   const policy = (e.outcome as { policy?: Record<string, unknown> })?.policy;
+  const integrity = explainIntegrity(reason, valid);
 
   return (
     <Sheet open={!!event} onOpenChange={(o) => !o && onClose()}>
@@ -289,13 +291,16 @@ export function EvidencePanel({
               {valid === null ? "Verifying…" : valid ? "Verified" : "Tampered"}
             </span>
             <span className="min-w-0 flex-1 pt-px text-[12px] opacity-80 [overflow-wrap:anywhere]">
-              {valid === null
-                ? "recomputing the hash chain"
-                : valid
-                  ? "hash chain intact"
-                  : reason ?? "hash chain broken"}
+              {integrity.headline}
             </span>
           </div>
+
+          {/* Tampered — explain HOW, in plain English, before showing hashes. */}
+          {valid === false && (
+            <p className="mt-3 rounded-lg border border-tampered/25 bg-tampered/[0.05] px-3 py-2.5 text-[12.5px] leading-relaxed text-secondary">
+              {integrity.body}
+            </p>
+          )}
 
           {/* What happened — a plain-English sentence describing the action */}
           <p className="mt-3 text-[13px] leading-relaxed text-secondary">
@@ -331,7 +336,13 @@ export function EvidencePanel({
                 kind={valid === false ? "bad" : "good"}
                 last
               />
-              {valid === false && (
+              {valid === false && integrity.kind === "linkage" && integrity.linkage && (
+                <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+                  <HashCompare tag="recorded previous" value={integrity.linkage.recorded} tone="bad" />
+                  <HashCompare tag="expected previous" value={integrity.linkage.expected} tone="ok" />
+                </div>
+              )}
+              {valid === false && integrity.kind !== "linkage" && (
                 <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
                   <HashCompare tag="stored" value={e.hash} tone="bad" />
                   <HashCompare tag="recomputed" value={recomputed ?? "…"} tone="ok" />

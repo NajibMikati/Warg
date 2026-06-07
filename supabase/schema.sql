@@ -165,3 +165,60 @@ begin
     using (account_id = 'default');
 exception when duplicate_object then null;
 end $$;
+-- ───────────────────────────────────────────────────────────────────────────
+--  Migration: atomic per-session append (fork-proof hash chain)
+--
+--  Serializes appends to a single session and guards against forking the chain
+--  (two writers chaining off the same head). Hashing stays in the app; the DB
+--  only guarantees append ordering. Returns FALSE when the slot is taken so the
+--  caller can re-read the head and retry. See lib/store.ts appendToSession.
+-- ───────────────────────────────────────────────────────────────────────────
+create or replace function public.append_batch(
+  p_session_id    text,
+  p_expected_prev text,
+  p_rows          jsonb
+) returns boolean
+language plpgsql
+as $$
+declare
+  r jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext(p_session_id));
+
+  if exists (
+    select 1 from public.events
+    where session_id = p_session_id
+      and prev_hash is not distinct from p_expected_prev
+      and hash <> coalesce(p_rows->0->>'hash', '')
+  ) then
+    return false;
+  end if;
+
+  for r in select value from jsonb_array_elements(p_rows) loop
+    insert into public.events (
+      id, timestamp, agent_id, session_id, action_type, tool_name,
+      inputs, reasoning, authority, outcome, status, metadata,
+      prev_hash, hash, account_id
+    ) values (
+      (r->>'id')::uuid,
+      (r->>'timestamp')::timestamptz,
+      r->>'agent_id',
+      r->>'session_id',
+      r->>'action_type',
+      r->>'tool_name',
+      coalesce(r->'inputs', '{}'::jsonb),
+      r->>'reasoning',
+      r->>'authority',
+      coalesce(r->'outcome', '{}'::jsonb),
+      r->>'status',
+      coalesce(r->'metadata', '{}'::jsonb),
+      r->>'prev_hash',
+      r->>'hash',
+      coalesce(r->>'account_id', 'default')
+    )
+    on conflict (hash) do nothing;
+  end loop;
+
+  return true;
+end;
+$$;

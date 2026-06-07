@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { computeHash, verifyChain, type AgentEvent, type SealedEvent } from "@accountability/core";
-import { getStore } from "@/lib/store";
+import { getStore, appendToSession } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
 import {
   DEFAULT_TIER,
@@ -258,33 +258,40 @@ export async function POST(request: Request): Promise<NextResponse> {
           ? "Reinstated by an operator."
           : `Set to ${tier}.`);
 
-    const prevHash = await store.sessionHead(TRUST_SESSION);
-    const draft: AgentEvent = {
-      id: crypto.randomUUID(),
-      timestamp: new Date().toISOString(),
-      agent_id: GOV_AGENT,
-      session_id: TRUST_SESSION,
-      action_type: TRUST_ACTION,
-      tool_name: TRUST_ACTION,
-      inputs: { target: b.agent_id, tier },
-      reasoning: reason,
-      authority: b.by ?? "console",
-      outcome: {
-        target: b.agent_id,
-        tier,
-        previous: b.previous ?? current?.tier ?? null,
-        suspended,
-        reason,
-        by: b.by ?? "console",
+    // The trust ledger is a single shared session; atomic append keeps it linear
+    // even when several tier changes land at once.
+    await appendToSession(
+      store,
+      TRUST_SESSION,
+      async (prevHash) => {
+        const draft: AgentEvent = {
+          id: crypto.randomUUID(),
+          timestamp: new Date().toISOString(),
+          agent_id: GOV_AGENT,
+          session_id: TRUST_SESSION,
+          action_type: TRUST_ACTION,
+          tool_name: TRUST_ACTION,
+          inputs: { target: b.agent_id, tier },
+          reasoning: reason,
+          authority: b.by ?? "console",
+          outcome: {
+            target: b.agent_id,
+            tier,
+            previous: b.previous ?? current?.tier ?? null,
+            suspended,
+            reason,
+            by: b.by ?? "console",
+          },
+          status: "completed",
+          metadata: { account_id: b.account_id, trust: true, target: b.agent_id },
+          prev_hash: prevHash,
+          hash: null,
+        };
+        const hash = await computeHash(draft, prevHash);
+        return { ...draft, hash } as SealedEvent;
       },
-      status: "completed",
-      metadata: { account_id: b.account_id, trust: true, target: b.agent_id },
-      prev_hash: prevHash,
-      hash: null,
-    };
-    const hash = await computeHash(draft, prevHash);
-    const sealed = { ...draft, hash } as SealedEvent;
-    await store.insert([sealed], b.account_id);
+      b.account_id,
+    );
     return NextResponse.json({ ok: true, agent_id: b.agent_id, tier, suspended }, { status: 201 });
   } catch (err) {
     return NextResponse.json({ error: "assign_failed", message: String(err) }, { status: 500 });

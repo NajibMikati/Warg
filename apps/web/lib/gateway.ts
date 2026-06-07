@@ -32,7 +32,7 @@ import {
   type Policy,
   type SealedEvent,
 } from "@accountability/core";
-import { getStore } from "./store";
+import { getStore, appendToSession } from "./store";
 import { loadEnforcementRules } from "./governance";
 import { loadRules, classifyEvent, type ReversibilityRule } from "./reversibility";
 import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
@@ -301,26 +301,33 @@ interface RecordParams {
 async function recordEvent(p: RecordParams): Promise<void> {
   try {
     const store = getStore();
-    const prevHash = await store.sessionHead(p.sessionId);
-    const draft: AgentEvent = {
-      id: crypto.randomUUID(),
-      timestamp: new Date().toISOString(),
-      agent_id: p.agentId,
-      session_id: p.sessionId,
-      action_type: p.action_type,
-      tool_name: p.tool_name,
-      inputs: p.inputs,
-      reasoning: p.reasoning ?? null,
-      authority: p.authority,
-      outcome: p.outcome,
-      status: p.status,
-      metadata: { account_id: p.accountSlug, gateway: p.provider },
-      prev_hash: prevHash,
-      hash: null,
-    };
-    const hash = await computeHash(draft, prevHash);
-    const sealed: SealedEvent = { ...draft, hash };
-    await store.insert([sealed], p.accountSlug);
+    // Atomic append: serializes against concurrent gateway/SDK writes to the
+    // same session and re-chains on conflict, so the chain can never fork.
+    await appendToSession(
+      store,
+      p.sessionId,
+      async (prevHash) => {
+        const draft: AgentEvent = {
+          id: crypto.randomUUID(),
+          timestamp: new Date().toISOString(),
+          agent_id: p.agentId,
+          session_id: p.sessionId,
+          action_type: p.action_type,
+          tool_name: p.tool_name,
+          inputs: p.inputs,
+          reasoning: p.reasoning ?? null,
+          authority: p.authority,
+          outcome: p.outcome,
+          status: p.status,
+          metadata: { account_id: p.accountSlug, gateway: p.provider },
+          prev_hash: prevHash,
+          hash: null,
+        };
+        const hash = await computeHash(draft, prevHash);
+        return { ...draft, hash } satisfies SealedEvent;
+      },
+      p.accountSlug,
+    );
   } catch (err) {
     // Recording must never affect the host agent or surface an error.
     console.error("[warg:gateway] record failed (swallowed)", err);

@@ -20,6 +20,9 @@ coverage/
 # dev-only local event/policy store fallback
 .local-store/
 
+# test-agent local run artifacts
+test-agents/.sandbox/
+
 # logs / os
 *.log
 .DS_Store

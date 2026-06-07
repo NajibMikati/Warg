@@ -76,6 +76,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   // 2. VERIFY hash + linkage, grouped by session (a batch may span sessions).
   const accepted: SealedEvent[] = [];
   const expectedPrevBySession = new Map<string, string | null>();
+  // The persisted head per session BEFORE this batch — the slot we will append
+  // to atomically in step 3 (so a concurrent writer cannot fork between here
+  // and the insert).
+  const initialPrevBySession = new Map<string, string | null>();
+  // Accepted events grouped by session, in arrival (chain) order.
+  const bySession = new Map<string, SealedEvent[]>();
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i]!;
@@ -94,6 +100,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           { status: 500 },
         );
       }
+      initialPrevBySession.set(event.session_id, expectedPrev);
     }
 
     // 2a. Linkage check.
@@ -135,12 +142,35 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     accepted.push(event);
     expectedPrevBySession.set(event.session_id, event.hash);
+    const group = bySession.get(event.session_id);
+    if (group) group.push(event);
+    else bySession.set(event.session_id, [event]);
   }
 
-  // 3. STORE — attribute to the authenticated account (column only; the hashed
-  //    event content is untouched, so verifyChain stays valid).
+  // 3. STORE — atomic append per session. appendBatch serializes against
+  //    concurrent writers (e.g. the gateway recording mid-run) and rejects a
+  //    batch whose head moved since we read it, so the chain can never fork.
+  //    Account attribution is column-only; the hashed content is untouched, so
+  //    verifyChain stays valid.
   try {
-    const inserted = await store.insert(accepted, accountId);
+    let inserted = 0;
+    for (const [sessionId, group] of bySession) {
+      const expectedPrev = initialPrevBySession.get(sessionId) ?? null;
+      const res = await store.appendBatch(sessionId, expectedPrev, group, accountId);
+      if (res.status === "conflict") {
+        return NextResponse.json(
+          {
+            error: "broken_chain",
+            message:
+              "The session head moved while this batch was being ingested. " +
+              "Re-read the chain head and resend.",
+            detail: { session_id: sessionId, expected_prev_hash: expectedPrev },
+          },
+          { status: 409 },
+        );
+      }
+      inserted += group.length;
+    }
     if (auth.keyId) void store.touchApiKey(auth.keyId).catch(() => {});
     return NextResponse.json(
       { ok: true, inserted, account: accountId, backend: store.backend },

@@ -20,7 +20,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { computeHash, type AgentEvent, type SealedEvent } from "@accountability/core";
-import { getStore } from "@/lib/store";
+import { getStore, appendToSession } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -135,39 +135,44 @@ export async function POST(request: Request): Promise<NextResponse> {
     const decidedAt = new Date().toISOString();
     const approved = decision === "approve";
 
-    // Append a new hash-chained decision event onto the session head.
-    const prevHash = await store.sessionHead(original.session_id);
-    const draft: AgentEvent = {
-      id: crypto.randomUUID(),
-      timestamp: decidedAt,
-      agent_id: original.agent_id,
-      session_id: original.session_id,
-      action_type: DECISION_ACTION,
-      tool_name: original.tool_name,
-      inputs: original.inputs,
-      reasoning: `Human ${approved ? "approval" : "denial"} of held action "${original.action_type}".`,
-      authority: reviewer,
-      outcome: {
-        resolves: original.action_type,
-        pending_event_id: original.id,
-        decision: approved ? "approved" : "denied",
-        policy: (original.outcome as { policy?: unknown })?.policy ?? null,
+    // Append a new hash-chained decision event onto the session head. Atomic so
+    // a concurrent write to the same session cannot fork the chain.
+    const sealed = await appendToSession(
+      store,
+      original.session_id,
+      async (prevHash) => {
+        const draft: AgentEvent = {
+          id: crypto.randomUUID(),
+          timestamp: decidedAt,
+          agent_id: original.agent_id,
+          session_id: original.session_id,
+          action_type: DECISION_ACTION,
+          tool_name: original.tool_name,
+          inputs: original.inputs,
+          reasoning: `Human ${approved ? "approval" : "denial"} of held action "${original.action_type}".`,
+          authority: reviewer,
+          outcome: {
+            resolves: original.action_type,
+            pending_event_id: original.id,
+            decision: approved ? "approved" : "denied",
+            policy: (original.outcome as { policy?: unknown })?.policy ?? null,
+          },
+          status: approved ? "completed" : "blocked",
+          metadata: {
+            account_id: accountId,
+            decision: approved ? "approved" : "denied",
+            decided_by: reviewer,
+            decided_at: decidedAt,
+            pending_event_id: original.id,
+          },
+          prev_hash: prevHash,
+          hash: null,
+        };
+        const hash = await computeHash(draft, prevHash);
+        return { ...draft, hash } as SealedEvent;
       },
-      status: approved ? "completed" : "blocked",
-      metadata: {
-        account_id: accountId,
-        decision: approved ? "approved" : "denied",
-        decided_by: reviewer,
-        decided_at: decidedAt,
-        pending_event_id: original.id,
-      },
-      prev_hash: prevHash,
-      hash: null,
-    };
-
-    const hash = await computeHash(draft, prevHash);
-    const sealed = { ...draft, hash } as SealedEvent;
-    await store.insert([sealed], accountId);
+      accountId,
+    );
 
     return NextResponse.json({ ok: true, decision: approved ? "approved" : "denied", event: sealed }, { status: 201 });
   } catch (err) {
