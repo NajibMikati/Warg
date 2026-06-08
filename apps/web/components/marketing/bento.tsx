@@ -228,17 +228,26 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
 
 /* ── 2. GOVERNANCE — guardrail rules that judge an incoming action ─────────── */
 
-type Outcome = "block" | "require_approval" | "alert";
+type Outcome = "block" | "require_approval" | "alert" | "log" | "allow";
 const OUTCOME: Record<Outcome, { label: string; dot: string; text: string; ring: string }> = {
   block: { label: "Block", dot: "bg-tampered", text: "text-tampered", ring: "border-tampered/30 bg-tampered/10" },
   require_approval: { label: "Require approval", dot: "bg-pending", text: "text-pending", ring: "border-pending/30 bg-pending/10" },
   alert: { label: "Alert", dot: "bg-accent", text: "text-accent", ring: "border-accent/30 bg-accent/10" },
+  allow: { label: "Allow", dot: "bg-verified", text: "text-verified", ring: "border-verified/30 bg-verified/10" },
+  log: { label: "Log", dot: "bg-muted", text: "text-muted", ring: "border-border bg-foreground/[0.05]" },
 };
 
-const GOV_RULES: { action: string; cond: string | null; outcome: Outcome; match?: boolean }[] = [
-  { action: "issue_refund", cond: "amount_usd ≥ 1000", outcome: "require_approval", match: true },
-  { action: "delete_record", cond: "finance-agent", outcome: "block" },
-  { action: "send_email", cond: null, outcome: "alert" },
+// A real-feeling ruleset, evaluated top-down (first match wins). The first rule
+// matches the incoming issue_refund; the rest give the list product density and
+// crop at the bottom edge like a long, scrollable policy table.
+const GOV_RULES: { action: string; cond: string | null; outcome: Outcome; week: number; match?: boolean }[] = [
+  { action: "issue_refund", cond: "amount_usd ≥ 1000", outcome: "require_approval", week: 12, match: true },
+  { action: "delete_record", cond: "finance-agent", outcome: "block", week: 4 },
+  { action: "charge_card", cond: "amount_usd ≥ 5000", outcome: "block", week: 1 },
+  { action: "grant_access", cond: "role = admin", outcome: "require_approval", week: 7 },
+  { action: "send_email", cond: null, outcome: "alert", week: 38 },
+  { action: "export_data", cond: "rows ≥ 10000", outcome: "alert", week: 5 },
+  { action: "update_record", cond: null, outcome: "log", week: 214 },
 ];
 // phase 0 reset · 1 incoming arrives & evaluates · 2 matched rule fires (hold) → loop
 const GOV_DELAYS = [340, 720, 2400];
@@ -252,9 +261,12 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between border-b border-border bg-surface px-3.5 py-1.5">
+        <div className="flex items-center gap-1.5 border-b border-border bg-surface px-3.5 py-1.5">
           <span className="text-[9px] font-medium uppercase tracking-wider text-faint">Guardrails</span>
-          <span className="text-[10px] text-muted">{GOV_RULES.length} active</span>
+          <span className="rounded bg-accent/10 px-1 text-[8.5px] font-semibold uppercase tracking-wide text-accent">
+            top-down
+          </span>
+          <span className="ml-auto text-[10px] tabular-nums text-muted">{GOV_RULES.length} rules</span>
         </div>
 
         {/* incoming action being judged against the rules */}
@@ -292,28 +304,29 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
           </div>
         </div>
 
-        {/* the rules it is judged against */}
-        <div className="flex min-h-0 flex-1 flex-col">
+        {/* the rules it is judged against — a dense, top-down list (crops at edge) */}
+        <div className="min-h-0 flex-1 overflow-hidden">
           {GOV_RULES.map((r) => {
             const lit = judged && !!r.match;
             const m = OUTCOME[r.outcome];
             return (
               <div
                 key={r.action}
-                className={`flex flex-1 items-center gap-2 border-b border-border px-3.5 transition-colors duration-300 last:border-b-0 ${
+                className={`flex h-[30px] items-center gap-2 border-b border-border px-3.5 transition-colors duration-300 ${
                   lit ? "bg-accent/[0.05]" : ""
                 }`}
               >
                 <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px]">
-                  <span className="shrink-0 text-faint">When</span>
                   <code className="shrink-0 font-mono text-foreground">{r.action}</code>
-                  {r.cond && <code className="truncate font-mono text-[10.5px] text-muted">{r.cond}</code>}
+                  {r.cond && <code className="truncate font-mono text-[10px] text-muted">{r.cond}</code>}
                 </span>
-                <span className="shrink-0 text-faint">→</span>
+                <span className="hidden shrink-0 font-mono text-[9.5px] tabular-nums text-faint sm:inline">
+                  {r.week}/wk
+                </span>
                 <motion.span
                   animate={{ scale: lit ? 1.06 : 1 }}
                   transition={SETTLE}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${m.ring} ${m.text}`}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium ${m.ring} ${m.text}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
                   {m.label}
@@ -630,9 +643,9 @@ export function BentoSection() {
   };
 
   return (
-    <section className="px-5 py-28 sm:py-36">
+    <section className="px-5 py-16 sm:py-20">
       <div className="mx-auto max-w-5xl">
-        <header className="mx-auto mb-14 max-w-2xl text-center">
+        <header className="mx-auto mb-10 max-w-2xl text-center">
           <h2
             className="tracking-[-0.02em] text-foreground"
             style={{ fontWeight: 400, fontSize: "clamp(1.75rem, 3.2vw, 2.5rem)", lineHeight: 1.12 }}

@@ -43,7 +43,7 @@ const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden px-5 pb-24 pt-28 sm:pt-36 lg:pt-44">
+    <section className="relative overflow-hidden px-5 pb-16 pt-28 sm:pt-36 lg:pt-44">
       <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
         <h1
           className="warg-hero-item flex flex-col items-center tracking-[-0.02em] text-foreground"
