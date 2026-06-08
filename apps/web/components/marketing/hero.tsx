@@ -23,13 +23,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  SiAnthropic,
-  SiLangchain,
-  SiVercel,
-  SiN8n,
-  type IconType,
-} from "@icons-pack/react-simple-icons";
 import { DASHBOARD_URL } from "@/lib/site";
 
 const ROTATING_LINES = [
@@ -38,17 +31,9 @@ const ROTATING_LINES = [
   "move your agents make.",
 ];
 
-/* OpenAI and LlamaIndex aren't in Simple Icons (OpenAI's mark was withdrawn for
- * trademark reasons), so they render as wordmarks. The rest get the brand mark
- * plus the wordmark — all monochrome muted grey so the strip reads uniform. */
-const PARTNERS: { name: string; Icon?: IconType }[] = [
-  { name: "OpenAI" },
-  { name: "Anthropic", Icon: SiAnthropic },
-  { name: "LangChain", Icon: SiLangchain },
-  { name: "Vercel AI SDK", Icon: SiVercel },
-  { name: "n8n", Icon: SiN8n },
-  { name: "LlamaIndex" },
-];
+/* Trusted-by social-proof strip — placeholder company wordmarks for now, swapped
+ * for real customer logos later. Monochrome muted grey so the row reads uniform. */
+const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
 
 export function Hero() {
   return (
@@ -57,10 +42,11 @@ export function Hero() {
         <h1
           className="warg-hero-item flex flex-col items-center tracking-[-0.02em] text-foreground"
           style={{
-            // weight restraint: headline stays at 400 despite its size
+            // weight restraint: headline stays at 400 despite its size.
+            // Sized to Supabase's hero scale (~40–56px), not oversized.
             fontWeight: 400,
-            fontSize: "clamp(2.75rem, 6vw, 4.5rem)",
-            lineHeight: 1.05,
+            fontSize: "clamp(2.25rem, 4.6vw, 3.5rem)",
+            lineHeight: 1.08,
             ["--hero-delay" as string]: "0ms",
           }}
         >
@@ -100,7 +86,7 @@ export function Hero() {
           style={{ ["--hero-delay" as string]: "320ms" }}
         >
           <p className="text-[13px] tracking-[-0.005em] text-muted">
-            Works with the agents and models you already use
+            Trusted by fast-growing companies worldwide
           </p>
           <LogoMarquee />
         </div>
@@ -152,22 +138,17 @@ function RotatingLine() {
  * justify-between) keeps spacing identical and the -50% loop seamless.
  * Pause-on-hover, edge fade, and reduced-motion live in globals.css. */
 function LogoMarquee() {
-  const track = [...PARTNERS, ...PARTNERS];
+  const track = [...TRUSTED_BY, ...TRUSTED_BY];
   return (
     <div className="warg-marquee-mask mt-7 overflow-hidden">
       <ul className="warg-marquee">
-        {track.map(({ name, Icon }, i) => (
+        {track.map((name, i) => (
           <li
             key={`${name}-${i}`}
-            aria-hidden={i >= PARTNERS.length || undefined}
-            className="mr-12 flex shrink-0 items-center gap-2 text-faint transition-colors duration-150 hover:text-muted sm:mr-16"
+            aria-hidden={i >= TRUSTED_BY.length || undefined}
+            className="mr-14 flex shrink-0 items-center sm:mr-20"
           >
-            {Icon ? (
-              <span aria-hidden className="flex">
-                <Icon size={20} color="currentColor" />
-              </span>
-            ) : null}
-            <span className="whitespace-nowrap text-[15px] font-medium tracking-[-0.01em]">
+            <span className="whitespace-nowrap text-[19px] font-medium tracking-[-0.02em] text-faint transition-colors duration-150 hover:text-muted">
               {name}
             </span>
           </li>
