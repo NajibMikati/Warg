@@ -21,7 +21,6 @@
  */
 
 import { useEffect, useState } from "react";
-import type { ComponentType } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -29,6 +28,7 @@ import {
   SiLangchain,
   SiVercel,
   SiN8n,
+  type IconType,
 } from "@icons-pack/react-simple-icons";
 import { DASHBOARD_URL } from "@/lib/site";
 
@@ -38,12 +38,10 @@ const ROTATING_LINES = [
   "move your agents make.",
 ];
 
-type BrandIcon = ComponentType<{ size?: number; color?: string; title?: string }>;
-
 /* OpenAI and LlamaIndex aren't in Simple Icons (OpenAI's mark was withdrawn for
  * trademark reasons), so they render as wordmarks. The rest get the brand mark
  * plus the wordmark — all monochrome muted grey so the strip reads uniform. */
-const PARTNERS: { name: string; Icon?: BrandIcon }[] = [
+const PARTNERS: { name: string; Icon?: IconType }[] = [
   { name: "OpenAI" },
   { name: "Anthropic", Icon: SiAnthropic },
   { name: "LangChain", Icon: SiLangchain },
