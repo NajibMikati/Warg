@@ -27,7 +27,7 @@ import {
   type Variants,
 } from "framer-motion";
 import { Check, Copy } from "@phosphor-icons/react";
-import { FRAMEWORK_BRANDS, FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
+import { VECTOR_BRANDS, FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
@@ -290,8 +290,8 @@ function LogoTile({
   step: number;
   reduce: boolean;
 }) {
-  const brand = FRAMEWORK_BRANDS[(offset + step) % FRAMEWORK_BRANDS.length]!;
-  const rest = FRAMEWORK_BRANDS[offset % FRAMEWORK_BRANDS.length]!;
+  const brand = VECTOR_BRANDS[(offset + step) % VECTOR_BRANDS.length]!;
+  const rest = VECTOR_BRANDS[offset % VECTOR_BRANDS.length]!;
 
   if (reduce) {
     return (
