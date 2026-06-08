@@ -31,6 +31,12 @@ const ROTATING_LINES = [
   "move your agents make.",
 ];
 
+// The widest phrase reserves the line's width so swaps never reflow horizontally.
+const WIDEST_LINE = ROTATING_LINES.reduce(
+  (a, b) => (b.length > a.length ? b : a),
+  "",
+);
+
 /* Trusted-by social-proof strip — placeholder company wordmarks for now, swapped
  * for real customer logos later. Monochrome muted grey so the row reads uniform. */
 const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
@@ -95,9 +101,13 @@ export function Hero() {
   );
 }
 
-/* Headline line 2 — rotates through phrases in indigo, crossfading every 3s.
- * Pauses on hover. Grid-stacks the phrases in one cell so the line reserves its
- * height and never shifts layout as text swaps. */
+/* Headline line 2 — rotates through phrases in indigo every 3s, pausing on hover.
+ *
+ * Emil-grade approach: a clipped, fixed-size line (an invisible sizer holds the
+ * widest phrase, so width never reflows). The outgoing phrase rolls UP and out
+ * while the incoming rolls IN from below — one consistent direction, like a
+ * conveyor — so you never see two different-width texts overlapping/recentering.
+ * Both fade so the clip edges are never hard. Reduced-motion = opacity only. */
 function RotatingLine() {
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -113,18 +123,21 @@ function RotatingLine() {
 
   return (
     <span
-      className="grid justify-center text-accent"
+      className="relative inline-block overflow-hidden leading-[1.15] text-accent"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <AnimatePresence initial={false} mode="popLayout">
+      <span aria-hidden className="invisible block whitespace-nowrap">
+        {WIDEST_LINE}
+      </span>
+      <AnimatePresence initial={false}>
         <motion.span
           key={index}
-          className="block [grid-area:1/1]"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-          animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute inset-0 block whitespace-nowrap will-change-transform"
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: "100%" }}
+          animate={reduce ? { opacity: 1 } : { opacity: 1, y: "0%" }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: "-100%" }}
+          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
         >
           {ROTATING_LINES[index]}
         </motion.span>
