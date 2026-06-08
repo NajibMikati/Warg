@@ -1,11 +1,12 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Hero } from "@/components/marketing/hero";
+import { BentoSection } from "@/components/marketing/bento";
 
 /*
  * Public landing — trywarg.vercel.app.
  *
- * Built section by section. The hero (placeholder copy) is first; the console
- * lives on the dashboard subdomain (see middleware.ts + lib/site.ts).
+ * Built section by section. The console lives on the dashboard host (see
+ * middleware.ts + lib/site.ts).
  */
 export default function Landing() {
   return (
@@ -13,6 +14,7 @@ export default function Landing() {
       <SiteHeader />
       <main>
         <Hero />
+        <BentoSection />
       </main>
     </div>
   );
