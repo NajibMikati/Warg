@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Hero } from "@/components/marketing/hero";
 import { BentoSection } from "@/components/marketing/bento";
+import { FrameworkStrip } from "@/components/marketing/framework-strip";
 
 /*
  * Public landing — trywarg.vercel.app.
@@ -15,6 +16,7 @@ export default function Landing() {
       <main>
         <Hero />
         <BentoSection />
+        <FrameworkStrip />
       </main>
     </div>
   );
