@@ -4,6 +4,7 @@ import { BentoSection } from "@/components/marketing/bento";
 import { FeatureTabs } from "@/components/marketing/feature-tabs";
 import { FrameworkStrip } from "@/components/marketing/framework-strip";
 import { HowItWorks } from "@/components/marketing/how-it-works";
+import { Section6_TrustBar } from "@/components/marketing/trust-bar";
 
 /*
  * Public landing — trywarg.vercel.app.
@@ -22,7 +23,7 @@ export default function Landing() {
         <FrameworkStrip /> {/* 3 — Framework strip ("Drop warg in front of any agent") */}
         <FeatureTabs /> {/* 4 — Tabbed feature demo */}
         <HowItWorks /> {/* 5 — How it works (diagram | divider | code) */}
-        {/* 6 — Trust bar (coming next) */}
+        <Section6_TrustBar /> {/* 6 — Security / trust bar */}
         {/* 7 — Footer (coming later) */}
       </main>
     </div>
