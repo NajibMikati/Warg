@@ -391,13 +391,12 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
               <div
                 key={i}
                 className={cn(
-                  "flex h-[29px] items-center gap-2 border-b border-border px-3.5 transition-colors duration-300",
+                  "flex h-[29px] items-center gap-1.5 border-b border-border px-3 transition-colors duration-300",
                   lit && "bg-tampered/[0.06]",
                 )}
               >
                 <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TIER_DOT[r.tier])} />
                 <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">{r.cond}</code>
-                <span className="shrink-0 text-faint">→</span>
                 <OutcomeBadge outcome={r.outcome} />
               </div>
             );
@@ -497,19 +496,22 @@ function IntegrityMock({ active, reduce }: { active: boolean; reduce: boolean })
 // causal order, stopping at the pivot. That single sequence is what
 // "reversibility" means, so it gets the most polish in the bento.
 type RClass = "reversible" | "compensable" | "pivot";
-const REV_NODES: { action: string; cls: RClass }[] = [
-  { action: "create_record", cls: "reversible" },
-  { action: "update_record", cls: "reversible" },
-  { action: "send_email", cls: "compensable" },
-  { action: "place_order", cls: "pivot" },
+// Each action carries the inverse warg computes for it — the heart of the
+// feature. Reversible actions have an EXACT inverse (create ↔ delete);
+// compensable ones undo via a forward compensating call; the pivot has none.
+const REV_NODES: { action: string; cls: RClass; inverse: string | null }[] = [
+  { action: "create_record", cls: "reversible", inverse: "delete_record" },
+  { action: "update_record", cls: "reversible", inverse: "restore_record" },
+  { action: "send_email", cls: "compensable", inverse: "send_correction" },
+  { action: "place_order", cls: "pivot", inverse: null },
 ];
 const REV_PIVOT = 3;
 // The undo runs in REVERSE causal order (leaf → root), stopping at the pivot:
 //   phase 1  causal cone computes (dependents 0–2 highlight)
-//   phase 2  send_email reverses · 3 update_record · 4 create_record
+//   phase 2  send_email's inverse runs · 3 update_record · 4 create_record
 //   phase 5  "Reversed cleanly" lands → hold → loop
 const REV_UNDO_STEP: Record<number, number> = { 2: 2, 1: 3, 0: 4 };
-const REV_DELAYS = [900, 520, 200, 200, 200, 2200];
+const REV_DELAYS = [1000, 560, 230, 230, 230, 2200];
 
 const CLS_TEXT: Record<RClass, string> = {
   reversible: "text-verified",
@@ -517,7 +519,8 @@ const CLS_TEXT: Record<RClass, string> = {
   pivot: "text-pending",
 };
 
-const ROW_H = 56;
+const ROW_H = 64;
+const DOT_Y = 22; // dot aligns with the action line (line 1) of each row
 
 function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, REV_DELAYS, reduce);
@@ -526,7 +529,7 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
   const inCone = (i: number) => i !== REV_PIVOT && active && !reduce && p >= 1 && p < 5 && !undone(i);
   const cleanly = reduce || (active && !reduce && p >= 5);
 
-  const yMid = (i: number) => i * ROW_H + ROW_H / 2;
+  const yDot = (i: number) => i * ROW_H + DOT_Y;
   const height = REV_NODES.length * ROW_H;
 
   return (
@@ -549,16 +552,16 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
             >
               <line
                 x1={14}
-                y1={yMid(0)}
+                y1={yDot(0)}
                 x2={14}
-                y2={yMid(REV_PIVOT)}
+                y2={yDot(REV_PIVOT)}
                 className="text-border-strong"
                 stroke="currentColor"
                 strokeWidth={1.5}
               />
               {/* branch: send_email also depends on create_record */}
               <path
-                d={`M 14 ${yMid(2)} C -8 ${yMid(2)}, -8 ${yMid(0)}, 14 ${yMid(0)}`}
+                d={`M 14 ${yDot(2)} C -8 ${yDot(2)}, -8 ${yDot(0)}, 14 ${yDot(0)}`}
                 className="text-border-strong"
                 stroke="currentColor"
                 strokeWidth={1.25}
@@ -568,10 +571,10 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
               {REV_NODES.map((n, i) => (
                 <g key={n.action}>
                   {/* card-coloured ring masks the spine so the dot sits on the line */}
-                  <circle cx={14} cy={yMid(i)} r={6} className="text-card" fill="currentColor" />
+                  <circle cx={14} cy={yDot(i)} r={6} className="text-card" fill="currentColor" />
                   <circle
                     cx={14}
-                    cy={yMid(i)}
+                    cy={yDot(i)}
                     r={4}
                     fill="currentColor"
                     className={cn(
@@ -588,9 +591,9 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
                 const isUndone = undone(i);
                 const cone = inCone(i);
                 return (
-                  <li key={n.action} className="relative flex items-center" style={{ height: ROW_H }}>
+                  <li key={n.action} className="relative" style={{ height: ROW_H }}>
                     {i === REV_PIVOT && (
-                      <span className="pointer-events-none absolute left-0 right-0 top-0 flex -translate-y-1/2 items-center gap-2">
+                      <span className="pointer-events-none absolute left-0 right-0 top-0 flex -translate-y-[2px] items-center gap-2">
                         <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.04em] text-pending">
                           pivot · point of no return
                         </span>
@@ -599,34 +602,63 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
                     )}
                     <div
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-2 transition-colors duration-300",
+                        "flex h-full flex-col justify-center gap-1 rounded-lg px-1.5 transition-colors duration-300",
                         cone && "bg-accent/[0.07]",
                       )}
                     >
-                      <RevBadge kind={n.cls} />
-                      <code
-                        className={cn(
-                          "relative font-mono text-[13px] tabular-nums transition-colors duration-300",
-                          isUndone ? "text-faint" : "text-foreground",
+                      {/* line 1 — the action + its classification */}
+                      <div className="flex items-center gap-2.5">
+                        <RevBadge kind={n.cls} />
+                        <code
+                          className={cn(
+                            "relative font-mono text-[13px] tabular-nums transition-colors duration-300",
+                            isUndone ? "text-faint" : "text-foreground",
+                          )}
+                        >
+                          {n.action}
+                          <motion.span
+                            initial={false}
+                            animate={{ scaleX: isUndone ? 1 : 0 }}
+                            style={{ originX: 0 }}
+                            transition={{ duration: 0.34, ease: EXPO }}
+                            className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-faint/70"
+                          />
+                        </code>
+                      </div>
+
+                      {/* line 2 — the inverse warg found, and that it ran on undo */}
+                      <div className="flex items-center gap-1.5 pl-0.5">
+                        {n.inverse ? (
+                          <>
+                            <ArrowArcLeft
+                              size={12}
+                              weight="bold"
+                              className={cn(
+                                "shrink-0 transition-colors duration-300",
+                                isUndone ? "text-accent" : "text-faint",
+                              )}
+                            />
+                            <code
+                              className={cn(
+                                "font-mono text-[12px] transition-colors duration-300",
+                                isUndone ? "text-accent" : "text-muted",
+                              )}
+                            >
+                              {n.inverse}
+                            </code>
+                            <motion.span
+                              initial={false}
+                              animate={{ opacity: isUndone ? 1 : 0, x: isUndone || reduce ? 0 : -3 }}
+                              transition={{ duration: 0.24, ease: EXPO }}
+                              className="text-[10px] font-medium uppercase tracking-[0.04em] text-accent"
+                            >
+                              ran
+                            </motion.span>
+                          </>
+                        ) : (
+                          <span className="text-[11.5px] text-faint">committed · no inverse</span>
                         )}
-                      >
-                        {n.action}
-                        <motion.span
-                          initial={false}
-                          animate={{ scaleX: isUndone ? 1 : 0 }}
-                          style={{ originX: 0 }}
-                          transition={{ duration: 0.34, ease: EXPO }}
-                          className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-faint/70"
-                        />
-                      </code>
-                      <motion.span
-                        initial={false}
-                        animate={{ opacity: isUndone ? 1 : 0, x: isUndone || reduce ? 0 : -3 }}
-                        transition={{ duration: 0.24, ease: EXPO }}
-                        className="ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-accent"
-                      >
-                        <ArrowArcLeft size={11} weight="bold" /> reversed
-                      </motion.span>
+                      </div>
                     </div>
                   </li>
                 );
@@ -740,7 +772,7 @@ export function BentoSection() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-100px" }}
-          className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[236px_236px]"
+          className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[236px_280px]"
         >
           {CELLS.map((c) => (
             <BentoCell key={c.id} def={c} variant={cell} reduce={!!reduce} coarse={coarse} />
