@@ -3,6 +3,7 @@ import { Hero } from "@/components/marketing/hero";
 import { BentoSection } from "@/components/marketing/bento";
 import { FeatureTabs } from "@/components/marketing/feature-tabs";
 import { FrameworkStrip } from "@/components/marketing/framework-strip";
+import { HowItWorks } from "@/components/marketing/how-it-works";
 
 /*
  * Public landing — trywarg.vercel.app.
@@ -19,6 +20,7 @@ export default function Landing() {
         <BentoSection />
         <FeatureTabs />
         <FrameworkStrip />
+        <HowItWorks />
       </main>
     </div>
   );
