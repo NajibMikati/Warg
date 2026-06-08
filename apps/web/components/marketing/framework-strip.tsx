@@ -79,10 +79,10 @@ export function FrameworkStrip() {
               <motion.span
                 key={label}
                 className="absolute inset-0 block whitespace-nowrap will-change-transform"
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease: EXPO }}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, filter: "blur(4px)" }}
+                transition={{ duration: 0.28, ease: EXPO }}
               >
                 {label}
               </motion.span>

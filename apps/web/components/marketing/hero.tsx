@@ -6,17 +6,17 @@
  * restraint (400 everywhere; 500 only on buttons/links; never bold).
  *
  * Motion follows the Emil playbook:
- *   · One-time entrance is CSS (off the main thread). 80ms stagger, ease-out-expo.
+ *   · One-time entrance + the logo marquee are CSS (off the main thread, so they
+ *     don't drop frames during the page-load work). 80ms stagger, ease-out-expo.
  *   · The rotating second line is Framer Motion — crossfade + small translateY.
  *   · Buttons get :active scale feedback but NO hover scale — depth from spacing.
- *   · prefers-reduced-motion: opacity-only entrance, no rotate slide.
+ *   · prefers-reduced-motion: opacity-only entrance, no rotate slide, no marquee.
  */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { DASHBOARD_URL } from "@/lib/site";
-import { FRAMEWORK_BRANDS, FrameworkMark } from "@/components/marketing/brand-marks";
 
 const ROTATING_LINES = [
   "action your agents take.",
@@ -29,6 +29,10 @@ const WIDEST_LINE = ROTATING_LINES.reduce(
   (a, b) => (b.length > a.length ? b : a),
   "",
 );
+
+/* Trusted-by social-proof strip — placeholder company wordmarks for now, swapped
+ * for real customer logos later. Monochrome muted grey so the row reads uniform. */
+const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
 
 export function Hero() {
   return (
@@ -83,9 +87,9 @@ export function Hero() {
           style={{ ["--hero-delay" as string]: "320ms" }}
         >
           <p className="text-[13px] tracking-[-0.005em] text-muted">
-            Compatible with the agents you already run
+            Trusted by fast-growing companies worldwide
           </p>
-          <FrameworkRow />
+          <LogoMarquee />
         </div>
       </div>
     </section>
@@ -125,10 +129,10 @@ function RotatingLine() {
         <motion.span
           key={index}
           className="absolute inset-0 block whitespace-nowrap will-change-transform"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: "100%" }}
-          animate={reduce ? { opacity: 1 } : { opacity: 1, y: "0%" }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: "-100%" }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: "60%", filter: "blur(5px)" }}
+          animate={reduce ? { opacity: 1 } : { opacity: 1, y: "0%", filter: "blur(0px)" }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: "-60%", filter: "blur(5px)" }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
           {ROTATING_LINES[index]}
         </motion.span>
@@ -137,16 +141,27 @@ function RotatingLine() {
   );
 }
 
-function FrameworkRow() {
+/* Seamless, masked logo marquee. The set renders twice in one flex track; the
+ * second copy is aria-hidden. Uniform per-item right margin (no flex gap, no
+ * justify-between) keeps spacing identical and the -50% loop seamless.
+ * Pause-on-hover, edge fade, and reduced-motion live in globals.css. */
+function LogoMarquee() {
+  const track = [...TRUSTED_BY, ...TRUSTED_BY];
   return (
-    <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:mt-7 sm:gap-x-6">
-      {FRAMEWORK_BRANDS.map((brand) => (
-        <li key={brand.id} title={brand.name}>
-          <span className="grid place-items-center text-faint transition-colors duration-150 hover:text-muted">
-            <FrameworkMark id={brand.id} size={18} />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="warg-marquee-mask mt-7 overflow-hidden">
+      <ul className="warg-marquee">
+        {track.map((name, i) => (
+          <li
+            key={`${name}-${i}`}
+            aria-hidden={i >= TRUSTED_BY.length || undefined}
+            className="mr-14 flex shrink-0 items-center sm:mr-20"
+          >
+            <span className="whitespace-nowrap text-[19px] font-medium tracking-[-0.02em] text-faint transition-colors duration-150 hover:text-muted">
+              {name}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

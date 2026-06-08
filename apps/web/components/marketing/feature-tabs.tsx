@@ -150,10 +150,10 @@ export function FeatureTabs() {
           <AnimatePresence initial={false} mode="wait">
             <motion.p
               key={tab.id}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: EXPO }}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 5, filter: "blur(4px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -5, filter: "blur(4px)" }}
+              transition={{ duration: 0.26, ease: EXPO }}
               className="text-center text-[13px] leading-snug text-muted"
             >
               {tab.caption}
@@ -168,10 +168,10 @@ export function FeatureTabs() {
             <AnimatePresence initial={false} mode="wait">
               <motion.div
                 key={tab.id}
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.3, ease: EXPO }}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, filter: "blur(6px)", scale: 0.99 }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)", scale: 1 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10, filter: "blur(6px)", scale: 0.99 }}
+                transition={{ duration: 0.34, ease: EXPO }}
                 className="absolute inset-0"
               >
                 {/* real Screen.studio recording drops in here (add poster + file) */}
