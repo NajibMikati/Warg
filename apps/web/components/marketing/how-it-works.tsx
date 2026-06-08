@@ -12,10 +12,10 @@
  * surface — the real gateway snippet where exactly ONE line changes (base_url),
  * highlighted while the rest dims.
  *
- * Motion (Emil): pulses are seamless linear loops on stroke only; nodes fade +
- * scale in from their own centers, staggered. Tab switch crossfades ~250ms expo.
- * Reduced-motion shows the static map and the final highlighted code — no loop,
- * no entrance.
+ * Motion (Emil): logo tiles flip on rotateY (ease-in-out, ~600ms), staggered
+ * 2–4s apart; pulses travel dotted connectors (linear, varied delays/speeds);
+ * destination labels crossfade (opacity only). Transform/opacity/stroke only.
+ * Reduced-motion: static logos, fixed labels, no pulses or flips.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +27,14 @@ import {
   type Variants,
 } from "framer-motion";
 import { Check, Copy } from "@phosphor-icons/react";
-import { SiAnthropic, SiLangchain, SiCrewai, SiVercel } from "@icons-pack/react-simple-icons";
+import {
+  SiAnthropic,
+  SiLangchain,
+  SiLanggraph,
+  SiCrewai,
+  SiVercel,
+  SiPydantic,
+} from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
@@ -45,8 +52,13 @@ const GATEWAY = "https://gateway.trywarg.com";
  * ──────────────────────────────────────────────────────────────────────── */
 
 const STAGES = ["Record", "Intercept", "Govern", "Reverse"] as const;
-const DASH = 0.22; // visible fraction of a connector the traveling pulse occupies
-const PULSE_DUR = 2.4; // s per pulse loop
+const DASH = 0.2;
+const FLIP_EASE = [0.77, 0, 0.175, 1] as const; // ease-in-out — morphing on screen
+const CHIP_H = 36;
+const CHIP_PAD = 28; // horizontal padding inside chips
+
+const PROVIDER_LABELS = ["Provider / Tools", "Stripe", "Slack"] as const;
+const DATABASE_LABELS = ["Databases", "Internal API", "Webhook"] as const;
 
 const T = {
   fg: "rgb(var(--foreground))",
@@ -62,8 +74,64 @@ const T = {
 const OPENAI_PATH =
   "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z";
 
-/* A dotted elbow connector with a bright pulse traveling along it. */
-function Connector({ d, delay, reduce }: { d: string; delay: number; reduce: boolean }) {
+const ICON = 18;
+
+type LogoDef = { id: string; mark: React.ReactNode };
+
+function OpenAIMark({ size = ICON }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d={OPENAI_PATH} />
+    </svg>
+  );
+}
+
+function LetterMark({ text, size = ICON }: { text: string; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-flex items-center justify-center font-semibold leading-none tracking-tight"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.58) }}
+    >
+      {text}
+    </span>
+  );
+}
+
+const LOGO_POOL: LogoDef[] = [
+  { id: "openai", mark: <OpenAIMark /> },
+  { id: "anthropic", mark: <SiAnthropic size={ICON} aria-hidden /> },
+  { id: "langchain", mark: <SiLangchain size={ICON} aria-hidden /> },
+  { id: "langgraph", mark: <SiLanggraph size={ICON} aria-hidden /> },
+  { id: "llamaindex", mark: <LetterMark text="Li" /> },
+  { id: "crewai", mark: <SiCrewai size={ICON} aria-hidden /> },
+  { id: "autogen", mark: <LetterMark text="AG" /> },
+  { id: "vercel", mark: <SiVercel size={ICON} aria-hidden /> },
+  { id: "pydantic", mark: <SiPydantic size={ICON} aria-hidden /> },
+  { id: "mastra", mark: <LetterMark text="M" /> },
+];
+
+/* Fit chip width to label — prevents overflow into connectors. */
+function chipW(label: string) {
+  return Math.max(76, Math.ceil(label.length * 6.8) + CHIP_PAD);
+}
+
+function chipWMax(labels: readonly string[]) {
+  return Math.max(...labels.map(chipW));
+}
+
+/* Dotted elbow connector + bright pulse (varied delay + duration so nothing syncs). */
+function Connector({
+  d,
+  delay,
+  duration,
+  reduce,
+}: {
+  d: string;
+  delay: number;
+  duration: number;
+  reduce: boolean;
+}) {
   return (
     <>
       <path
@@ -73,6 +141,7 @@ function Connector({ d, delay, reduce }: { d: string; delay: number; reduce: boo
         strokeWidth={1.5}
         strokeDasharray="1.5 5"
         strokeLinecap="round"
+        opacity={0.7}
       />
       {!reduce && (
         <motion.path
@@ -84,7 +153,7 @@ function Connector({ d, delay, reduce }: { d: string; delay: number; reduce: boo
           pathLength={DASH}
           initial={{ pathOffset: 0 }}
           animate={{ pathOffset: 1 }}
-          transition={{ duration: PULSE_DUR, ease: "linear", repeat: Infinity, delay }}
+          transition={{ duration, ease: "linear", repeat: Infinity, delay }}
         />
       )}
     </>
@@ -122,61 +191,185 @@ function Chip({
   label: string;
   active?: boolean;
 }) {
-  const h = 38;
   return (
     <>
       <rect
         x={cx - w / 2}
-        y={cy - h / 2}
+        y={cy - CHIP_H / 2}
         width={w}
-        height={h}
+        height={CHIP_H}
         rx={9}
         fill={active ? T.surface : T.card}
         stroke={active ? "rgb(var(--accent) / 0.45)" : T.border}
         style={{ transition: "fill 0.25s ease, stroke 0.25s ease" }}
       />
-      <text
-        x={cx}
-        y={cy + 4}
-        textAnchor="middle"
-        fontSize={12.5}
-        fontWeight={active ? 500 : 400}
-        fill={active ? T.fg : T.muted}
-        style={{ transition: "fill 0.25s ease" }}
-      >
-        {label}
-      </text>
+      <foreignObject x={cx - w / 2} y={cy - CHIP_H / 2} width={w} height={CHIP_H}>
+        <div className="flex h-full w-full items-center justify-center px-2">
+          <span
+            className="whitespace-nowrap text-[12px] font-medium leading-none"
+            style={{
+              color: active ? "rgb(var(--foreground))" : "rgb(var(--muted-foreground))",
+              transition: "color 0.25s ease",
+            }}
+          >
+            {label}
+          </span>
+        </div>
+      </foreignObject>
     </>
   );
 }
 
-/* Brand marks placed inside the cluster (real Simple Icons + inline OpenAI). */
-function ClusterLogos() {
-  const cell = (cx: number, cy: number, node: React.ReactNode) => (
-    <g transform={`translate(${cx - 10} ${cy - 10})`} style={{ color: T.muted }}>
-      {node}
-    </g>
-  );
+/* Outer destination chips cycle labels (Stripe ERP→CRM treatment). */
+function CyclingChip({
+  cx,
+  cy,
+  w,
+  labels,
+  reduce,
+  active,
+  cycleMs,
+}: {
+  cx: number;
+  cy: number;
+  w: number;
+  labels: readonly string[];
+  reduce: boolean;
+  active: boolean;
+  cycleMs: number;
+}) {
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    if (reduce || !active) return;
+    const id = setInterval(() => setIdx((i) => (i + 1) % labels.length), cycleMs);
+    return () => clearInterval(id);
+  }, [reduce, active, labels.length, cycleMs]);
+
+  const label = labels[idx]!;
+
   return (
-    <g aria-hidden>
-      {cell(50, 196, <g transform="scale(0.833)" style={{ color: T.muted }}><path fill="currentColor" d={OPENAI_PATH} /></g>)}
-      {cell(94, 196, <SiAnthropic size={20} />)}
-      {cell(50, 240, <SiLangchain size={20} />)}
-      {cell(94, 240, <SiCrewai size={20} />)}
-      {cell(50, 284, <SiVercel size={20} />)}
-      <text x={94} y={285} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={T.muted}>
-        Li
-      </text>
-    </g>
+    <>
+      <rect
+        x={cx - w / 2}
+        y={cy - CHIP_H / 2}
+        width={w}
+        height={CHIP_H}
+        rx={9}
+        fill={T.card}
+        stroke={T.border}
+      />
+      <foreignObject x={cx - w / 2} y={cy - CHIP_H / 2} width={w} height={CHIP_H}>
+        <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-2">
+          <AnimatePresence initial={false} mode="wait">
+            <motion.span
+              key={label}
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reduce ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.28, ease: EXPO }}
+              className="absolute whitespace-nowrap text-[12px] font-medium leading-none text-foreground"
+            >
+              {label}
+            </motion.span>
+          </AnimatePresence>
+        </div>
+      </foreignObject>
+    </>
+  );
+}
+
+/* One tile in the logo cluster — 3D flip reveals the next integration mark. */
+function FlipTile({
+  tileIndex,
+  reduce,
+  active,
+}: {
+  tileIndex: number;
+  reduce: boolean;
+  active: boolean;
+}) {
+  const startEmpty = tileIndex % 3 === 1;
+  const [idx, setIdx] = useState(tileIndex % LOGO_POOL.length);
+  const [flipped, setFlipped] = useState(false);
+  const [revealed, setRevealed] = useState(!startEmpty);
+  const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flipWait = 2200 + tileIndex * 380 + ((tileIndex * 17) % 1400);
+
+  const scheduleFlip = () => {
+    if (flipTimer.current) clearTimeout(flipTimer.current);
+    flipTimer.current = setTimeout(() => setFlipped(true), flipWait);
+  };
+
+  useEffect(() => {
+    if (reduce || !active) return;
+    scheduleFlip();
+    return () => {
+      if (flipTimer.current) clearTimeout(flipTimer.current);
+    };
+  }, [reduce, active, tileIndex, flipWait]);
+
+  const onFlipComplete = () => {
+    if (!flipped) return;
+    setIdx((i) => (i + 1) % LOGO_POOL.length);
+    setRevealed(true);
+    setFlipped(false);
+    if (!reduce && active) scheduleFlip();
+  };
+
+  const front = revealed ? LOGO_POOL[idx]!.mark : null;
+  const back = LOGO_POOL[(idx + 1) % LOGO_POOL.length]!.mark;
+
+  if (reduce) {
+    return (
+      <div className="grid h-full w-full place-items-center rounded-lg border border-border bg-card text-muted">
+        {LOGO_POOL[tileIndex % LOGO_POOL.length]!.mark}
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full w-full [perspective:420px]">
+      <motion.div
+        className="relative h-full w-full"
+        animate={{ rotateY: flipped ? 180 : 0 }}
+        transition={{ duration: 0.6, ease: FLIP_EASE }}
+        onAnimationComplete={onFlipComplete}
+        style={{ transformStyle: "preserve-3d" }}
+      >
+        <div
+          className={cn(
+            "absolute inset-0 grid place-items-center rounded-lg bg-card text-muted [backface-visibility:hidden]",
+            revealed ? "border border-border" : "border border-dashed border-border",
+          )}
+        >
+          {front}
+        </div>
+        <div className="absolute inset-0 grid place-items-center rounded-lg border border-border bg-card text-muted [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          {back}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function FlipLogoGrid({ reduce, active }: { reduce: boolean; active: boolean }) {
+  return (
+    <div className="grid h-full w-full grid-cols-2 gap-2 p-2.5" aria-hidden>
+      {Array.from({ length: 6 }, (_, i) => (
+        <FlipTile key={i} tileIndex={i} reduce={reduce} active={active} />
+      ))}
+    </div>
   );
 }
 
 function FlowDiagram({ reduce }: { reduce: boolean }) {
-  const ref = useRef<SVGSVGElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { margin: "-80px" });
   const [stage, setStage] = useState(-1);
 
-  // Cycle the four stages so each lights briefly, like a pulse passing through warg.
+  // Stage nodes light in sequence as pulses flow through warg.
   useEffect(() => {
     if (reduce || !inView) {
       setStage(-1);
@@ -187,101 +380,212 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
     const id = setInterval(() => {
       n = (n + 1) % STAGES.length;
       setStage(n);
-    }, 760);
+    }, 820);
     return () => clearInterval(id);
   }, [reduce, inView]);
 
-  const stageX = [108, 244, 396, 548];
-  const wargTop = 204;
+  /* Layout constants — connectors attach to node EDGES, not through text. */
+  const cluster = { x: 20, y: 158, w: 104, h: 164 };
+  const clusterRight = cluster.x + cluster.w;
+  const clusterMidY = cluster.y + cluster.h / 2;
+
+  const warg = { x: 262, y: 204, w: 116, h: 72 };
+  const wargCx = warg.x + warg.w / 2;
+  const wargTop = warg.y;
+  const wargBottom = warg.y + warg.h;
+  const wargRight = warg.x + warg.w;
+
+  const stageY = 44;
+  const stageBottom = stageY + CHIP_H / 2;
+  const stageXs = STAGES.map((s) => {
+    const w = chipW(s);
+    return { label: s, w, cx: 0 };
+  });
+  // distribute top stages evenly
+  const stageTotalW = stageXs.reduce((a, s) => a + s.w, 0) + 24 * (stageXs.length - 1);
+  let sx = (640 - stageTotalW) / 2;
+  stageXs.forEach((s) => {
+    s.cx = sx + s.w / 2;
+    sx += s.w + 24;
+  });
+
+  const rightX = 618; // right edge anchor — chips grow leftward
+  const providerW = chipWMax(PROVIDER_LABELS);
+  const databaseW = chipWMax(DATABASE_LABELS);
+  const paymentsW = chipW("Payments");
+  const evidenceW = chipW("Evidence ledger");
+
+  const providerCx = rightX - providerW / 2;
+  const databaseCx = rightX - databaseW / 2;
+  const paymentsCx = rightX - paymentsW / 2;
+  const providerLeft = rightX - providerW;
+  const databaseLeft = rightX - databaseW;
+  const paymentsLeft = rightX - paymentsW;
+
+  const providerY = 150;
+  const databaseY = 240;
+  const paymentsY = 330;
+  const evidenceY = 432;
+  const evidenceCx = wargCx;
+
+  const busY = 150;
 
   return (
-    <svg
-      ref={ref}
-      viewBox="0 0 640 480"
-      className="h-auto w-full"
-      role="img"
-      aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches the provider, databases, and payments — writing to an evidence ledger."
-    >
-      <defs>
-        <pattern id="warg-dots" width={16} height={16} patternUnits="userSpaceOnUse">
-          <circle cx={1} cy={1} r={0.75} fill={T.borderStrong} opacity={0.3} />
-        </pattern>
-      </defs>
+    <div ref={ref} className="relative w-full" style={{ aspectRatio: "640 / 480" }}>
+      <svg
+        viewBox="0 0 640 480"
+        className="absolute inset-0 h-full w-full"
+        role="img"
+        aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches providers, databases, and payments — writing to an evidence ledger."
+      >
+        <defs>
+          <pattern id="warg-dots" width={16} height={16} patternUnits="userSpaceOnUse">
+            <circle cx={1} cy={1} r={0.75} fill={T.borderStrong} opacity={0.3} />
+          </pattern>
+        </defs>
 
-      {/* dotted-grid background */}
-      <rect x={0} y={0} width={640} height={480} fill="url(#warg-dots)" />
+        <rect x={0} y={0} width={640} height={480} fill="url(#warg-dots)" />
 
-      {/* ── connectors + traveling pulses (drawn behind nodes) ── */}
-      {/* top: four stages converge down into warg */}
-      {stageX.map((cx, i) => (
-        <Connector key={`top-${i}`} d={`M ${cx} 63 V 150 H 320 V ${wargTop}`} delay={i * 0.4} reduce={reduce} />
-      ))}
-      {/* left: agent cluster → gateway → warg */}
-      <Connector d="M 124 240 H 262" delay={0.2} reduce={reduce} />
-      {/* right: warg → provider / databases / payments */}
-      <Connector d="M 378 240 H 462 V 150 H 506" delay={1.1} reduce={reduce} />
-      <Connector d="M 378 240 H 506" delay={1.4} reduce={reduce} />
-      <Connector d="M 378 240 H 462 V 330 H 506" delay={1.7} reduce={reduce} />
-      {/* bottom: warg → evidence ledger */}
-      <Connector d="M 320 276 V 412" delay={1.0} reduce={reduce} />
-
-      {/* ── nodes ── */}
-      {/* top stage chips */}
-      {STAGES.map((s, i) => (
-        <NodeG key={s} i={i} reduce={reduce}>
-          <Chip cx={stageX[i]!} cy={44} w={108} label={s} active={stage === i} />
-        </NodeG>
-      ))}
-
-      {/* left: brand cluster + label */}
-      <NodeG i={1} reduce={reduce}>
-        <rect x={20} y={158} width={104} height={164} rx={14} fill={T.surface} stroke={T.border} />
-        <ClusterLogos />
-        <text x={72} y={150} textAnchor="middle" fontSize={10.5} fill={T.muted}>
-          Agents &amp; models
-        </text>
-        <text x={193} y={231} textAnchor="middle" fontSize={9.5} fill={T.faint}>
-          via gateway
-        </text>
-      </NodeG>
-
-      {/* right: outputs */}
-      <NodeG i={2} reduce={reduce}>
-        <Chip cx={566} cy={150} w={120} label="Provider / Tools" />
-      </NodeG>
-      <NodeG i={3} reduce={reduce}>
-        <Chip cx={566} cy={240} w={120} label="Databases" />
-      </NodeG>
-      <NodeG i={4} reduce={reduce}>
-        <Chip cx={566} cy={330} w={120} label="Payments" />
-      </NodeG>
-
-      {/* bottom: evidence ledger */}
-      <NodeG i={3} reduce={reduce}>
-        <Chip cx={320} cy={432} w={156} label="Evidence ledger" />
-      </NodeG>
-
-      {/* center: warg — the emphasized dark node */}
-      <NodeG i={0} reduce={reduce}>
-        <rect x={262} y={204} width={116} height={72} rx={16} fill={T.fg} />
-        <rect
-          x={262}
-          y={204}
-          width={116}
-          height={72}
-          rx={16}
-          fill="none"
-          stroke="rgb(var(--accent) / 0.5)"
-          strokeWidth={1}
+        {/* connectors — staggered delays + varied durations */}
+        {stageXs.map((s, i) => (
+          <Connector
+            key={`top-${s.label}`}
+            d={`M ${s.cx} ${stageBottom} V ${busY} H ${wargCx} V ${wargTop}`}
+            delay={i * 0.55}
+            duration={2.6 + i * 0.25}
+            reduce={reduce}
+          />
+        ))}
+        <Connector
+          d={`M ${clusterRight} ${clusterMidY} H ${warg.x}`}
+          delay={0.35}
+          duration={2.8}
+          reduce={reduce}
         />
-        <text x={320} y={246} textAnchor="middle" fontSize={20} fontWeight={500} fontFamily="ui-monospace, monospace">
-          <tspan fill={T.accent}>//</tspan>
-          <tspan fill="#fff" dx={4}>
-            warg
-          </tspan>
-        </text>
-      </NodeG>
-    </svg>
+        <Connector
+          d={`M ${wargRight} ${databaseY} H ${providerLeft} V ${providerY}`}
+          delay={1.15}
+          duration={3.1}
+          reduce={reduce}
+        />
+        <Connector
+          d={`M ${wargRight} ${databaseY} H ${databaseLeft}`}
+          delay={1.55}
+          duration={2.5}
+          reduce={reduce}
+        />
+        <Connector
+          d={`M ${wargRight} ${databaseY} H ${paymentsLeft} V ${paymentsY}`}
+          delay={1.95}
+          duration={3.4}
+          reduce={reduce}
+        />
+        <Connector
+          d={`M ${wargCx} ${wargBottom} V ${evidenceY - CHIP_H / 2}`}
+          delay={0.9}
+          duration={3.0}
+          reduce={reduce}
+        />
+
+        {/* top stage chips — fixed labels */}
+        {stageXs.map((s, i) => (
+          <NodeG key={s.label} i={i} reduce={reduce}>
+            <Chip cx={s.cx} cy={stageY} w={s.w} label={s.label} active={stage === i} />
+          </NodeG>
+        ))}
+
+        {/* left cluster frame */}
+        <NodeG i={1} reduce={reduce}>
+          <rect
+            x={cluster.x}
+            y={cluster.y}
+            width={cluster.w}
+            height={cluster.h}
+            rx={14}
+            fill={T.surface}
+            stroke={T.border}
+          />
+          <text x={cluster.x + cluster.w / 2} y={cluster.y - 8} textAnchor="middle" fontSize={10.5} fill={T.muted}>
+            Agents &amp; models
+          </text>
+          <text x={(clusterRight + warg.x) / 2} y={clusterMidY + 4} textAnchor="middle" fontSize={9} fill={T.faint}>
+            via gateway
+          </text>
+        </NodeG>
+
+        {/* right destinations — two cycle, one fixed */}
+        <NodeG i={2} reduce={reduce}>
+          <CyclingChip
+            cx={providerCx}
+            cy={providerY}
+            w={providerW}
+            labels={PROVIDER_LABELS}
+            reduce={reduce}
+            active={inView}
+            cycleMs={3200}
+          />
+        </NodeG>
+        <NodeG i={3} reduce={reduce}>
+          <CyclingChip
+            cx={databaseCx}
+            cy={databaseY}
+            w={databaseW}
+            labels={DATABASE_LABELS}
+            reduce={reduce}
+            active={inView}
+            cycleMs={3600}
+          />
+        </NodeG>
+        <NodeG i={4} reduce={reduce}>
+          <Chip cx={paymentsCx} cy={paymentsY} w={paymentsW} label="Payments" />
+        </NodeG>
+
+        <NodeG i={5} reduce={reduce}>
+          <Chip cx={evidenceCx} cy={evidenceY} w={evidenceW} label="Evidence ledger" />
+        </NodeG>
+
+        {/* center warg node */}
+        <NodeG i={0} reduce={reduce}>
+          <rect x={warg.x} y={warg.y} width={warg.w} height={warg.h} rx={16} fill={T.fg} />
+          <rect
+            x={warg.x}
+            y={warg.y}
+            width={warg.w}
+            height={warg.h}
+            rx={16}
+            fill="none"
+            stroke="rgb(var(--accent) / 0.45)"
+            strokeWidth={1}
+          />
+          <text
+            x={wargCx}
+            y={warg.y + warg.h / 2 + 6}
+            textAnchor="middle"
+            fontSize={19}
+            fontWeight={500}
+            fontFamily="ui-monospace, monospace"
+          >
+            <tspan fill={T.accent}>//</tspan>
+            <tspan fill="#fff" dx={4}>
+              warg
+            </tspan>
+          </text>
+        </NodeG>
+      </svg>
+
+      {/* flipping logo tiles — HTML overlay for real 3D rotateY */}
+      <div
+        className="pointer-events-none absolute"
+        style={{
+          left: `${(cluster.x / 640) * 100}%`,
+          top: `${(cluster.y / 480) * 100}%`,
+          width: `${(cluster.w / 640) * 100}%`,
+          height: `${(cluster.h / 480) * 100}%`,
+        }}
+      >
+        <FlipLogoGrid reduce={reduce} active={inView} />
+      </div>
+    </div>
   );
 }
 
