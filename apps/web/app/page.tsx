@@ -16,11 +16,14 @@ export default function Landing() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main>
-        <Hero />
-        <BentoSection />
-        <FeatureTabs />
-        <FrameworkStrip />
-        <HowItWorks />
+        {/* Sections render top-to-bottom in this exact numbered order. */}
+        <Hero /> {/* 1 — Hero */}
+        <BentoSection /> {/* 2 — Capability bento */}
+        <FrameworkStrip /> {/* 3 — Framework strip ("Drop warg in front of any agent") */}
+        <FeatureTabs /> {/* 4 — Tabbed feature demo */}
+        <HowItWorks /> {/* 5 — How it works (diagram | divider | code) */}
+        {/* 6 — Trust bar (coming next) */}
+        {/* 7 — Footer (coming later) */}
       </main>
     </div>
   );

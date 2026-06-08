@@ -5,7 +5,8 @@
  *
  * Supabase's "Stay productive… without leaving the dashboard" section, on warg's
  * identity: a headline, a row of pill toggles naming SPECIFIC features, and a
- * Screen.studio-style window frame showing a short recorded demo per tab.
+ * plain rounded demo frame (no browser chrome) showing a short recorded demo per
+ * tab — the recording itself is the focus, like Supabase.
  *
  * The tabs tell the story end-to-end: connect → govern → reverse → trust →
  * verify. Each tab owns a 16:9 <video> slot (preload="none" + <source>) so real
@@ -160,58 +161,44 @@ export function FeatureTabs() {
           </AnimatePresence>
         </motion.div>
 
-        {/* Screen.studio-style window frame */}
+        {/* Demo frame — a plain rounded container (no window chrome), Supabase-style:
+            the recording fills a clean 16:9 panel with a hairline border + subtle inset. */}
         <motion.div variants={item} className="mx-auto mt-7 max-w-4xl sm:mt-8">
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,17,26,0.04),0_18px_40px_-24px_rgba(15,17,26,0.18)]">
-            {/* title bar with traffic-light chrome */}
-            <div className="flex items-center gap-1.5 border-b border-border bg-surface px-3 py-2.5 sm:px-4">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57] sm:h-3 sm:w-3" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e] sm:h-3 sm:w-3" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840] sm:h-3 sm:w-3" />
-              <span className="ml-2 truncate font-mono text-[11px] text-faint sm:ml-3 sm:text-[12px]">
-                warg · {tab.pill}
-              </span>
-            </div>
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-inset shadow-[0_1px_2px_rgba(15,17,26,0.04),0_18px_40px_-24px_rgba(15,17,26,0.18)]">
+            <AnimatePresence initial={false} mode="wait">
+              <motion.div
+                key={tab.id}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                transition={{ duration: 0.3, ease: EXPO }}
+                className="absolute inset-0"
+              >
+                {/* real Screen.studio recording drops in here (add poster + file) */}
+                <video
+                  className="h-full w-full object-cover"
+                  preload="none"
+                  muted
+                  playsInline
+                  aria-label={`${tab.pill} demo`}
+                >
+                  <source src={tab.src} type="video/mp4" />
+                </video>
 
-            {/* 16:9 demo slot */}
-            <div className="p-2 sm:p-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-inset">
-                <AnimatePresence initial={false} mode="wait">
-                  <motion.div
-                    key={tab.id}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                    transition={{ duration: 0.3, ease: EXPO }}
-                    className="absolute inset-0"
-                  >
-                    {/* real Screen.studio recording drops in here (add poster + file) */}
-                    <video
-                      className="h-full w-full object-cover"
-                      preload="none"
-                      muted
-                      playsInline
-                      aria-label={`${tab.pill} demo`}
-                    >
-                      <source src={tab.src} type="video/mp4" />
-                    </video>
-
-                    {/* clean placeholder until the recording exists */}
-                    <div className="absolute inset-0 grid place-items-center bg-inset [background-image:radial-gradient(circle_at_50%_38%,rgba(91,91,214,0.08),transparent_62%)]">
-                      <div className="flex flex-col items-center gap-3 px-6 text-center">
-                        <span className="grid h-14 w-14 place-items-center rounded-full border border-border bg-card text-accent">
-                          <Play size={20} weight="fill" />
-                        </span>
-                        <p className="max-w-sm text-[12.5px] leading-snug text-muted">{tab.shows}</p>
-                        <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-faint">
-                          Demo recording
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
+                {/* clean placeholder until the recording exists */}
+                <div className="absolute inset-0 grid place-items-center bg-inset [background-image:radial-gradient(circle_at_50%_38%,rgba(91,91,214,0.08),transparent_62%)]">
+                  <div className="flex flex-col items-center gap-3 px-6 text-center">
+                    <span className="grid h-14 w-14 place-items-center rounded-full border border-border bg-card text-accent">
+                      <Play size={20} weight="fill" />
+                    </span>
+                    <p className="max-w-sm text-[12.5px] leading-snug text-muted">{tab.shows}</p>
+                    <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-faint">
+                      Demo recording
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </motion.div>
       </motion.div>
