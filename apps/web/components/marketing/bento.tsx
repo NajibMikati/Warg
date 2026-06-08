@@ -48,7 +48,7 @@ import {
   ArrowCounterClockwise,
   SealCheck,
   Check,
-  ArrowRight,
+  ArrowArcLeft,
   ArrowUpRight,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
@@ -124,21 +124,6 @@ function MonoTag({ children }: { children: React.ReactNode }) {
   );
 }
 
-const REV_DOT: Record<string, string> = {
-  Idempotent: "bg-verified",
-  Reversible: "bg-verified",
-  Compensable: "bg-accent",
-  Pivot: "bg-pending",
-};
-function RevChip({ kind }: { kind: keyof typeof REV_DOT }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted">
-      <span className={`h-1.5 w-1.5 rounded-full ${REV_DOT[kind]}`} />
-      {kind}
-    </span>
-  );
-}
-
 /* A screen that fills the cell and bleeds to the right/bottom edge (cropped). */
 function Screen({ children }: { children: React.ReactNode }) {
   return (
@@ -189,14 +174,23 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
       setRows(MONITOR_BASE);
       return;
     }
-    const id = setInterval(() => {
+    let interval: ReturnType<typeof setInterval>;
+    const push = () => {
       const sample = MONITOR_STREAM[idx.current % MONITOR_STREAM.length];
       sec.current += 9 + (idx.current % 5); // monotonically rising timestamps
       const fresh: Feed = { ...sample, id: `s-${idx.current}-${sec.current}`, time: clock(sec.current) };
       idx.current += 1;
       setRows((prev) => [fresh, ...prev].slice(0, 6));
-    }, 1500);
-    return () => clearInterval(id);
+    };
+    // first event lands quickly, then settle into a ~1.5s live cadence
+    const first = setTimeout(() => {
+      push();
+      interval = setInterval(push, 1500);
+    }, 450);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
   }, [active, reduce]);
 
   return (
@@ -211,7 +205,7 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
               initial={fresh ? { opacity: 0, y: -18 } : false}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.4, ease: EXPO }}
+              transition={{ duration: 0.32, ease: EXPO }}
               className="flex h-[42px] shrink-0 items-center gap-3 border-b border-border px-3.5"
             >
               <span className="shrink-0 font-mono text-[11px] tabular-nums text-faint">{e.time}</span>
@@ -272,7 +266,7 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
         </div>
 
         <div
-          className={`rounded-lg border px-3 py-2.5 transition-colors duration-300 ease-out ${
+          className={`rounded-lg border px-3 py-2 transition-colors duration-300 ease-out ${
             caught ? "border-accent/30 bg-accent/[0.06]" : "border-border bg-card"
           }`}
         >
@@ -280,8 +274,6 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
             <span className="text-muted">When</span>
             <MonoTag>amount_usd</MonoTag>
             <MonoTag>&gt; 1000</MonoTag>
-            <span className="text-muted">on</span>
-            <MonoTag>issue_refund</MonoTag>
             <span className="text-faint">→</span>
             <motion.span
               animate={{ scale: caught ? 1.05 : 1 }}
@@ -297,7 +289,7 @@ function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }
         </div>
 
         {/* incoming action travels in and is held */}
-        <div className="mt-auto overflow-hidden">
+        <div className="overflow-hidden">
           <motion.div
             animate={{ x: arrived ? 0 : 54, opacity: arrived ? 1 : 0 }}
             transition={{ duration: 0.5, ease: EXPO }}
@@ -402,107 +394,82 @@ function IntegrityMock({ active, reduce }: { active: boolean; reduce: boolean })
   );
 }
 
-/* ── 4. REVERSIBILITY (hero) — beat-by-beat reversal that loops ────────────── */
+/* ── 4. REVERSIBILITY (hero) — the console "Recent reversals" table ─────────── */
 
-type RevAction = { kind: keyof typeof REV_DOT; action: string; target?: boolean };
-const REV_ACTIONS: RevAction[] = [
-  { kind: "Idempotent", action: "search(customers)" },
-  { kind: "Reversible", action: "create_record(rec_8f2a)", target: true },
-  { kind: "Pivot", action: "place_order(ord_77c1)" },
-  { kind: "Reversible", action: "update_record(ord_77c1)" },
-  { kind: "Idempotent", action: "fetch_url(stripe.com)" },
-  { kind: "Compensable", action: "send_email(receipt)" },
+// Each row is the symmetric pairing the console shows: original ↩ compensating.
+// Two rows are mid-flight ("Reverting"); on hover they execute and resolve in turn.
+type Rev = { time: string; original: string; comp: string; revert?: 0 | 1 };
+const REV_ROWS: Rev[] = [
+  { time: "14:32", original: "create_record", comp: "delete_record(rec_8f2a)" },
+  { time: "14:31", original: "place_order", comp: "cancel_order(ord_77c1)", revert: 0 },
+  { time: "14:30", original: "issue_refund", comp: "reverse_charge($4,200)", revert: 1 },
+  { time: "14:28", original: "update_record", comp: "restore_record(ord_55b2)" },
+  { time: "14:26", original: "grant_access", comp: "revoke_access(u_204)" },
+  { time: "14:23", original: "create_invoice", comp: "void_invoice(inv_91)" },
 ];
+// phase 0 reset · 1 row-A executes · 2 row-A reversed · 3 row-B executes · 4 reversed (hold) → loop
+const REV_DELAYS = [460, 380, 560, 380, 2200];
 
-// phase 0 reset · 1 highlight · 2 strike · 3 mapping · 4 +confirm · 5 badge (hold) → loop
-const REV_DELAYS = [320, 150, 150, 150, 150, 2200];
+function RevStatus({ reversed }: { reversed: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted">
+      <span className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${reversed ? "bg-verified" : "bg-accent"}`} />
+      {reversed ? "Reversed" : "Reverting"}
+    </span>
+  );
+}
 
 function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, REV_DELAYS, reduce);
-  const on = (n: number) => reduce || (active && p >= n);
-  const b1 = on(1); // target action highlights
-  const b2 = on(2); // strikethrough draws
-  const b3 = on(3); // mapping activates
-  const b4 = on(4); // + delete_record confirms
-  const b5 = on(5); // "Reversed cleanly" lands
+  const reversed = (seq: 0 | 1) => reduce || (active && p >= (seq === 0 ? 2 : 4));
+  const executing = (seq: 0 | 1) => active && !reduce && p === (seq === 0 ? 1 : 3);
 
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        {/* compact action list */}
-        <div className="flex flex-col">
-          {REV_ACTIONS.map((s) => {
-            const hot = s.target && b1;
+        <div className="grid grid-cols-[48px_minmax(0,1fr)_84px] shrink-0 border-b border-border bg-surface text-[9px] font-medium uppercase tracking-wider text-faint">
+          <div className="px-3 py-1.5">when</div>
+          <div className="border-l border-border px-2 py-1.5">reversal</div>
+          <div className="border-l border-border px-2 py-1.5">status</div>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col">
+          {REV_ROWS.map((r) => {
+            const isRev = r.revert !== undefined;
+            const done = isRev ? reversed(r.revert as 0 | 1) : true;
+            const hot = isRev && executing(r.revert as 0 | 1);
             return (
               <div
-                key={s.action}
-                className={`flex h-[34px] shrink-0 items-center gap-2.5 border-b border-border px-3.5 transition-colors duration-300 ${
+                key={r.original + r.comp}
+                className={`grid flex-1 grid-cols-[48px_minmax(0,1fr)_84px] items-center border-b border-border transition-colors duration-300 last:border-b-0 ${
                   hot ? "bg-accent/[0.06]" : ""
                 }`}
               >
-                <RevChip kind={s.kind} />
-                <code
-                  className={`min-w-0 flex-1 truncate font-mono text-[11.5px] transition-colors duration-300 ${
-                    hot ? "text-accent" : "text-foreground"
-                  }`}
-                >
-                  {s.action}
-                </code>
-                <span className="hidden shrink-0 font-mono text-[10.5px] text-faint sm:block">
-                  {s.target ? "reverting" : "completed"}
-                </span>
+                <div className="px-3 font-mono text-[10.5px] tabular-nums text-faint">{r.time}</div>
+                <div className="flex min-w-0 items-center gap-1.5 border-l border-border px-2">
+                  <code className="shrink-0 font-mono text-[11px] text-muted">{r.original}</code>
+                  <ArrowArcLeft size={12} className="shrink-0 text-accent" />
+                  <code
+                    className={`truncate font-mono text-[11px] transition-colors duration-300 ${
+                      hot ? "text-accent" : "text-foreground"
+                    }`}
+                  >
+                    {r.comp}
+                  </code>
+                </div>
+                <div className="border-l border-border px-2">
+                  <motion.span
+                    initial={false}
+                    animate={{ scale: isRev && done && active && !reduce ? [0.9, 1] : 1 }}
+                    transition={SETTLE}
+                    className="inline-block"
+                  >
+                    <RevStatus reversed={done} />
+                  </motion.span>
+                </div>
               </div>
             );
           })}
-        </div>
-
-        {/* reversal mapping */}
-        <div className="flex flex-1 items-center gap-2.5 border-b border-border px-3.5">
-          <code className={`shrink-0 font-mono text-[11.5px] transition-colors duration-300 ${b3 ? "text-accent" : "text-muted"}`}>
-            create_record
-          </code>
-          <span className="h-px flex-1 bg-border" />
-          <ArrowRight size={13} weight="bold" className={`-ml-1 shrink-0 transition-colors duration-300 ${b3 ? "text-accent" : "text-faint"}`} />
-          <code className={`shrink-0 truncate font-mono text-[11.5px] transition-colors duration-300 ${b3 ? "text-accent" : "text-foreground"}`}>
-            delete_record(rec_8f2a)
-          </code>
-        </div>
-
-        {/* diff */}
-        <div className="flex flex-1 flex-col justify-center border-b border-border font-mono text-[11.5px]">
-          <div className="flex items-center gap-2 px-3.5 py-1.5">
-            <span className="shrink-0 text-faint">−</span>
-            <span className="relative">
-              <span className="text-tampered">create_record(id=rec_8f2a)</span>
-              <motion.span
-                initial={false}
-                animate={{ scaleX: b2 ? 1 : 0 }}
-                style={{ originX: 0 }}
-                transition={{ duration: 0.4, ease: EXPO }}
-                className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-tampered/70"
-              />
-            </span>
-          </div>
-          <motion.div
-            className="flex items-center gap-2 px-3.5 py-1.5"
-            animate={{ opacity: b4 ? 1 : 0.4 }}
-            transition={{ duration: 0.3, ease: EXPO }}
-          >
-            <span className="shrink-0 text-faint">+</span>
-            <span className="text-verified">delete_record(id=rec_8f2a)</span>
-          </motion.div>
-        </div>
-
-        {/* status */}
-        <div className="flex items-center gap-2 px-3.5 py-2.5">
-          <motion.span
-            initial={false}
-            animate={{ opacity: b5 ? 1 : 0.45, scale: b5 && active && !reduce ? [0.92, 1] : 1 }}
-            transition={SETTLE}
-            className="inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-medium text-accent"
-          >
-            <ArrowCounterClockwise size={11} weight="bold" /> Reversed cleanly
-          </motion.span>
         </div>
       </div>
     </Screen>
