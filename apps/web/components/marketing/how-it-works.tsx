@@ -98,7 +98,7 @@ function NodeG({ i, reduce, children }: NodeProps) {
   if (reduce) return <g>{children}</g>;
   return (
     <motion.g
-      initial={{ opacity: 0, scale: 0.92 }}
+      initial={{ opacity: 0, scale: 0.96 }}
       whileInView={{ opacity: 1, scale: 1 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.4, ease: EXPO, delay: 0.05 * i }}
@@ -131,9 +131,9 @@ function Chip({
         width={w}
         height={h}
         rx={9}
-        fill={active ? "rgb(var(--accent) / 0.08)" : T.card}
-        stroke={active ? T.accent : T.border}
-        style={{ transition: "fill 0.3s ease, stroke 0.3s ease" }}
+        fill={active ? T.surface : T.card}
+        stroke={active ? "rgb(var(--accent) / 0.45)" : T.border}
+        style={{ transition: "fill 0.25s ease, stroke 0.25s ease" }}
       />
       <text
         x={cx}
@@ -141,8 +141,8 @@ function Chip({
         textAnchor="middle"
         fontSize={12.5}
         fontWeight={active ? 500 : 400}
-        fill={active ? T.accent : T.fg}
-        style={{ transition: "fill 0.3s ease" }}
+        fill={active ? T.fg : T.muted}
+        style={{ transition: "fill 0.25s ease" }}
       >
         {label}
       </text>
@@ -198,13 +198,13 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
     <svg
       ref={ref}
       viewBox="0 0 640 480"
-      className="h-auto w-full max-w-[560px]"
+      className="h-auto w-full"
       role="img"
       aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches the provider, databases, and payments — writing to an evidence ledger."
     >
       <defs>
         <pattern id="warg-dots" width={16} height={16} patternUnits="userSpaceOnUse">
-          <circle cx={1} cy={1} r={1} fill={T.borderStrong} opacity={0.45} />
+          <circle cx={1} cy={1} r={0.75} fill={T.borderStrong} opacity={0.3} />
         </pattern>
       </defs>
 
@@ -333,6 +333,12 @@ const SNIPPETS: Record<Tab, Line[]> = {
   ],
 };
 
+/* Lock the code window to the tallest tab so curl never shrinks the panel. */
+const CODE_LINE_H = 20;
+const CODE_PAD_Y = 32;
+const CODE_MAX_LINES = Math.max(...Object.values(SNIPPETS).map((s) => s.length));
+const CODE_MIN_H = CODE_MAX_LINES * CODE_LINE_H + CODE_PAD_Y;
+
 const KEYWORDS = /\b(from|import|await|const|let|var|return|curl)\b/g;
 
 /* Restrained syntax highlight on warg's palette: indigo keywords, green strings,
@@ -387,6 +393,23 @@ function hl(code: string, key: string) {
   return out;
 }
 
+function DiagramPanel({ reduce }: { reduce: boolean }) {
+  return (
+    <div className="w-full">
+      <h3 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
+        Every call runs through warg.
+      </h3>
+      <p className="mt-2 text-[14px] leading-relaxed text-muted">
+        Agents connect in via the gateway. Every action is recorded, intercepted, governed, and
+        reversible — before it reaches your tools.
+      </p>
+      <div className="mt-5 overflow-hidden rounded-xl border border-border bg-card">
+        <FlowDiagram reduce={reduce} />
+      </div>
+    </div>
+  );
+}
+
 function CodePanel({ reduce }: { reduce: boolean }) {
   const [tab, setTab] = useState<Tab>("openai");
   const [copied, setCopied] = useState(false);
@@ -437,8 +460,8 @@ function CodePanel({ reduce }: { reduce: boolean }) {
           </button>
         </div>
 
-        {/* code — crossfades on tab switch */}
-        <div className="relative">
+        {/* code — fixed height (tallest tab); content crossfades inside */}
+        <div className="relative overflow-x-auto" style={{ minHeight: CODE_MIN_H }}>
           <AnimatePresence initial={false} mode="wait">
             <motion.div
               key={tab}
@@ -446,7 +469,7 @@ function CodePanel({ reduce }: { reduce: boolean }) {
               animate={{ opacity: 1, y: 0 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.25, ease: EXPO }}
-              className="overflow-x-auto p-4"
+              className="absolute inset-0 overflow-x-auto p-4"
             >
               <pre className="min-w-max font-mono text-[12px] leading-[20px]">
                 <code>
@@ -512,13 +535,13 @@ export function HowItWorks() {
           </h2>
         </motion.header>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 xl:items-center">
+        <div className="grid grid-cols-1 xl:grid-cols-2 xl:items-start">
           {/* LEFT — machinery */}
           <motion.div
             variants={item}
-            className="flex items-center justify-center border-b border-border pb-10 xl:border-b-0 xl:border-r xl:pb-0 xl:pr-12"
+            className="border-b border-border pb-10 xl:border-b-0 xl:border-r xl:pb-0 xl:pr-12"
           >
-            <FlowDiagram reduce={!!reduce} />
+            <DiagramPanel reduce={!!reduce} />
           </motion.div>
 
           {/* RIGHT — surface */}

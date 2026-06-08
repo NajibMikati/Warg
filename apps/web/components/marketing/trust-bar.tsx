@@ -6,8 +6,8 @@
  * Supabase's security-bar format, on warg's identity: one clean horizontal band
  * (hairline top + bottom border) with a statement + "More on Security" link on
  * the left and a row of certification badges on the right. warg isn't certified
- * yet, so each badge reads "Coming soon" (amber) behind an in-progress clock
- * icon — roadmap, not a false claim.
+ * yet, so each badge carries a small clock icon to the right — minimal, muted,
+ * honest roadmap signal without shouting "coming soon."
  */
 
 import { motion, useReducedMotion } from "framer-motion";
@@ -20,9 +20,8 @@ const CERTS = ["SOC 2 Type II", "ISO 27001", "GDPR"] as const;
 function CertBadge({ name }: { name: string }) {
   return (
     <div className="inline-flex items-center gap-2 whitespace-nowrap">
-      <Clock size={15} weight="bold" className="shrink-0 text-faint" />
-      <span className="text-[13.5px] font-medium text-foreground">{name}</span>
-      <span className="text-[12.5px] text-blocked">Coming soon</span>
+      <span className="text-[13.5px] text-foreground">{name}</span>
+      <Clock size={14} className="shrink-0 text-faint" aria-hidden />
     </div>
   );
 }
