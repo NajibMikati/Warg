@@ -52,13 +52,27 @@ const GATEWAY = "https://gateway.trywarg.com";
  * ──────────────────────────────────────────────────────────────────────── */
 
 const STAGES = ["Record", "Intercept", "Govern", "Reverse"] as const;
-const DASH = 0.2;
+const DASH = 0.18;
 const FLIP_EASE = [0.77, 0, 0.175, 1] as const; // ease-in-out — morphing on screen
+const FLIP_MS = 720;
 const CHIP_H = 36;
-const CHIP_PAD = 28; // horizontal padding inside chips
+const CHIP_PAD = 28;
 
-const PROVIDER_LABELS = ["Provider / Tools", "Stripe", "Slack"] as const;
-const DATABASE_LABELS = ["Databases", "Internal API", "Webhook"] as const;
+/* Warg-relevant destinations — not third-party brand names. */
+const PROVIDER_LABELS = ["Provider / Tools", "LLM APIs", "SaaS tools"] as const;
+const DATABASE_LABELS = ["Databases", "Postgres", "Webhooks"] as const;
+
+/* Per-tile logo order — jump by 3+ so consecutive flips look visually distinct. */
+const TILE_LOGO_SEQ = [
+  [0, 4, 8, 2, 6, 1],
+  [3, 7, 1, 5, 9, 0],
+  [6, 0, 4, 8, 2, 7],
+  [9, 2, 6, 1, 5, 3],
+  [2, 6, 1, 5, 9, 4],
+  [5, 9, 3, 7, 0, 8],
+] as const;
+const TILE_FLIP_FIRST = [4800, 7200, 9600, 11800, 14200, 16800];
+const TILE_FLIP_GAP = [6200, 6800, 7400, 7000, 7600, 7200];
 
 const T = {
   fg: "rgb(var(--foreground))",
@@ -148,7 +162,8 @@ function Connector({
           d={d}
           fill="none"
           stroke={T.accent}
-          strokeWidth={2.5}
+          strokeWidth={2}
+        opacity={0.9}
           strokeLinecap="round"
           pathLength={DASH}
           initial={{ pathOffset: 0 }}
@@ -267,7 +282,7 @@ function CyclingChip({
               initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={reduce ? undefined : { opacity: 0 }}
-              transition={{ duration: 0.28, ease: EXPO }}
+              transition={{ duration: 0.35, ease: EXPO }}
               className="absolute whitespace-nowrap text-[12px] font-medium leading-none text-foreground"
             >
               {label}
@@ -279,7 +294,7 @@ function CyclingChip({
   );
 }
 
-/* One tile in the logo cluster — 3D flip reveals the next integration mark. */
+/* One tile — slow 3D flip through a unique, non-adjacent logo sequence. */
 function FlipTile({
   tileIndex,
   reduce,
@@ -289,42 +304,43 @@ function FlipTile({
   reduce: boolean;
   active: boolean;
 }) {
-  const startEmpty = tileIndex % 3 === 1;
-  const [idx, setIdx] = useState(tileIndex % LOGO_POOL.length);
+  const seq = TILE_LOGO_SEQ[tileIndex]!;
+  const startEmpty = tileIndex % 2 === 1;
+  const [step, setStep] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [revealed, setRevealed] = useState(!startEmpty);
   const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const flipWait = 2200 + tileIndex * 380 + ((tileIndex * 17) % 1400);
+  const logoAt = (s: number) => LOGO_POOL[seq[s % seq.length]! % LOGO_POOL.length]!.mark;
 
-  const scheduleFlip = () => {
+  const scheduleFlip = (ms: number) => {
     if (flipTimer.current) clearTimeout(flipTimer.current);
-    flipTimer.current = setTimeout(() => setFlipped(true), flipWait);
+    flipTimer.current = setTimeout(() => setFlipped(true), ms);
   };
 
   useEffect(() => {
     if (reduce || !active) return;
-    scheduleFlip();
+    scheduleFlip(TILE_FLIP_FIRST[tileIndex]!);
     return () => {
       if (flipTimer.current) clearTimeout(flipTimer.current);
     };
-  }, [reduce, active, tileIndex, flipWait]);
+  }, [reduce, active, tileIndex]);
 
   const onFlipComplete = () => {
     if (!flipped) return;
-    setIdx((i) => (i + 1) % LOGO_POOL.length);
+    setStep((s) => s + 1);
     setRevealed(true);
     setFlipped(false);
-    if (!reduce && active) scheduleFlip();
+    if (!reduce && active) scheduleFlip(TILE_FLIP_GAP[tileIndex]!);
   };
 
-  const front = revealed ? LOGO_POOL[idx]!.mark : null;
-  const back = LOGO_POOL[(idx + 1) % LOGO_POOL.length]!.mark;
+  const front = revealed ? logoAt(step) : null;
+  const back = logoAt(step + 1);
 
   if (reduce) {
     return (
       <div className="grid h-full w-full place-items-center rounded-lg border border-border bg-card text-muted">
-        {LOGO_POOL[tileIndex % LOGO_POOL.length]!.mark}
+        {logoAt(0)}
       </div>
     );
   }
@@ -334,7 +350,7 @@ function FlipTile({
       <motion.div
         className="relative h-full w-full"
         animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.6, ease: FLIP_EASE }}
+        transition={{ duration: FLIP_MS / 1000, ease: FLIP_EASE }}
         onAnimationComplete={onFlipComplete}
         style={{ transformStyle: "preserve-3d" }}
       >
@@ -380,7 +396,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
     const id = setInterval(() => {
       n = (n + 1) % STAGES.length;
       setStage(n);
-    }, 820);
+    }, 1100);
     return () => clearInterval(id);
   }, [reduce, inView]);
 
@@ -428,7 +444,11 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
   const evidenceY = 432;
   const evidenceCx = wargCx;
 
-  const busY = 150;
+  const wargMidY = warg.y + warg.h / 2;
+  const railX = 432;
+  const stageSpineY = 118;
+  const stageLeft = stageXs[0]!.cx;
+  const stageRight = stageXs[stageXs.length - 1]!.cx;
 
   return (
     <div ref={ref} className="relative w-full" style={{ aspectRatio: "640 / 480" }}>
@@ -446,44 +466,67 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
 
         <rect x={0} y={0} width={640} height={480} fill="url(#warg-dots)" />
 
-        {/* connectors — staggered delays + varied durations */}
-        {stageXs.map((s, i) => (
-          <Connector
-            key={`top-${s.label}`}
-            d={`M ${s.cx} ${stageBottom} V ${busY} H ${wargCx} V ${wargTop}`}
-            delay={i * 0.55}
-            duration={2.6 + i * 0.25}
-            reduce={reduce}
+        {/* stage spine — drops to one bus, one trunk into warg (no spaghetti) */}
+        <path
+          d={`M ${stageLeft} ${stageSpineY} H ${stageRight}`}
+          fill="none"
+          stroke={T.borderStrong}
+          strokeWidth={1.5}
+          strokeDasharray="1.5 5"
+          strokeLinecap="round"
+          opacity={0.55}
+        />
+        {stageXs.map((s) => (
+          <path
+            key={`drop-${s.label}`}
+            d={`M ${s.cx} ${stageBottom} V ${stageSpineY}`}
+            fill="none"
+            stroke={T.borderStrong}
+            strokeWidth={1.5}
+            strokeDasharray="1.5 5"
+            strokeLinecap="round"
+            opacity={0.55}
           />
         ))}
         <Connector
+          d={`M ${wargCx} ${stageSpineY} V ${wargTop}`}
+          delay={0.2}
+          duration={3.0}
+          reduce={reduce}
+        />
+
+        {/* agents in — clean horizontal */}
+        <Connector
           d={`M ${clusterRight} ${clusterMidY} H ${warg.x}`}
-          delay={0.35}
-          duration={2.8}
+          delay={0.6}
+          duration={3.2}
+          reduce={reduce}
+        />
+
+        {/* destinations out — each exits a different point on warg's right edge */}
+        <Connector
+          d={`M ${wargRight} ${warg.y + 22} H ${railX} V ${providerY} H ${providerLeft}`}
+          delay={1.0}
+          duration={3.3}
           reduce={reduce}
         />
         <Connector
-          d={`M ${wargRight} ${databaseY} H ${providerLeft} V ${providerY}`}
-          delay={1.15}
-          duration={3.1}
+          d={`M ${wargRight} ${wargMidY} H ${databaseLeft}`}
+          delay={1.45}
+          duration={2.9}
           reduce={reduce}
         />
         <Connector
-          d={`M ${wargRight} ${databaseY} H ${databaseLeft}`}
-          delay={1.55}
-          duration={2.5}
+          d={`M ${wargRight} ${wargBottom - 22} H ${railX} V ${paymentsY} H ${paymentsLeft}`}
+          delay={1.85}
+          duration={3.5}
           reduce={reduce}
         />
-        <Connector
-          d={`M ${wargRight} ${databaseY} H ${paymentsLeft} V ${paymentsY}`}
-          delay={1.95}
-          duration={3.4}
-          reduce={reduce}
-        />
+
         <Connector
           d={`M ${wargCx} ${wargBottom} V ${evidenceY - CHIP_H / 2}`}
-          delay={0.9}
-          duration={3.0}
+          delay={0.85}
+          duration={3.1}
           reduce={reduce}
         />
 
@@ -508,9 +551,6 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
           <text x={cluster.x + cluster.w / 2} y={cluster.y - 8} textAnchor="middle" fontSize={10.5} fill={T.muted}>
             Agents &amp; models
           </text>
-          <text x={(clusterRight + warg.x) / 2} y={clusterMidY + 4} textAnchor="middle" fontSize={9} fill={T.faint}>
-            via gateway
-          </text>
         </NodeG>
 
         {/* right destinations — two cycle, one fixed */}
@@ -522,7 +562,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
             labels={PROVIDER_LABELS}
             reduce={reduce}
             active={inView}
-            cycleMs={3200}
+            cycleMs={5200}
           />
         </NodeG>
         <NodeG i={3} reduce={reduce}>
@@ -533,7 +573,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
             labels={DATABASE_LABELS}
             reduce={reduce}
             active={inView}
-            cycleMs={3600}
+            cycleMs={5800}
           />
         </NodeG>
         <NodeG i={4} reduce={reduce}>
