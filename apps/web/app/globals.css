@@ -265,6 +265,133 @@ body {
   color: rgb(var(--muted-foreground));
 }
 
+/* ── Marketing navbar (Radix NavigationMenu) — Supabase technique ───────────
+ * This mirrors how supabase.com builds it (shadcn navigation-menu on Radix):
+ *   • FRESH OPEN  → the viewport scales up from 0.92 + fades, origin top-center.
+ *                   No content translate here — that double-animation was the jank.
+ *   • SWITCHING   → the panel stays mounted; the viewport TWEENS its width/height
+ *                   (the "morph"), while the incoming content slides in from the
+ *                   side it came from (data-motion) and the outgoing slides out.
+ *   • CLOSE       → quick scale-down + fade.
+ * prefers-reduced-motion keeps the opacity crossfade only (no scale, no slide).
+ *
+ * Curves: ease-out-expo for entrances (fast arrival, soft settle) — the curve,
+ * not the duration, is what gives it the Supabase feel.
+ */
+.warg-nav-viewport {
+  transform-origin: top center;
+  /* The morph: only visible when switching (data-state stays "open"). */
+  transition: width 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.warg-nav-viewport[data-state="open"] {
+  animation: warg-nav-vp-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.warg-nav-viewport[data-state="closed"] {
+  animation: warg-nav-vp-out 140ms ease-out;
+}
+@keyframes warg-nav-vp-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes warg-nav-vp-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* Content is ONLY animated by Radix's data-motion (i.e. when switching between
+ * two open menus). On a fresh open there is no data-motion, so the content just
+ * appears inside the already-animating (scaling) viewport — no fighting tweens. */
+.warg-nav-content[data-motion] {
+  animation-duration: 250ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+.warg-nav-content[data-motion="from-start"] {
+  animation-name: warg-nav-from-left;
+}
+.warg-nav-content[data-motion="from-end"] {
+  animation-name: warg-nav-from-right;
+}
+.warg-nav-content[data-motion="to-start"] {
+  animation-name: warg-nav-to-left;
+}
+.warg-nav-content[data-motion="to-end"] {
+  animation-name: warg-nav-to-right;
+}
+@keyframes warg-nav-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-120px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes warg-nav-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(120px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes warg-nav-to-left {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-120px);
+  }
+}
+@keyframes warg-nav-to-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(120px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warg-nav-viewport {
+    transition: none;
+  }
+  .warg-nav-viewport[data-state="open"] {
+    animation: warg-nav-fade 160ms ease-out;
+  }
+  .warg-nav-content[data-motion] {
+    animation: warg-nav-fade 160ms ease-out !important;
+  }
+  @keyframes warg-nav-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
 /* ── Governance Canvas (React Flow) — themed to the console design system ──── */
 .warg-flow .react-flow__edge-path {
   stroke: rgb(var(--border-strong));

@@ -13,18 +13,18 @@ import {
   SealCheck,
   ShieldCheck,
   ArrowCounterClockwise,
-  Lightning,
-  Code,
   BookOpen,
   BracketsCurly,
-  ArrowsLeftRight,
+  ClockCounterClockwise,
+  Lifebuoy,
+  Heartbeat,
+  Briefcase,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 
 export const DASHBOARD_URL =
   process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "https://dashboard.trywarg.vercel.app";
 
-/** Nav is populated ONLY with surfaces Warg actually has: product areas + docs. */
 export type NavLink = {
   label: string;
   href: string;
@@ -47,13 +47,13 @@ export const PRODUCT_MENU: NavMenu = {
         {
           label: "Monitor",
           href: `${DASHBOARD_URL}/console/monitor`,
-          description: "Live, tamper-evident feed of every agent action.",
+          description: "Live, tamper-evident feed of every action.",
           icon: Pulse,
         },
         {
           label: "Integrity",
           href: `${DASHBOARD_URL}/console`,
-          description: "Per-session hash chain that proves nothing was altered.",
+          description: "Per-session hash chain. Proof nothing was altered.",
           icon: SealCheck,
         },
       ],
@@ -82,42 +82,48 @@ export const DEVELOPERS_MENU: NavMenu = {
   label: "Developers",
   columns: [
     {
-      heading: "Get started",
+      heading: "Resources",
       links: [
         {
-          label: "Quickstart",
-          href: "/docs/quickstart",
-          description: "Instrument an agent in minutes.",
-          icon: Lightning,
-        },
-        {
-          label: "SDK",
-          href: "/docs/sdk",
-          description: "Track any framework with one call.",
-          icon: Code,
-        },
-        {
-          label: "Concepts",
-          href: "/docs/concepts",
-          description: "The universal event schema.",
+          label: "Docs",
+          href: "/docs",
+          description: "Guides, reference, and the event model.",
           icon: BookOpen,
+        },
+        {
+          label: "API reference",
+          href: "/docs/api-reference",
+          description: "Endpoints, event schema, responses.",
+          icon: BracketsCurly,
+        },
+        {
+          label: "Changelog",
+          href: "/changelog",
+          description: "What shipped recently.",
+          icon: ClockCounterClockwise,
         },
       ],
     },
     {
-      heading: "Reference",
+      heading: "Company",
       links: [
         {
-          label: "API reference",
-          href: "/docs/api-reference",
-          description: "Ingestion + verification endpoints.",
-          icon: BracketsCurly,
+          label: "Support",
+          href: "/support",
+          description: "Get help from the team.",
+          icon: Lifebuoy,
         },
         {
-          label: "Gateway",
-          href: "/docs/gateway",
-          description: "Drop-in proxy for provider calls.",
-          icon: ArrowsLeftRight,
+          label: "System status",
+          href: "/status",
+          description: "Live uptime for the gateway.",
+          icon: Heartbeat,
+        },
+        {
+          label: "Careers",
+          href: "/careers",
+          description: "Help build the accountability layer.",
+          icon: Briefcase,
         },
       ],
     },
@@ -126,4 +132,8 @@ export const DEVELOPERS_MENU: NavMenu = {
 
 export const NAV_MENUS: NavMenu[] = [PRODUCT_MENU, DEVELOPERS_MENU];
 
-export const NAV_LINKS: NavLink[] = [{ label: "Docs", href: "/docs" }];
+/* Direct (no dropdown) top-level links. */
+export const NAV_LINKS: NavLink[] = [
+  { label: "Pricing", href: "/pricing" },
+  { label: "Blog", href: "/blog" },
+];
