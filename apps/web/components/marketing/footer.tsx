@@ -96,13 +96,13 @@ export function Section7_Footer() {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href={CONSOLE}
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-[14.5px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-[14.5px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
             >
               Start building
             </Link>
             <Link
               href="/docs"
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-border px-5 text-[14.5px] font-medium tracking-[-0.01em] text-foreground outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-border px-5 text-[14.5px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
             >
               Read the docs
             </Link>
@@ -150,7 +150,7 @@ export function Section7_Footer() {
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   Subscribe
                   <ArrowRight size={13} weight="bold" />

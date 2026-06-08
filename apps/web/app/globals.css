@@ -416,41 +416,6 @@ body {
   }
 }
 
-/* Logo marquee — continuous linear loop; the track holds the set twice, so a
- * -50% shift lands seamlessly. Hovering the masked wrapper pauses it. */
-.warg-marquee-mask {
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 12%,
-    #000 88%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 12%,
-    #000 88%,
-    transparent
-  );
-}
-.warg-marquee {
-  display: flex;
-  width: max-content;
-  animation: warg-marquee 38s linear infinite;
-}
-.warg-marquee-mask:hover .warg-marquee {
-  animation-play-state: paused;
-}
-@keyframes warg-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .warg-hero-item {
     animation: warg-hero-fade 360ms ease both;
@@ -463,10 +428,6 @@ body {
     to {
       opacity: 1;
     }
-  }
-  .warg-marquee {
-    animation: none;
-    transform: none;
   }
 }
 

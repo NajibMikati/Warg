@@ -27,14 +27,7 @@ import {
   type Variants,
 } from "framer-motion";
 import { Check, Copy } from "@phosphor-icons/react";
-import {
-  SiAnthropic,
-  SiLangchain,
-  SiLanggraph,
-  SiCrewai,
-  SiVercel,
-  SiPydantic,
-} from "@icons-pack/react-simple-icons";
+import { FRAMEWORK_BRANDS, FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
@@ -87,30 +80,7 @@ const T = {
   surface: "rgb(var(--surface))",
 };
 
-const OPENAI_PATH =
-  "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z";
-
-const ICON = 18;
-
-type LogoDef = { id: string; mark: React.ReactNode };
-
-function OpenAIMark({ size = ICON }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d={OPENAI_PATH} />
-    </svg>
-  );
-}
-
-const LOGO_POOL: LogoDef[] = [
-  { id: "openai", mark: <OpenAIMark /> },
-  { id: "anthropic", mark: <SiAnthropic size={ICON} aria-hidden /> },
-  { id: "langchain", mark: <SiLangchain size={ICON} aria-hidden /> },
-  { id: "langgraph", mark: <SiLanggraph size={ICON} aria-hidden /> },
-  { id: "crewai", mark: <SiCrewai size={ICON} aria-hidden /> },
-  { id: "vercel", mark: <SiVercel size={ICON} aria-hidden /> },
-  { id: "pydantic", mark: <SiPydantic size={ICON} aria-hidden /> },
-];
+const LOGO_ICON = 18;
 
 /* Fit chip width to label — prevents overflow into connectors. */
 function chipW(label: string) {
@@ -305,13 +275,13 @@ function LogoTile({
   step: number;
   reduce: boolean;
 }) {
-  const idx = (offset + step) % LOGO_POOL.length;
-  const mark = LOGO_POOL[idx]!.mark;
+  const brand = FRAMEWORK_BRANDS[(offset + step) % FRAMEWORK_BRANDS.length]!;
+  const rest = FRAMEWORK_BRANDS[offset % FRAMEWORK_BRANDS.length]!;
 
   if (reduce) {
     return (
       <div className="grid h-full w-full place-items-center rounded-lg border border-border bg-card text-muted">
-        {LOGO_POOL[offset % LOGO_POOL.length]!.mark}
+        <FrameworkMark id={rest.id} size={LOGO_ICON} />
       </div>
     );
   }
@@ -320,14 +290,14 @@ function LogoTile({
     <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted">
       <AnimatePresence mode="wait">
         <motion.div
-          key={idx}
+          key={brand.id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35, ease: EXPO }}
           className="grid place-items-center"
         >
-          {mark}
+          <FrameworkMark id={brand.id as FrameworkId} size={LOGO_ICON} />
         </motion.div>
       </AnimatePresence>
     </div>
@@ -369,7 +339,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
     const id = setInterval(() => {
       n = (n + 1) % STAGE_NODES.length;
       setStage(n);
-    }, 1100);
+    }, LOGO_CYCLE_MS / STAGE_NODES.length);
     return () => clearInterval(id);
   }, [reduce, inView]);
 
@@ -771,7 +741,7 @@ function CodePanel({ reduce }: { reduce: boolean }) {
               onClick={() => setTab(id)}
               aria-pressed={tab === id}
               className={cn(
-                "h-7 rounded-md px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/50",
+                "h-7 rounded-md px-2.5 text-[12.5px] font-medium outline-none transition-[background-color,transform] duration-200 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-accent/50",
                 tab === id ? "bg-accent/10 text-accent" : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
               )}
             >
@@ -781,7 +751,7 @@ function CodePanel({ reduce }: { reduce: boolean }) {
           <button
             type="button"
             onClick={copy}
-            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-foreground/[0.05] hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             {copied ? <Check size={13} weight="bold" /> : <Copy size={13} />}
             {copied ? "Copied" : "Copy"}

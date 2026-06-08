@@ -87,7 +87,7 @@ export function SiteHeader() {
           </Link>
           <Link
             href={`${DASHBOARD_URL}/console`}
-            className="ml-1 inline-flex h-9 items-center rounded-lg bg-primary px-3 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
+            className="ml-1 inline-flex h-9 items-center rounded-lg bg-primary px-3 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97]"
           >
             Dashboard
           </Link>
@@ -273,7 +273,7 @@ function MobileMenu({ open, onNavigate }: { open: boolean; onNavigate: () => voi
               <Link
                 href={`${DASHBOARD_URL}/console`}
                 onClick={onNavigate}
-                className="rounded-lg bg-primary py-2 text-center text-[14px] font-medium tracking-[-0.01em] text-primary-foreground"
+                className="rounded-lg bg-primary py-2 text-center text-[14px] font-medium tracking-[-0.01em] text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]"
               >
                 Dashboard
               </Link>

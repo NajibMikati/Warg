@@ -21,7 +21,7 @@ function CertBadge({ name }: { name: string }) {
   return (
     <div className="inline-flex items-center gap-2 whitespace-nowrap">
       <span className="text-[13.5px] text-foreground">{name}</span>
-      <Clock size={14} className="shrink-0 text-faint" aria-hidden />
+      <Clock size={14} className="shrink-0 text-faint" aria-label="Certification in progress" />
     </div>
   );
 }

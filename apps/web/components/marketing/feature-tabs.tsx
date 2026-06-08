@@ -132,7 +132,7 @@ export function FeatureTabs() {
                   type="button"
                   aria-selected={on}
                   onClick={() => setActive(i)}
-                  className={`relative h-10 shrink-0 snap-start whitespace-nowrap rounded-full px-4 text-[13.5px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                  className={`relative h-10 shrink-0 snap-start whitespace-nowrap rounded-full px-4 text-[13.5px] font-medium outline-none transition-[background-color,transform] duration-200 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-accent/50 ${
                     on
                       ? "border border-accent/30 bg-accent/10 text-foreground"
                       : "border border-transparent text-muted hover:bg-foreground/[0.04] hover:text-foreground"
@@ -146,7 +146,7 @@ export function FeatureTabs() {
         </motion.div>
 
         {/* Per-tab caption */}
-        <motion.div variants={item} className="relative mx-auto mt-4 flex h-5 max-w-xl items-center justify-center">
+        <motion.div variants={item} className="relative mx-auto mt-4 flex min-h-10 max-w-xl items-center justify-center px-4">
           <AnimatePresence initial={false} mode="wait">
             <motion.p
               key={tab.id}
@@ -154,7 +154,7 @@ export function FeatureTabs() {
               animate={{ opacity: 1, y: 0 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: EXPO }}
-              className="absolute px-4 text-center text-[13px] text-muted"
+              className="text-center text-[13px] leading-snug text-muted"
             >
               {tab.caption}
             </motion.p>
