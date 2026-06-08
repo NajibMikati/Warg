@@ -49,10 +49,12 @@ export function Hero() {
           className="warg-hero-item flex flex-col items-center tracking-[-0.02em] text-foreground"
           style={{
             // weight restraint: headline stays at 400 despite its size.
-            // Sized to Supabase's hero scale (~40–56px), not oversized.
+            // Sized to Supabase's hero scale (~40–56px) on desktop, scaling down
+            // on phones via vw so the (no-wrap) rotating line never clips. The
+            // 1.4rem floor only governs very narrow (<340px) screens.
             fontWeight: 400,
-            fontSize: "clamp(2.25rem, 4.6vw, 3.5rem)",
-            lineHeight: 1.08,
+            fontSize: "clamp(1.4rem, 6.6vw, 3.5rem)",
+            lineHeight: 1.1,
             ["--hero-delay" as string]: "0ms",
           }}
         >
@@ -61,7 +63,7 @@ export function Hero() {
         </h1>
 
         <p
-          className="warg-hero-item mt-6 max-w-[600px] text-[18px] leading-relaxed text-muted"
+          className="warg-hero-item mt-5 max-w-[600px] text-[16px] leading-relaxed text-muted sm:mt-6 sm:text-[18px]"
           style={{ ["--hero-delay" as string]: "160ms" }}
         >
           warg records every AI agent action as tamper-evident evidence,
@@ -88,7 +90,7 @@ export function Hero() {
         </div>
 
         <div
-          className="warg-hero-item mt-20 w-full"
+          className="warg-hero-item mt-14 w-full sm:mt-20"
           style={{ ["--hero-delay" as string]: "320ms" }}
         >
           <p className="text-[13px] tracking-[-0.005em] text-muted">

@@ -72,8 +72,8 @@ export function FrameworkStrip() {
   const label = active === null ? "any agent" : FRAMEWORKS[active]!.name;
 
   return (
-    <section className="px-5 py-16 sm:py-20">
-      <div className="mx-auto flex max-w-5xl flex-col items-start gap-9 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+    <section className="px-5 py-14 sm:py-20">
+      <div className="mx-auto flex max-w-5xl flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
         {/* Headline — line 1 fixed/muted, line 2 = active name (default "any agent") */}
         <div className="shrink-0 leading-[1.15] tracking-[-0.01em]">
           <p className="text-[22px] text-muted sm:text-[26px]">Drop warg in front of</p>
@@ -96,9 +96,10 @@ export function FrameworkStrip() {
           </div>
         </div>
 
-        {/* Icon-only row — hover to highlight, no auto-cycle */}
+        {/* Icon-only row — hover to highlight, no auto-cycle. On phones it lays
+            out as a tidy 5×2 grid; from sm up it's an evenly-gapped single row. */}
         <ul
-          className="flex flex-wrap items-center gap-1.5 sm:gap-2.5"
+          className="grid w-full grid-cols-5 place-items-center gap-y-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5"
           onMouseLeave={() => setActive(null)}
         >
           {FRAMEWORKS.map((f, i) => {

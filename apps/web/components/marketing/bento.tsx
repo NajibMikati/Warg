@@ -602,7 +602,7 @@ const CELLS: CellDef[] = [
     title: "Monitor",
     desc: "A live, tamper-evident feed of every action.",
     Mock: MonitorMock,
-    area: "min-h-[300px] lg:min-h-0 lg:col-start-1 lg:col-end-8 lg:row-start-1",
+    area: "min-h-[300px] md:col-span-2 lg:col-start-1 lg:col-end-8 lg:row-start-1 lg:min-h-0",
   },
   {
     id: "reversibility",
@@ -610,7 +610,7 @@ const CELLS: CellDef[] = [
     title: "Reversibility",
     desc: "Map and undo what an agent has done.",
     Mock: ReversibilityMock,
-    area: "min-h-[460px] lg:min-h-0 lg:col-start-8 lg:col-end-13 lg:row-start-1 lg:row-end-3",
+    area: "min-h-[460px] md:col-span-2 md:min-h-[380px] lg:col-start-8 lg:col-end-13 lg:row-start-1 lg:row-end-3 lg:min-h-0",
   },
   {
     id: "governance",
@@ -618,7 +618,7 @@ const CELLS: CellDef[] = [
     title: "Governance",
     desc: "Policies, trust tiers, and human approvals.",
     Mock: GovernanceMock,
-    area: "min-h-[290px] lg:min-h-0 lg:col-start-1 lg:col-end-5 lg:row-start-2",
+    area: "min-h-[290px] md:col-span-1 lg:col-start-1 lg:col-end-5 lg:row-start-2 lg:min-h-0",
   },
   {
     id: "integrity",
@@ -626,7 +626,7 @@ const CELLS: CellDef[] = [
     title: "Integrity",
     desc: "Per-session hash chain. Proof nothing was altered.",
     Mock: IntegrityMock,
-    area: "min-h-[290px] lg:min-h-0 lg:col-start-5 lg:col-end-8 lg:row-start-2",
+    area: "min-h-[290px] md:col-span-1 lg:col-start-5 lg:col-end-8 lg:row-start-2 lg:min-h-0",
   },
 ];
 
@@ -643,9 +643,9 @@ export function BentoSection() {
   };
 
   return (
-    <section className="px-5 py-16 sm:py-20">
+    <section className="px-5 py-14 sm:py-20">
       <div className="mx-auto max-w-5xl">
-        <header className="mx-auto mb-10 max-w-2xl text-center">
+        <header className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
           <h2
             className="tracking-[-0.02em] text-foreground"
             style={{ fontWeight: 400, fontSize: "clamp(1.75rem, 3.2vw, 2.5rem)", lineHeight: 1.12 }}
@@ -661,7 +661,7 @@ export function BentoSection() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-100px" }}
-          className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-12 lg:grid-rows-[236px_236px]"
+          className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[236px_236px]"
         >
           {CELLS.map((c) => (
             <BentoCell key={c.id} def={c} variant={cell} reduce={!!reduce} />
