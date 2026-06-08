@@ -50,11 +50,19 @@ const STAGE_NODES = [
   { label: "Govern", caption: "Policies & tiers" },
   { label: "Reverse", caption: "Causal undo" },
 ] as const;
-const DASH = 0.18;
-const LOGO_CYCLE_MS = 5000;
+const DASH = 0.16;
+/* One shared heartbeat: a single signal sweeps the whole system, then rests,
+ * then repeats. Logos swap and stages ripple on the SAME period so every moving
+ * thing feels like one coordinated event rather than several loops out of sync. */
+const FLOW_PERIOD = 5; // seconds — full storytelling loop (matches LOGO_CYCLE_MS)
+const PULSE_TRAVEL = 1.0; // seconds — how long a pulse takes to cross one segment
+const LOGO_CYCLE_MS = FLOW_PERIOD * 1000;
 const CHIP_H = 36;
 const CHIP_PAD = 28;
 const CAPTION_GAP = 12;
+/* Blur-bridged crossfade — overlaps old/new so a swap reads as one morph, never
+ * a blank flash (Emil: blur masks imperfect transitions). */
+const SWAP_EASE = [0.4, 0, 0.2, 1] as const;
 
 /* Warg-relevant destinations — not third-party brand names. */
 const PROVIDER_LABELS = ["Provider / Tools", "LLM APIs", "SaaS tools"] as const;
@@ -64,7 +72,6 @@ const DATABASE_CAPTION = "Your data stores";
 const PAYMENTS_CAPTION = "Charges & refunds";
 const EVIDENCE_CAPTION = "Hash-chain proof";
 const CLUSTER_CAPTION = "Any framework";
-const WARG_CAPTION = "Accountability layer";
 
 /* Six tiles, each offset in the pool so every logo is visible at once. */
 const LOGO_OFFSETS = [0, 2, 4, 1, 3, 5] as const;
@@ -91,18 +98,11 @@ function chipWMax(labels: readonly string[]) {
   return Math.max(...labels.map(chipW));
 }
 
-/* Dotted elbow connector + bright pulse (varied delay + duration so nothing syncs). */
-function Connector({
-  d,
-  delay,
-  duration,
-  reduce,
-}: {
-  d: string;
-  delay: number;
-  duration: number;
-  reduce: boolean;
-}) {
+/* Dotted elbow connector with a single bright pulse that travels its segment
+ * once, fades in/out at the ends, then rests until the next shared heartbeat.
+ * `delay` sequences each segment along one narrative (agents in, warg, out) so
+ * the whole map reads as ONE signal flowing through, not independent loops. */
+function Connector({ d, delay, reduce }: { d: string; delay: number; reduce: boolean }) {
   return (
     <>
       <path
@@ -120,12 +120,27 @@ function Connector({
           fill="none"
           stroke={T.accent}
           strokeWidth={2}
-          opacity={0.9}
           strokeLinecap="round"
           pathLength={DASH}
-          initial={{ pathOffset: 0 }}
-          animate={{ pathOffset: 1 }}
-          transition={{ duration, ease: "linear", repeat: Infinity, delay }}
+          initial={{ pathOffset: 0, opacity: 0 }}
+          animate={{ pathOffset: 1, opacity: [0, 1, 1, 0] }}
+          transition={{
+            pathOffset: {
+              duration: PULSE_TRAVEL,
+              ease: "linear",
+              repeat: Infinity,
+              repeatDelay: FLOW_PERIOD - PULSE_TRAVEL,
+              delay,
+            },
+            opacity: {
+              duration: PULSE_TRAVEL,
+              ease: "linear",
+              times: [0, 0.18, 0.82, 1],
+              repeat: Infinity,
+              repeatDelay: FLOW_PERIOD - PULSE_TRAVEL,
+              delay,
+            },
+          }}
         />
       )}
     </>
@@ -248,13 +263,13 @@ function CyclingChip({
       />
       <foreignObject x={cx - w / 2} y={cy - CHIP_H / 2} width={w} height={CHIP_H}>
         <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-2">
-          <AnimatePresence initial={false} mode="wait">
+          <AnimatePresence initial={false}>
             <motion.span
               key={label}
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={reduce ? undefined : { opacity: 0 }}
-              transition={{ duration: 0.35, ease: EXPO }}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(3px)", y: 4 }}
+              animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(3px)", y: -4 }}
+              transition={{ duration: 0.4, ease: SWAP_EASE }}
               className="absolute whitespace-nowrap text-[12px] font-medium leading-none text-foreground"
             >
               {label}
@@ -288,14 +303,14 @@ function LogoTile({
 
   return (
     <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted">
-      <AnimatePresence mode="wait">
+      <AnimatePresence initial={false}>
         <motion.div
           key={brand.id}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35, ease: EXPO }}
-          className="grid place-items-center"
+          initial={{ opacity: 0, filter: "blur(4px)", scale: 0.85 }}
+          animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
+          exit={{ opacity: 0, filter: "blur(4px)", scale: 0.85 }}
+          transition={{ duration: 0.5, ease: SWAP_EASE }}
+          className="absolute inset-0 grid place-items-center"
         >
           <FrameworkMark id={brand.id as FrameworkId} size={LOGO_ICON} />
         </motion.div>
@@ -328,19 +343,26 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
   const inView = useInView(ref, { margin: "-80px" });
   const [stage, setStage] = useState(-1);
 
-  // Stage nodes light in sequence as pulses flow through warg.
+  // Stages ripple left→right just as the inbound pulse reaches warg, then rest
+  // until the next heartbeat — synced to the same FLOW_PERIOD as the pulses.
   useEffect(() => {
     if (reduce || !inView) {
       setStage(-1);
       return;
     }
-    let n = 0;
-    setStage(0);
-    const id = setInterval(() => {
-      n = (n + 1) % STAGE_NODES.length;
-      setStage(n);
-    }, LOGO_CYCLE_MS / STAGE_NODES.length);
-    return () => clearInterval(id);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const run = () => {
+      STAGE_NODES.forEach((_, i) => {
+        timers.push(setTimeout(() => setStage(i), 1000 + i * 240));
+      });
+      timers.push(setTimeout(() => setStage(-1), 1000 + STAGE_NODES.length * 240 + 260));
+    };
+    run();
+    const id = setInterval(run, FLOW_PERIOD * 1000);
+    return () => {
+      clearInterval(id);
+      timers.forEach(clearTimeout);
+    };
   }, [reduce, inView]);
 
   /* Layout constants — connectors attach to node EDGES, not through text. */
@@ -399,7 +421,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
         viewBox="0 0 640 500"
         className="absolute inset-0 h-full w-full"
         role="img"
-        aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches providers, databases, and payments — writing to an evidence ledger."
+        aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches providers, databases, and payments, writing to an evidence ledger."
       >
         <defs>
           <pattern id="warg-dots" width={16} height={16} patternUnits="userSpaceOnUse">
@@ -431,45 +453,33 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
             opacity={0.55}
           />
         ))}
-        <Connector
-          d={`M ${wargCx} ${stageSpineY} V ${wargTop}`}
-          delay={0.2}
-          duration={3.0}
-          reduce={reduce}
-        />
+        {/* the stages' verdict drops into warg, just after the ripple */}
+        <Connector d={`M ${wargCx} ${stageSpineY} V ${wargTop}`} delay={1.9} reduce={reduce} />
 
-        {/* agents in — clean horizontal */}
-        <Connector
-          d={`M ${clusterRight} ${clusterMidY} H ${warg.x}`}
-          delay={0.6}
-          duration={3.2}
-          reduce={reduce}
-        />
+        {/* agents in — fires first; arrives at warg as the stages begin to ripple */}
+        <Connector d={`M ${clusterRight} ${clusterMidY} H ${warg.x}`} delay={0} reduce={reduce} />
 
-        {/* destinations out — each exits a different point on warg's right edge */}
+        {/* destinations out — leave warg together once it has decided */}
         <Connector
           d={`M ${wargRight} ${warg.y + 22} H ${railX} V ${providerY} H ${providerLeft}`}
-          delay={1.0}
-          duration={3.3}
+          delay={2.3}
           reduce={reduce}
         />
         <Connector
           d={`M ${wargRight} ${wargMidY} H ${databaseLeft}`}
-          delay={1.45}
-          duration={2.9}
+          delay={2.4}
           reduce={reduce}
         />
         <Connector
           d={`M ${wargRight} ${wargBottom - 22} H ${railX} V ${paymentsY} H ${paymentsLeft}`}
-          delay={1.85}
-          duration={3.5}
+          delay={2.5}
           reduce={reduce}
         />
 
+        {/* and the same event is written down to the ledger */}
         <Connector
           d={`M ${wargCx} ${wargBottom} V ${evidenceY - CHIP_H / 2}`}
-          delay={0.85}
-          duration={3.1}
+          delay={2.4}
           reduce={reduce}
         />
 
@@ -563,7 +573,6 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
               warg
             </tspan>
           </text>
-          <NodeCaption cx={wargCx} y={wargBottom + CAPTION_GAP} text={WARG_CAPTION} />
         </NodeG>
       </svg>
 
@@ -699,7 +708,7 @@ function DiagramPanel({ reduce }: { reduce: boolean }) {
       </h3>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
         Agents connect in via the gateway. Every action is recorded, intercepted, governed, and
-        reversible — before it reaches your tools.
+        reversible before it ever reaches your tools.
       </p>
       <div className="mt-5 overflow-hidden rounded-xl border border-border bg-card">
         <FlowDiagram reduce={reduce} />

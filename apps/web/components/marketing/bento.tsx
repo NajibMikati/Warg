@@ -819,7 +819,7 @@ function BentoCell({
     <motion.a
       ref={ref}
       href={href}
-      aria-label={`${title} — ${desc}`}
+      aria-label={`${title}: ${desc}`}
       variants={variant}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
