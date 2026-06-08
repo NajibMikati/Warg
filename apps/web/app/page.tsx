@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Hero } from "@/components/marketing/hero";
 import { BentoSection } from "@/components/marketing/bento";
+import { FeatureTabs } from "@/components/marketing/feature-tabs";
 import { FrameworkStrip } from "@/components/marketing/framework-strip";
 
 /*
@@ -16,6 +17,7 @@ export default function Landing() {
       <main>
         <Hero />
         <BentoSection />
+        <FeatureTabs />
         <FrameworkStrip />
       </main>
     </div>
