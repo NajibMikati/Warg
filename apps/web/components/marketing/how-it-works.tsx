@@ -12,10 +12,10 @@
  * surface — the real gateway snippet where exactly ONE line changes (base_url),
  * highlighted while the rest dims.
  *
- * Motion (Emil): logo tiles flip on rotateY (ease-in-out, ~600ms), staggered
- * 2–4s apart; pulses travel dotted connectors (linear, varied delays/speeds);
- * destination labels crossfade (opacity only). Transform/opacity/stroke only.
- * Reduced-motion: static logos, fixed labels, no pulses or flips.
+ * Motion (Emil): logo tiles crossfade together on a shared 5s beat (opacity only);
+ * pulses travel dotted connectors (linear, varied delays/speeds); destination
+ * labels crossfade (opacity only). Transform/opacity/stroke only.
+ * Reduced-motion: static logos, fixed labels, no pulses or crossfades.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -51,28 +51,30 @@ const GATEWAY = "https://gateway.trywarg.com";
  * the connectors (animated pathOffset on a pathLength dash) — staggered, seamless.
  * ──────────────────────────────────────────────────────────────────────── */
 
-const STAGES = ["Record", "Intercept", "Govern", "Reverse"] as const;
+const STAGE_NODES = [
+  { label: "Record", caption: "Tamper-evident log" },
+  { label: "Intercept", caption: "Block before run" },
+  { label: "Govern", caption: "Policies & tiers" },
+  { label: "Reverse", caption: "Causal undo" },
+] as const;
 const DASH = 0.18;
-const FLIP_EASE = [0.77, 0, 0.175, 1] as const; // ease-in-out — morphing on screen
-const FLIP_MS = 720;
+const LOGO_CYCLE_MS = 5000;
 const CHIP_H = 36;
 const CHIP_PAD = 28;
+const CAPTION_GAP = 12;
 
 /* Warg-relevant destinations — not third-party brand names. */
 const PROVIDER_LABELS = ["Provider / Tools", "LLM APIs", "SaaS tools"] as const;
 const DATABASE_LABELS = ["Databases", "Postgres", "Webhooks"] as const;
+const PROVIDER_CAPTION = "LLMs & APIs";
+const DATABASE_CAPTION = "Your data stores";
+const PAYMENTS_CAPTION = "Charges & refunds";
+const EVIDENCE_CAPTION = "Hash-chain proof";
+const CLUSTER_CAPTION = "Any framework";
+const WARG_CAPTION = "Accountability layer";
 
-/* Per-tile logo order — jump by 3+ so consecutive flips look visually distinct. */
-const TILE_LOGO_SEQ = [
-  [0, 4, 8, 2, 6, 1],
-  [3, 7, 1, 5, 9, 0],
-  [6, 0, 4, 8, 2, 7],
-  [9, 2, 6, 1, 5, 3],
-  [2, 6, 1, 5, 9, 4],
-  [5, 9, 3, 7, 0, 8],
-] as const;
-const TILE_FLIP_FIRST = [4800, 7200, 9600, 11800, 14200, 16800];
-const TILE_FLIP_GAP = [6200, 6800, 7400, 7000, 7600, 7200];
+/* Six tiles, each offset in the pool so every logo is visible at once. */
+const LOGO_OFFSETS = [0, 2, 4, 1, 3, 5] as const;
 
 const T = {
   fg: "rgb(var(--foreground))",
@@ -100,29 +102,14 @@ function OpenAIMark({ size = ICON }: { size?: number }) {
   );
 }
 
-function LetterMark({ text, size = ICON }: { text: string; size?: number }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-flex items-center justify-center font-semibold leading-none tracking-tight"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.58) }}
-    >
-      {text}
-    </span>
-  );
-}
-
 const LOGO_POOL: LogoDef[] = [
   { id: "openai", mark: <OpenAIMark /> },
   { id: "anthropic", mark: <SiAnthropic size={ICON} aria-hidden /> },
   { id: "langchain", mark: <SiLangchain size={ICON} aria-hidden /> },
   { id: "langgraph", mark: <SiLanggraph size={ICON} aria-hidden /> },
-  { id: "llamaindex", mark: <LetterMark text="Li" /> },
   { id: "crewai", mark: <SiCrewai size={ICON} aria-hidden /> },
-  { id: "autogen", mark: <LetterMark text="AG" /> },
   { id: "vercel", mark: <SiVercel size={ICON} aria-hidden /> },
   { id: "pydantic", mark: <SiPydantic size={ICON} aria-hidden /> },
-  { id: "mastra", mark: <LetterMark text="M" /> },
 ];
 
 /* Fit chip width to label — prevents overflow into connectors. */
@@ -163,7 +150,7 @@ function Connector({
           fill="none"
           stroke={T.accent}
           strokeWidth={2}
-        opacity={0.9}
+          opacity={0.9}
           strokeLinecap="round"
           pathLength={DASH}
           initial={{ pathOffset: 0 }}
@@ -235,6 +222,21 @@ function Chip({
   );
 }
 
+function NodeCaption({ cx, y, text }: { cx: number; y: number; text: string }) {
+  return (
+    <text
+      x={cx}
+      y={y}
+      textAnchor="middle"
+      fontSize={9}
+      fill={T.faint}
+      fontFamily="ui-sans-serif, system-ui, sans-serif"
+    >
+      {text}
+    </text>
+  );
+}
+
 /* Outer destination chips cycle labels (Stripe ERP→CRM treatment). */
 function CyclingChip({
   cx,
@@ -294,87 +296,58 @@ function CyclingChip({
   );
 }
 
-/* One tile — slow 3D flip through a unique, non-adjacent logo sequence. */
-function FlipTile({
-  tileIndex,
+function LogoTile({
+  offset,
+  step,
   reduce,
-  active,
 }: {
-  tileIndex: number;
+  offset: number;
+  step: number;
   reduce: boolean;
-  active: boolean;
 }) {
-  const seq = TILE_LOGO_SEQ[tileIndex]!;
-  const startEmpty = tileIndex % 2 === 1;
-  const [step, setStep] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [revealed, setRevealed] = useState(!startEmpty);
-  const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const logoAt = (s: number) => LOGO_POOL[seq[s % seq.length]! % LOGO_POOL.length]!.mark;
-
-  const scheduleFlip = (ms: number) => {
-    if (flipTimer.current) clearTimeout(flipTimer.current);
-    flipTimer.current = setTimeout(() => setFlipped(true), ms);
-  };
-
-  useEffect(() => {
-    if (reduce || !active) return;
-    scheduleFlip(TILE_FLIP_FIRST[tileIndex]!);
-    return () => {
-      if (flipTimer.current) clearTimeout(flipTimer.current);
-    };
-  }, [reduce, active, tileIndex]);
-
-  const onFlipComplete = () => {
-    if (!flipped) return;
-    setStep((s) => s + 1);
-    setRevealed(true);
-    setFlipped(false);
-    if (!reduce && active) scheduleFlip(TILE_FLIP_GAP[tileIndex]!);
-  };
-
-  const front = revealed ? logoAt(step) : null;
-  const back = logoAt(step + 1);
+  const idx = (offset + step) % LOGO_POOL.length;
+  const mark = LOGO_POOL[idx]!.mark;
 
   if (reduce) {
     return (
       <div className="grid h-full w-full place-items-center rounded-lg border border-border bg-card text-muted">
-        {logoAt(0)}
+        {LOGO_POOL[offset % LOGO_POOL.length]!.mark}
       </div>
     );
   }
 
   return (
-    <div className="h-full w-full [perspective:420px]">
-      <motion.div
-        className="relative h-full w-full"
-        animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: FLIP_MS / 1000, ease: FLIP_EASE }}
-        onAnimationComplete={onFlipComplete}
-        style={{ transformStyle: "preserve-3d" }}
-      >
-        <div
-          className={cn(
-            "absolute inset-0 grid place-items-center rounded-lg bg-card text-muted [backface-visibility:hidden]",
-            revealed ? "border border-border" : "border border-dashed border-border",
-          )}
+    <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={idx}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: EXPO }}
+          className="grid place-items-center"
         >
-          {front}
-        </div>
-        <div className="absolute inset-0 grid place-items-center rounded-lg border border-border bg-card text-muted [backface-visibility:hidden] [transform:rotateY(180deg)]">
-          {back}
-        </div>
-      </motion.div>
+          {mark}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
 
-function FlipLogoGrid({ reduce, active }: { reduce: boolean; active: boolean }) {
+/* All tiles advance on the same beat — calm, synchronized crossfade. */
+function LogoGrid({ reduce, active }: { reduce: boolean; active: boolean }) {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    if (reduce || !active) return;
+    const id = setInterval(() => setStep((s) => s + 1), LOGO_CYCLE_MS);
+    return () => clearInterval(id);
+  }, [reduce, active]);
+
   return (
     <div className="grid h-full w-full grid-cols-2 gap-2 p-2.5" aria-hidden>
-      {Array.from({ length: 6 }, (_, i) => (
-        <FlipTile key={i} tileIndex={i} reduce={reduce} active={active} />
+      {LOGO_OFFSETS.map((offset, i) => (
+        <LogoTile key={i} offset={offset} step={step} reduce={reduce} />
       ))}
     </div>
   );
@@ -394,7 +367,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
     let n = 0;
     setStage(0);
     const id = setInterval(() => {
-      n = (n + 1) % STAGES.length;
+      n = (n + 1) % STAGE_NODES.length;
       setStage(n);
     }, 1100);
     return () => clearInterval(id);
@@ -413,9 +386,9 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
 
   const stageY = 44;
   const stageBottom = stageY + CHIP_H / 2;
-  const stageXs = STAGES.map((s) => {
-    const w = chipW(s);
-    return { label: s, w, cx: 0 };
+  const stageXs = STAGE_NODES.map((s) => {
+    const w = chipW(s.label);
+    return { ...s, w, cx: 0 };
   });
   // distribute top stages evenly
   const stageTotalW = stageXs.reduce((a, s) => a + s.w, 0) + 24 * (stageXs.length - 1);
@@ -441,7 +414,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
   const providerY = 150;
   const databaseY = 240;
   const paymentsY = 330;
-  const evidenceY = 432;
+  const evidenceY = 418;
   const evidenceCx = wargCx;
 
   const wargMidY = warg.y + warg.h / 2;
@@ -451,9 +424,9 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
   const stageRight = stageXs[stageXs.length - 1]!.cx;
 
   return (
-    <div ref={ref} className="relative w-full" style={{ aspectRatio: "640 / 480" }}>
+    <div ref={ref} className="relative w-full" style={{ aspectRatio: "640 / 500" }}>
       <svg
-        viewBox="0 0 640 480"
+        viewBox="0 0 640 500"
         className="absolute inset-0 h-full w-full"
         role="img"
         aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches providers, databases, and payments — writing to an evidence ledger."
@@ -464,7 +437,7 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
           </pattern>
         </defs>
 
-        <rect x={0} y={0} width={640} height={480} fill="url(#warg-dots)" />
+        <rect x={0} y={0} width={640} height={500} fill="url(#warg-dots)" />
 
         {/* stage spine — drops to one bus, one trunk into warg (no spaghetti) */}
         <path
@@ -530,10 +503,11 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
           reduce={reduce}
         />
 
-        {/* top stage chips — fixed labels */}
+        {/* top stage chips — fixed labels + captions */}
         {stageXs.map((s, i) => (
           <NodeG key={s.label} i={i} reduce={reduce}>
             <Chip cx={s.cx} cy={stageY} w={s.w} label={s.label} active={stage === i} />
+            <NodeCaption cx={s.cx} y={stageY + CHIP_H / 2 + CAPTION_GAP} text={s.caption} />
           </NodeG>
         ))}
 
@@ -551,6 +525,11 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
           <text x={cluster.x + cluster.w / 2} y={cluster.y - 8} textAnchor="middle" fontSize={10.5} fill={T.muted}>
             Agents &amp; models
           </text>
+          <NodeCaption
+            cx={cluster.x + cluster.w / 2}
+            y={cluster.y + cluster.h + CAPTION_GAP}
+            text={CLUSTER_CAPTION}
+          />
         </NodeG>
 
         {/* right destinations — two cycle, one fixed */}
@@ -562,8 +541,9 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
             labels={PROVIDER_LABELS}
             reduce={reduce}
             active={inView}
-            cycleMs={5200}
+            cycleMs={LOGO_CYCLE_MS}
           />
+          <NodeCaption cx={providerCx} y={providerY + CHIP_H / 2 + CAPTION_GAP} text={PROVIDER_CAPTION} />
         </NodeG>
         <NodeG i={3} reduce={reduce}>
           <CyclingChip
@@ -573,15 +553,18 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
             labels={DATABASE_LABELS}
             reduce={reduce}
             active={inView}
-            cycleMs={5800}
+            cycleMs={LOGO_CYCLE_MS}
           />
+          <NodeCaption cx={databaseCx} y={databaseY + CHIP_H / 2 + CAPTION_GAP} text={DATABASE_CAPTION} />
         </NodeG>
         <NodeG i={4} reduce={reduce}>
           <Chip cx={paymentsCx} cy={paymentsY} w={paymentsW} label="Payments" />
+          <NodeCaption cx={paymentsCx} y={paymentsY + CHIP_H / 2 + CAPTION_GAP} text={PAYMENTS_CAPTION} />
         </NodeG>
 
         <NodeG i={5} reduce={reduce}>
           <Chip cx={evidenceCx} cy={evidenceY} w={evidenceW} label="Evidence ledger" />
+          <NodeCaption cx={evidenceCx} y={evidenceY + CHIP_H / 2 + CAPTION_GAP} text={EVIDENCE_CAPTION} />
         </NodeG>
 
         {/* center warg node */}
@@ -610,20 +593,21 @@ function FlowDiagram({ reduce }: { reduce: boolean }) {
               warg
             </tspan>
           </text>
+          <NodeCaption cx={wargCx} y={wargBottom + CAPTION_GAP} text={WARG_CAPTION} />
         </NodeG>
       </svg>
 
-      {/* flipping logo tiles — HTML overlay for real 3D rotateY */}
+      {/* logo tiles — HTML overlay for crisp brand marks */}
       <div
         className="pointer-events-none absolute"
         style={{
           left: `${(cluster.x / 640) * 100}%`,
-          top: `${(cluster.y / 480) * 100}%`,
+          top: `${(cluster.y / 500) * 100}%`,
           width: `${(cluster.w / 640) * 100}%`,
-          height: `${(cluster.h / 480) * 100}%`,
+          height: `${(cluster.h / 500) * 100}%`,
         }}
       >
-        <FlipLogoGrid reduce={reduce} active={inView} />
+        <LogoGrid reduce={reduce} active={inView} />
       </div>
     </div>
   );
