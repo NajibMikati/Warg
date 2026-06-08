@@ -53,10 +53,13 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-200 ease-out",
+        // Supabase keeps a persistent bottom hairline + blurred surface on the
+        // nav (the transparent state is a one-off campaign page). So the border
+        // is always present; scrolling just deepens the background a touch.
+        "fixed inset-x-0 top-0 z-50 border-b border-border backdrop-blur-sm transition-colors duration-200 ease-out",
         scrolled
-          ? "border-border bg-background/85 backdrop-blur-sm supports-[backdrop-filter]:bg-background/70"
-          : "border-transparent bg-transparent",
+          ? "bg-background/90 supports-[backdrop-filter]:bg-background/75"
+          : "bg-background/70 supports-[backdrop-filter]:bg-background/60",
       )}
     >
       <div className="mx-auto flex h-16 max-w-[1280px] items-center px-5 lg:px-8">
