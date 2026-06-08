@@ -1,12 +1,16 @@
 /*
  * Marketing-site config — the single source of truth for the public landing.
  *
- * Two surfaces, two hosts (wired in middleware.ts):
- *   trywarg.vercel.app            → the landing page (this site)
- *   dashboard.trywarg.vercel.app  → the console (app/console)
+ * One deployment, two surfaces:
+ *   trywarg.vercel.app          → the landing page (this site)
+ *   trywarg.vercel.app/console  → the console (app/console)
  *
- * The dashboard URL is overridable via NEXT_PUBLIC_DASHBOARD_URL for previews /
- * local dev; it falls back to the production subdomain.
+ * DASHBOARD_URL is the origin the console lives on. It defaults to "" (same
+ * origin) so links resolve to a relative /console — which works on any host,
+ * including a future dedicated dashboard domain. Set NEXT_PUBLIC_DASHBOARD_URL
+ * to an absolute origin (e.g. https://dashboard.trywarg.com) once a real custom
+ * domain is attached; middleware.ts already rewrites the bare root on a
+ * "dashboard." host to /console for that case.
  */
 import {
   Pulse,
@@ -22,8 +26,7 @@ import {
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 
-export const DASHBOARD_URL =
-  process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "https://dashboard.trywarg.vercel.app";
+export const DASHBOARD_URL = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "";
 
 export type NavLink = {
   label: string;
