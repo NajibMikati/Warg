@@ -55,6 +55,7 @@ import {
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { PRODUCT_MENU } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 const SETTLE = { type: "spring", duration: 0.3, bounce: 0.2 } as const;
@@ -115,25 +116,87 @@ function useCoarsePointer() {
 
 /* ── Shared bits ───────────────────────────────────────────────────────────── */
 
-function StatusBadge({ kind }: { kind: "verified" | "blocked" | "pending" }) {
-  if (kind === "verified")
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-verified/30 bg-verified/10 px-1.5 py-0.5 text-[10.5px] font-medium text-verified">
-        <Check size={11} weight="bold" /> Verified
-      </span>
-    );
-  if (kind === "blocked")
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-blocked/30 bg-blocked/10 px-1.5 py-0.5 text-[10.5px] font-medium text-blocked">
-        <span className="h-1.5 w-1.5 rounded-full bg-blocked" /> Blocked
-      </span>
-    );
+/*
+ * ONE badge geometry across every cell (matches the real console): a bordered
+ * chip, 11px/500, rounded-md, px-2 py-0.5, a 6px leading dot — only the colour
+ * varies. `Pill` is the neutral chip (Status / Reversibility, like the Events
+ * table): the dot carries the colour. `Toned` is the coloured chip (Outcome /
+ * Tier / the Verified signature): border + bg + text all take the tone.
+ */
+const CHIP = "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-none";
+
+const TONE = {
+  verified: { dot: "bg-verified", ring: "border-verified/30 bg-verified/10 text-verified" },
+  blocked: { dot: "bg-blocked", ring: "border-blocked/30 bg-blocked/10 text-blocked" },
+  pending: { dot: "bg-pending", ring: "border-pending/30 bg-pending/10 text-pending" },
+  accent: { dot: "bg-accent", ring: "border-accent/30 bg-accent/10 text-accent" },
+  tampered: { dot: "bg-tampered", ring: "border-tampered/30 bg-tampered/10 text-tampered" },
+} as const;
+
+function Pill({ dot, children }: { dot: string; children: React.ReactNode }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-pending/30 bg-pending/10 px-1.5 py-0.5 text-[10.5px] font-medium text-pending">
-      <span className="h-1.5 w-1.5 rounded-full bg-pending" /> Pending
+    <span className={cn(CHIP, "border-border bg-surface text-muted")}>
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />
+      {children}
     </span>
   );
 }
+
+const STATUS_META = {
+  verified: { dot: "bg-verified", label: "Verified" },
+  blocked: { dot: "bg-blocked", label: "Blocked" },
+  pending: { dot: "bg-pending", label: "Pending" },
+} as const;
+
+function StatusBadge({ kind }: { kind: keyof typeof STATUS_META }) {
+  return <Pill dot={STATUS_META[kind].dot}>{STATUS_META[kind].label}</Pill>;
+}
+
+/* The reversibility classification chip — neutral, dot-coloured (real console). */
+const REV_META = {
+  idempotent: { dot: "bg-verified", label: "Idempotent" },
+  reversible: { dot: "bg-verified", label: "Reversible" },
+  compensable: { dot: "bg-accent", label: "Compensable" },
+  pivot: { dot: "bg-pending", label: "Pivot" },
+} as const;
+
+function RevBadge({ kind }: { kind: keyof typeof REV_META }) {
+  return <Pill dot={REV_META[kind].dot}>{REV_META[kind].label}</Pill>;
+}
+
+/* Guardrail outcome chip — coloured (real console OutcomeBadge). */
+const OUTCOME_META = {
+  block: { tone: "tampered", label: "Block" },
+  require_approval: { tone: "pending", label: "Require approval" },
+  alert: { tone: "accent", label: "Alert" },
+} as const;
+
+function OutcomeBadge({ outcome }: { outcome: keyof typeof OUTCOME_META }) {
+  const t = TONE[OUTCOME_META[outcome].tone];
+  return (
+    <span className={cn(CHIP, t.ring)}>
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />
+      {OUTCOME_META[outcome].label}
+    </span>
+  );
+}
+
+/* The integrity Verified signature — coloured green with a check (real console). */
+function VerifiedBadge() {
+  return (
+    <span className={cn(CHIP, TONE.verified.ring)}>
+      <Check size={12} weight="bold" /> Verified
+    </span>
+  );
+}
+
+/* Trust-tier tones, exactly as the real Trust Tiers page. */
+const TIERS = [
+  { id: "observed", label: "Observed", tone: "border-pending/40 bg-pending/10 text-pending", dot: "bg-pending" },
+  { id: "supervised", label: "Supervised", tone: "border-blocked/40 bg-blocked/10 text-blocked", dot: "bg-blocked" },
+  { id: "trusted", label: "Trusted", tone: "border-accent/40 bg-accent/10 text-accent", dot: "bg-accent" },
+  { id: "principal", label: "Principal", tone: "border-verified/40 bg-verified/10 text-verified", dot: "bg-verified" },
+] as const;
 
 /* A screen that fills the cell and bleeds to the right/bottom edge (cropped). */
 function Screen({ children }: { children: React.ReactNode }) {
@@ -243,85 +306,102 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   );
 }
 
-/* ── 2. GOVERNANCE — graduated trust: an agent earns its way up the tiers ──── */
+/* ── 2. GOVERNANCE — trust tiers + the tier-scoped rules (real console) ────── */
 
-// warg's differentiated concept: agents operate at a trust tier and earn their
-// way up. The cell leads with the four-tier ladder (an agent sitting at one
-// tier) and shows ONE plain-language rule below. Hover promotes the agent one
-// tier up the ladder — the single, calm "graduated trust" beat.
-const TIERS = ["Observed", "Supervised", "Trusted", "Principal"];
-const GOV_REST_TIER = 1; // billing-agent rests at "Supervised"
-// phase 0 at rest tier (hold) · 1 promoted +1 tier (hold) → loop
-const GOV_DELAYS = [1100, 1900];
+// A faithful slice of the Governance page: the four-tier ladder with an agent on
+// it, above the tier-scoped guardrail rules (real RuleSentence format + outcome
+// chips). Hover = the circuit breaker fires: the agent trips the Supervised
+// "delete_record → Block" rule (it lights up) and is demoted Trusted → Supervised.
+type TierId = (typeof TIERS)[number]["id"];
+const TIER_DOT: Record<TierId, string> = {
+  observed: "bg-pending",
+  supervised: "bg-blocked",
+  trusted: "bg-accent",
+  principal: "bg-verified",
+};
+const GOV_RULES: { tier: TierId; cond: string; outcome: keyof typeof OUTCOME_META; trip?: boolean }[] = [
+  { tier: "observed", cond: "irreversible action", outcome: "require_approval" },
+  { tier: "supervised", cond: "amount_usd > 5000", outcome: "require_approval" },
+  { tier: "supervised", cond: "delete_record", outcome: "block", trip: true },
+  { tier: "trusted", cond: "amount_usd > 50000", outcome: "require_approval" },
+];
+const GOV_REST = 2; // billing-agent rests at Trusted
+// phase 0 rest (hold) · 1 trips rule + demoted one tier (hold) → loop
+const GOV_DELAYS = [1300, 2200];
 
 function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, GOV_DELAYS, reduce);
-  // At rest: Supervised. Reduced-motion shows the resolved (promoted) tier.
-  const tier = reduce ? GOV_REST_TIER + 1 : active && p >= 1 ? GOV_REST_TIER + 1 : GOV_REST_TIER;
+  const demoted = reduce || (active && p >= 1);
+  const tier = demoted ? GOV_REST - 1 : GOV_REST; // Trusted → Supervised
 
   return (
     <Screen>
-      <div className="flex h-full flex-col justify-center gap-5 px-4">
-        {/* The four-tier ladder. The "earned" portion of the rail fills indigo to
-            the agent's current tier (scaleX), and the agent token slides (x). */}
-        <div>
+      <div className="flex h-full flex-col">
+        {/* agent + its current tier (updates as it is demoted) */}
+        <div className="flex items-center gap-1.5 border-b border-border bg-surface px-3.5 py-1.5 text-[11px]">
+          <code className="font-mono text-[11.5px] text-secondary">billing-agent</code>
+          <span className="ml-auto inline-flex items-center gap-1.5">
+            <span className={cn("h-1.5 w-1.5 rounded-full transition-colors duration-300", TIER_DOT[TIERS[tier].id])} />
+            <span className={cn("transition-colors duration-300", TIERS[tier].id === "trusted" ? "text-accent" : "text-blocked")}>
+              {TIERS[tier].label}
+            </span>
+          </span>
+        </div>
+
+        {/* the trust ladder — each tier in its own colour; reach retracts on demotion */}
+        <div className="px-4 pb-2 pt-2.5">
           <div className="relative">
-            <div className="absolute left-0 right-0 top-[5px] h-px bg-border-strong" />
-            <motion.div
-              aria-hidden
-              initial={false}
-              animate={{ scaleX: tier / (TIERS.length - 1) }}
-              transition={{ duration: 0.42, ease: EXPO }}
-              className="absolute left-0 top-[5px] h-px w-full origin-left bg-accent"
-            />
+            <div className="absolute left-[12.5%] right-[12.5%] top-[4px] h-px bg-border-strong" />
             <div className="relative grid grid-cols-4">
               {TIERS.map((t, i) => {
-                const earned = i <= tier;
+                const within = i <= tier;
+                const cur = i === tier;
                 return (
-                  <div key={t} className="flex flex-col items-center gap-1.5">
-                    <span
-                      className={`h-[11px] w-[11px] rounded-full border-2 transition-colors duration-300 ${
-                        earned ? "border-accent bg-accent" : "border-border-strong bg-card"
-                      }`}
+                  <div key={t.id} className="flex flex-col items-center gap-1.5">
+                    <motion.span
+                      initial={false}
+                      animate={{ scale: cur && active && !reduce ? 1.25 : 1 }}
+                      transition={SETTLE}
+                      className={cn(
+                        "h-2 w-2 rounded-full ring-2 ring-card transition-opacity duration-300",
+                        t.dot,
+                        within ? "opacity-100" : "opacity-25",
+                      )}
                     />
                     <span
-                      className={`text-[10px] tracking-[-0.01em] transition-colors duration-300 ${
-                        i === tier ? "font-medium text-foreground" : earned ? "text-muted" : "text-faint"
-                      }`}
+                      className={cn(
+                        "text-[10px] leading-none tracking-[-0.01em] transition-colors duration-300",
+                        cur ? "font-medium text-foreground" : within ? "text-muted" : "text-faint",
+                      )}
                     >
-                      {t}
+                      {t.label}
                     </span>
                   </div>
                 );
               })}
             </div>
           </div>
-
-          {/* the agent token slides under its current tier */}
-          <div className="relative mt-2 h-6">
-            <motion.div
-              initial={false}
-              animate={{ x: `${tier * 100}%` }}
-              transition={SETTLE}
-              className="absolute left-0 flex w-1/4 justify-center"
-            >
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                billing-agent
-              </span>
-            </motion.div>
-          </div>
         </div>
 
-        {/* one plain-language rule — fully readable at rest, no dense table */}
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 py-2">
-          <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-secondary">
-            When <code className="font-mono text-foreground">amount_usd &gt; 5000</code> →
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-pending/30 bg-pending/10 px-1.5 py-0.5 text-[10px] font-medium text-pending">
-            <span className="h-1.5 w-1.5 rounded-full bg-pending" />
-            Require approval
-          </span>
+        {/* tier-scoped rules — crops at the bottom edge like the real list */}
+        <div className="min-h-0 flex-1 border-t border-border">
+          {GOV_RULES.map((r, i) => {
+            const lit = !!r.trip && demoted;
+            return (
+              <div
+                key={i}
+                className={cn(
+                  "flex h-[29px] items-center gap-2 border-b border-border px-3.5 transition-colors duration-300",
+                  lit && "bg-tampered/[0.06]",
+                )}
+              >
+                <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TIER_DOT[r.tier])} />
+                <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">{r.cond}</code>
+                <span className="shrink-0 text-faint">→</span>
+                <OutcomeBadge outcome={r.outcome} />
+              </div>
+            );
+          })}
         </div>
       </div>
     </Screen>
@@ -400,7 +480,7 @@ function IntegrityMock({ active, reduce }: { active: boolean; reduce: boolean })
           animate={{ scale: settled && active && !reduce ? [0.94, 1] : 1 }}
           transition={SETTLE}
         >
-          <StatusBadge kind="verified" />
+          <VerifiedBadge />
           <span className="text-[11.5px] text-muted">Chain intact</span>
         </motion.div>
       </div>
@@ -424,25 +504,27 @@ const REV_NODES: { action: string; cls: RClass }[] = [
   { action: "place_order", cls: "pivot" },
 ];
 const REV_PIVOT = 3;
-// undo cone unwinds leaf→root: send_email (phase 1) → update (2) → create (3)
-const REV_UNDO_STEP: Record<number, number> = { 2: 1, 1: 2, 0: 3 };
-// phase 0 mapped (hold) · 1·2·3 undo in reverse, then hold → loop
-const REV_DELAYS = [800, 250, 250, 2400];
+// The undo runs in REVERSE causal order (leaf → root), stopping at the pivot:
+//   phase 1  causal cone computes (dependents 0–2 highlight)
+//   phase 2  send_email reverses · 3 update_record · 4 create_record
+//   phase 5  "Reversed cleanly" lands → hold → loop
+const REV_UNDO_STEP: Record<number, number> = { 2: 2, 1: 3, 0: 4 };
+const REV_DELAYS = [900, 520, 200, 200, 200, 2200];
 
-const CLS: Record<RClass, { label: string; dot: string; text: string }> = {
-  reversible: { label: "Reversible", dot: "bg-verified", text: "text-verified" },
-  compensable: { label: "Compensable", dot: "bg-accent", text: "text-accent" },
-  pivot: { label: "Pivot", dot: "bg-pending", text: "text-pending" },
+const CLS_TEXT: Record<RClass, string> = {
+  reversible: "text-verified",
+  compensable: "text-accent",
+  pivot: "text-pending",
 };
 
-const ROW_H = 64;
+const ROW_H = 56;
 
 function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, REV_DELAYS, reduce);
-  const undone = (i: number) =>
-    i !== REV_PIVOT && (reduce || (active && p >= REV_UNDO_STEP[i]!));
-  const undoing = (i: number) =>
-    i !== REV_PIVOT && active && !reduce && p === REV_UNDO_STEP[i];
+  const undone = (i: number) => i !== REV_PIVOT && (reduce || (active && p >= REV_UNDO_STEP[i]!));
+  // a dependent node is "in the cone" once it is computed and until it reverses
+  const inCone = (i: number) => i !== REV_PIVOT && active && !reduce && p >= 1 && p < 5 && !undone(i);
+  const cleanly = reduce || (active && !reduce && p >= 5);
 
   const yMid = (i: number) => i * ROW_H + ROW_H / 2;
   const height = REV_NODES.length * ROW_H;
@@ -450,14 +532,14 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        <div className="border-b border-border bg-surface px-3.5 py-1.5 text-[9px] font-medium uppercase tracking-wider text-faint">
+        <div className="border-b border-border bg-surface px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-faint">
           Causal graph · session
         </div>
 
         {/* graph, vertically centred so the cell breathes */}
         <div className="flex min-h-0 flex-1 items-center overflow-hidden">
           <div className="relative w-full pl-11 pr-4">
-            {/* dependency lines + nodes share one SVG so they stay aligned */}
+            {/* one continuous 1.5px spine + a dependency arc; dots ride the axis */}
             <svg
               width={28}
               height={height}
@@ -465,55 +547,68 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
               aria-hidden
               style={{ overflow: "visible" }}
             >
-              <g className="text-border-strong" stroke="currentColor" fill="none">
-                <line x1={14} y1={yMid(0)} x2={14} y2={yMid(2)} strokeWidth={1.5} />
-                <line x1={14} y1={yMid(2)} x2={14} y2={yMid(REV_PIVOT)} strokeWidth={1.5} strokeDasharray="2 3" />
-                {/* branch: send_email also depends on create_record */}
-                <path
-                  d={`M 14 ${yMid(2)} C -8 ${yMid(2)}, -8 ${yMid(0)}, 14 ${yMid(0)}`}
-                  strokeWidth={1.25}
-                  opacity={0.55}
-                />
-              </g>
+              <line
+                x1={14}
+                y1={yMid(0)}
+                x2={14}
+                y2={yMid(REV_PIVOT)}
+                className="text-border-strong"
+                stroke="currentColor"
+                strokeWidth={1.5}
+              />
+              {/* branch: send_email also depends on create_record */}
+              <path
+                d={`M 14 ${yMid(2)} C -8 ${yMid(2)}, -8 ${yMid(0)}, 14 ${yMid(0)}`}
+                className="text-border-strong"
+                stroke="currentColor"
+                strokeWidth={1.25}
+                fill="none"
+                opacity={0.6}
+              />
               {REV_NODES.map((n, i) => (
-                <circle
-                  key={n.action}
-                  cx={14}
-                  cy={yMid(i)}
-                  r={4.5}
-                  fill="currentColor"
-                  className={`transition-colors duration-300 ${undone(i) ? "text-border-strong" : CLS[n.cls].text}`}
-                />
+                <g key={n.action}>
+                  {/* card-coloured ring masks the spine so the dot sits on the line */}
+                  <circle cx={14} cy={yMid(i)} r={6} className="text-card" fill="currentColor" />
+                  <circle
+                    cx={14}
+                    cy={yMid(i)}
+                    r={4}
+                    fill="currentColor"
+                    className={cn(
+                      "transition-colors duration-300",
+                      undone(i) ? "text-border-strong" : CLS_TEXT[n.cls],
+                    )}
+                  />
+                </g>
               ))}
             </svg>
 
             <ol className="relative">
               {REV_NODES.map((n, i) => {
                 const isUndone = undone(i);
-                const isUndoing = undoing(i);
+                const cone = inCone(i);
                 return (
                   <li key={n.action} className="relative flex items-center" style={{ height: ROW_H }}>
                     {i === REV_PIVOT && (
                       <span className="pointer-events-none absolute left-0 right-0 top-0 flex -translate-y-1/2 items-center gap-2">
-                        <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-wider text-pending">
+                        <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.04em] text-pending">
                           pivot · point of no return
                         </span>
                         <span className="h-px flex-1 bg-pending/40" />
                       </span>
                     )}
                     <div
-                      className={`flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-2 transition-colors duration-300 ${
-                        isUndoing ? "bg-accent/[0.07]" : ""
-                      }`}
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-2 transition-colors duration-300",
+                        cone && "bg-accent/[0.07]",
+                      )}
                     >
-                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-muted">
-                        <span className={`h-1.5 w-1.5 rounded-full ${CLS[n.cls].dot}`} />
-                        {CLS[n.cls].label}
-                      </span>
+                      <RevBadge kind={n.cls} />
                       <code
-                        className={`relative font-mono text-[12.5px] transition-colors duration-300 ${
-                          isUndone ? "text-faint" : "text-foreground"
-                        }`}
+                        className={cn(
+                          "relative font-mono text-[13px] tabular-nums transition-colors duration-300",
+                          isUndone ? "text-faint" : "text-foreground",
+                        )}
                       >
                         {n.action}
                         <motion.span
@@ -528,7 +623,7 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
                         initial={false}
                         animate={{ opacity: isUndone ? 1 : 0, x: isUndone || reduce ? 0 : -3 }}
                         transition={{ duration: 0.24, ease: EXPO }}
-                        className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-accent"
+                        className="ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-accent"
                       >
                         <ArrowArcLeft size={11} weight="bold" /> reversed
                       </motion.span>
@@ -540,10 +635,27 @@ function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolea
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-3.5 py-2">
-          <span className="font-mono text-[11.5px] font-medium tabular-nums text-foreground">67%</span>
+        <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border bg-surface px-3.5">
+          <span className="font-mono text-[13px] tabular-nums text-foreground">67%</span>
           <span className="text-[11px] text-muted">reversible</span>
-          <span className="ml-auto text-[10px] text-faint">undo in reverse order</span>
+          <span className="relative ml-auto flex h-4 items-center">
+            <motion.span
+              initial={false}
+              animate={{ opacity: cleanly ? 0 : 1 }}
+              transition={{ duration: 0.2 }}
+              className="text-[11px] text-faint"
+            >
+              undo in reverse order
+            </motion.span>
+            <motion.span
+              initial={false}
+              animate={{ opacity: cleanly ? 1 : 0 }}
+              transition={{ duration: 0.24, ease: EXPO }}
+              className="absolute right-0 inline-flex items-center gap-1 whitespace-nowrap font-medium text-verified"
+            >
+              <span className="text-[11px]">↩ Reversed cleanly</span>
+            </motion.span>
+          </span>
         </div>
       </div>
     </Screen>
@@ -681,14 +793,14 @@ function BentoCell({
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      className={`group relative flex cursor-pointer flex-col overflow-hidden bg-card p-5 outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent/50 sm:p-6 ${area}`}
+      className={`group relative flex cursor-pointer flex-col overflow-hidden bg-card p-4 outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent/50 md:p-5 lg:p-6 ${area}`}
     >
       <div className="flex items-start gap-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-inset text-accent">
           <Icon size={16} />
         </span>
         <div className="min-w-0">
-          <div className="flex items-center gap-1 text-[14.5px] font-medium leading-tight tracking-[-0.01em] text-foreground">
+          <div className="flex items-center gap-1 text-[15px] font-medium leading-tight tracking-[-0.01em] text-foreground">
             {title}
             <motion.span
               aria-hidden
@@ -700,7 +812,7 @@ function BentoCell({
               <ArrowUpRight size={15} weight="bold" />
             </motion.span>
           </div>
-          <div className="mt-0.5 text-[12.5px] leading-snug text-muted">{desc}</div>
+          <div className="mt-0.5 text-[13px] leading-snug text-muted">{desc}</div>
         </div>
       </div>
       <Mock active={active} reduce={reduce} />
