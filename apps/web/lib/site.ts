@@ -137,6 +137,7 @@ export const NAV_MENUS: NavMenu[] = [PRODUCT_MENU, DEVELOPERS_MENU];
 
 /* Direct (no dropdown) top-level links. */
 export const NAV_LINKS: NavLink[] = [
+  { label: "Docs", href: "/docs" },
   { label: "Pricing", href: "/pricing" },
   { label: "Blog", href: "/blog" },
 ];
