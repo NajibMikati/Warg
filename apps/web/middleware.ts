@@ -5,15 +5,20 @@ import type { NextRequest } from "next/server";
  * Host-based routing for a single Next deployment serving two surfaces:
  *
  *   trywarg.vercel.app            → the public landing (app/page.tsx)
- *   dashboard.trywarg.vercel.app  → the console (app/console)
+ *   dashboard-trywarg.vercel.app  → the console (app/console)   ← flat alias
+ *   dashboard.trywarg.com         → the console (app/console)   ← future custom domain
  *
  * On the dashboard host we rewrite the bare root to /console so the product is
  * the home page there; the console's own /console/* routes pass through. Both
  * hosts share one codebase, so no second deploy or multi-zone rewrite is needed.
  * Local dev (no subdomain) is unaffected and serves the landing at /.
+ *
+ * We match both a "dashboard." subdomain (real custom domain) and a "dashboard-"
+ * prefix, because Vercel only issues flat <label>.vercel.app names — you cannot
+ * nest dashboard.trywarg.vercel.app, so the free console host is dashboard-trywarg.
  */
 function isDashboardHost(host: string): boolean {
-  return host.startsWith("dashboard.");
+  return host.startsWith("dashboard.") || host.startsWith("dashboard-");
 }
 
 export function middleware(req: NextRequest) {
