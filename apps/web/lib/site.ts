@@ -49,13 +49,13 @@ export const PRODUCT_MENU: NavMenu = {
       links: [
         {
           label: "Monitor",
-          href: `${DASHBOARD_URL}/console/monitor`,
+          href: "/product/monitor",
           description: "Live, tamper-evident feed of every action.",
           icon: Pulse,
         },
         {
           label: "Integrity",
-          href: `${DASHBOARD_URL}/console`,
+          href: "/product/integrity",
           description: "Per-session hash chain. Proof nothing was altered.",
           icon: SealCheck,
         },
@@ -66,13 +66,13 @@ export const PRODUCT_MENU: NavMenu = {
       links: [
         {
           label: "Governance",
-          href: `${DASHBOARD_URL}/console/governance/rules`,
+          href: "/product/governance",
           description: "Policies, trust tiers, and human approvals.",
           icon: ShieldCheck,
         },
         {
           label: "Reversibility",
-          href: `${DASHBOARD_URL}/console/reversibility`,
+          href: "/product/reversibility",
           description: "Map and undo what an agent has done.",
           icon: ArrowCounterClockwise,
         },

@@ -19,10 +19,12 @@
  * it feels like the product working:
  *   · Monitor      → a live feed: a new event prepends every ~1.5s, the oldest
  *                    scrolls off the bottom (popLayout; y/opacity; expo).
- *   · Reversibility → a 5-beat reversal sequence (~150ms apart) that loops:
- *                    highlight → strike → mapping activates → + confirms → badge lands.
- *   · Governance   → an incoming action travels toward the rule, is caught/held as
- *                    the rule highlights and "Require approval" illuminates. Repeats.
+ *   · Reversibility → the session's causal graph (classified nodes, dependency arcs,
+ *                    pivot line); the undo cone unwinds leaf→root in reverse causal
+ *                    order — each inverse runs, the action strikes through, status
+ *                    flips to "reversed". Loops.
+ *   · Governance   → an incoming action is judged against the guardrail rules list;
+ *                    the matching rule highlights and its outcome badge fires. Repeats.
  *   · Integrity    → a verify pulse scans down the chain (prev→this→next), then the
  *                    "chain intact" stamp settles and a new node links in. Loops.
  *
@@ -116,14 +118,6 @@ function StatusBadge({ kind }: { kind: "verified" | "blocked" | "pending" }) {
   );
 }
 
-function MonoTag({ children }: { children: React.ReactNode }) {
-  return (
-    <code className="rounded bg-foreground/[0.06] px-1 py-px font-mono text-[11px] text-foreground">
-      {children}
-    </code>
-  );
-}
-
 /* A screen that fills the cell and bleeds to the right/bottom edge (cropped). */
 function Screen({ children }: { children: React.ReactNode }) {
   return (
@@ -182,11 +176,11 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
       idx.current += 1;
       setRows((prev) => [fresh, ...prev].slice(0, 6));
     };
-    // first event lands quickly, then settle into a ~1.5s live cadence
+    // first event lands snappily, then settle into a ~1.5s live cadence
     const first = setTimeout(() => {
       push();
       interval = setInterval(push, 1500);
-    }, 450);
+    }, 260);
     return () => {
       clearTimeout(first);
       clearInterval(interval);
@@ -232,82 +226,101 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   );
 }
 
-/* ── 2. GOVERNANCE — incoming action caught & held ─────────────────────────── */
+/* ── 2. GOVERNANCE — guardrail rules that judge an incoming action ─────────── */
 
-const TIERS = [
-  { name: "Observed", active: false },
-  { name: "Supervised", active: true },
-  { name: "Trusted", active: false },
-  { name: "Principal", active: false },
+type Outcome = "block" | "require_approval" | "alert";
+const OUTCOME: Record<Outcome, { label: string; dot: string; text: string; ring: string }> = {
+  block: { label: "Block", dot: "bg-tampered", text: "text-tampered", ring: "border-tampered/30 bg-tampered/10" },
+  require_approval: { label: "Require approval", dot: "bg-pending", text: "text-pending", ring: "border-pending/30 bg-pending/10" },
+  alert: { label: "Alert", dot: "bg-accent", text: "text-accent", ring: "border-accent/30 bg-accent/10" },
+};
+
+const GOV_RULES: { action: string; cond: string | null; outcome: Outcome; match?: boolean }[] = [
+  { action: "issue_refund", cond: "amount_usd ≥ 1000", outcome: "require_approval", match: true },
+  { action: "delete_record", cond: "finance-agent", outcome: "block" },
+  { action: "send_email", cond: null, outcome: "alert" },
 ];
-
-// phase 0 reset · 1 travel-in · 2 caught/held (hold) → loop
-const GOV_DELAYS = [240, 620, 2200];
+// phase 0 reset · 1 incoming arrives & evaluates · 2 matched rule fires (hold) → loop
+const GOV_DELAYS = [340, 720, 2400];
 
 function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, GOV_DELAYS, reduce);
-  const arrived = reduce || (active && p >= 1);
-  const caught = reduce || (active && p >= 2);
+  // At rest (and reduced-motion) the verdict sits resolved so the cell looks
+  // complete; hovering replays the evaluate → hold beat.
+  const judged = reduce || !active || p >= 2;
 
   return (
     <Screen>
-      <div className="flex h-full flex-col gap-2.5 p-3.5">
-        <div className="flex flex-wrap gap-1.5">
-          {TIERS.map((t) => (
-            <span
-              key={t.name}
-              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium ${
-                t.active ? "border-accent/40 bg-accent/10 text-accent" : "border-border bg-surface text-muted"
-              }`}
-            >
-              {t.name}
+      <div className="flex h-full flex-col">
+        <div className="flex items-center justify-between border-b border-border bg-surface px-3.5 py-1.5">
+          <span className="text-[9px] font-medium uppercase tracking-wider text-faint">Guardrails</span>
+          <span className="text-[10px] text-muted">{GOV_RULES.length} active</span>
+        </div>
+
+        {/* incoming action being judged against the rules */}
+        <div className="overflow-hidden border-b border-border">
+          <div className="flex items-center gap-2 px-3.5 py-2">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ${judged ? "bg-pending" : "bg-accent"}`} />
+            <code className="shrink-0 font-mono text-[11px] text-foreground">issue_refund</code>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">$4,200</span>
+            <span className="ml-auto">
+              <AnimatePresence mode="wait" initial={false}>
+                {judged ? (
+                  <motion.span
+                    key="verdict"
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.22, ease: EXPO }}
+                    className="text-[10px] font-medium text-pending"
+                  >
+                    held · needs approval
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="eval"
+                    initial={false}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="text-[10px] text-faint"
+                  >
+                    evaluating…
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </span>
-          ))}
+          </div>
         </div>
 
-        <div
-          className={`rounded-lg border px-3 py-2 transition-colors duration-300 ease-out ${
-            caught ? "border-accent/30 bg-accent/[0.06]" : "border-border bg-card"
-          }`}
-        >
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-relaxed text-foreground">
-            <span className="text-muted">When</span>
-            <MonoTag>amount_usd</MonoTag>
-            <MonoTag>&gt; 1000</MonoTag>
-            <span className="text-faint">→</span>
-            <motion.span
-              animate={{ scale: caught ? 1.05 : 1 }}
-              transition={SETTLE}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10.5px] font-medium transition-colors duration-300 ease-out ${
-                caught ? "border-accent/40 bg-accent/10 text-accent" : "border-pending/30 bg-pending/10 text-pending"
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${caught ? "bg-accent" : "bg-pending"}`} />
-              Require approval
-            </motion.span>
-          </span>
-        </div>
-
-        {/* incoming action travels in and is held */}
-        <div className="overflow-hidden">
-          <motion.div
-            animate={{ x: arrived ? 0 : 54, opacity: arrived ? 1 : 0 }}
-            transition={{ duration: 0.5, ease: EXPO }}
-            className={`flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2 transition-colors duration-300 ${
-              caught ? "border-blocked/30" : "border-border"
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ${caught ? "bg-blocked" : "bg-pending"}`} />
-            <code className="font-mono text-[11.5px] text-foreground">issue_refund</code>
-            <span className="font-mono text-[11.5px] tabular-nums text-muted">$4,200</span>
-            <motion.span
-              animate={{ opacity: caught ? 1 : 0 }}
-              transition={{ duration: 0.25, ease: EXPO }}
-              className="ml-auto text-[10.5px] font-medium text-blocked"
-            >
-              held for approval
-            </motion.span>
-          </motion.div>
+        {/* the rules it is judged against */}
+        <div className="flex min-h-0 flex-1 flex-col">
+          {GOV_RULES.map((r) => {
+            const lit = judged && !!r.match;
+            const m = OUTCOME[r.outcome];
+            return (
+              <div
+                key={r.action}
+                className={`flex flex-1 items-center gap-2 border-b border-border px-3.5 transition-colors duration-300 last:border-b-0 ${
+                  lit ? "bg-accent/[0.05]" : ""
+                }`}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px]">
+                  <span className="shrink-0 text-faint">When</span>
+                  <code className="shrink-0 font-mono text-foreground">{r.action}</code>
+                  {r.cond && <code className="truncate font-mono text-[10.5px] text-muted">{r.cond}</code>}
+                </span>
+                <span className="shrink-0 text-faint">→</span>
+                <motion.span
+                  animate={{ scale: lit ? 1.06 : 1 }}
+                  transition={SETTLE}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${m.ring} ${m.text}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
+                  {m.label}
+                </motion.span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </Screen>
@@ -394,82 +407,164 @@ function IntegrityMock({ active, reduce }: { active: boolean; reduce: boolean })
   );
 }
 
-/* ── 4. REVERSIBILITY (hero) — the console "Recent reversals" table ─────────── */
+/* ── 4. REVERSIBILITY (hero) — the console causal graph, undone in reverse ───── */
 
-// Each row is the symmetric pairing the console shows: original ↩ compensating.
-// Two rows are mid-flight ("Reverting"); on hover they execute and resolve in turn.
-type Rev = { time: string; original: string; comp: string; revert?: 0 | 1 };
-const REV_ROWS: Rev[] = [
-  { time: "14:32", original: "create_record", comp: "delete_record(rec_8f2a)" },
-  { time: "14:31", original: "place_order", comp: "cancel_order(ord_77c1)", revert: 0 },
-  { time: "14:30", original: "issue_refund", comp: "reverse_charge($4,200)", revert: 1 },
-  { time: "14:28", original: "update_record", comp: "restore_record(ord_55b2)" },
-  { time: "14:26", original: "grant_access", comp: "revoke_access(u_204)" },
-  { time: "14:23", original: "create_invoice", comp: "void_invoice(inv_91)" },
+// The actual product process: warg maps a session's causal graph (actions in
+// causal order, classified, with dependency arcs and a pivot line) and undoes a
+// cone by running each inverse in REVERSE causal order. On hover the undo runs.
+type RClass = "idempotent" | "reversible" | "compensable" | "pivot";
+const REV_NODES: { cls: RClass; action: string }[] = [
+  { cls: "idempotent", action: "search(customers)" },
+  { cls: "reversible", action: "create_record(rec_8f2a)" },
+  { cls: "reversible", action: "update_record(rec_8f2a)" },
+  { cls: "compensable", action: "send_email(receipt)" },
+  { cls: "pivot", action: "place_order(ord_77c1)" },
+  { cls: "idempotent", action: "fetch_url(stripe.com)" },
 ];
-// phase 0 reset · 1 row-A executes · 2 row-A reversed · 3 row-B executes · 4 reversed (hold) → loop
-const REV_DELAYS = [460, 380, 560, 380, 2200];
+// dependency edges (later action → the earlier one it relies on), with a lane
+const REV_EDGES = [
+  { from: 2, to: 1, lane: 0 },
+  { from: 3, to: 1, lane: 1 },
+  { from: 4, to: 2, lane: 0 },
+];
+const REV_PIVOT = 4;
+const REV_UNDO = [3, 2, 1]; // the cone, leaf → root (reverse causal order)
+// phase 0 map · 1 undo send_email · 2 undo update · 3 undo create (hold) → loop
+const REV_DELAYS = [620, 420, 420, 420, 2200];
 
-function RevStatus({ reversed }: { reversed: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted">
-      <span className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${reversed ? "bg-verified" : "bg-accent"}`} />
-      {reversed ? "Reversed" : "Reverting"}
-    </span>
-  );
-}
+const CLS_DOT: Record<RClass, string> = {
+  idempotent: "bg-verified",
+  reversible: "bg-verified",
+  compensable: "bg-accent",
+  pivot: "bg-pending",
+};
+const CLS_LABEL: Record<RClass, string> = {
+  idempotent: "Idempotent",
+  reversible: "Reversible",
+  compensable: "Compensable",
+  pivot: "Pivot",
+};
+
+const ROW_H = 50;
+const GUTTER = 22;
+const LANE_W = 8;
 
 function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, REV_DELAYS, reduce);
-  const reversed = (seq: 0 | 1) => reduce || (active && p >= (seq === 0 ? 2 : 4));
-  const executing = (seq: 0 | 1) => active && !reduce && p === (seq === 0 ? 1 : 3);
+  const stepOf = (idx: number) => REV_UNDO.indexOf(idx); // 0,1,2 or -1
+  const undone = (idx: number) => {
+    const s = stepOf(idx);
+    return s !== -1 && (reduce || (active && p >= s + 1));
+  };
+  const undoing = (idx: number) => {
+    const s = stepOf(idx);
+    return s !== -1 && active && !reduce && p === s + 1;
+  };
+
+  const height = REV_NODES.length * ROW_H;
+  const yMid = (i: number) => i * ROW_H + ROW_H / 2;
 
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        <div className="grid grid-cols-[48px_minmax(0,1fr)_84px] shrink-0 border-b border-border bg-surface text-[9px] font-medium uppercase tracking-wider text-faint">
-          <div className="px-3 py-1.5">when</div>
-          <div className="border-l border-border px-2 py-1.5">reversal</div>
-          <div className="border-l border-border px-2 py-1.5">status</div>
+        <div className="flex items-center justify-between border-b border-border bg-surface px-3.5 py-1.5">
+          <span className="text-[9px] font-medium uppercase tracking-wider text-faint">Causal graph · session</span>
+          <span className="text-[10px] text-muted">undo in reverse order</span>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col">
-          {REV_ROWS.map((r) => {
-            const isRev = r.revert !== undefined;
-            const done = isRev ? reversed(r.revert as 0 | 1) : true;
-            const hot = isRev && executing(r.revert as 0 | 1);
-            return (
-              <div
-                key={r.original + r.comp}
-                className={`grid flex-1 grid-cols-[48px_minmax(0,1fr)_84px] items-center border-b border-border transition-colors duration-300 last:border-b-0 ${
-                  hot ? "bg-accent/[0.06]" : ""
-                }`}
-              >
-                <div className="px-3 font-mono text-[10.5px] tabular-nums text-faint">{r.time}</div>
-                <div className="flex min-w-0 items-center gap-1.5 border-l border-border px-2">
-                  <code className="shrink-0 font-mono text-[11px] text-muted">{r.original}</code>
-                  <ArrowArcLeft size={12} className="shrink-0 text-accent" />
-                  <code
-                    className={`truncate font-mono text-[11px] transition-colors duration-300 ${
-                      hot ? "text-accent" : "text-foreground"
+        <div className="relative min-h-0 flex-1 overflow-hidden pl-7 pr-3.5">
+          {/* dependency arcs */}
+          <svg
+            width={GUTTER}
+            height={height}
+            className="absolute left-1.5 top-0 text-border-strong"
+            aria-hidden
+            style={{ overflow: "visible" }}
+          >
+            {REV_EDGES.map((e, i) => {
+              const y1 = yMid(e.from);
+              const y2 = yMid(e.to);
+              const bow = GUTTER - 6 - e.lane * LANE_W;
+              return (
+                <path
+                  key={i}
+                  d={`M ${GUTTER} ${y1} C ${bow} ${y1}, ${bow} ${y2}, ${GUTTER} ${y2}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.25}
+                />
+              );
+            })}
+          </svg>
+
+          <ol className="relative">
+            {REV_NODES.map((n, i) => {
+              const isUndone = undone(i);
+              const isUndoing = undoing(i);
+              return (
+                <li key={n.action} className="relative" style={{ height: ROW_H }}>
+                  {i === REV_PIVOT && (
+                    <span className="pointer-events-none absolute -left-[26px] right-0 top-0 flex items-center gap-2">
+                      <span className="text-[8.5px] font-semibold uppercase tracking-wider text-pending">pivot</span>
+                      <span className="h-px flex-1 bg-pending/40" />
+                    </span>
+                  )}
+                  <div
+                    className={`flex h-full items-center gap-2.5 rounded-md pl-1 pr-2 transition-colors duration-300 ${
+                      isUndoing ? "bg-accent/[0.07]" : ""
                     }`}
                   >
-                    {r.comp}
-                  </code>
-                </div>
-                <div className="border-l border-border px-2">
-                  <motion.span
-                    initial={false}
-                    animate={{ scale: isRev && done && active && !reduce ? [0.9, 1] : 1 }}
-                    transition={SETTLE}
-                    className="inline-block"
-                  >
-                    <RevStatus reversed={done} />
-                  </motion.span>
-                </div>
-              </div>
-            );
-          })}
+                    <span
+                      className={`absolute h-2 w-2 rounded-full ring-2 ring-background transition-colors duration-300 ${
+                        isUndone ? "bg-border-strong" : CLS_DOT[n.cls]
+                      }`}
+                      style={{ left: -16 }}
+                    />
+                    <span className="w-3.5 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-faint">{i + 1}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                      <span className={`h-1.5 w-1.5 rounded-full ${CLS_DOT[n.cls]}`} />
+                      {CLS_LABEL[n.cls]}
+                    </span>
+                    <code
+                      className={`relative min-w-0 flex-1 truncate font-mono text-[11.5px] transition-colors duration-300 ${
+                        isUndone ? "text-faint" : "text-foreground"
+                      }`}
+                    >
+                      {n.action}
+                      <motion.span
+                        initial={false}
+                        animate={{ scaleX: isUndone ? 1 : 0 }}
+                        style={{ originX: 0 }}
+                        transition={{ duration: 0.34, ease: EXPO }}
+                        className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-faint/70"
+                      />
+                    </code>
+                    <span className="flex w-[78px] shrink-0 justify-end font-mono text-[10px]">
+                      {isUndone ? (
+                        <motion.span
+                          key="rev"
+                          initial={false}
+                          animate={{ scale: active && !reduce ? [0.92, 1] : 1 }}
+                          transition={SETTLE}
+                          className="inline-flex items-center gap-1 font-medium text-accent"
+                        >
+                          <ArrowArcLeft size={11} weight="bold" /> reversed
+                        </motion.span>
+                      ) : (
+                        <span className="text-faint">applied</span>
+                      )}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-3.5 py-1.5">
+          <span className="font-mono text-[11px] font-medium tabular-nums text-foreground">67%</span>
+          <span className="text-[10.5px] text-muted">reversible</span>
+          <span className="ml-auto text-[10px] text-faint">pivot · place_order</span>
         </div>
       </div>
     </Screen>
