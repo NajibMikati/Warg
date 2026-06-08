@@ -15,7 +15,7 @@
  * swap (opacity only) and drops the scale/translate.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   SiAnthropic,
@@ -66,14 +66,50 @@ const FRAMEWORKS: { name: string; mark: React.ReactNode }[] = [
 
 const WIDEST = "Vercel AI SDK";
 
+/* True on touch devices that can't hover — there we auto-cycle instead. */
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: none), (pointer: coarse)");
+    const update = () => setCoarse(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  return coarse;
+}
+
 export function FrameworkStrip() {
   const reduce = useReducedMotion();
+  const coarse = useCoarsePointer();
   const [active, setActive] = useState<number | null>(null);
+  const [inView, setInView] = useState(false);
+  const ref = useRef<HTMLElement | null>(null);
   const label = active === null ? "any agent" : FRAMEWORKS[active]!.name;
 
+  useEffect(() => {
+    if (!coarse) return;
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), {
+      threshold: 0.3,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [coarse]);
+
+  // No hover on touch — auto-cycle through the marks while the strip is on screen.
+  useEffect(() => {
+    if (!coarse || !inView) return;
+    const id = setInterval(() => {
+      setActive((a) => (a === null ? 0 : (a + 1) % FRAMEWORKS.length));
+    }, 1900);
+    return () => clearInterval(id);
+  }, [coarse, inView]);
+
   return (
-    <section className="px-5 py-14 sm:py-20">
-      <div className="mx-auto flex max-w-5xl flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+    <section ref={ref} className="px-5 py-14 sm:py-20">
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 text-center lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:text-left">
         {/* Headline — line 1 fixed/muted, line 2 = active name (default "any agent") */}
         <div className="shrink-0 leading-[1.15] tracking-[-0.01em]">
           <p className="text-[22px] text-muted sm:text-[26px]">Drop warg in front of</p>
@@ -96,8 +132,8 @@ export function FrameworkStrip() {
           </div>
         </div>
 
-        {/* Icon-only row — hover to highlight, no auto-cycle. On phones it lays
-            out as a tidy 5×2 grid; from sm up it's an evenly-gapped single row. */}
+        {/* Icon-only row — hover-driven on pointer devices; on touch it auto-cycles.
+            On phones it's a tidy, centred 5×2 grid; from sm up an even single row. */}
         <ul
           className="grid w-full grid-cols-5 place-items-center gap-y-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5"
           onMouseLeave={() => setActive(null)}

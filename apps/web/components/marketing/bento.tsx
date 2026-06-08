@@ -96,6 +96,23 @@ function useSequence(active: boolean, delays: number[], reduce: boolean) {
   return phase;
 }
 
+/*
+ * useCoarsePointer — true on touch devices that can't hover. On those, the
+ * in-cell demos can't be triggered by hover, so we auto-play them when the
+ * cell scrolls into view instead (and keep the nav arrow always visible).
+ */
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: none), (pointer: coarse)");
+    const update = () => setCoarse(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  return coarse;
+}
+
 /* ── Shared bits ───────────────────────────────────────────────────────────── */
 
 function StatusBadge({ kind }: { kind: "verified" | "blocked" | "pending" }) {
@@ -226,114 +243,85 @@ function MonitorMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   );
 }
 
-/* ── 2. GOVERNANCE — guardrail rules that judge an incoming action ─────────── */
+/* ── 2. GOVERNANCE — graduated trust: an agent earns its way up the tiers ──── */
 
-type Outcome = "block" | "require_approval" | "alert" | "log" | "allow";
-const OUTCOME: Record<Outcome, { label: string; dot: string; text: string; ring: string }> = {
-  block: { label: "Block", dot: "bg-tampered", text: "text-tampered", ring: "border-tampered/30 bg-tampered/10" },
-  require_approval: { label: "Require approval", dot: "bg-pending", text: "text-pending", ring: "border-pending/30 bg-pending/10" },
-  alert: { label: "Alert", dot: "bg-accent", text: "text-accent", ring: "border-accent/30 bg-accent/10" },
-  allow: { label: "Allow", dot: "bg-verified", text: "text-verified", ring: "border-verified/30 bg-verified/10" },
-  log: { label: "Log", dot: "bg-muted", text: "text-muted", ring: "border-border bg-foreground/[0.05]" },
-};
-
-// A real-feeling ruleset, evaluated top-down (first match wins). The first rule
-// matches the incoming issue_refund; the rest give the list product density and
-// crop at the bottom edge like a long, scrollable policy table.
-const GOV_RULES: { action: string; cond: string | null; outcome: Outcome; week: number; match?: boolean }[] = [
-  { action: "issue_refund", cond: "amount_usd ≥ 1000", outcome: "require_approval", week: 12, match: true },
-  { action: "delete_record", cond: "finance-agent", outcome: "block", week: 4 },
-  { action: "charge_card", cond: "amount_usd ≥ 5000", outcome: "block", week: 1 },
-  { action: "grant_access", cond: "role = admin", outcome: "require_approval", week: 7 },
-  { action: "send_email", cond: null, outcome: "alert", week: 38 },
-  { action: "export_data", cond: "rows ≥ 10000", outcome: "alert", week: 5 },
-  { action: "update_record", cond: null, outcome: "log", week: 214 },
-];
-// phase 0 reset · 1 incoming arrives & evaluates · 2 matched rule fires (hold) → loop
-const GOV_DELAYS = [340, 720, 2400];
+// warg's differentiated concept: agents operate at a trust tier and earn their
+// way up. The cell leads with the four-tier ladder (an agent sitting at one
+// tier) and shows ONE plain-language rule below. Hover promotes the agent one
+// tier up the ladder — the single, calm "graduated trust" beat.
+const TIERS = ["Observed", "Supervised", "Trusted", "Principal"];
+const GOV_REST_TIER = 1; // billing-agent rests at "Supervised"
+// phase 0 at rest tier (hold) · 1 promoted +1 tier (hold) → loop
+const GOV_DELAYS = [1100, 1900];
 
 function GovernanceMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, GOV_DELAYS, reduce);
-  // At rest (and reduced-motion) the verdict sits resolved so the cell looks
-  // complete; hovering replays the evaluate → hold beat.
-  const judged = reduce || !active || p >= 2;
+  // At rest: Supervised. Reduced-motion shows the resolved (promoted) tier.
+  const tier = reduce ? GOV_REST_TIER + 1 : active && p >= 1 ? GOV_REST_TIER + 1 : GOV_REST_TIER;
 
   return (
     <Screen>
-      <div className="flex h-full flex-col">
-        <div className="flex items-center gap-1.5 border-b border-border bg-surface px-3.5 py-1.5">
-          <span className="text-[9px] font-medium uppercase tracking-wider text-faint">Guardrails</span>
-          <span className="rounded bg-accent/10 px-1 text-[8.5px] font-semibold uppercase tracking-wide text-accent">
-            top-down
-          </span>
-          <span className="ml-auto text-[10px] tabular-nums text-muted">{GOV_RULES.length} rules</span>
-        </div>
+      <div className="flex h-full flex-col justify-center gap-5 px-4">
+        {/* The four-tier ladder. The "earned" portion of the rail fills indigo to
+            the agent's current tier (scaleX), and the agent token slides (x). */}
+        <div>
+          <div className="relative">
+            <div className="absolute left-0 right-0 top-[5px] h-px bg-border-strong" />
+            <motion.div
+              aria-hidden
+              initial={false}
+              animate={{ scaleX: tier / (TIERS.length - 1) }}
+              transition={{ duration: 0.42, ease: EXPO }}
+              className="absolute left-0 top-[5px] h-px w-full origin-left bg-accent"
+            />
+            <div className="relative grid grid-cols-4">
+              {TIERS.map((t, i) => {
+                const earned = i <= tier;
+                return (
+                  <div key={t} className="flex flex-col items-center gap-1.5">
+                    <span
+                      className={`h-[11px] w-[11px] rounded-full border-2 transition-colors duration-300 ${
+                        earned ? "border-accent bg-accent" : "border-border-strong bg-card"
+                      }`}
+                    />
+                    <span
+                      className={`text-[10px] tracking-[-0.01em] transition-colors duration-300 ${
+                        i === tier ? "font-medium text-foreground" : earned ? "text-muted" : "text-faint"
+                      }`}
+                    >
+                      {t}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-        {/* incoming action being judged against the rules */}
-        <div className="overflow-hidden border-b border-border">
-          <div className="flex items-center gap-2 px-3.5 py-2">
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ${judged ? "bg-pending" : "bg-accent"}`} />
-            <code className="shrink-0 font-mono text-[11px] text-foreground">issue_refund</code>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">$4,200</span>
-            <span className="ml-auto">
-              <AnimatePresence mode="wait" initial={false}>
-                {judged ? (
-                  <motion.span
-                    key="verdict"
-                    initial={{ opacity: 0, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.22, ease: EXPO }}
-                    className="text-[10px] font-medium text-pending"
-                  >
-                    held · needs approval
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="eval"
-                    initial={false}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="text-[10px] text-faint"
-                  >
-                    evaluating…
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </span>
+          {/* the agent token slides under its current tier */}
+          <div className="relative mt-2 h-6">
+            <motion.div
+              initial={false}
+              animate={{ x: `${tier * 100}%` }}
+              transition={SETTLE}
+              className="absolute left-0 flex w-1/4 justify-center"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                billing-agent
+              </span>
+            </motion.div>
           </div>
         </div>
 
-        {/* the rules it is judged against — a dense, top-down list (crops at edge) */}
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {GOV_RULES.map((r) => {
-            const lit = judged && !!r.match;
-            const m = OUTCOME[r.outcome];
-            return (
-              <div
-                key={r.action}
-                className={`flex h-[30px] items-center gap-2 border-b border-border px-3.5 transition-colors duration-300 ${
-                  lit ? "bg-accent/[0.05]" : ""
-                }`}
-              >
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px]">
-                  <code className="shrink-0 font-mono text-foreground">{r.action}</code>
-                  {r.cond && <code className="truncate font-mono text-[10px] text-muted">{r.cond}</code>}
-                </span>
-                <span className="hidden shrink-0 font-mono text-[9.5px] tabular-nums text-faint sm:inline">
-                  {r.week}/wk
-                </span>
-                <motion.span
-                  animate={{ scale: lit ? 1.06 : 1 }}
-                  transition={SETTLE}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium ${m.ring} ${m.text}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
-                  {m.label}
-                </motion.span>
-              </div>
-            );
-          })}
+        {/* one plain-language rule — fully readable at rest, no dense table */}
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 py-2">
+          <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-secondary">
+            When <code className="font-mono text-foreground">amount_usd &gt; 5000</code> →
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-pending/30 bg-pending/10 px-1.5 py-0.5 text-[10px] font-medium text-pending">
+            <span className="h-1.5 w-1.5 rounded-full bg-pending" />
+            Require approval
+          </span>
         </div>
       </div>
     </Screen>
@@ -420,164 +408,142 @@ function IntegrityMock({ active, reduce }: { active: boolean; reduce: boolean })
   );
 }
 
-/* ── 4. REVERSIBILITY (hero) — the console causal graph, undone in reverse ───── */
+/* ── 4. REVERSIBILITY (hero) — a small causal graph that unwinds ──────────── */
 
-// The actual product process: warg maps a session's causal graph (actions in
-// causal order, classified, with dependency arcs and a pivot line) and undoes a
-// cone by running each inverse in REVERSE causal order. On hover the undo runs.
-type RClass = "idempotent" | "reversible" | "compensable" | "pivot";
-const REV_NODES: { cls: RClass; action: string }[] = [
-  { cls: "idempotent", action: "search(customers)" },
-  { cls: "reversible", action: "create_record(rec_8f2a)" },
-  { cls: "reversible", action: "update_record(rec_8f2a)" },
-  { cls: "compensable", action: "send_email(receipt)" },
-  { cls: "pivot", action: "place_order(ord_77c1)" },
-  { cls: "idempotent", action: "fetch_url(stripe.com)" },
+// A compact causal graph: four nodes connected by dependency lines (a spine
+// plus one branch arc, so it reads as a graph, not a list), with a clear PIVOT
+// divider at the point of no return. On hover the undo cone unwinds — the
+// reversible/compensable nodes above the pivot reverse one-by-one in reverse
+// causal order, stopping at the pivot. That single sequence is what
+// "reversibility" means, so it gets the most polish in the bento.
+type RClass = "reversible" | "compensable" | "pivot";
+const REV_NODES: { action: string; cls: RClass }[] = [
+  { action: "create_record", cls: "reversible" },
+  { action: "update_record", cls: "reversible" },
+  { action: "send_email", cls: "compensable" },
+  { action: "place_order", cls: "pivot" },
 ];
-// dependency edges (later action → the earlier one it relies on), with a lane
-const REV_EDGES = [
-  { from: 2, to: 1, lane: 0 },
-  { from: 3, to: 1, lane: 1 },
-  { from: 4, to: 2, lane: 0 },
-];
-const REV_PIVOT = 4;
-const REV_UNDO = [3, 2, 1]; // the cone, leaf → root (reverse causal order)
-// phase 0 map · 1 undo send_email · 2 undo update · 3 undo create (hold) → loop
-const REV_DELAYS = [620, 420, 420, 420, 2200];
+const REV_PIVOT = 3;
+// undo cone unwinds leaf→root: send_email (phase 1) → update (2) → create (3)
+const REV_UNDO_STEP: Record<number, number> = { 2: 1, 1: 2, 0: 3 };
+// phase 0 mapped (hold) · 1·2·3 undo in reverse, then hold → loop
+const REV_DELAYS = [800, 250, 250, 2400];
 
-const CLS_DOT: Record<RClass, string> = {
-  idempotent: "bg-verified",
-  reversible: "bg-verified",
-  compensable: "bg-accent",
-  pivot: "bg-pending",
-};
-const CLS_LABEL: Record<RClass, string> = {
-  idempotent: "Idempotent",
-  reversible: "Reversible",
-  compensable: "Compensable",
-  pivot: "Pivot",
+const CLS: Record<RClass, { label: string; dot: string; text: string }> = {
+  reversible: { label: "Reversible", dot: "bg-verified", text: "text-verified" },
+  compensable: { label: "Compensable", dot: "bg-accent", text: "text-accent" },
+  pivot: { label: "Pivot", dot: "bg-pending", text: "text-pending" },
 };
 
-const ROW_H = 50;
-const GUTTER = 22;
-const LANE_W = 8;
+const ROW_H = 64;
 
 function ReversibilityMock({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, REV_DELAYS, reduce);
-  const stepOf = (idx: number) => REV_UNDO.indexOf(idx); // 0,1,2 or -1
-  const undone = (idx: number) => {
-    const s = stepOf(idx);
-    return s !== -1 && (reduce || (active && p >= s + 1));
-  };
-  const undoing = (idx: number) => {
-    const s = stepOf(idx);
-    return s !== -1 && active && !reduce && p === s + 1;
-  };
+  const undone = (i: number) =>
+    i !== REV_PIVOT && (reduce || (active && p >= REV_UNDO_STEP[i]!));
+  const undoing = (i: number) =>
+    i !== REV_PIVOT && active && !reduce && p === REV_UNDO_STEP[i];
 
-  const height = REV_NODES.length * ROW_H;
   const yMid = (i: number) => i * ROW_H + ROW_H / 2;
+  const height = REV_NODES.length * ROW_H;
 
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between border-b border-border bg-surface px-3.5 py-1.5">
-          <span className="text-[9px] font-medium uppercase tracking-wider text-faint">Causal graph · session</span>
-          <span className="text-[10px] text-muted">undo in reverse order</span>
+        <div className="border-b border-border bg-surface px-3.5 py-1.5 text-[9px] font-medium uppercase tracking-wider text-faint">
+          Causal graph · session
         </div>
 
-        <div className="relative min-h-0 flex-1 overflow-hidden pl-7 pr-3.5">
-          {/* dependency arcs */}
-          <svg
-            width={GUTTER}
-            height={height}
-            className="absolute left-1.5 top-0 text-border-strong"
-            aria-hidden
-            style={{ overflow: "visible" }}
-          >
-            {REV_EDGES.map((e, i) => {
-              const y1 = yMid(e.from);
-              const y2 = yMid(e.to);
-              const bow = GUTTER - 6 - e.lane * LANE_W;
-              return (
+        {/* graph, vertically centred so the cell breathes */}
+        <div className="flex min-h-0 flex-1 items-center overflow-hidden">
+          <div className="relative w-full pl-11 pr-4">
+            {/* dependency lines + nodes share one SVG so they stay aligned */}
+            <svg
+              width={28}
+              height={height}
+              className="absolute left-3 top-0"
+              aria-hidden
+              style={{ overflow: "visible" }}
+            >
+              <g className="text-border-strong" stroke="currentColor" fill="none">
+                <line x1={14} y1={yMid(0)} x2={14} y2={yMid(2)} strokeWidth={1.5} />
+                <line x1={14} y1={yMid(2)} x2={14} y2={yMid(REV_PIVOT)} strokeWidth={1.5} strokeDasharray="2 3" />
+                {/* branch: send_email also depends on create_record */}
                 <path
-                  key={i}
-                  d={`M ${GUTTER} ${y1} C ${bow} ${y1}, ${bow} ${y2}, ${GUTTER} ${y2}`}
-                  fill="none"
-                  stroke="currentColor"
+                  d={`M 14 ${yMid(2)} C -8 ${yMid(2)}, -8 ${yMid(0)}, 14 ${yMid(0)}`}
                   strokeWidth={1.25}
+                  opacity={0.55}
                 />
-              );
-            })}
-          </svg>
+              </g>
+              {REV_NODES.map((n, i) => (
+                <circle
+                  key={n.action}
+                  cx={14}
+                  cy={yMid(i)}
+                  r={4.5}
+                  fill="currentColor"
+                  className={`transition-colors duration-300 ${undone(i) ? "text-border-strong" : CLS[n.cls].text}`}
+                />
+              ))}
+            </svg>
 
-          <ol className="relative">
-            {REV_NODES.map((n, i) => {
-              const isUndone = undone(i);
-              const isUndoing = undoing(i);
-              return (
-                <li key={n.action} className="relative" style={{ height: ROW_H }}>
-                  {i === REV_PIVOT && (
-                    <span className="pointer-events-none absolute -left-[26px] right-0 top-0 flex items-center gap-2">
-                      <span className="text-[8.5px] font-semibold uppercase tracking-wider text-pending">pivot</span>
-                      <span className="h-px flex-1 bg-pending/40" />
-                    </span>
-                  )}
-                  <div
-                    className={`flex h-full items-center gap-2.5 rounded-md pl-1 pr-2 transition-colors duration-300 ${
-                      isUndoing ? "bg-accent/[0.07]" : ""
-                    }`}
-                  >
-                    <span
-                      className={`absolute h-2 w-2 rounded-full ring-2 ring-background transition-colors duration-300 ${
-                        isUndone ? "bg-border-strong" : CLS_DOT[n.cls]
-                      }`}
-                      style={{ left: -16 }}
-                    />
-                    <span className="w-3.5 shrink-0 text-right font-mono text-[10.5px] tabular-nums text-faint">{i + 1}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                      <span className={`h-1.5 w-1.5 rounded-full ${CLS_DOT[n.cls]}`} />
-                      {CLS_LABEL[n.cls]}
-                    </span>
-                    <code
-                      className={`relative min-w-0 flex-1 truncate font-mono text-[11.5px] transition-colors duration-300 ${
-                        isUndone ? "text-faint" : "text-foreground"
+            <ol className="relative">
+              {REV_NODES.map((n, i) => {
+                const isUndone = undone(i);
+                const isUndoing = undoing(i);
+                return (
+                  <li key={n.action} className="relative flex items-center" style={{ height: ROW_H }}>
+                    {i === REV_PIVOT && (
+                      <span className="pointer-events-none absolute left-0 right-0 top-0 flex -translate-y-1/2 items-center gap-2">
+                        <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-wider text-pending">
+                          pivot · point of no return
+                        </span>
+                        <span className="h-px flex-1 bg-pending/40" />
+                      </span>
+                    )}
+                    <div
+                      className={`flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-1.5 pr-2 transition-colors duration-300 ${
+                        isUndoing ? "bg-accent/[0.07]" : ""
                       }`}
                     >
-                      {n.action}
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-muted">
+                        <span className={`h-1.5 w-1.5 rounded-full ${CLS[n.cls].dot}`} />
+                        {CLS[n.cls].label}
+                      </span>
+                      <code
+                        className={`relative font-mono text-[12.5px] transition-colors duration-300 ${
+                          isUndone ? "text-faint" : "text-foreground"
+                        }`}
+                      >
+                        {n.action}
+                        <motion.span
+                          initial={false}
+                          animate={{ scaleX: isUndone ? 1 : 0 }}
+                          style={{ originX: 0 }}
+                          transition={{ duration: 0.34, ease: EXPO }}
+                          className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-faint/70"
+                        />
+                      </code>
                       <motion.span
                         initial={false}
-                        animate={{ scaleX: isUndone ? 1 : 0 }}
-                        style={{ originX: 0 }}
-                        transition={{ duration: 0.34, ease: EXPO }}
-                        className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-faint/70"
-                      />
-                    </code>
-                    <span className="flex w-[78px] shrink-0 justify-end font-mono text-[10px]">
-                      {isUndone ? (
-                        <motion.span
-                          key="rev"
-                          initial={false}
-                          animate={{ scale: active && !reduce ? [0.92, 1] : 1 }}
-                          transition={SETTLE}
-                          className="inline-flex items-center gap-1 font-medium text-accent"
-                        >
-                          <ArrowArcLeft size={11} weight="bold" /> reversed
-                        </motion.span>
-                      ) : (
-                        <span className="text-faint">applied</span>
-                      )}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                        animate={{ opacity: isUndone ? 1 : 0, x: isUndone || reduce ? 0 : -3 }}
+                        transition={{ duration: 0.24, ease: EXPO }}
+                        className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-accent"
+                      >
+                        <ArrowArcLeft size={11} weight="bold" /> reversed
+                      </motion.span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-3.5 py-1.5">
-          <span className="font-mono text-[11px] font-medium tabular-nums text-foreground">67%</span>
-          <span className="text-[10.5px] text-muted">reversible</span>
-          <span className="ml-auto text-[10px] text-faint">pivot · place_order</span>
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-3.5 py-2">
+          <span className="font-mono text-[11.5px] font-medium tabular-nums text-foreground">67%</span>
+          <span className="text-[11px] text-muted">reversible</span>
+          <span className="ml-auto text-[10px] text-faint">undo in reverse order</span>
         </div>
       </div>
     </Screen>
@@ -632,6 +598,7 @@ const CELLS: CellDef[] = [
 
 export function BentoSection() {
   const reduce = useReducedMotion();
+  const coarse = useCoarsePointer();
 
   const container: Variants = {
     hidden: {},
@@ -664,7 +631,7 @@ export function BentoSection() {
           className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[236px_236px]"
         >
           {CELLS.map((c) => (
-            <BentoCell key={c.id} def={c} variant={cell} reduce={!!reduce} />
+            <BentoCell key={c.id} def={c} variant={cell} reduce={!!reduce} coarse={coarse} />
           ))}
         </motion.div>
       </div>
@@ -672,20 +639,48 @@ export function BentoSection() {
   );
 }
 
-function BentoCell({ def, variant, reduce }: { def: CellDef; variant: Variants; reduce: boolean }) {
+function BentoCell({
+  def,
+  variant,
+  reduce,
+  coarse,
+}: {
+  def: CellDef;
+  variant: Variants;
+  reduce: boolean;
+  coarse: boolean;
+}) {
   const { Icon, title, desc, Mock, area } = def;
-  const [active, setActive] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [inView, setInView] = useState(false);
+  const ref = useRef<HTMLAnchorElement | null>(null);
   const href = PRODUCT_HREF[title] ?? "#";
+
+  // On touch (no hover), auto-play the demo while the cell is on screen.
+  useEffect(() => {
+    if (!coarse) return;
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), {
+      threshold: 0.55,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [coarse]);
+
+  const active = hovered || (coarse && inView);
+  const showArrow = active || coarse; // affordance stays visible on touch
 
   return (
     <motion.a
+      ref={ref}
       href={href}
       aria-label={`${title} — ${desc}`}
       variants={variant}
-      onMouseEnter={() => setActive(true)}
-      onMouseLeave={() => setActive(false)}
-      onFocus={() => setActive(true)}
-      onBlur={() => setActive(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
       className={`group relative flex cursor-pointer flex-col overflow-hidden bg-card p-5 outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent/50 sm:p-6 ${area}`}
     >
       <div className="flex items-start gap-3">
@@ -698,7 +693,7 @@ function BentoCell({ def, variant, reduce }: { def: CellDef; variant: Variants; 
             <motion.span
               aria-hidden
               initial={false}
-              animate={{ opacity: active ? 1 : 0, x: active && !reduce ? 0 : -4 }}
+              animate={{ opacity: showArrow ? 1 : 0, x: showArrow && !reduce ? 0 : -4 }}
               transition={{ duration: 0.2, ease: EXPO }}
               className="text-accent"
             >
