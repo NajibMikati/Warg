@@ -82,13 +82,14 @@ as policy rules: rules decide if, executors decide how):
 | ----- | ----------------- | ----------------------------------------------------------------- |
 | 1     | Your runtime (SDK) | An in-process handler registered with `registerCompensation`, delivered through a polled job queue. |
 | 2     | Webhook           | A signed POST to your configured endpoint.                        |
-| 3     | Built-in connector | Warg acts directly with a stored restricted key. Stripe ships first. |
+| 3     | MCP inverse tool  | A tool call through Warg's own [MCP proxy](/docs/mcp), declared on the reversibility rule. |
+| 4     | Built-in connector | Warg acts directly with a stored restricted key. Stripe ships first. |
 
 When no executor matches, undo behaves exactly as before: the compensation is
 applied against Warg's derived world state and recorded. The console labels
-every compensation honestly: `via Stripe`, `via webhook`, `via your runtime`,
-or `recorded only`. `metadata.execution.mode` on the recorded event is the
-source of truth.
+every compensation honestly: `via Stripe`, `via webhook`, `via MCP`,
+`via your runtime`, or `recorded only`. `metadata.execution.mode` on the
+recorded event is the source of truth.
 
 If an executor matches but fails or times out, Warg records a hash-chained
 `compensation_failed` event, does not touch the projection, and stops the cone
@@ -140,6 +141,34 @@ function verify(secret: string, rawBody: string, header: string): boolean {
   );
 }
 ```
+
+### MCP inverse tool
+
+For actions captured through the [MCP proxy](/docs/mcp) (their events carry
+`metadata.mcp_server`), a reversibility rule can declare an inverse tool: which
+server to call, which tool, and how to build its arguments from the original
+event. `argsTemplate` values of the form `$.inputs.<key>` or `$.outcome.<key>`
+are resolved against the original event; anything else is a literal.
+
+```json
+{
+  "action_type": "create_record",
+  "class": "reversible",
+  "inverse_tool": {
+    "server": "crm",
+    "tool": "delete_record",
+    "argsTemplate": {
+      "record_id": "$.outcome.record_id",
+      "reason": "warg compensation"
+    }
+  }
+}
+```
+
+The compensation is issued through the same proxy path as any other tool call,
+so it is itself policy-checked, recorded, and hash-chained, with no extra
+plumbing. If the inverse call is blocked or held by policy, the cone stops
+honestly, exactly like any other failed step.
 
 ### Stripe connector
 

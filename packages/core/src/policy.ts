@@ -154,6 +154,12 @@ export class PolicyBlockedError extends Error {
   readonly mode: PolicyMode;
   readonly observed?: number;
   readonly toolName: string;
+  /**
+   * Id of the recorded held event when the decision was require_approval.
+   * Pass it to Tracked.waitForDecision(eventId) to await the human decision
+   * and retry (approval arms a one-shot retry grant server-side).
+   */
+  eventId?: string;
 
   constructor(toolName: string, decision: PolicyDecision) {
     const rule = decision.rule!;

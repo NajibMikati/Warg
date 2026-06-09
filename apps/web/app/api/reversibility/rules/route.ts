@@ -13,6 +13,14 @@ const RuleBody = z.object({
   classification: z.enum(["idempotent", "reversible", "compensable", "pivot", "irreversible"]),
   inverse_action: z.string().nullish(),
   note: z.string().nullish(),
+  // MCP inverse: run the inverse as a tool call on a registered server.
+  inverse_tool: z
+    .object({
+      server: z.string().min(1),
+      tool: z.string().min(1),
+      argsTemplate: z.record(z.unknown()).optional(),
+    })
+    .nullish(),
 });
 
 // Classes that name an inverse (compensating) action.
@@ -26,11 +34,17 @@ export async function GET(request: Request): Promise<NextResponse> {
     const rules = await listRules(accountId);
     // Annotate each rule with the executor that would act on its inverse, for
     // the Reversibility page's execution coverage panel and mode labels.
-    const inverses = [...new Set(rules.map((r) => r.inverse_action).filter(Boolean))] as string[];
-    const modes = await executionModesFor(accountId, inverses);
+    const lookups = rules
+      .filter((r) => r.inverse_action)
+      .map((r) => ({
+        key: r.action_type,
+        actionType: r.inverse_action as string,
+        inverseTool: r.inverse_tool ?? null,
+      }));
+    const modes = await executionModesFor(accountId, lookups);
     const annotated = rules.map((r) => ({
       ...r,
-      execution_mode: r.inverse_action ? (modes.get(r.inverse_action) ?? null) : null,
+      execution_mode: r.inverse_action ? (modes.get(r.action_type) ?? null) : null,
     }));
     return NextResponse.json({ rules: annotated });
   } catch (err) {
@@ -70,6 +84,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       classification: b.classification,
       inverse_action: NEEDS_INVERSE.has(b.classification) ? (b.inverse_action ?? null) : null,
       note: b.note ?? null,
+      inverse_tool: NEEDS_INVERSE.has(b.classification) ? (b.inverse_tool ?? null) : null,
     });
     return NextResponse.json({ rule }, { status: 201 });
   } catch (err) {

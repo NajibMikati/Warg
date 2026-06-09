@@ -21,7 +21,7 @@
  */
 
 import type { AgentEvent, SealedEvent, CompensationContext } from "@accountability/core";
-import { getStore } from "./store";
+import { getStore, type InverseTool } from "./store";
 import { deriveWorld } from "./world-state";
 import { executionModeFor, buildAccountRegistry, type ExecutorKind } from "./executors/registry";
 
@@ -44,9 +44,11 @@ export async function dispatchCompensation(args: {
   idemKey: string;
   /** Root of the cone this compensation belongs to (drives SDK resume). */
   coneRoot?: string;
+  /** The rule's MCP inverse tool, when declared (enables the "mcp" arm). */
+  inverseTool?: InverseTool | null;
 }): Promise<DispatchResult> {
-  const { accountId, original, inverse, idemKey } = args;
-  const mode = await executionModeFor(accountId, inverse.name);
+  const { accountId, original, inverse, idemKey, inverseTool } = args;
+  const mode = await executionModeFor(accountId, inverse.name, { inverseTool });
   if (!mode) return { kind: "recorded" };
 
   // ── SDK runtime: asynchronous via the job queue. ─────────────────────────
@@ -75,8 +77,8 @@ export async function dispatchCompensation(args: {
     return { kind: "waiting", executor: "sdk", jobId: job.id };
   }
 
-  // ── Synchronous executors: webhook -> Stripe, first match wins. ──────────
-  const registry = await buildAccountRegistry(accountId);
+  // ── Synchronous executors: webhook -> MCP -> Stripe, first match wins. ───
+  const registry = await buildAccountRegistry(accountId, { inverseTool });
   const executor = registry.match(inverse.name, original.tool_name);
   if (!executor) return { kind: "recorded" };
 
@@ -92,7 +94,7 @@ export async function dispatchCompensation(args: {
     if (result.executed) {
       return {
         kind: "executed",
-        executor: executor.name as "webhook" | "stripe",
+        executor: executor.name as ExecutorKind,
         outcome: result.outcome,
       };
     }

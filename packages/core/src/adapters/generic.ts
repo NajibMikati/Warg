@@ -37,6 +37,15 @@ export interface GenericTracker {
       mapOutcome?: (result: Result) => Record<string, unknown>;
       reasoning?: (...args: Args) => string | null;
       metadata?: Record<string, unknown>;
+      /**
+       * Approve-then-retry: when a require_approval rule holds the call, await
+       * the human decision and run the function ONCE on approval. Resolved by
+       * track() into an onHold hook against the warg API. Approval arms a
+       * one-shot server-side grant; it never re-executes by itself.
+       */
+      awaitApproval?: boolean | { timeoutMs?: number };
+      /** Low-level hold hook (set by track(); prefer awaitApproval). */
+      onHold?: (heldEventId: string) => Promise<"approved" | "denied" | "timeout">;
     },
   ): (...args: Args) => Promise<Result>;
 }
@@ -52,6 +61,7 @@ export function createGenericTracker(recorder: Recorder): GenericTracker {
         mapOutcome: meta.mapOutcome,
         reasoning: meta.reasoning,
         metadata: meta.metadata,
+        onHold: meta.onHold,
       }),
   };
 }

@@ -23,6 +23,7 @@ import {
 } from "@accountability/core";
 import { getStore } from "@/lib/store";
 import { resolveIngestAccount } from "@/lib/auth";
+import { tryConsumeGrant } from "@/lib/approval-grants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -172,6 +173,23 @@ export async function POST(request: Request): Promise<NextResponse> {
       inserted += group.length;
     }
     if (auth.keyId) void store.touchApiKey(auth.keyId).catch(() => {});
+    // Approve-then-retry (SDK door): an event that declares
+    // metadata.approval_id is the retry an approval armed. Consume the grant
+    // best-effort so the console shows it as consumed and it can never arm a
+    // second execution. Fire-and-forget: never delays the ingest response.
+    for (const ev of accepted) {
+      const approvalId = (ev.metadata as { approval_id?: string })?.approval_id;
+      if (typeof approvalId === "string" && approvalId.length > 0) {
+        const tool = ev.tool_name && ev.tool_name.length > 0 ? ev.tool_name : ev.action_type;
+        void tryConsumeGrant(
+          accountId,
+          ev.agent_id,
+          tool,
+          (ev.inputs ?? {}) as Record<string, unknown>,
+          ev.id,
+        );
+      }
+    }
     return NextResponse.json(
       { ok: true, inserted, account: accountId, backend: store.backend },
       { status: 201 },

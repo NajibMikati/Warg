@@ -16,7 +16,7 @@
 import { NextResponse } from "next/server";
 import { getStore } from "@/lib/store";
 import { resolveIngestAccount } from "@/lib/auth";
-import { touchRuntime } from "@/lib/executors/runtime-registry";
+import { recordRuntimePoll } from "@/lib/executors/runtime-registry";
 import { sweepExpiredSdkJobs } from "@/lib/reversibility";
 
 export const runtime = "nodejs";
@@ -40,7 +40,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  touchRuntime(auth.accountId, agentId, actionTypes);
+  await recordRuntimePoll(auth.accountId, agentId, actionTypes);
   await sweepExpiredSdkJobs(auth.accountId);
 
   try {

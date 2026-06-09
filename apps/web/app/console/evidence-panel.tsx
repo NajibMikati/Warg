@@ -35,18 +35,19 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
-import { describeEvent } from "@/lib/event-format";
+import { describeEvent, captureDoor } from "@/lib/event-format";
 import { explainIntegrity } from "@/lib/integrity-explain";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
-type ExecutionMode = "sdk" | "webhook" | "stripe" | "recorded";
+type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
 
 /** Honest per-mode labels; metadata.execution.mode is the source of truth. */
 const MODE_LABEL: Record<ExecutionMode, string> = {
   stripe: "via Stripe",
   webhook: "via webhook",
+  mcp: "via MCP",
   sdk: "via your runtime",
   recorded: "recorded only",
 };
@@ -459,6 +460,12 @@ export function EvidencePanel({
               >
                 {String((e.metadata as { account_id?: string })?.account_id ?? "default")}
               </DlRow>
+              <DlRow k="Captured via" mono>
+                {captureDoor(e)}
+                {(e.metadata as { mcp_server?: string })?.mcp_server
+                  ? ` · ${(e.metadata as { mcp_server?: string }).mcp_server}`
+                  : ""}
+              </DlRow>
               <DlRow k="Timestamp" mono>
                 {e.timestamp}
               </DlRow>
@@ -728,6 +735,7 @@ function ConfirmReverse({
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
           {rootMode === "stripe" && "This will execute the inverse through Stripe. "}
           {rootMode === "webhook" && "This will execute the inverse through your webhook endpoint. "}
+          {rootMode === "mcp" && "This will execute the inverse tool through your MCP server. "}
           {rootMode === "sdk" && "This will execute the inverse through your runtime. "}
           {rootMode === "recorded" &&
             "This records a compensating event against warg's derived world state. "}

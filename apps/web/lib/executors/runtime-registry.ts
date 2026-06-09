@@ -4,16 +4,18 @@
  * ──────────────────────────────────────────────────────────────────────────
  *
  * The SDK poller announces its registered action types on every pending poll
- * (GET /api/compensations/pending?action_types=...). We keep that announcement
- * in memory with a short TTL so the executor registry and the Connectors page
- * can answer "is a runtime listening for this action type right now?".
+ * (GET /api/compensations/pending?action_types=...). The DURABLE source of
+ * truth is the sdk_runtimes table (upserted on every poll): on serverless
+ * deployments the poll and the undo may land on different instances, so a
+ * runtime is "live" when its table row was seen within RUNTIME_LIVE_WINDOW_MS.
  *
- * In-memory by design: a registration is only useful while the poller is
- * actually polling, and the TTL (90s vs a 5s poll interval) absorbs gaps. On
- * serverless deployments each warm instance keeps its own view; a cold
- * instance simply reports no runtime until the next poll lands (within 5s),
- * which degrades to recorded mode, never to a wrong "executed" label.
+ * The in-memory map below is ONLY a same-instance fast path (skips a store
+ * read when the poller and the undo share an instance). It is never the
+ * source of truth: a memory miss falls through to the table, and a table
+ * miss degrades to recorded mode, never to a wrong "executed" label.
  */
+
+import { getStore } from "@/lib/store";
 
 export interface RuntimeRegistration {
   agent_id: string;
@@ -21,7 +23,10 @@ export interface RuntimeRegistration {
   last_seen: string; // ISO timestamp
 }
 
-const TTL_MS = 90_000;
+/** A runtime is live when it polled within this window (30s vs a 5s interval). */
+export const RUNTIME_LIVE_WINDOW_MS = 30_000;
+
+const TTL_MS = RUNTIME_LIVE_WINDOW_MS;
 
 /** account slug -> agent id -> registration */
 const REGISTRY = new Map<string, Map<string, RuntimeRegistration>>();
@@ -56,7 +61,48 @@ export function liveRuntimes(accountId: string): RuntimeRegistration[] {
   return live.sort((a, b) => a.agent_id.localeCompare(b.agent_id));
 }
 
-/** Is some live runtime registered to execute this compensating action type? */
+/** Same-instance fast path only — see runtimeCoversDurable for the truth. */
 export function runtimeCovers(accountId: string, actionType: string): boolean {
   return liveRuntimes(accountId).some((r) => r.action_types.includes(actionType));
+}
+
+/* ── Durable presence (sdk_runtimes table; Phase 2 Part 0) ────────────────── */
+
+/** Record a poll: memory fast path + durable upsert (best-effort, never throws). */
+export async function recordRuntimePoll(
+  accountId: string,
+  agentId: string,
+  actionTypes: string[],
+): Promise<void> {
+  touchRuntime(accountId, agentId, actionTypes);
+  try {
+    await getStore().upsertSdkRuntime(accountId, agentId, actionTypes);
+  } catch {
+    // Table unreachable (migration not applied): the memory fast path still
+    // works same-instance; cross-instance matching degrades to recorded mode.
+  }
+}
+
+/** Live runtimes from the durable table, memory as fallback when unreadable. */
+export async function liveRuntimesDurable(accountId: string): Promise<RuntimeRegistration[]> {
+  try {
+    const rows = await getStore().listSdkRuntimes(accountId, RUNTIME_LIVE_WINDOW_MS);
+    return rows.map((r) => ({
+      agent_id: r.agent_id,
+      action_types: r.action_types,
+      last_seen: r.last_seen_at,
+    }));
+  } catch {
+    return liveRuntimes(accountId);
+  }
+}
+
+/** Durable liveness check: memory fast path first, then the table. */
+export async function runtimeCoversDurable(
+  accountId: string,
+  actionType: string,
+): Promise<boolean> {
+  if (runtimeCovers(accountId, actionType)) return true;
+  const rows = await liveRuntimesDurable(accountId);
+  return rows.some((r) => r.action_types.includes(actionType));
 }

@@ -16,6 +16,7 @@ export default {
   },
   quickstart: "Quickstart",
   gateway: "Gateway",
+  mcp: "MCP proxy",
   sdk: "SDK",
   authentication: "Authentication",
   "-- concepts": {

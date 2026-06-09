@@ -25,28 +25,25 @@
  *     event schema, integrity chain, and console.
  */
 
-import {
-  PolicyEngine,
-  computeHash,
-  type AgentEvent,
-  type Policy,
-  type SealedEvent,
-} from "@accountability/core";
-import { getStore, appendToSession } from "./store";
+import type { AgentEvent } from "@accountability/core";
+import { getStore } from "./store";
 import { loadEnforcementRules } from "./governance";
-import { loadRules, classifyEvent, type ReversibilityRule } from "./reversibility";
-import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
-import { hashApiKey } from "./api-key";
 import { decryptSecret, isEncryptionConfigured } from "./crypto";
 import { parseSseTranscript, extractResponseToolCalls } from "./stream-parse";
+// The decision spine (decide / applyTier / recording / auth) is shared with
+// the MCP door — see lib/gateway-shared.ts. Do not fork copies of it here.
+import {
+  decide,
+  applyTier,
+  fireRecord,
+  resolveWargAccount,
+  type GatewayDecision,
+  type RecordParams,
+  type ToolCall,
+} from "./gateway-shared";
+import { tryConsumeGrant, GRANT_TTL_MS } from "./approval-grants";
 
 export type ProviderName = "openai" | "anthropic";
-
-/** A governed action extracted from the request (a tool/function call). */
-interface ToolCall {
-  name: string;
-  inputs: Record<string, unknown>;
-}
 
 interface ProviderConfig {
   provider: ProviderName;
@@ -165,218 +162,16 @@ function parseArgs(raw: unknown): Record<string, unknown> {
   return {};
 }
 
-/* ── Policy decision (synchronous, fail-open) ──────────────────────────────*/
-
-interface GatewayDecision {
-  decision: "allow" | "block" | "require_approval";
-  call?: ToolCall;
-  rule?: Policy;
-  observed?: number;
-}
-
-/**
- * Evaluate the request's tool calls against the account's policies. SYNCHRONOUS
- * once rules are loaded, and FAILS OPEN: any error → allow + log. We only block
- * on an explicit, successful match.
- */
-function decide(rules: Policy[], calls: ToolCall[], agentId: string): GatewayDecision {
-  try {
-    const engine = new PolicyEngine({ rules });
-    let pending: GatewayDecision | null = null;
-    for (const call of calls) {
-      // Pass the acting agent so agent-scoped flow rules evaluate correctly.
-      const d = engine.evaluate(call.name, call.inputs, { agentId });
-      if (d.decision === "block") {
-        return { decision: "block", call, rule: d.rule, observed: d.observed };
-      }
-      if (d.decision === "require_approval" && !pending) {
-        pending = { decision: "require_approval", call, rule: d.rule, observed: d.observed };
-      }
-    }
-    return pending ?? { decision: "allow" };
-  } catch (err) {
-    // FAIL OPEN — never deny the agent because our policy code threw.
-    console.error("[warg:gateway] policy evaluation threw — failing open", err);
-    return { decision: "allow" };
-  }
-}
-
-/* ── Trust-tier enforcement (cached; keeps the request path fast) ──────────*/
-
-interface TierEntry {
-  tier: Tier;
-  suspended: boolean;
-}
-interface TierContext {
-  tiers: Map<string, TierEntry>;
-  rules: Map<string, ReversibilityRule>;
-  at: number;
-}
-const TIER_TTL_MS = 30_000;
-const tierCache = new Map<string, TierContext>();
-
-/** Latest assigned tier per agent for an account, read from trust events. */
-async function loadTierMap(accountId: string): Promise<Map<string, TierEntry>> {
-  const store = getStore();
-  const { events } = await store.query({
-    account_id: accountId,
-    action_type: TRUST_ACTION,
-    limit: 1000,
-    offset: 0,
-  });
-  const chron = [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-  const map = new Map<string, TierEntry>();
-  for (const e of chron) {
-    const o = (e.outcome ?? {}) as Record<string, unknown>;
-    const target = String(o.target ?? "");
-    if (!target) continue;
-    map.set(target, { tier: (o.tier as Tier) ?? DEFAULT_TIER, suspended: Boolean(o.suspended) });
-  }
-  return map;
-}
-
-/** Cached tier + reversibility context, refreshed in the background. */
-async function tierContext(accountId: string): Promise<TierContext> {
-  const hit = tierCache.get(accountId);
-  if (hit && Date.now() - hit.at < TIER_TTL_MS) return hit;
-  const [tiers, rules] = await Promise.all([loadTierMap(accountId), loadRules(accountId)]);
-  const ctx = { tiers, rules, at: Date.now() };
-  tierCache.set(accountId, ctx);
-  return ctx;
-}
-
-/**
- * Layer the agent's tier baseline onto the explicit policy decision. Enforcement
- * engages only for an EXPLICITLY assigned agent (unassigned stays autonomous, so
- * existing behavior is preserved). The most restrictive verdict wins; a suspended
- * agent is blocked outright.
- */
-async function applyTier(
-  accountId: string,
-  agentId: string,
-  calls: ToolCall[],
-  decision: GatewayDecision,
-): Promise<GatewayDecision> {
-  if (agentId === GOV_AGENT) return decision;
-  const ctx = await tierContext(accountId);
-  const entry = ctx.tiers.get(agentId);
-  if (!entry) return decision; // unassigned → tier enforcement is opt-in
-
-  if (entry.suspended) {
-    const call = decision.call ?? calls[0];
-    return { decision: "block", call, rule: decision.rule, observed: decision.observed };
-  }
-  if (decision.decision === "block") return decision; // already most restrictive
-
-  for (const call of calls) {
-    const cls = classifyEvent({ tool_name: call.name, action_type: call.name }, ctx.rules).classification;
-    const baseline = tierBaseline(entry.tier, cls);
-    if (baseline === "require_approval" && decision.decision === "allow") {
-      return { decision: "require_approval", call, rule: decision.rule, observed: decision.observed };
-    }
-  }
-  return decision;
-}
-
-/* ── Recording (fire-and-forget, never delays the response) ────────────────*/
-
-interface RecordParams {
-  accountSlug: string;
-  agentId: string;
-  sessionId: string;
-  authority: string;
-  provider: ProviderName;
-  action_type: string;
-  tool_name: string | null;
-  inputs: Record<string, unknown>;
-  outcome: Record<string, unknown>;
-  status: AgentEvent["status"];
-  reasoning?: string | null;
-  /** Extra metadata keys merged into the event's metadata (e.g. stream_parse). */
-  extraMeta?: Record<string, unknown>;
-}
-
-/**
- * Build a hash-chained event and insert it. Reuses the SAME integrity primitive
- * (computeHash) and store as the SDK ingest path, so gateway-captured evidence
- * is verifiable by the exact same verifyChain. Best-effort: never throws.
- */
-async function recordEvent(p: RecordParams): Promise<void> {
-  try {
-    const store = getStore();
-    // Atomic append: serializes against concurrent gateway/SDK writes to the
-    // same session and re-chains on conflict, so the chain can never fork.
-    await appendToSession(
-      store,
-      p.sessionId,
-      async (prevHash) => {
-        const draft: AgentEvent = {
-          id: crypto.randomUUID(),
-          timestamp: new Date().toISOString(),
-          agent_id: p.agentId,
-          session_id: p.sessionId,
-          action_type: p.action_type,
-          tool_name: p.tool_name,
-          inputs: p.inputs,
-          reasoning: p.reasoning ?? null,
-          authority: p.authority,
-          outcome: p.outcome,
-          status: p.status,
-          metadata: { account_id: p.accountSlug, gateway: p.provider, ...(p.extraMeta ?? {}) },
-          prev_hash: prevHash,
-          hash: null,
-        };
-        const hash = await computeHash(draft, prevHash);
-        return { ...draft, hash } satisfies SealedEvent;
-      },
-      p.accountSlug,
-    );
-  } catch (err) {
-    // Recording must never affect the host agent or surface an error.
-    console.error("[warg:gateway] record failed (swallowed)", err);
-  }
-}
-
-/** Kick off recording without awaiting — the response is already on its way. */
-function fireRecord(p: RecordParams): void {
-  void recordEvent(p);
-}
-
-/* ── Auth ──────────────────────────────────────────────────────────────────*/
-
-/** Warg key may arrive as `Authorization: Bearer` (OpenAI) or `x-api-key` (Anthropic). */
-function wargKeyFrom(headers: Headers): string | null {
-  const auth = headers.get("authorization") ?? "";
-  if (auth.toLowerCase().startsWith("bearer ")) {
-    const t = auth.slice(7).trim();
-    if (t) return t;
-  }
-  const xk = headers.get("x-api-key");
-  return xk && xk.trim().length > 0 ? xk.trim() : null;
-}
-
 /* ── Main handler ──────────────────────────────────────────────────────────*/
 
 export async function handleGateway(
   request: Request,
   cfg: ProviderConfig,
 ): Promise<Response> {
-  // (a) Authenticate the warg key → account.
-  const presented = wargKeyFrom(request.headers);
-  if (!presented) {
-    return json(401, cfg.errorBody("Missing Warg API key."));
-  }
-  let accountSlug: string;
-  let keyId: string;
-  try {
-    const resolved = await getStore().resolveApiKey(await hashApiKey(presented));
-    if (!resolved) return json(401, cfg.errorBody("Invalid or revoked Warg API key."));
-    accountSlug = resolved.account_slug;
-    keyId = resolved.key_id;
-  } catch {
-    return json(401, cfg.errorBody("Could not verify Warg API key."));
-  }
-  void getStore().touchApiKey(keyId).catch(() => {});
+  // (a) Authenticate the warg key → account (shared with the MCP door).
+  const auth = await resolveWargAccount(request.headers);
+  if (!auth.ok) return json(401, cfg.errorBody(auth.reason));
+  const accountSlug = auth.accountSlug;
 
   // (a') Agent identity — one account routes ANY number of agents. We never
   // assume or cap the agent count; identity comes from headers per request.
@@ -400,6 +195,8 @@ export async function handleGateway(
   // (b)+(c) Extract governed actions and run the SYNCHRONOUS, FAIL-OPEN policy
   // check BEFORE forwarding.
   let decision: GatewayDecision = { decision: "allow" };
+  // Set when an approve-then-retry grant let this exact call through once.
+  let consumedApprovalId: string | null = null;
   try {
     const calls = cfg.extractToolCalls(body);
     if (calls.length > 0) {
@@ -407,6 +204,21 @@ export async function handleGateway(
       const rules = await loadEnforcementRules(accountSlug);
       decision = decide(rules, calls, agentId);
       decision = await applyTier(accountSlug, agentId, calls, decision);
+      // Approve-then-retry: before holding on require_approval, check whether
+      // an operator already approved this exact call (same tool + arguments +
+      // agent). Consuming the grant is atomic — it bypasses the rule ONCE.
+      if (decision.decision === "require_approval" && decision.call) {
+        const grant = await tryConsumeGrant(
+          accountSlug,
+          agentId,
+          decision.call.name,
+          decision.call.inputs,
+        );
+        if (grant) {
+          consumedApprovalId = grant.approval_event_id;
+          decision = { decision: "allow" };
+        }
+      }
     }
   } catch (err) {
     console.error("[warg:gateway] pre-forward policy path threw — failing open", err);
@@ -432,7 +244,7 @@ export async function handleGateway(
       agentId,
       sessionId,
       authority,
-      provider: cfg.provider,
+      door: cfg.provider,
       action_type: "tool_call",
       tool_name: decision.call.name,
       inputs: decision.call.inputs,
@@ -444,14 +256,18 @@ export async function handleGateway(
   }
 
   // REQUIRE_APPROVAL → do NOT forward. Record 'pending' (shows in Approvals).
+  // The id is pre-generated so the 202 body can carry approval_id: approving
+  // in the console arms a retry grant for this exact call (see lib/approval-grants.ts).
   if (decision.decision === "require_approval" && decision.call) {
+    const pendingId = crypto.randomUUID();
     const msg = `Action "${decision.call.name}" is held for human approval and was not sent to ${cfg.provider}.`;
     fireRecord({
+      id: pendingId,
       accountSlug,
       agentId,
       sessionId,
       authority,
-      provider: cfg.provider,
+      door: cfg.provider,
       action_type: "tool_call",
       tool_name: decision.call.name,
       inputs: decision.call.inputs,
@@ -460,7 +276,18 @@ export async function handleGateway(
       status: "pending",
       reasoning: `Held for approval in the gateway path before forwarding to ${cfg.provider}.`,
     });
-    return json(202, cfg.pendingBody(msg, { rule: ruleSummary }));
+    return json(
+      202,
+      cfg.pendingBody(msg, {
+        rule: ruleSummary,
+        approval_id: pendingId,
+        retry: {
+          contract:
+            "Approval does not re-execute this call. Once approved, retry the same call (same tool, same arguments, same agent) and it will execute exactly once.",
+          window_ms: GRANT_TTL_MS,
+        },
+      }),
+    );
   }
 
   // (d) ALLOW → forward to the real provider with the account's DECRYPTED key.
@@ -504,12 +331,14 @@ export async function handleGateway(
     return json(502, cfg.errorBody(`Upstream ${cfg.provider} request failed: ${String(err)}`));
   }
 
+  // Link the executed exchange to the approval decision when a grant let it through.
+  const approvalMeta = consumedApprovalId ? { approval_id: consumedApprovalId } : {};
   const baseMeta = {
     accountSlug,
     agentId,
     sessionId,
     authority,
-    provider: cfg.provider,
+    door: cfg.provider,
     action_type: "llm_completion",
     tool_name: model,
     inputs: {
@@ -545,7 +374,7 @@ export async function handleGateway(
           ...baseMeta,
           outcome: { provider: cfg.provider, http_status: httpStatus, streamed: true },
           status,
-          extraMeta: { stream_parse: "failed" },
+          extraMeta: { ...approvalMeta, stream_parse: "failed" },
         });
         return;
       }
@@ -563,6 +392,7 @@ export async function handleGateway(
             : {}),
         },
         status,
+        extraMeta: approvalMeta,
       });
     });
     return new Response(toCaller, { status: upstream.status, headers: passHeaders });
@@ -590,6 +420,7 @@ export async function handleGateway(
       ...(emitted.tool_calls.length > 0 ? { emitted_tool_calls: emitted.tool_calls } : {}),
     },
     status: upstream.ok ? "completed" : "failed",
+    extraMeta: approvalMeta,
   });
   return new Response(text, { status: upstream.status, headers: passHeaders });
 }

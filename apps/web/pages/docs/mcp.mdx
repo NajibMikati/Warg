@@ -1,0 +1,201 @@
+import { Callout, Steps } from "nextra/components";
+
+# MCP proxy
+
+The MCP proxy puts Warg in front of any [Model Context Protocol](https://modelcontextprotocol.io)
+server. Every `tools/call` is intercepted by the policy engine before it
+executes, recorded as tamper-evident evidence, governed by trust tiers, and
+reversible through the executor layer. Same canonical event, same hash chain,
+same console.
+
+The layering is simple: the **gateway gates the model** (it sees a tool call as
+text inside an LLM response), **MCP gates the action** (the proxy sits at the
+point where the call actually executes), and the **SDK gates your code**. Mix
+them freely; all three doors emit the same events.
+
+## Endpoint
+
+Register a server in **Settings → Connect → MCP** and point your client at:
+
+```
+https://<your-warg-host>/api/mcp/<slug>
+```
+
+The proxy speaks MCP streamable HTTP (JSON-RPC 2.0 over POST, SSE responses
+supported, session id header passed through). Anything that speaks streamable
+HTTP works; local stdio servers use the [CLI](#local-stdio-servers-the-cli).
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "url": "https://<your-warg-host>/api/mcp/filesystem",
+      "headers": {
+        "Authorization": "Bearer warg_sk_...",
+        "x-warg-agent-id": "my-agent"
+      }
+    }
+  }
+}
+```
+
+## Request lifecycle
+
+What happens, in order, on every message:
+
+<Steps>
+
+### Authenticate
+
+The Warg key is read from `Authorization: Bearer`, hashed, and resolved to an
+account, exactly like the gateway. The slug must belong to the account. Invalid
+keys are rejected as a JSON-RPC error before anything is forwarded.
+
+### Session and identity
+
+The MCP session id maps to Warg's `session_id` (hash chains are per-session,
+unchanged). The agent id resolves in order: `x-warg-agent-id` header, the
+client name from the `initialize` handshake, the server's default agent id,
+then `mcp-client`. `x-warg-authority` is honored as in the gateway.
+
+### Passthrough
+
+`initialize`, `tools/list`, `resources/*`, and `prompts/*` proxy unchanged.
+They are recorded only when the server has **record full traffic** enabled
+(action type `mcp_protocol`, low noise). By default, evidence is actions, not
+plumbing.
+
+### Intercept `tools/call`
+
+The tool name becomes `tool_name` and `action_type` verbatim, so reversibility
+classification rules can target it. Arguments become `inputs`.
+`metadata.gateway` is `"mcp"` and `metadata.mcp_server` is the slug. The
+synchronous policy check runs **before** forwarding: the identical engine,
+first match wins, trust-tier baseline layered most-restrictive-wins. The check
+fails open, like the gateway.
+
+### Forward
+
+Allowed calls proxy to the upstream URL with the decrypted upstream auth.
+Progress notifications pass through unchanged. The result returns
+byte-for-byte.
+
+### Record
+
+After responding, the call is appended to the session chain through the atomic
+path: inputs, outcome (result content, with the standard truncation limits),
+status `completed` or `failed` (an upstream `isError` records as failed).
+Recording never delays the response.
+
+</Steps>
+
+## Verdict mapping
+
+Policy verdicts return as **tool-level results, never protocol errors**, so the
+model can read the body and adapt.
+
+| Verdict | Forwarded | Returned to the client |
+| ------- | --------- | ---------------------- |
+| `block` | No | `isError: true` with a parseable body, recorded `blocked`. |
+| `require_approval` | Not yet | Held for a human; see below. Recorded `pending`. |
+| `allow` / `alert` / `log` | Yes | The real upstream result, with the matched policy stamped. `alert` surfaces in Governance → Activity. |
+
+A blocked call returns one text content item whose body is machine-readable:
+
+```json
+{
+  "warg": {
+    "decision": "blocked",
+    "rule": "No production deletes",
+    "event_id": "evt_...",
+    "message": "This call was blocked by your workspace policy 'No production deletes'."
+  }
+}
+```
+
+A denial after review uses the same shape with `"decision": "denied"`.
+
+## Approvals and the hold window
+
+When a `tools/call` matches a `require_approval` rule, the pending event enters
+the same [Approvals](/docs/approvals) queue as every other door. Then:
+
+- If the request carried `_meta.progressToken`, the proxy **holds the request
+  open**, emitting `notifications/progress` heartbeats every 10 seconds while
+  it polls for the decision. Approved within the hold window (default 50
+  seconds, configurable per server): the call forwards upstream and the real
+  result returns. Denied: the blocked shape returns with `"decision": "denied"`.
+- On hold expiry, or when there is no progress token, the call returns
+  `isError: true` with:
+
+```json
+{
+  "warg": {
+    "decision": "pending_approval",
+    "approval_id": "evt_...",
+    "message": "approved actions can be retried; this call will execute on retry within 10 minutes"
+  }
+}
+```
+
+**Approval does not re-execute the call by itself; it arms a retry.** When a
+reviewer approves, Warg arms a one-shot grant fingerprinted to the exact call
+(tool name + arguments + agent). The agent retries the same call through any
+door within 10 minutes; the grant is consumed atomically, the call executes
+exactly once, and the executed event links back to the decision via
+`metadata.approval_id`. A second identical retry goes through the normal policy
+path again.
+
+## Reversing MCP actions
+
+Events captured through the proxy carry `metadata.mcp_server`, so a
+reversibility rule for that action type can declare an **inverse tool**: the
+server slug, the tool to call, and an `argsTemplate` mapping the original
+inputs and outcome into the inverse call's arguments. The compensation executes
+through the same proxy path, so it is itself policy-checked, recorded, and
+hash-chained. See [Reversibility](/docs/reversibility#executed-vs-recorded-compensation)
+for the executor matching order.
+
+## Local stdio servers: the CLI
+
+Most local MCP servers speak stdio, not HTTP. Wrap them:
+
+```bash
+npx @accountability/mcp \
+  --server "npx -y @modelcontextprotocol/server-filesystem /tmp" \
+  --api-key warg_sk_... \
+  --agent-id my-agent \
+  --endpoint https://<your-warg-host>/api/events
+```
+
+The CLI spawns the stdio server as a child process, exposes stdio to the host
+client (Claude Desktop, Cursor, anything), and runs the same intercept
+lifecycle in-process: policy fetch, verdict mapping, recording, and the
+approve-then-retry contract. Same events, same chain.
+
+## What's captured
+
+Each intercepted `tools/call` produces an account-scoped event: the tool name
+as the action type, the arguments as inputs, the truncated result as the
+outcome, the matched policy when one applies, agent and session identity, and
+`metadata.gateway = "mcp"` plus `metadata.mcp_server`. Protocol traffic is
+captured only when **record full traffic** is on.
+
+<Callout type="warning">
+  Upstream auth is encrypted at rest (AES-256-GCM) and is never logged or
+  returned; after saving, only a hint is shown. Warg keys are stored only as
+  SHA-256 hashes.
+</Callout>
+
+## Frequently asked
+
+**Does the proxy add latency?**
+One in-memory policy check before forwarding. Recording happens after the
+response is sent.
+
+**What if Warg errors mid-check?**
+The policy layer fails open: the call forwards anyway, like the gateway.
+
+**Which clients work?**
+Anything speaking MCP streamable HTTP connects directly; stdio-only clients and
+servers go through the CLI.

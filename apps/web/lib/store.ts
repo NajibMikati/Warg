@@ -89,6 +89,17 @@ export type ReversibilityClass =
   | "pivot"
   | "irreversible";
 
+/**
+ * An inverse that executes as a tool call through a registered MCP server
+ * (the "mcp" executor kind). argsTemplate values are literals or
+ * "$.inputs.<key>" / "$.outcome.<key>" references into the original event.
+ */
+export interface InverseTool {
+  server: string; // mcp_servers.slug
+  tool: string;
+  argsTemplate?: Record<string, unknown>;
+}
+
 /** A reversibility rule row: action_type -> classification + inverse action. */
 export interface StoredReversibilityRule {
   id: string;
@@ -97,6 +108,7 @@ export interface StoredReversibilityRule {
   classification: ReversibilityClass;
   inverse_action: string | null;
   note: string | null;
+  inverse_tool?: InverseTool | null;
   created_at: string;
   updated_at: string;
 }
@@ -187,6 +199,45 @@ export interface StoredCompensationJob {
   result: Record<string, unknown> | null;
   claimed_at: string | null;
   created_at: string;
+}
+
+/** A live SDK runtime row (serverless-safe presence; Phase 2 Part 0). */
+export interface StoredSdkRuntime {
+  account_id: string; // account slug
+  agent_id: string;
+  action_types: string[];
+  last_seen_at: string;
+}
+
+/** A registered MCP server behind the warg proxy (/api/mcp/<slug>). */
+export interface StoredMcpServer {
+  id: string;
+  account_id: string; // account slug
+  slug: string;
+  name: string;
+  upstream_url: string;
+  auth_hint: string | null;
+  default_agent_id: string | null;
+  record_full_traffic: boolean;
+  hold_window_seconds: number;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ApprovalGrantStatus = "armed" | "consumed" | "expired";
+
+/** An approve-then-retry grant (Phase 2 Part B). */
+export interface StoredApprovalGrant {
+  id: string;
+  account_id: string; // account slug
+  approval_event_id: string;
+  agent_id: string;
+  fingerprint: string;
+  status: ApprovalGrantStatus;
+  armed_at: string;
+  expires_at: string;
+  consumed_event_id: string | null;
 }
 
 /** Outcome of an atomic session append (see EventStore.appendBatch). */
@@ -281,6 +332,7 @@ export interface EventStore {
     classification: ReversibilityClass;
     inverse_action?: string | null;
     note?: string | null;
+    inverse_tool?: InverseTool | null;
   }): Promise<StoredReversibilityRule>;
   /** Delete a rule by action_type. Returns true if removed. */
   deleteReversibilityRule(accountId: string, actionType: string): Promise<boolean>;
@@ -383,6 +435,61 @@ export interface EventStore {
   ): Promise<StoredCompensationJob | null>;
   /** Expire pending/claimed jobs older than ttlMs. Returns the expired rows. */
   expireCompensationJobs(accountId: string, ttlMs: number): Promise<StoredCompensationJob[]>;
+
+  /* ── MCP door + approval grants + runtime presence (Phase 2) ──────────── */
+
+  /** Upsert an SDK runtime heartbeat (called on every pending-jobs poll). */
+  upsertSdkRuntime(accountId: string, agentId: string, actionTypes: string[]): Promise<void>;
+  /** Runtimes seen within freshMs (the durable liveness source of truth). */
+  listSdkRuntimes(accountId: string, freshMs: number): Promise<StoredSdkRuntime[]>;
+
+  /** List an account's MCP servers (hint only, never ciphertext). */
+  listMcpServers(accountSlug: string): Promise<StoredMcpServer[]>;
+  /** One server WITH its encrypted auth (proxy forward path only). */
+  getMcpServer(
+    accountSlug: string,
+    slug: string,
+  ): Promise<(StoredMcpServer & { encrypted_auth: string | null }) | null>;
+  /** Create or update a server (keyed by account + slug). Auth already encrypted. */
+  saveMcpServer(input: {
+    accountSlug: string;
+    slug: string;
+    name: string;
+    upstreamUrl: string;
+    encryptedAuth?: string | null;
+    authHint?: string | null;
+    defaultAgentId?: string | null;
+    recordFullTraffic?: boolean;
+    holdWindowSeconds?: number;
+    enabled?: boolean;
+  }): Promise<StoredMcpServer | null>;
+  /** Delete a server (scoped to its account). True if a row was removed. */
+  deleteMcpServer(id: string, accountSlug: string): Promise<boolean>;
+
+  /**
+   * Arm a retry grant for an approved held event. Idempotent per approval
+   * event (UNIQUE on approval_event_id): re-arming returns the existing row.
+   */
+  armApprovalGrant(input: {
+    accountId: string;
+    approvalEventId: string;
+    agentId: string;
+    fingerprint: string;
+    ttlMs: number;
+  }): Promise<StoredApprovalGrant | null>;
+  /**
+   * Atomically consume one armed, unexpired grant matching the fingerprint
+   * (armed -> consumed in a single statement; concurrent retries get exactly
+   * one winner). Returns the consumed grant or null.
+   */
+  consumeApprovalGrant(
+    accountId: string,
+    agentId: string,
+    fingerprint: string,
+    consumedEventId?: string | null,
+  ): Promise<StoredApprovalGrant | null>;
+  /** The grant armed by one approval event, or null. Expiry computed on read. */
+  getApprovalGrant(approvalEventId: string): Promise<StoredApprovalGrant | null>;
 
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
@@ -824,6 +931,7 @@ export class SupabaseStore implements EventStore {
     classification: ReversibilityClass;
     inverse_action?: string | null;
     note?: string | null;
+    inverse_tool?: InverseTool | null;
   }): Promise<StoredReversibilityRule> {
     const { data, error } = await this.client
       .from("reversibility_rules")
@@ -834,6 +942,7 @@ export class SupabaseStore implements EventStore {
           classification: input.classification,
           inverse_action: input.inverse_action ?? null,
           note: input.note ?? null,
+          inverse_tool: input.inverse_tool ?? null,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "account_id,action_type" },
@@ -1233,6 +1342,220 @@ export class SupabaseStore implements EventStore {
     if (error) throw new Error(`expireCompensationJobs failed: ${error.message}`);
     return ((data ?? []) as Record<string, unknown>[]).map(jobFromRow);
   }
+
+  /* ── MCP door + approval grants + runtime presence (Phase 2) ──────────── */
+
+  async upsertSdkRuntime(
+    accountId: string,
+    agentId: string,
+    actionTypes: string[],
+  ): Promise<void> {
+    const { error } = await this.client.from("sdk_runtimes").upsert(
+      {
+        account_id: accountId,
+        agent_id: agentId,
+        action_types: actionTypes,
+        last_seen_at: new Date().toISOString(),
+      },
+      { onConflict: "account_id,agent_id" },
+    );
+    if (error) throw new Error(`upsertSdkRuntime failed: ${error.message}`);
+  }
+
+  async listSdkRuntimes(accountId: string, freshMs: number): Promise<StoredSdkRuntime[]> {
+    const cutoff = new Date(Date.now() - freshMs).toISOString();
+    const { data, error } = await this.client
+      .from("sdk_runtimes")
+      .select("*")
+      .eq("account_id", accountId)
+      .gte("last_seen_at", cutoff)
+      .order("agent_id", { ascending: true });
+    if (error) throw new Error(`listSdkRuntimes failed: ${error.message}`);
+    return ((data ?? []) as Record<string, unknown>[]).map(sdkRuntimeFromRow);
+  }
+
+  async listMcpServers(accountSlug: string): Promise<StoredMcpServer[]> {
+    const { data, error } = await this.client
+      .from("mcp_servers")
+      .select(MCP_SERVER_COLUMNS)
+      .eq("account_id", accountSlug)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(`listMcpServers failed: ${error.message}`);
+    return ((data ?? []) as Record<string, unknown>[]).map(mcpServerFromRow);
+  }
+
+  async getMcpServer(
+    accountSlug: string,
+    slug: string,
+  ): Promise<(StoredMcpServer & { encrypted_auth: string | null }) | null> {
+    const { data, error } = await this.client
+      .from("mcp_servers")
+      .select(`${MCP_SERVER_COLUMNS}, encrypted_auth`)
+      .eq("account_id", accountSlug)
+      .eq("slug", slug)
+      .limit(1);
+    if (error) throw new Error(`getMcpServer failed: ${error.message}`);
+    if (!data || data.length === 0) return null;
+    const row = data[0]! as Record<string, unknown>;
+    return {
+      ...mcpServerFromRow(row),
+      encrypted_auth: (row.encrypted_auth ?? null) as string | null,
+    };
+  }
+
+  async saveMcpServer(input: {
+    accountSlug: string;
+    slug: string;
+    name: string;
+    upstreamUrl: string;
+    encryptedAuth?: string | null;
+    authHint?: string | null;
+    defaultAgentId?: string | null;
+    recordFullTraffic?: boolean;
+    holdWindowSeconds?: number;
+    enabled?: boolean;
+  }): Promise<StoredMcpServer | null> {
+    const row: Record<string, unknown> = {
+      account_id: input.accountSlug,
+      slug: input.slug,
+      name: input.name,
+      upstream_url: input.upstreamUrl,
+      default_agent_id: input.defaultAgentId ?? null,
+      record_full_traffic: input.recordFullTraffic ?? false,
+      hold_window_seconds: input.holdWindowSeconds ?? 50,
+      enabled: input.enabled ?? true,
+      updated_at: new Date().toISOString(),
+    };
+    // Only overwrite stored auth when the caller supplied one (undefined = keep).
+    if (input.encryptedAuth !== undefined) {
+      row.encrypted_auth = input.encryptedAuth;
+      row.auth_hint = input.authHint ?? null;
+    }
+    const { data, error } = await this.client
+      .from("mcp_servers")
+      .upsert(row, { onConflict: "account_id,slug" })
+      .select(MCP_SERVER_COLUMNS)
+      .single();
+    if (error) throw new Error(`saveMcpServer failed: ${error.message}`);
+    return data ? mcpServerFromRow(data as Record<string, unknown>) : null;
+  }
+
+  async deleteMcpServer(id: string, accountSlug: string): Promise<boolean> {
+    const { error, count } = await this.client
+      .from("mcp_servers")
+      .delete({ count: "exact" })
+      .eq("id", id)
+      .eq("account_id", accountSlug);
+    if (error) throw new Error(`deleteMcpServer failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
+  async armApprovalGrant(input: {
+    accountId: string;
+    approvalEventId: string;
+    agentId: string;
+    fingerprint: string;
+    ttlMs: number;
+  }): Promise<StoredApprovalGrant | null> {
+    const { data, error } = await this.client
+      .from("approval_grants")
+      .insert({
+        account_id: input.accountId,
+        approval_event_id: input.approvalEventId,
+        agent_id: input.agentId,
+        fingerprint: input.fingerprint,
+        status: "armed",
+        expires_at: new Date(Date.now() + input.ttlMs).toISOString(),
+      })
+      .select("*")
+      .single();
+    if (!error && data) return grantFromRow(data as Record<string, unknown>);
+    // UNIQUE on approval_event_id: already armed — return the existing grant.
+    if (error && (error.code === "23505" || /duplicate|unique/i.test(error.message))) {
+      return this.getApprovalGrant(input.approvalEventId);
+    }
+    throw new Error(`armApprovalGrant failed: ${error?.message ?? "unknown"}`);
+  }
+
+  async consumeApprovalGrant(
+    accountId: string,
+    agentId: string,
+    fingerprint: string,
+    consumedEventId?: string | null,
+  ): Promise<StoredApprovalGrant | null> {
+    const { data, error } = await this.client.rpc("consume_approval_grant", {
+      p_account: accountId,
+      p_agent: agentId,
+      p_fingerprint: fingerprint,
+      p_consumed_by: consumedEventId ?? null,
+    });
+    if (error) {
+      throw new Error(
+        `consumeApprovalGrant failed: ${error.message}. ` +
+          "If the function is missing, apply migration 20260623000000_approval_grants.sql.",
+      );
+    }
+    const rows = (data ?? []) as Record<string, unknown>[];
+    return rows.length > 0 ? grantFromRow(rows[0]!) : null;
+  }
+
+  async getApprovalGrant(approvalEventId: string): Promise<StoredApprovalGrant | null> {
+    const { data, error } = await this.client
+      .from("approval_grants")
+      .select("*")
+      .eq("approval_event_id", approvalEventId)
+      .limit(1);
+    if (error) throw new Error(`getApprovalGrant failed: ${error.message}`);
+    return data && data.length > 0 ? grantFromRow(data[0]! as Record<string, unknown>) : null;
+  }
+}
+
+/** Columns returned to callers for an MCP server (never the auth ciphertext). */
+const MCP_SERVER_COLUMNS =
+  "id, account_id, slug, name, upstream_url, auth_hint, default_agent_id, record_full_traffic, hold_window_seconds, enabled, created_at, updated_at";
+
+function mcpServerFromRow(row: Record<string, unknown>): StoredMcpServer {
+  return {
+    id: String(row.id),
+    account_id: String(row.account_id),
+    slug: String(row.slug),
+    name: String(row.name),
+    upstream_url: String(row.upstream_url),
+    auth_hint: (row.auth_hint ?? null) as string | null,
+    default_agent_id: (row.default_agent_id ?? null) as string | null,
+    record_full_traffic: Boolean(row.record_full_traffic),
+    hold_window_seconds: Number(row.hold_window_seconds ?? 50),
+    enabled: Boolean(row.enabled),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+function sdkRuntimeFromRow(row: Record<string, unknown>): StoredSdkRuntime {
+  return {
+    account_id: String(row.account_id),
+    agent_id: String(row.agent_id),
+    action_types: Array.isArray(row.action_types) ? (row.action_types as string[]) : [],
+    last_seen_at: String(row.last_seen_at),
+  };
+}
+
+/** Map an approval_grants row; an armed grant past its expiry reads as expired. */
+function grantFromRow(row: Record<string, unknown>): StoredApprovalGrant {
+  const status = row.status as ApprovalGrantStatus;
+  const expiresAt = String(row.expires_at);
+  return {
+    id: String(row.id),
+    account_id: String(row.account_id),
+    approval_event_id: String(row.approval_event_id),
+    agent_id: String(row.agent_id),
+    fingerprint: String(row.fingerprint),
+    status:
+      status === "armed" && new Date(expiresAt).getTime() < Date.now() ? "expired" : status,
+    armed_at: String(row.armed_at),
+    expires_at: expiresAt,
+    consumed_event_id: (row.consumed_event_id ?? null) as string | null,
+  };
 }
 
 /** Map a compensation_jobs DB row to the StoredCompensationJob shape. */
@@ -1403,6 +1726,9 @@ export class LocalFileStore implements EventStore {
   private readonly connectorsFile: string;
   private readonly endpointsFile: string;
   private readonly jobsFile: string;
+  private readonly runtimesFile: string;
+  private readonly mcpServersFile: string;
+  private readonly grantsFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
@@ -1418,6 +1744,9 @@ export class LocalFileStore implements EventStore {
     this.connectorsFile = path.join(process.cwd(), ".local-store", "connectors.json");
     this.endpointsFile = path.join(process.cwd(), ".local-store", "compensation_endpoints.json");
     this.jobsFile = path.join(process.cwd(), ".local-store", "compensation_jobs.json");
+    this.runtimesFile = path.join(process.cwd(), ".local-store", "sdk_runtimes.json");
+    this.mcpServersFile = path.join(process.cwd(), ".local-store", "mcp_servers.json");
+    this.grantsFile = path.join(process.cwd(), ".local-store", "approval_grants.json");
   }
 
   /**
@@ -1775,6 +2104,7 @@ export class LocalFileStore implements EventStore {
     classification: ReversibilityClass;
     inverse_action?: string | null;
     note?: string | null;
+    inverse_tool?: InverseTool | null;
   }): Promise<StoredReversibilityRule> {
     const rows = await this.readRevRules();
     const now = new Date().toISOString();
@@ -1788,6 +2118,7 @@ export class LocalFileStore implements EventStore {
       classification: input.classification,
       inverse_action: input.inverse_action ?? null,
       note: input.note ?? null,
+      inverse_tool: input.inverse_tool ?? null,
       created_at: idx >= 0 ? rows[idx]!.created_at : now,
       updated_at: now,
     };
@@ -2226,6 +2557,191 @@ export class LocalFileStore implements EventStore {
       return expired.map((j) => ({ ...j }));
     });
   }
+
+  /* ── MCP door + approval grants + runtime presence (dev fallback) ──────── */
+
+  async upsertSdkRuntime(
+    accountId: string,
+    agentId: string,
+    actionTypes: string[],
+  ): Promise<void> {
+    await this.withJobs(async () => {
+      const rows = await this.readJson<StoredSdkRuntime>(this.runtimesFile);
+      const now = new Date().toISOString();
+      const row = rows.find((r) => r.account_id === accountId && r.agent_id === agentId);
+      if (row) {
+        row.action_types = actionTypes;
+        row.last_seen_at = now;
+      } else {
+        rows.push({ account_id: accountId, agent_id: agentId, action_types: actionTypes, last_seen_at: now });
+      }
+      await this.writeJson(this.runtimesFile, rows);
+    });
+  }
+
+  async listSdkRuntimes(accountId: string, freshMs: number): Promise<StoredSdkRuntime[]> {
+    const rows = await this.readJson<StoredSdkRuntime>(this.runtimesFile);
+    const cutoff = Date.now() - freshMs;
+    return rows
+      .filter(
+        (r) => r.account_id === accountId && new Date(r.last_seen_at).getTime() >= cutoff,
+      )
+      .sort((a, b) => a.agent_id.localeCompare(b.agent_id));
+  }
+
+  async listMcpServers(accountSlug: string): Promise<StoredMcpServer[]> {
+    type Row = StoredMcpServer & { encrypted_auth: string | null };
+    const rows = await this.readJson<Row>(this.mcpServersFile);
+    return rows
+      .filter((r) => r.account_id === accountSlug)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map(({ encrypted_auth: _e, ...pub }) => pub);
+  }
+
+  async getMcpServer(
+    accountSlug: string,
+    slug: string,
+  ): Promise<(StoredMcpServer & { encrypted_auth: string | null }) | null> {
+    type Row = StoredMcpServer & { encrypted_auth: string | null };
+    const rows = await this.readJson<Row>(this.mcpServersFile);
+    return rows.find((r) => r.account_id === accountSlug && r.slug === slug) ?? null;
+  }
+
+  async saveMcpServer(input: {
+    accountSlug: string;
+    slug: string;
+    name: string;
+    upstreamUrl: string;
+    encryptedAuth?: string | null;
+    authHint?: string | null;
+    defaultAgentId?: string | null;
+    recordFullTraffic?: boolean;
+    holdWindowSeconds?: number;
+    enabled?: boolean;
+  }): Promise<StoredMcpServer | null> {
+    type Row = StoredMcpServer & { encrypted_auth: string | null };
+    return this.withJobs(async () => {
+      const rows = await this.readJson<Row>(this.mcpServersFile);
+      const now = new Date().toISOString();
+      let row = rows.find((r) => r.account_id === input.accountSlug && r.slug === input.slug);
+      if (row) {
+        row.name = input.name;
+        row.upstream_url = input.upstreamUrl;
+        row.default_agent_id = input.defaultAgentId ?? null;
+        row.record_full_traffic = input.recordFullTraffic ?? false;
+        row.hold_window_seconds = input.holdWindowSeconds ?? 50;
+        row.enabled = input.enabled ?? true;
+        row.updated_at = now;
+        if (input.encryptedAuth !== undefined) {
+          row.encrypted_auth = input.encryptedAuth;
+          row.auth_hint = input.authHint ?? null;
+        }
+      } else {
+        row = {
+          id: crypto.randomUUID(),
+          account_id: input.accountSlug,
+          slug: input.slug,
+          name: input.name,
+          upstream_url: input.upstreamUrl,
+          encrypted_auth: input.encryptedAuth ?? null,
+          auth_hint: input.authHint ?? null,
+          default_agent_id: input.defaultAgentId ?? null,
+          record_full_traffic: input.recordFullTraffic ?? false,
+          hold_window_seconds: input.holdWindowSeconds ?? 50,
+          enabled: input.enabled ?? true,
+          created_at: now,
+          updated_at: now,
+        };
+        rows.push(row);
+      }
+      await this.writeJson(this.mcpServersFile, rows);
+      const { encrypted_auth: _e, ...pub } = row;
+      return pub;
+    });
+  }
+
+  async deleteMcpServer(id: string, accountSlug: string): Promise<boolean> {
+    type Row = StoredMcpServer & { encrypted_auth: string | null };
+    return this.withJobs(async () => {
+      const rows = await this.readJson<Row>(this.mcpServersFile);
+      const next = rows.filter((r) => !(r.id === id && r.account_id === accountSlug));
+      if (next.length === rows.length) return false;
+      await this.writeJson(this.mcpServersFile, next);
+      return true;
+    });
+  }
+
+  async armApprovalGrant(input: {
+    accountId: string;
+    approvalEventId: string;
+    agentId: string;
+    fingerprint: string;
+    ttlMs: number;
+  }): Promise<StoredApprovalGrant | null> {
+    return this.withJobs(async () => {
+      const rows = await this.readJson<StoredApprovalGrant>(this.grantsFile);
+      const existing = rows.find((r) => r.approval_event_id === input.approvalEventId);
+      if (existing) return localGrant(existing);
+      const now = Date.now();
+      const grant: StoredApprovalGrant = {
+        id: crypto.randomUUID(),
+        account_id: input.accountId,
+        approval_event_id: input.approvalEventId,
+        agent_id: input.agentId,
+        fingerprint: input.fingerprint,
+        status: "armed",
+        armed_at: new Date(now).toISOString(),
+        expires_at: new Date(now + input.ttlMs).toISOString(),
+        consumed_event_id: null,
+      };
+      rows.push(grant);
+      await this.writeJson(this.grantsFile, rows);
+      return { ...grant };
+    });
+  }
+
+  async consumeApprovalGrant(
+    accountId: string,
+    agentId: string,
+    fingerprint: string,
+    consumedEventId?: string | null,
+  ): Promise<StoredApprovalGrant | null> {
+    // The jobs tail serializes consumes, mirroring the SQL row lock: two
+    // concurrent retries get exactly one winner.
+    return this.withJobs(async () => {
+      const rows = await this.readJson<StoredApprovalGrant>(this.grantsFile);
+      const row = rows.find(
+        (r) =>
+          r.account_id === accountId &&
+          r.agent_id === agentId &&
+          r.fingerprint === fingerprint &&
+          r.status === "armed" &&
+          new Date(r.expires_at).getTime() > Date.now(),
+      );
+      if (!row) return null;
+      row.status = "consumed";
+      row.consumed_event_id = consumedEventId ?? null;
+      await this.writeJson(this.grantsFile, rows);
+      return { ...row };
+    });
+  }
+
+  async getApprovalGrant(approvalEventId: string): Promise<StoredApprovalGrant | null> {
+    const rows = await this.readJson<StoredApprovalGrant>(this.grantsFile);
+    const row = rows.find((r) => r.approval_event_id === approvalEventId);
+    return row ? localGrant(row) : null;
+  }
+}
+
+/** Copy with read-time expiry: an armed grant past its expiry reads as expired. */
+function localGrant(row: StoredApprovalGrant): StoredApprovalGrant {
+  return {
+    ...row,
+    status:
+      row.status === "armed" && new Date(row.expires_at).getTime() < Date.now()
+        ? "expired"
+        : row.status,
+  };
 }
 
 /** Account scope for a locally-stored event: sidecar override → metadata. */

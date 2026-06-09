@@ -9,5 +9,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/**/*.test.ts"],
+    // Store-backed test files chdir into their own temp dir and construct a
+    // LocalFileStore from process.cwd(). worker_threads share one cwd, so the
+    // default threads pool races chdir across files; forks isolate it.
+    pool: "forks",
   },
 });

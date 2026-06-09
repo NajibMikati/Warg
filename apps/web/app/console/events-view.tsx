@@ -44,7 +44,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
-import { fmtTime, summarize } from "@/lib/event-format";
+import { fmtTime, summarize, captureDoor } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -314,7 +314,11 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         return <span className="truncate font-mono text-[12px] text-secondary">{e.agent_id}</span>;
       case "action_type":
         return (
-          <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>
+            {/* Capture path: which door recorded this (gateway / mcp / sdk). */}
+            <span className="shrink-0 font-mono text-[11px] text-faint">{captureDoor(e)}</span>
+          </span>
         );
       case "summary":
         return (

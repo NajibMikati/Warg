@@ -50,7 +50,10 @@ export interface StripeExecutorConfig {
 
 export function buildStripeExecutor(config: StripeExecutorConfig): CompensationExecutor {
   const fetchImpl = config.fetchImpl ?? fetch;
-  const apiBase = config.apiBase ?? STRIPE_API;
+  // Bracket-notation env access so Next.js does not inline it at build time —
+  // the override must come from the runtime environment (same pattern as
+  // WARG_OPENAI_UPSTREAM). Lets self-hosters point at a Stripe mock/proxy.
+  const apiBase = config.apiBase ?? process.env["WARG_STRIPE_API_BASE"] ?? STRIPE_API;
 
   async function stripeCall(
     method: "POST" | "DELETE",

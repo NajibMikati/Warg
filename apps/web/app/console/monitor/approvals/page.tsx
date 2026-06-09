@@ -38,8 +38,17 @@ interface Approval {
   };
 }
 
+/* A row the reviewer just decided: kept on screen with its retry-grant state
+   (approval arms a one-shot retry; it never re-executes the action). */
+interface Decided {
+  item: Approval;
+  decision: "approved" | "denied";
+  grant: { status: "armed" | "consumed" | "expired"; expires_at: string } | null;
+}
+
 export default function ApprovalsPage() {
   const [items, setItems] = useState<Approval[]>([]);
+  const [decided, setDecided] = useState<Decided[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [agent, setAgent] = useState("");
@@ -84,17 +93,54 @@ export default function ApprovalsPage() {
     setBusyId(item.id);
     setItems((prev) => prev.filter((x) => x.id !== item.id));
     try {
-      await fetch("/api/approvals", {
+      const res = await fetch("/api/approvals", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setDecided((prev) => [
+          {
+            item,
+            decision: decision === "approve" ? "approved" : "denied",
+            grant: data.grant ?? null,
+          },
+          ...prev.filter((d) => d.item.id !== item.id),
+        ]);
+      } else {
+        void load();
+      }
     } catch {
       void load();
     } finally {
       setBusyId(null);
     }
   };
+
+  // Track armed grants until they are consumed (the agent retried) or expire.
+  useEffect(() => {
+    const armed = decided.filter((d) => d.grant?.status === "armed");
+    if (armed.length === 0) return;
+    const id = setInterval(async () => {
+      for (const d of armed) {
+        try {
+          const res = await fetch(`/api/approvals/status?event_id=${d.item.id}`, {
+            cache: "no-store",
+          });
+          const data = await res.json();
+          if (data.grant && data.grant.status !== "armed") {
+            setDecided((prev) =>
+              prev.map((x) => (x.item.id === d.item.id ? { ...x, grant: data.grant } : x)),
+            );
+          }
+        } catch {
+          /* keep last known state */
+        }
+      }
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [decided]);
 
   return (
     <div className="flex h-full flex-col">
@@ -110,15 +156,22 @@ export default function ApprovalsPage() {
         </div>
       </div>
 
-      {/* Honest expectation: warg records the decision, it does not re-run the
-          held action. The agent retries it on its next run. */}
+      {/* Honest expectation: approval never re-executes the action; it arms a
+          one-shot retry grant the agent consumes on its next identical call. */}
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-muted">
-        Approving records the decision as evidence. The agent retries the action on its next run.
-        warg does not re-execute it for you.
+        Approving records the decision and arms a one-shot retry: when the agent retries the same
+        call within 10 minutes, it executes once. warg never re-executes it for you.
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-3xl px-6 py-6">
+          {decided.length > 0 && (
+            <div className="mb-5 flex flex-col gap-2">
+              {decided.map((d) => (
+                <DecidedRow key={d.item.id} d={d} />
+              ))}
+            </div>
+          )}
           {loading && shown.length === 0 ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 3 }).map((_, i) => (
@@ -214,6 +267,44 @@ export default function ApprovalsPage() {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* One just-decided row: decision plus the retry-grant state. */
+function DecidedRow({ d }: { d: Decided }) {
+  const expired = d.grant?.status === "armed" && new Date(d.grant.expires_at).getTime() < Date.now();
+  const grantText =
+    d.decision === "denied"
+      ? "denied · nothing armed"
+      : !d.grant
+        ? "approved · recorded"
+        : d.grant.status === "consumed"
+          ? "consumed · agent retried"
+          : expired || d.grant.status === "expired"
+            ? "retry window expired"
+            : `armed for retry until ${fmtTime(d.grant.expires_at)}`;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
+          {d.item.action_type}
+        </span>
+        <span className="truncate font-mono text-[12px] text-muted">{d.item.agent_id}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span
+          className={
+            d.decision === "approved"
+              ? "inline-flex items-center gap-1 text-[12px] font-medium text-verified"
+              : "inline-flex items-center gap-1 text-[12px] font-medium text-tampered"
+          }
+        >
+          {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
+          {d.decision === "approved" ? "Approved" : "Denied"}
+        </span>
+        <span className="font-mono text-[11px] text-faint">{grantText}</span>
       </div>
     </div>
   );

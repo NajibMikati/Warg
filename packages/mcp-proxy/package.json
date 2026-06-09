@@ -1,0 +1,24 @@
+{
+  "name": "@accountability/mcp",
+  "version": "0.1.0",
+  "description": "npx-able warg wrapper for local stdio MCP servers: spawns the server as a child process and runs every tools/call through warg's policy engine, hash-chained evidence recording, and approve-then-retry grants.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "warg-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@accountability/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.4"
+  }
+}

@@ -31,8 +31,8 @@ and the badge count updates.
 
 | Decision | Result                                                |
 | -------- | ----------------------------------------------------- |
-| Approve  | A decision event is recorded with status `completed`. |
-| Deny     | A decision event is recorded with status `blocked`.   |
+| Approve  | A decision event is recorded with status `completed`, and a one-shot retry grant is armed. |
+| Deny     | A decision event is recorded with status `blocked`. Nothing is armed. |
 
 ## Decisions are evidence, not edits
 
@@ -48,11 +48,36 @@ references the held action and records who decided and when.
 
 ## What approving does (and doesn't) do
 
-Approving records that a human authorized the action. It does **not** re-execute
-the held call for you. The agent retries the action on its next run; Warg records
-the decision, not the execution. Design your agent to re-issue the action once
-approved (poll the event's status, or retry the tool), so the decision and the
-execution are both captured as distinct, linked evidence.
+Approving does **not** re-execute the held call by itself; it **arms a retry**.
+Warg never owns your agent, so it cannot run the action for you. Instead,
+approval arms a one-shot **grant** fingerprinted to the exact held call (tool
+name + arguments + agent, SHA-256 of the canonical form):
+
+- The agent retries the same call within **10 minutes**, through any door
+  (the [gateway](/docs/gateway), the [MCP proxy](/docs/mcp), or the SDK).
+- The grant is consumed **atomically**, so two concurrent retries get exactly
+  one execution. The executed event links back to the decision via
+  `metadata.approval_id`.
+- A changed argument changes the fingerprint, so the modified call goes through
+  the normal policy path instead.
+- After consumption or expiry, the grant is spent. A denial arms nothing.
+
+The Approvals queue shows the grant state after each decision: armed for retry
+until its expiry, consumed once the agent retried, or expired.
+
+SDK agents can wait for the decision in-process instead of polling by hand:
+
+```ts
+const t = track(agent, { agentId, sessionId, authority, apiKey });
+
+// Held wraps can resolve themselves: on approval the wrapped function
+// retries once automatically, consuming the grant.
+const issueRefund = t.wrap(refund, { tool_name: "issue_refund", awaitApproval: true });
+
+// Or wait explicitly:
+const decision = await t.waitForDecision(eventId, { timeoutMs: 120_000 });
+// "approved" | "denied" | "timeout"
+```
 
 ## Reviewing in practice
 

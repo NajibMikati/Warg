@@ -43,8 +43,15 @@ Runs **before** forwarding so it can gate the call:
 
 - `block` → not forwarded, recorded as `blocked`, returns `403`.
 - `require_approval` → not forwarded, recorded as `pending`, returns `202`, and
-  surfaces in [Approvals](/docs/approvals).
+  surfaces in [Approvals](/docs/approvals). The `202` body carries the
+  `approval_id` and the retry contract (see below).
 - otherwise → proceeds.
+
+Before a `require_approval` verdict is returned, the gateway fingerprints the
+call (tool name + arguments + agent). If a reviewer already approved this exact
+call and the one-shot retry grant is still armed, the grant is consumed
+atomically, the rule is bypassed once, and the call forwards; the executed
+event links to the decision via `metadata.approval_id`.
 
 This check **fails open**: if Warg's policy code errors, the call is forwarded
 anyway. See [Policies & Interception](/docs/policies).
@@ -89,6 +96,16 @@ agents (see [Authentication](/docs/authentication)).
 
 A blocked or held action returns a clean, structured body your agent can branch
 on rather than a provider error — see the [API Reference](/docs/api-reference#gateway).
+
+## Approve, then retry
+
+Approval never re-executes a held call by itself; it **arms a retry**. When a
+reviewer approves a pending action, Warg arms a one-shot grant fingerprinted to
+the exact call. Your agent retries the same request within 10 minutes; the
+grant lets that single call through the `require_approval` rule, then expires.
+A denial arms nothing. The same contract applies on every door (gateway,
+[MCP](/docs/mcp), SDK), so the retry can arrive through any of them. See
+[Approvals](/docs/approvals#what-approving-does-and-doesnt-do).
 
 ## Streaming
 

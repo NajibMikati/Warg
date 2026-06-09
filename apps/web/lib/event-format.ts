@@ -30,6 +30,20 @@ export function fmtDuration(startIso: string, endIso: string): string {
   return `${m}m ${String(rem).padStart(2, "0")}s`;
 }
 
+/**
+ * Which door captured this event: "gateway" (the LLM proxy), "mcp" (the MCP
+ * proxy / stdio wrapper), or "sdk" (in-process capture). Derived from
+ * metadata.gateway: the gateway stamps its provider name, the MCP door stamps
+ * "mcp", SDK-ingested events carry no gateway key.
+ */
+export function captureDoor(e: {
+  metadata?: Record<string, unknown> | null;
+}): "gateway" | "mcp" | "sdk" {
+  const g = (e.metadata as { gateway?: unknown } | null | undefined)?.gateway;
+  if (typeof g !== "string" || g.length === 0) return "sdk";
+  return g === "mcp" ? "mcp" : "gateway";
+}
+
 export function summarize(e: AgentEvent): string {
   if (e.action_type === "llm_completion") {
     return e.reasoning?.trim() ? truncate(e.reasoning.trim(), 96) : "model decision";

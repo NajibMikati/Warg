@@ -26,6 +26,11 @@ import { Recorder } from "./recorder.js";
 import { Transport, type TransportOptions } from "./transport.js";
 import { PolicyEngine, type Policy } from "./policy.js";
 import { CompensationPoller, type CompensationHandler } from "./compensation.js";
+import {
+  waitForDecision as waitForDecisionRequest,
+  type ApprovalDecision,
+  type WaitForDecisionOptions,
+} from "./approval.js";
 
 /**
  * Resolve the ingestion endpoint: explicit option → ACCOUNTABILITY_API_URL env.
@@ -124,6 +129,15 @@ export interface Tracked<Instrumented> {
    */
   registerCompensation(actionType: string, handler: CompensationHandler): void;
 
+  /**
+   * Await the human decision on a held (require_approval) event. Resolves
+   * "approved" | "denied" | "timeout". Approval arms a one-shot retry grant
+   * server-side; warg never re-executes the action itself. Pair with
+   * wrap(..., { awaitApproval: true }) for an automatic single retry, or use
+   * the eventId from PolicyBlockedError to drive your own retry.
+   */
+  waitForDecision(eventId: string, opts?: WaitForDecisionOptions): Promise<ApprovalDecision>;
+
   /** Drain pending events (for short-lived scripts / serverless). */
   flush(timeoutMs?: number): Promise<{ delivered: boolean; pending: number }>;
   /** Stop background timers (transport + policy refresh + compensation poller). */
@@ -178,6 +192,33 @@ export function track<Instrumented = unknown>(
   // Generic controls are always available regardless of adapter.
   const generic = createGenericTracker(recorder);
 
+  // Approve-then-retry plumbing: waitForDecision long-polls the warg API, and
+  // wrap() resolves `awaitApproval` into an onHold hook against it.
+  const waitForDecision = (
+    eventId: string,
+    opts: WaitForDecisionOptions = {},
+  ): Promise<ApprovalDecision> => {
+    if (!endpoint) {
+      throw new Error(
+        "waitForDecision(): an `endpoint` (or ACCOUNTABILITY_API_URL) is required so the SDK can reach the warg API.",
+      );
+    }
+    return waitForDecisionRequest(deriveApiBase(endpoint), eventId, {
+      ...opts,
+      apiKey: secret,
+      fetchImpl: opts.fetchImpl ?? options.transportOptions?.fetchImpl,
+    });
+  };
+
+  const wrap: GenericTracker["wrap"] = (fn, meta = {}) => {
+    if (meta.awaitApproval && !meta.onHold && endpoint) {
+      const timeoutMs =
+        typeof meta.awaitApproval === "object" ? meta.awaitApproval.timeoutMs : undefined;
+      meta = { ...meta, onHold: (id) => waitForDecision(id, { timeoutMs }) };
+    }
+    return generic.wrap(fn, meta);
+  };
+
   // Compensation poller is LAZY: constructed (and started) only when the host
   // registers its first handler, so agents that never register pay nothing.
   let poller: CompensationPoller | null = null;
@@ -205,8 +246,9 @@ export function track<Instrumented = unknown>(
     transport,
     policyEngine,
     record: generic.record,
-    wrap: generic.wrap,
+    wrap,
     registerCompensation,
+    waitForDecision,
     flush: (timeoutMs?: number) => transport.drain(timeoutMs),
     close: () => {
       transport.close();

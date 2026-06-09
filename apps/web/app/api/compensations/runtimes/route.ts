@@ -7,12 +7,12 @@
  */
 
 import { NextResponse } from "next/server";
-import { liveRuntimes } from "@/lib/executors/runtime-registry";
+import { liveRuntimesDurable } from "@/lib/executors/runtime-registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const accountId = new URL(request.url).searchParams.get("account_id") ?? "default";
-  return NextResponse.json({ runtimes: liveRuntimes(accountId) });
+  return NextResponse.json({ runtimes: await liveRuntimesDurable(accountId) });
 }

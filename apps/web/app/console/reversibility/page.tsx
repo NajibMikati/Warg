@@ -28,12 +28,13 @@ import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RevRulesDrawer } from "./rules-drawer";
 
-type ExecutionMode = "sdk" | "webhook" | "stripe" | "recorded";
+type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
 
 /** Honest mode labels; metadata.execution.mode is the source of truth. */
 const MODE_LABEL: Record<ExecutionMode, string> = {
   stripe: "via Stripe",
   webhook: "via webhook",
+  mcp: "via MCP",
   sdk: "via your runtime",
   recorded: "recorded only",
 };

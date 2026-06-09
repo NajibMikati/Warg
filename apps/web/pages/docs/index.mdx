@@ -12,6 +12,7 @@ theme:
 import {
   RocketLaunch,
   Plugs,
+  PlugsConnected,
   Code,
   ClockCounterClockwise,
   ShieldCheck,
@@ -93,18 +94,18 @@ to your agent.
 
 <h2 className="warg-home-section">Connect your agent</h2>
 
-<p className="warg-home-sub">Two ways in, both emit the same events. Start with the Gateway for zero code changes, or use the SDK for typed, in-process control.</p>
+<p className="warg-home-sub">Three doors into the same chain: the Gateway gates the model, MCP gates the action, the SDK gates your code. All three emit the same events, so you can mix them freely.</p>
 
 <div className="warg-cards warg-cards-wide">
-  <a className="warg-card" href="/docs/quickstart">
-    <RocketLaunch className="warg-card-icon" size={22} weight="duotone" />
-    <div className="warg-card-title">Quickstart</div>
-    <div className="warg-card-desc">Record and intercept your first agent action in five minutes.</div>
-  </a>
   <a className="warg-card" href="/docs/gateway">
     <Plugs className="warg-card-icon" size={22} weight="duotone" />
     <div className="warg-card-title">Gateway</div>
     <div className="warg-card-desc">Point your agent's base URL at Warg to capture with zero code changes.</div>
+  </a>
+  <a className="warg-card" href="/docs/mcp">
+    <PlugsConnected className="warg-card-icon" size={22} weight="duotone" />
+    <div className="warg-card-title">MCP</div>
+    <div className="warg-card-desc">Put Warg in front of any MCP server and govern tool calls where they execute.</div>
   </a>
   <a className="warg-card" href="/docs/sdk">
     <Code className="warg-card-icon" size={22} weight="duotone" />

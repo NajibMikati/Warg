@@ -56,3 +56,77 @@ action_type compensation_failed and metadata.execution ride the existing
 schema. outcome.applied / outcome.executed keep their projection meaning;
 metadata.execution.mode is the only source of truth for executed/recorded
 labels.
+
+# Phase 2: The MCP Door + Approvals That Resume
+
+Every file created or modified in this phase, with the reason.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `supabase/migrations/20260621000000_sdk_runtimes.sql` | sdk_runtimes table: durable SDK poller presence (upsert on every poll), serverless-safe replacement for in-memory liveness as the source of truth. |
+| `supabase/migrations/20260622000000_mcp_servers.sql` | mcp_servers table (slug, upstream URL, encrypted auth + hint, default agent, record_full_traffic, hold window) plus the inverse_tool jsonb column on reversibility_rules. |
+| `supabase/migrations/20260623000000_approval_grants.sql` | approval_grants table (UNIQUE per approval event, fingerprint, TTL) and the atomic consume_approval_grant RPC: armed -> consumed in one statement so a grant can never execute twice. |
+| `apps/web/lib/gateway-shared.ts` | Shared door spine extracted from the gateway: decide (first-match-wins, fail-open), applyTier (most-restrictive-wins), recordEvent/fireRecord (atomic append), wargKeyFrom/resolveWargAccount. Used by the gateway and the MCP proxy; no forked copies. |
+| `apps/web/lib/approval-grants.ts` | Approve-then-retry grants: canonical call fingerprint (SHA-256 of tool + arguments + agent), armGrantForApproval, tryConsumeGrant (atomic one-shot). |
+| `apps/web/lib/mcp.ts` | MCP plumbing shared by the proxy route and the executor: JSON-RPC helpers, tool-level verdict shapes, upstream forwarding with decrypted auth, SSE/JSON response reader, minimal MCP client, argsTemplate resolution, outcome truncation. |
+| `apps/web/lib/executors/mcp.ts` | The "mcp" compensation executor: runs a rule's inverse tool against the registered upstream server with templated args and the compensate:<id> idempotency key. |
+| `apps/web/app/api/mcp/[slug]/route.ts` | The MCP proxy (third capture path): authenticate, map MCP session to the warg chain, passthrough plumbing, intercept tools/call with the shared policy decision + grant check, hold-open approvals with progress heartbeats, forward byte-for-byte, record fire-and-forget. |
+| `apps/web/app/api/mcp-servers/route.ts` | MCP server config: list (hint only) and upsert (auth encrypted on write, hint returned). |
+| `apps/web/app/api/mcp-servers/[id]/route.ts` | MCP server delete, scoped to the account. |
+| `apps/web/app/api/approvals/status/route.ts` | Long-poll decision status for the SDK's waitForDecision: pending / approved / denied plus the grant state. |
+| `packages/core/src/approval.ts` | waitForDecision long-poll helper (timeout, abort, backoff on errors) used by the Tracked handle. |
+| `packages/mcp-proxy/package.json` | New npx-able package @accountability/mcp (bin: warg-mcp). |
+| `packages/mcp-proxy/tsconfig.json` | Build config for the CLI. |
+| `packages/mcp-proxy/src/cli.ts` | Stdio MCP wrapper: spawns the local server, bridges stdio, intercepts tools/call in-process reusing @accountability/core (policy fetch, recorder, waitForDecision), same verdict shapes and retry contract as the hosted proxy. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Connect page Level-3 tabs Gateway / MCP / SDK: MCP server list rows with warg endpoint CopyField, the 480px add/configure Sheet drawer, client config snippets, and the SDK snippet tab. |
+| `apps/web/pages/docs/mcp.mdx` | New MCP proxy doc mirroring the gateway page: lifecycle, identity, verdict mapping with JSON bodies, hold window, the retry contract stated plainly, CLI usage, what's captured, FAQ. |
+| `apps/web/test/mcp-door.test.ts` | Phase 2 tests: verdict shapes, grant lifecycle (concurrent one-shot consume, fingerprint mismatch, TTL, deny arms nothing), proxy auth/session mapping/block/retry-once-upstream, mcp executor end to end, durable sdk presence. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/gateway.ts` | Uses the extracted shared helpers; before a require_approval returns, the call fingerprint is checked against armed grants (consume -> bypass once -> link via metadata.approval_id); 202 body carries approval_id and the retry contract. Forwarding/streaming untouched. |
+| `apps/web/lib/store.ts` | EventStore interface + both implementations for sdk_runtimes (upsert/list), mcp_servers (list/get/save/delete, auth ciphertext never returned to callers), approval_grants (arm/consume-atomic/get); InverseTool type on reversibility rules. |
+| `apps/web/lib/executors/runtime-registry.ts` | Durable presence: recordRuntimePoll upserts the table, liveRuntimesDurable/runtimeCoversDurable read it (30s window); in-memory map demoted to a same-instance fast path. |
+| `apps/web/lib/executors/registry.ts` | Fourth executor kind "mcp"; matching order SDK -> webhook -> mcp -> Stripe; liveness reads the durable table; mode lookups accept the rule's inverse_tool. |
+| `apps/web/lib/executors/stripe.ts` | API base from WARG_STRIPE_API_BASE (default https://api.stripe.com), same runtime-env pattern as WARG_OPENAI_UPSTREAM. |
+| `apps/web/lib/compensation-dispatch.ts` | Threads the rule's inverse_tool into mode resolution and registry assembly. |
+| `apps/web/lib/reversibility.ts` | Rules load and carry inverse_tool; cone building and dispatch pass it through so MCP-backed inverses resolve and label correctly. |
+| `apps/web/app/api/compensations/pending/route.ts` | Poll now records durable runtime presence (recordRuntimePoll). |
+| `apps/web/app/api/compensations/runtimes/route.ts` | Lists runtimes from the durable table. |
+| `apps/web/app/api/reversibility/rules/route.ts` | inverse_tool accepted on write and used for executor-mode annotation. |
+| `apps/web/app/api/approvals/route.ts` | Approval arms a one-shot retry grant (denial arms nothing); response carries the grant state. |
+| `apps/web/app/api/events/route.ts` | SDK ingest consumes the grant when an event carries metadata.approval_id (the SDK retry path). |
+| `packages/core/src/index.ts` | Export the approval module. |
+| `packages/core/src/track.ts` | Tracked gains waitForDecision; wrap meta gains awaitApproval, wiring the hold -> wait -> retry-once flow. |
+| `packages/core/src/policy.ts` | PolicyBlockedError carries the held event id so callers can wait on the decision. |
+| `packages/core/src/adapters/base.ts` | instrumentTool records the held event id and, with an onHold hook, retries the wrapped function once on approval (stamping metadata.approval_id). |
+| `packages/core/src/adapters/generic.ts` | wrap meta accepts awaitApproval / onHold. |
+| `apps/web/app/console/settings/connect/page.tsx` | Renders the new ConnectTabs (Gateway tab is the existing quickstart unchanged). |
+| `apps/web/app/console/monitor/approvals/page.tsx` | Decided rows stay visible with the grant state (armed for retry until <time> / consumed / expired; denial arms nothing); banner copy states the retry contract honestly. |
+| `apps/web/app/console/events-view.tsx` | Capture-path chip (gateway / mcp / sdk) in the action_type cell: mono, 11px, grey, no color. |
+| `apps/web/app/console/evidence-panel.tsx` | "Captured via" row in Identifiers (door + mcp server); "via MCP" mode label and mode-aware confirm copy for MCP-backed inverses. |
+| `apps/web/app/console/reversibility/page.tsx` | "via MCP" added to the honest mode labels. |
+| `apps/web/lib/event-format.ts` | captureDoor helper deriving the door from metadata.gateway (shared by the events grid and the evidence panel). |
+| `apps/web/components/command-menu.tsx` | "Add MCP server" action. |
+| `apps/web/pages/docs/_meta.ts` | MCP proxy added to the docs sidebar after Gateway. |
+| `apps/web/pages/docs/index.mdx` | Connect section is now three cards (Gateway, MCP, SDK) with the honest layering line: the gateway gates the model, MCP gates the action, the SDK gates your code. |
+| `apps/web/pages/docs/gateway.mdx` | Grant check documented in the lifecycle; new "Approve, then retry" section. |
+| `apps/web/pages/docs/approvals.mdx` | "What approving does" rewritten around the grant contract (fingerprint, 10 minutes, atomic one-shot, any door) with the SDK awaitApproval/waitForDecision example. |
+| `apps/web/pages/docs/reversibility.mdx` | mcp executor row in the matching table; "MCP inverse tool" section with the argsTemplate example; via MCP label. |
+| `apps/web/vitest.config.ts` | Forks pool: store-backed test files chdir into temp dirs, and worker threads share one cwd. |
+| `supabase/schema.sql` | Canonical schema updated with the three new tables, the inverse_tool column, and the consume RPC. |
+| `pnpm-lock.yaml` | New workspace package @accountability/mcp. |
+
+## Untouched by design
+
+Hashing/canonicalization, append_batch internals, policy engine internals,
+projection internals, the LLM gateway's forwarding/streaming behavior (only
+the grant check was added before the require_approval return), the Evidence
+panel layout beyond the chip and grant state, and all marketing/landing
+files. Verdicts at the MCP door are tool-level results, never protocol
+errors. Decrypted upstream auth lives only inside the request that needs it
+and is never logged, recorded, or returned.

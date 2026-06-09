@@ -37,6 +37,7 @@ import {
   appendToSession,
   type ReversibilityClass,
   type StoredCompensationJob,
+  type InverseTool,
 } from "./store";
 import { loadEnforcementRules } from "./governance";
 import { deriveWorld, executeInverse } from "./world-state";
@@ -51,6 +52,8 @@ export interface ReversibilityRule {
   classification: Classification;
   inverse_action: string | null;
   note: string | null;
+  /** Optional MCP inverse: run the inverse as a tool call on a registered server. */
+  inverse_tool?: InverseTool | null;
 }
 
 /**
@@ -101,6 +104,7 @@ export async function loadRules(accountId: string): Promise<Map<string, Reversib
         classification: r.classification,
         inverse_action: r.inverse_action,
         note: r.note,
+        inverse_tool: r.inverse_tool ?? null,
       });
     }
   } catch {
@@ -338,6 +342,7 @@ export async function compensateEvent(
     inverse,
     idemKey,
     coneRoot: opts.coneRoot ?? originalId,
+    inverseTool: rule.inverse_tool ?? null,
   });
 
   // SDK path is asynchronous: the cone waits for the runtime to report back.
@@ -676,11 +681,17 @@ export async function buildUndoCone(accountId: string, eventId: string): Promise
   // Resolve the executor that would act per inverse action, for honest
   // per-step mode labels in the cone preview (one lookup per distinct action).
   const modeCache = new Map<string, ExecutorKind | "recorded">();
-  const modeFor = async (inverseAction: string): Promise<ExecutorKind | "recorded"> => {
-    const cached = modeCache.get(inverseAction);
+  const modeFor = async (
+    inverseAction: string,
+    inverseTool?: InverseTool | null,
+  ): Promise<ExecutorKind | "recorded"> => {
+    const cacheKey = inverseTool
+      ? `${inverseAction}@${inverseTool.server}/${inverseTool.tool}`
+      : inverseAction;
+    const cached = modeCache.get(cacheKey);
     if (cached) return cached;
-    const mode = (await executionModeFor(accountId, inverseAction)) ?? "recorded";
-    modeCache.set(inverseAction, mode);
+    const mode = (await executionModeFor(accountId, inverseAction, { inverseTool })) ?? "recorded";
+    modeCache.set(cacheKey, mode);
     return mode;
   };
 
@@ -716,7 +727,8 @@ export async function buildUndoCone(accountId: string, eventId: string): Promise
       inverse_preview: inverse ? previewCall(inverse.name, inverse.inputs) : undefined,
       depends_on,
       is_root: n.event_id === eventId,
-      execution_mode: undoable && inverse ? await modeFor(inverse.name) : undefined,
+      execution_mode:
+        undoable && inverse ? await modeFor(inverse.name, rule.inverse_tool) : undefined,
     });
   }
 
@@ -1040,7 +1052,9 @@ export async function eventReversibility(
   // Executor visibility for the evidence panel: which arm would act, whether
   // an SDK job is in flight, and the latest failed execution attempt.
   const execution_mode = inverse
-    ? ((await executionModeFor(accountId, inverse.name)) ?? "recorded")
+    ? ((await executionModeFor(accountId, inverse.name, {
+        inverseTool: rule.inverse_tool ?? null,
+      })) ?? "recorded")
     : undefined;
   let waiting = false;
   if (inverse && !settled) {

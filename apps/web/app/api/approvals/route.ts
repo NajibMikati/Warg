@@ -22,6 +22,7 @@ import { z } from "zod";
 import { computeHash, type AgentEvent, type SealedEvent } from "@accountability/core";
 import { getStore, appendToSession } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
+import { armGrantForApproval } from "@/lib/approval-grants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -174,7 +175,31 @@ export async function POST(request: Request): Promise<NextResponse> {
       accountId,
     );
 
-    return NextResponse.json({ ok: true, decision: approved ? "approved" : "denied", event: sealed }, { status: 201 });
+    // Approval ARMS a one-shot retry grant for this exact call (same tool +
+    // arguments + agent); it never re-executes the action itself. The agent
+    // retries through any door (gateway, MCP, SDK) and the grant lets that
+    // single call through the require_approval rule. Denial arms nothing.
+    const grant = approved
+      ? await armGrantForApproval(accountId, {
+          id: original.id,
+          agent_id: original.agent_id,
+          action_type: original.action_type,
+          tool_name: original.tool_name,
+          inputs: (original.inputs ?? {}) as Record<string, unknown>,
+        })
+      : null;
+
+    return NextResponse.json(
+      {
+        ok: true,
+        decision: approved ? "approved" : "denied",
+        event: sealed,
+        grant: grant
+          ? { status: grant.status, expires_at: grant.expires_at }
+          : null,
+      },
+      { status: 201 },
+    );
   } catch (err) {
     return NextResponse.json({ error: "store_error", message: String(err) }, { status: 500 });
   }

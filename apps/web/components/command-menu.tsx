@@ -65,6 +65,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
   {
     heading: "Actions",
     items: [
+      { label: "Add MCP server", icon: PlugsConnected, keywords: "mcp proxy tool server register connect door", perform: (c) => c.go("/console/settings/connect") },
       { label: "Open documentation", icon: BookOpen, keywords: "docs help guide quickstart", perform: (c) => c.go("/docs") },
       { label: "Toggle theme", icon: Sun, keywords: "dark light appearance mode", perform: (c) => c.toggleTheme() },
     ],

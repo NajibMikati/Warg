@@ -339,3 +339,135 @@ as $$
    )
   returning j.*;
 $$;
+-- ───────────────────────────────────────────────────────────────────────────
+--  Migration: sdk_runtimes (serverless-safe SDK runtime presence)
+--
+--  Phase 1 tracked live compensation pollers in process memory, which breaks
+--  on serverless: the poll may land on one instance and the undo on another.
+--  This table is the durable source of truth. The pending-jobs poll upserts
+--  last_seen_at on every poll; executor matching and the Connectors page
+--  treat a runtime as live when last_seen_at is within 30 seconds. The
+--  in-memory registry remains only a same-instance fast path.
+-- ───────────────────────────────────────────────────────────────────────────
+
+create table if not exists public.sdk_runtimes (
+  account_id    text        not null,   -- account slug (matches compensation_jobs)
+  agent_id      text        not null,
+  action_types  jsonb       not null default '[]'::jsonb,
+  last_seen_at  timestamptz not null default now(),
+  primary key (account_id, agent_id)
+);
+
+create index if not exists sdk_runtimes_seen_idx
+  on public.sdk_runtimes (account_id, last_seen_at desc);
+
+-- Deny all anon/authenticated access; service role bypasses RLS.
+alter table public.sdk_runtimes enable row level security;
+-- ───────────────────────────────────────────────────────────────────────────
+--  Migration: mcp_servers (the MCP door)
+--
+--  Any MCP server registered here can be placed behind warg's MCP proxy
+--  (/api/mcp/<slug>): every tools/call is policy-checked before forwarding,
+--  recorded as a hash-chained event, and reversible through the executor
+--  layer. Upstream auth (bearer token or header map) is stored only as
+--  AES-256-GCM ciphertext (see apps/web/lib/crypto.ts) with a last-4 hint.
+--
+--  RLS on with NO anon policy → only the server (service role) can read.
+-- ───────────────────────────────────────────────────────────────────────────
+
+create table if not exists public.mcp_servers (
+  id                  uuid        primary key default gen_random_uuid(),
+  account_id          text        not null,   -- account slug (matches events.account_id)
+  slug                text        not null,   -- url-safe; /api/mcp/<slug>
+  name                text        not null,
+  upstream_url        text        not null,
+  encrypted_auth      text,                   -- base64(IV | GCM tag | ciphertext) or null
+  auth_hint           text,                   -- last 4 chars, console display only
+  default_agent_id    text,
+  record_full_traffic boolean     not null default false,
+  hold_window_seconds int         not null default 50,
+  enabled             boolean     not null default true,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now(),
+  unique (account_id, slug)
+);
+
+create index if not exists mcp_servers_account_idx
+  on public.mcp_servers (account_id);
+
+-- Deny all anon/authenticated access; service role bypasses RLS.
+alter table public.mcp_servers enable row level security;
+
+-- The MCP executor: a reversibility rule can declare that its inverse runs as
+-- a tool call through a registered MCP server. Shape:
+--   { "server": "<slug>", "tool": "<name>", "argsTemplate": { ... } }
+-- argsTemplate maps inverse-call inputs from the original event
+-- ("$.inputs.<key>" / "$.outcome.<key>" references or literal values).
+alter table public.reversibility_rules
+  add column if not exists inverse_tool jsonb;
+-- ───────────────────────────────────────────────────────────────────────────
+--  Migration: approval_grants (approve-then-retry on every door)
+--
+--  An approval decision does not re-execute the held call (warg never owns
+--  the agent); it ARMS a grant. When the agent retries the same call (same
+--  tool name + arguments + agent, hashed into a fingerprint), the door
+--  consumes the grant atomically and lets that one call through the
+--  require_approval rule. The UNIQUE index on approval_event_id and the
+--  single-statement armed -> consumed transition make double execution
+--  structurally impossible.
+--
+--  consume_approval_grant() is the atomic consume: one UPDATE that only
+--  succeeds while the grant is still armed and unexpired; concurrent retries
+--  get exactly one winner.
+-- ───────────────────────────────────────────────────────────────────────────
+
+create table if not exists public.approval_grants (
+  id                 uuid        primary key default gen_random_uuid(),
+  account_id         text        not null,   -- account slug (matches events.account_id)
+  approval_event_id  text        not null,   -- the held (pending) event this grant resolves
+  agent_id           text        not null,
+  fingerprint        text        not null,   -- sha256(canonical tool name + arguments + agent_id)
+  status             text        not null default 'armed'
+                     check (status in ('armed','consumed','expired')),
+  armed_at           timestamptz not null default now(),
+  expires_at         timestamptz not null,
+  consumed_event_id  text,
+  created_at         timestamptz not null default now()
+);
+
+create unique index if not exists approval_grants_approval_idx
+  on public.approval_grants (approval_event_id);
+
+create index if not exists approval_grants_match_idx
+  on public.approval_grants (account_id, agent_id, fingerprint, status);
+
+-- Deny all anon/authenticated access; service role bypasses RLS.
+alter table public.approval_grants enable row level security;
+
+-- Atomic consume: flip exactly one armed, unexpired, matching grant to
+-- 'consumed'. Concurrent retries race on the row lock; one wins, the rest
+-- see zero rows and fall back to the normal require_approval path.
+create or replace function public.consume_approval_grant(
+  p_account     text,
+  p_agent       text,
+  p_fingerprint text,
+  p_consumed_by text default null
+) returns setof public.approval_grants
+language sql
+as $$
+  update public.approval_grants g
+     set status = 'consumed', consumed_event_id = p_consumed_by
+   where g.id = (
+     select id
+       from public.approval_grants
+      where account_id  = p_account
+        and agent_id    = p_agent
+        and fingerprint = p_fingerprint
+        and status      = 'armed'
+        and expires_at  > now()
+      order by armed_at
+      limit 1
+        for update skip locked
+   )
+  returning g.*;
+$$;

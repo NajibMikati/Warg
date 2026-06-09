@@ -95,6 +95,14 @@ export function instrumentTool<Args extends unknown[], Result>(
     /** Optional reasoning extractor (e.g. from a wrapping context). */
     reasoning?: (...args: Args) => string | null;
     metadata?: Record<string, unknown>;
+    /**
+     * Approve-then-retry hook. When set and a require_approval rule holds the
+     * call, the wrapper awaits the human decision instead of throwing right
+     * away. "approved" → the function runs exactly once (the server-side
+     * grant is consumed via the ingest path through metadata.approval_id);
+     * anything else → the usual PolicyBlockedError.
+     */
+    onHold?: (heldEventId: string) => Promise<"approved" | "denied" | "timeout">;
   } = {},
 ): (...args: Args) => Promise<Result> {
   const {
@@ -103,11 +111,41 @@ export function instrumentTool<Args extends unknown[], Result>(
     mapOutcome = (result: Result) => ({ result: result as unknown }),
     reasoning,
     metadata = {},
+    onHold,
   } = options;
 
   return async (...args: Args): Promise<Result> => {
     const inputs = safeJson(() => mapInputs(...args), { args: "<unserializable>" });
     const reason = reasoning ? safeReason(() => reasoning(...args)) : null;
+
+    // Run the tool and record the result (shared by the allow path and the
+    // approved-retry path). extraMeta carries approval linkage on retries.
+    const runAndRecord = async (extraMeta: Record<string, unknown> = {}): Promise<Result> => {
+      try {
+        const result = await fn(...args);
+        await safeRecord(recorder, {
+          action_type,
+          tool_name: toolName,
+          inputs,
+          reasoning: reason,
+          outcome: safeJson(() => mapOutcome(result), { result: "<unserializable>" }),
+          status: "completed",
+          metadata: { ...metadata, ...extraMeta },
+        });
+        return result;
+      } catch (err) {
+        await safeRecord(recorder, {
+          action_type,
+          tool_name: toolName,
+          inputs,
+          reasoning: reason,
+          outcome: { error: errorToString(err) },
+          status: "failed",
+          metadata: { ...metadata, ...extraMeta },
+        });
+        throw err; // preserve the agent's own error handling
+      }
+    };
 
     // ── INTERCEPTION (synchronous, fail-open) ──
     // Evaluate policy BEFORE the tool runs. A "block" stops execution entirely
@@ -120,53 +158,48 @@ export function instrumentTool<Args extends unknown[], Result>(
     // the refusal gracefully. evaluatePolicy itself fails open (any error → allow).
     const decision = recorder.evaluatePolicy(toolName, inputs);
     if (decision.decision !== "allow") {
-      await safeRecord(recorder, {
-        action_type,
-        tool_name: toolName,
-        inputs,
-        reasoning: reason,
-        outcome: {
-          intercepted: true,
-          policy: {
-            decision: decision.decision,
-            field: decision.rule?.field,
-            operator: decision.rule?.operator,
-            threshold: decision.rule?.threshold,
-            mode: decision.rule?.mode,
-            observed: decision.observed,
+      let held: { id?: string } | null = null;
+      try {
+        held = await recorder.record({
+          action_type,
+          tool_name: toolName,
+          inputs,
+          reasoning: reason,
+          outcome: {
+            intercepted: true,
+            policy: {
+              decision: decision.decision,
+              field: decision.rule?.field,
+              operator: decision.rule?.operator,
+              threshold: decision.rule?.threshold,
+              mode: decision.rule?.mode,
+              observed: decision.observed,
+            },
           },
-        },
-        // "block" → blocked; "require_approval" → pending (held awaiting approval)
-        status: decision.decision === "block" ? "blocked" : "pending",
-        metadata: { ...metadata, intercepted: true },
-      });
-      throw new PolicyBlockedError(toolName, decision);
+          // "block" → blocked; "require_approval" → pending (held awaiting approval)
+          status: decision.decision === "block" ? "blocked" : "pending",
+          metadata: { ...metadata, intercepted: true },
+        });
+      } catch {
+        // Capture must never break the agent (Principle #1).
+      }
+
+      // Approve-then-retry: wait for the human decision, run ONCE on approval.
+      // The executed event carries metadata.approval_id so the server consumes
+      // the armed grant on ingest (one grant, one execution, ever).
+      if (decision.decision === "require_approval" && onHold && held?.id) {
+        const verdict = await onHold(held.id);
+        if (verdict === "approved") {
+          return runAndRecord({ approval_id: held.id, approved_retry: true });
+        }
+      }
+
+      const err = new PolicyBlockedError(toolName, decision);
+      if (held?.id) err.eventId = held.id;
+      throw err;
     }
 
-    try {
-      const result = await fn(...args);
-      await safeRecord(recorder, {
-        action_type,
-        tool_name: toolName,
-        inputs,
-        reasoning: reason,
-        outcome: safeJson(() => mapOutcome(result), { result: "<unserializable>" }),
-        status: "completed",
-        metadata,
-      });
-      return result;
-    } catch (err) {
-      await safeRecord(recorder, {
-        action_type,
-        tool_name: toolName,
-        inputs,
-        reasoning: reason,
-        outcome: { error: errorToString(err) },
-        status: "failed",
-        metadata,
-      });
-      throw err; // preserve the agent's own error handling
-    }
+    return runAndRecord();
   };
 }
 
