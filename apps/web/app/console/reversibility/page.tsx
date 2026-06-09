@@ -123,8 +123,8 @@ export default function ReversibilityPage() {
             </span>
           </div>
           <p className="mb-3 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-            Each reversal runs through the policy engine, executes the inverse, and is recorded as a
-            new hash-chained event linked to the original.
+            Each reversal runs through the policy engine, applies the inverse against warg&apos;s
+            derived world state, and is recorded as a new hash-chained event.
           </p>
 
           <div className="overflow-hidden rounded-lg border border-border">

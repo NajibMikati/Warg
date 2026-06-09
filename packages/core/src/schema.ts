@@ -210,12 +210,14 @@ export type EventInput = z.infer<typeof EventInputSchema>;
 
 /**
  * Helper to parse/validate an arbitrary value as a canonical event, throwing a
- * descriptive error on failure. Used by the API on ingestion.
+ * descriptive error on failure.
  */
+// Public cross-language contract surface (future Python SDK parity); intentionally unused internally.
 export function parseEvent(value: unknown): AgentEvent {
   return EventSchema.parse(value);
 }
 
+// Public cross-language contract surface (future Python SDK parity); intentionally unused internally.
 export function parseSealedEvent(value: unknown): SealedEvent {
   return SealedEventSchema.parse(value);
 }

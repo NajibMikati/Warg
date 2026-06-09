@@ -643,8 +643,9 @@ function ConfirmReverse({
         </div>
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-          Each reversal runs through the policy engine and executes the real inverse. Firing twice
-          will not double-apply. A reversal can itself be blocked or held for approval.
+          Each reversal runs through the policy engine, applies the inverse against warg&apos;s
+          derived world state, and is recorded as new hash-chained evidence. Firing twice will not
+          double-apply. A reversal can itself be blocked or held for approval.
         </p>
 
         {err && (

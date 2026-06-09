@@ -1,0 +1,75 @@
+# warg architecture north star
+
+## What warg is
+warg is the accountability plane for AI agents: one canonical event schema,
+one per-session hash chain, one policy engine, one approvals queue, one
+reversibility model, one console. The plane never changes. Agents connect
+to it through capture paths, and it acts on the world through executors.
+
+## One plane, three doors, one arm
+Doors (capture paths, all emitting the same canonical event):
+1. Gateway (exists): transparent LLM proxy. Sees completions, intended tool
+   calls, reasoning, token cost. One line to integrate: the base URL swap.
+2. MCP proxy (planned, Phase 2): proxies MCP servers so tool EXECUTION is
+   recorded, intercepted, and governed at the moment it happens. One line
+   to integrate: one entry in the client's MCP config.
+3. SDK (exists): in-process capture of custom code (DB writes, shell,
+   custom tools). Also the runtime hook: it executes compensations and
+   resumes approvals.
+
+Arm (executors, Phase 1): when an undo is confirmed, warg executes the
+inverse through the first matching executor: SDK-registered handler, then
+compensation webhook, then MCP inverse tool (after Phase 2), then built-in
+connectors (Stripe first). No match: recorded-only mode against the
+world-state projection, labeled honestly as such.
+
+## Build phases
+Phase 1: Compensation Executor.
+Phase 2: MCP proxy, plus approve-then-retry grants generalized to all three
+doors.
+Phase 3: approvals convenience layer (Slack approve/deny, framework resume
+bridges for LangGraph, OpenAI Agents SDK, Vercel AI SDK).
+Phase 4: redaction at ingest, per-rule and per-agent fail-closed option.
+Phase 5: intent-drift as a policy rule condition.
+Phase 6: Python SDK and framework capture adapters.
+Phase 7: auth and self-serve onboarding.
+
+## Invariants (never violate, in any phase)
+1. Evidence first: every action and every compensation is recorded as a
+   hash-chained event via the atomic append path. Recording is never
+   skipped because execution happened, and never delays a response.
+2. The canonical event schema is the contract. New capabilities ride
+   metadata and new action_type values. HASHABLE_EVENT_KEYS and
+   canonicalization are frozen.
+3. Policy evaluation is first-match-wins by ascending priority,
+   synchronous, before forwarding, and fails open unless a rule or agent
+   explicitly opts into fail-closed (Phase 4).
+4. Compensations run through the same policy engine as forward actions and
+   are linked via reverses and reversed_by.
+5. Idempotency is structural (unique keys), not best-effort.
+6. Honest labeling: the UI and docs never imply an external system changed
+   when it did not. Executed vs recorded is always visible.
+
+## The golden path (binding on every phase)
+warg's adoption model is Stripe's: integration is one line, value is
+measured in minutes, depth is progressive. Targets, enforced per phase:
+- Key to first recorded event: under 5 minutes (gateway or MCP, one line).
+- First event to first blocked action: under 10 minutes (one rule, written
+  in the console, fires on real traffic).
+- Approval to executed action: one click plus the agent's retry, on every
+  door.
+- Bad action to confirmed undo: under 2 minutes from the Evidence panel.
+No phase ships if it lengthens an earlier step on this path. Every feature
+must be reachable from the console without reading docs; docs deepen, they
+never gate.
+
+## Design system (binding for all UI work)
+Hairline borders, no shadows, no gradients. Inter 400 for headings and
+body; 500 only for nav, button labels, and chips; never 700. JetBrains
+Mono with tabular-nums for wordmarks, code, keys, ids, and data. Indigo
+#5B5BD6 only for primary actions and active states. Full-contrast status
+chips. Optical centering over mathematical centering. Skeletons, not
+spinners. One calm fade on panel and drawer open; no per-field stagger.
+Plain technical voice. No em-dashes anywhere in copy. New surfaces must
+read as part of the existing console and be built from its existing
+primitives (drawer, row, chip, kicker) before inventing new ones.

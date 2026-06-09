@@ -63,6 +63,14 @@ export default function OverviewPage() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [recent, setRecent] = useState<AgentEvent[] | null>(null);
   const [recentWindow, setRecentWindow] = useState<AgentEvent[] | null>(null);
+  const [atomicAppend, setAtomicAppend] = useState<true | false | "fallback-enabled" | null>(null);
+
+  useEffect(() => {
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((h) => setAtomicAppend(h.atomic_append ?? null))
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     const startOfToday = new Date();
@@ -256,6 +264,16 @@ export default function OverviewPage() {
         <span className="tabular-nums">
           {metrics ? `${fmtInt(metrics.eventsToday)} today` : "…"}
         </span>
+        {atomicAppend !== null && atomicAppend !== true && (
+          <>
+            <span className="text-border-strong">·</span>
+            <span className="rounded border border-pending/40 bg-pending/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-pending">
+              {atomicAppend === "fallback-enabled"
+                ? "Non-atomic appends enabled"
+                : "Atomic append unavailable"}
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

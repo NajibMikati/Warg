@@ -184,6 +184,11 @@ export interface EventStore {
     events: SealedEvent[],
     accountIdOverride?: string,
   ): Promise<AppendResult>;
+  /**
+   * Health probe: is the atomic append path available? "missing" means the
+   * append_batch migration has not been applied (surfaced via /api/health).
+   */
+  probeAtomicAppend(): Promise<"ok" | "missing">;
   /** Filtered, paginated, newest-first query for the console feed. */
   query(q: EventQuery): Promise<QueryResult>;
   /** Distinct agents + action types for an account (filter dropdowns). */
@@ -309,6 +314,16 @@ function sanitizeIlike(raw?: string): string {
  * (migration not yet applied). PostgREST returns PGRST202 for "function not
  * found"; Postgres uses SQLSTATE 42883 ("undefined_function").
  */
+/** Exact error raised when atomic append is unavailable and not overridden. */
+export const MISSING_APPEND_BATCH_MESSAGE =
+  "append_batch RPC missing: atomic append unavailable; refusing non-atomic write. " +
+  "Run the migration or set WARG_ALLOW_NON_ATOMIC_APPEND=true for local development.";
+
+/** Read at call time (not module load) so deploys and tests can flip it. */
+function allowNonAtomicAppend(): boolean {
+  return process.env["WARG_ALLOW_NON_ATOMIC_APPEND"] === "true";
+}
+
 function isMissingFunction(error: { code?: string; message?: string }): boolean {
   const code = error.code ?? "";
   if (code === "PGRST202" || code === "42883") return true;
@@ -324,7 +339,8 @@ function accountIdOf(e: SealedEvent): string {
 
 // ── Supabase backend ────────────────────────────────────────────────────────
 
-class SupabaseStore implements EventStore {
+/** Exported for unit tests (the fallback-gating contract); use getStore() in app code. */
+export class SupabaseStore implements EventStore {
   readonly backend = "supabase" as const;
   private client: SupabaseClient;
 
@@ -378,18 +394,19 @@ class SupabaseStore implements EventStore {
       p_rows: rows,
     });
     if (error) {
-      // Graceful degradation: if the append_batch migration has not been applied
-      // yet (function missing), fall back to a plain insert so recording never
-      // breaks. This loses the fork guarantee until the SQL is run, which is no
-      // worse than the pre-migration behavior.
+      // Missing RPC = the atomic-append migration was not applied. Default is
+      // to FAIL LOUDLY rather than silently forfeit the no-fork guarantee.
+      // WARG_ALLOW_NON_ATOMIC_APPEND=true is a local-development escape hatch
+      // that restores the legacy insert, logged at error level on EVERY write.
       if (isMissingFunction(error)) {
-        if (!this.warnedMissingAppend) {
-          this.warnedMissingAppend = true;
-          console.warn(
-            "[warg:store] append_batch() not found — falling back to non-atomic insert. " +
-              "Apply migration 20260617000000_atomic_append.sql to enable fork-proof appends.",
-          );
+        if (!allowNonAtomicAppend()) {
+          throw new Error(MISSING_APPEND_BATCH_MESSAGE);
         }
+        console.error(
+          `[warg:store] append_batch RPC missing — NON-ATOMIC fallback write to session ${sessionId} ` +
+            "(WARG_ALLOW_NON_ATOMIC_APPEND=true). The no-fork guarantee is OFF. " +
+            "Apply migration 20260617000000_atomic_append.sql.",
+        );
         await this.insert(events, accountIdOverride);
         return { status: "ok" };
       }
@@ -397,7 +414,17 @@ class SupabaseStore implements EventStore {
     }
     return data === true ? { status: "ok" } : { status: "conflict" };
   }
-  private warnedMissingAppend = false;
+
+  async probeAtomicAppend(): Promise<"ok" | "missing"> {
+    // Cheap, side-effect-free probe: an empty batch takes the advisory lock,
+    // inserts nothing, and returns true — unless the function is missing.
+    const { error } = await this.client.rpc("append_batch", {
+      p_session_id: "__health__",
+      p_expected_prev: null,
+      p_rows: [],
+    });
+    return error && isMissingFunction(error) ? "missing" : "ok";
+  }
 
   async query(q: EventQuery): Promise<QueryResult> {
     let builder = this.client
@@ -1110,6 +1137,11 @@ class LocalFileStore implements EventStore {
     // Keep the tail alive even if this append throws, so the lock never wedges.
     this.appendTail = run.catch(() => undefined);
     return run;
+  }
+
+  async probeAtomicAppend(): Promise<"ok" | "missing"> {
+    // The file store serializes appends in-process; always atomic.
+    return "ok";
   }
 
   async query(q: EventQuery): Promise<QueryResult> {

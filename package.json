@@ -6,7 +6,7 @@
   "packageManager": "pnpm@11.1.2",
   "scripts": {
     "build": "pnpm -r --filter ./packages/* build",
-    "test": "pnpm --filter @accountability/core test",
+    "test": "pnpm --filter @accountability/core test && pnpm --filter web test",
     "web": "pnpm --filter web dev",
     "demo:openai": "pnpm --filter @accountability/examples demo:openai",
     "demo:langchain": "pnpm --filter @accountability/examples demo:langchain",

@@ -38,6 +38,7 @@ import { loadRules, classifyEvent, type ReversibilityRule } from "./reversibilit
 import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
 import { hashApiKey } from "./api-key";
 import { decryptSecret, isEncryptionConfigured } from "./crypto";
+import { parseSseTranscript, extractResponseToolCalls } from "./stream-parse";
 
 export type ProviderName = "openai" | "anthropic";
 
@@ -291,6 +292,8 @@ interface RecordParams {
   outcome: Record<string, unknown>;
   status: AgentEvent["status"];
   reasoning?: string | null;
+  /** Extra metadata keys merged into the event's metadata (e.g. stream_parse). */
+  extraMeta?: Record<string, unknown>;
 }
 
 /**
@@ -319,7 +322,7 @@ async function recordEvent(p: RecordParams): Promise<void> {
           authority: p.authority,
           outcome: p.outcome,
           status: p.status,
-          metadata: { account_id: p.accountSlug, gateway: p.provider },
+          metadata: { account_id: p.accountSlug, gateway: p.provider, ...(p.extraMeta ?? {}) },
           prev_hash: prevHash,
           hash: null,
         };
@@ -523,15 +526,44 @@ export async function handleGateway(
   if (ct) passHeaders.set("content-type", ct);
 
   if (streaming && upstream.body) {
-    // Tee the stream: one copy flows to the caller untouched; the other is read
-    // in the background purely to mark the exchange recorded. Recording does not
-    // gate or delay the streamed bytes.
+    // Tee the stream: one copy flows to the caller untouched (never buffered,
+    // delayed, or modified); the other is drained in the background and parsed
+    // AFTER the fact so streamed exchanges record the same evidence as
+    // non-streamed ones (response id, usage, finish reason, emitted tool
+    // calls). Recording never gates or delays the streamed bytes.
     const [toCaller, toRecord] = upstream.body.tee();
-    void drain(toRecord);
-    fireRecord({
-      ...baseMeta,
-      outcome: { provider: cfg.provider, http_status: upstream.status, streamed: true },
-      status: upstream.ok ? "completed" : "failed",
+    const httpStatus = upstream.status;
+    const status: AgentEvent["status"] = upstream.ok ? "completed" : "failed";
+    void collectStream(toRecord).then((transcript) => {
+      const parsed =
+        transcript === null
+          ? { ok: false as const }
+          : parseSseTranscript(transcript, cfg.provider);
+      if (!parsed.ok) {
+        // Malformed/unparseable SSE: fall back to the minimal outcome, flagged.
+        fireRecord({
+          ...baseMeta,
+          outcome: { provider: cfg.provider, http_status: httpStatus, streamed: true },
+          status,
+          extraMeta: { stream_parse: "failed" },
+        });
+        return;
+      }
+      fireRecord({
+        ...baseMeta,
+        outcome: {
+          provider: cfg.provider,
+          http_status: httpStatus,
+          streamed: true,
+          response_id: parsed.response_id,
+          usage: parsed.usage,
+          finish_reason: parsed.finish_reason,
+          ...(parsed.tool_calls.length > 0
+            ? { emitted_tool_calls: parsed.tool_calls }
+            : {}),
+        },
+        status,
+      });
     });
     return new Response(toCaller, { status: upstream.status, headers: passHeaders });
   }
@@ -544,6 +576,8 @@ export async function handleGateway(
   } catch {
     parsed = null;
   }
+  // Parity with the streamed path: record any tool calls the model emitted.
+  const emitted = extractResponseToolCalls(parsed, cfg.provider);
   fireRecord({
     ...baseMeta,
     outcome: {
@@ -552,6 +586,8 @@ export async function handleGateway(
       streamed: false,
       response_id: (parsed as { id?: string })?.id ?? null,
       usage: (parsed as { usage?: unknown })?.usage ?? null,
+      finish_reason: emitted.finish_reason,
+      ...(emitted.tool_calls.length > 0 ? { emitted_tool_calls: emitted.tool_calls } : {}),
     },
     status: upstream.ok ? "completed" : "failed",
   });
@@ -565,15 +601,36 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
+/** Bound on the drained transcript we keep in memory for parsing. */
+const MAX_STREAM_TRANSCRIPT_CHARS = 2_000_000;
+
+/**
+ * Drain the tee'd recording branch into a transcript string for SSE parsing.
+ * Never throws and never affects the caller branch. Returns null when the
+ * stream errors or exceeds the memory bound (callers record the fallback
+ * shape) — but the stream is always drained to completion either way so the
+ * tee never applies backpressure to the caller's copy.
+ */
+async function collectStream(stream: ReadableStream<Uint8Array>): Promise<string | null> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let overflowed = false;
   try {
-    const reader = stream.getReader();
     // eslint-disable-next-line no-constant-condition
     while (true) {
-      const { done } = await reader.read();
+      const { done, value } = await reader.read();
       if (done) break;
+      if (!overflowed && value) {
+        text += decoder.decode(value, { stream: true });
+        if (text.length > MAX_STREAM_TRANSCRIPT_CHARS) {
+          overflowed = true;
+          text = "";
+        }
+      }
     }
+    return overflowed ? null : text + decoder.decode();
   } catch {
-    /* ignore — background drain only */
+    return null;
   }
 }
