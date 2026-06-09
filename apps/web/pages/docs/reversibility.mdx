@@ -67,6 +67,89 @@ manual-note path.
   (`reverses` / `reversed_by`), so the undo is itself verifiable evidence.
 </Callout>
 
+## Executed vs recorded compensation
+
+Once the policy engine allows a compensation, Warg can also execute the inverse
+against the real external system through a registered **executor**. The
+projection remains the precondition check and the evidence model; the executor
+is the arm. Compensations stay policy-evaluated, idempotent, and hash-chained,
+and pivots remain pivots.
+
+Executors are matched in a fixed order, first match wins (the same mental model
+as policy rules: rules decide if, executors decide how):
+
+| Order | Executor          | How it acts                                                       |
+| ----- | ----------------- | ----------------------------------------------------------------- |
+| 1     | Your runtime (SDK) | An in-process handler registered with `registerCompensation`, delivered through a polled job queue. |
+| 2     | Webhook           | A signed POST to your configured endpoint.                        |
+| 3     | Built-in connector | Warg acts directly with a stored restricted key. Stripe ships first. |
+
+When no executor matches, undo behaves exactly as before: the compensation is
+applied against Warg's derived world state and recorded. The console labels
+every compensation honestly: `via Stripe`, `via webhook`, `via your runtime`,
+or `recorded only`. `metadata.execution.mode` on the recorded event is the
+source of truth.
+
+If an executor matches but fails or times out, Warg records a hash-chained
+`compensation_failed` event, does not touch the projection, and stops the cone
+(stop-at-first-failure, never half-undone). Configure executors in the console
+under **Settings → Connectors**.
+
+### SDK handler
+
+```ts
+const t = track(agent, { agentId, sessionId, authority, apiKey });
+
+t.registerCompensation("charge", async (ctx) => {
+  // ctx.compensation.inputs is the inverse call Warg constructed.
+  // ctx.idempotency_key is compensate:<original_event_id> — pass it through.
+  const result = await rechargeCustomer(ctx.compensation.inputs);
+  return { executed: true, outcome: { charge_id: result.id } };
+});
+```
+
+Registering the first handler starts a lazy poller (every 5s, with backoff).
+It claims pending jobs, runs your handler, and reports back. The cone waits
+while the job is in flight; if no result arrives within 10 minutes the job
+expires, a `compensation_failed` event is recorded, and the cone stops.
+
+### Webhook payload and signature
+
+Warg POSTs the compensation context as JSON, signed with HMAC-SHA256:
+
+```http
+POST /your/endpoint
+x-warg-signature: sha256=<hex hmac of the raw body>
+x-warg-idempotency-key: compensate:<original_event_id>
+
+{ "original": { ... }, "compensation": { "action_type": "charge", "inputs": { ... } },
+  "idempotency_key": "compensate:evt_...", "projection": { ... } }
+```
+
+Verify before acting, and respond 2xx with a JSON body to mark the inverse
+executed (anything else is treated as failed; 15s timeout, 2 retries):
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verify(secret: string, rawBody: string, header: string): boolean {
+  const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
+  return (
+    expected.length === header.length &&
+    timingSafeEqual(Buffer.from(expected), Buffer.from(header))
+  );
+}
+```
+
+### Stripe connector
+
+With a restricted key (`rk_...`) saved under **Settings → Connectors**, Warg
+refunds charges (`refunds.create`), cancels subscriptions, and attempts a
+customer balance debit when reversing a refund (Stripe cannot reverse a refund
+directly; when no customer id is available the compensation falls back to
+recorded mode with a clear reason). Every Stripe call carries
+`Idempotency-Key: compensate:<event_id>`.
+
 ## Where undo lives
 
 Undo is triggered from two places, and both show the causal-cone preview before you

@@ -566,6 +566,7 @@ const SETTINGS_GROUPS: {
     label: "Workspace",
     items: [
       { href: "/console/settings/connect", label: "Connect" },
+      { href: "/console/settings/connectors", label: "Connectors" },
       { href: "/console/settings/keys", label: "API keys" },
       { href: "/console/settings/security", label: "Security" },
     ],

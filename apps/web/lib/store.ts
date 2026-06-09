@@ -154,6 +154,41 @@ export interface ResolvedKey {
   account_slug: string;
 }
 
+/** A connector credential row as returned to the console (hint only, never ciphertext). */
+export interface StoredConnector {
+  id: string;
+  provider: string;
+  key_hint: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The webhook executor config as returned to the console (hint only). */
+export interface StoredCompensationEndpoint {
+  id: string;
+  url: string;
+  secret_hint: string;
+  enabled: boolean;
+  created_at: string;
+}
+
+export type CompensationJobStatus = "pending" | "claimed" | "executed" | "failed" | "expired";
+
+/** One SDK-executor job. `descriptor` is { action_type, inputs, original, cone_root? }. */
+export interface StoredCompensationJob {
+  id: string;
+  account_id: string; // account slug (matches events.account_id)
+  agent_id: string;
+  session_id: string;
+  original_event_id: string;
+  descriptor: Record<string, unknown>;
+  idempotency_key: string;
+  status: CompensationJobStatus;
+  result: Record<string, unknown> | null;
+  claimed_at: string | null;
+  created_at: string;
+}
+
 /** Outcome of an atomic session append (see EventStore.appendBatch). */
 export type AppendResult = { status: "ok" } | { status: "conflict" };
 
@@ -288,6 +323,66 @@ export interface EventStore {
   listProviderKeys(
     accountSlug: string,
   ): Promise<{ provider: string; updated_at: string }[]>;
+
+  /* ── Compensation executors (Phase 1) ──────────────────────────────────── */
+
+  /** Upsert a connector credential (already-encrypted). Returns the row or null. */
+  saveConnector(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedCredentials: string;
+    keyHint: string;
+  }): Promise<StoredConnector | null>;
+  /** List an account's connectors (hint only, never ciphertext). */
+  listConnectors(accountSlug: string): Promise<StoredConnector[]>;
+  /** Ciphertext for one connector (server decrypts in the execute path only). */
+  getConnectorCiphertext(accountSlug: string, provider: string): Promise<string | null>;
+  /** Delete a connector (scoped to its account). True if a row was removed. */
+  deleteConnector(id: string, accountSlug: string): Promise<boolean>;
+
+  /** Upsert the account's webhook executor config (secret already encrypted). */
+  saveCompensationEndpoint(input: {
+    accountSlug: string;
+    url: string;
+    encryptedSigningSecret: string;
+    secretHint: string;
+    enabled: boolean;
+  }): Promise<StoredCompensationEndpoint | null>;
+  /** The endpoint WITH its encrypted secret (server-side execute/test path only). */
+  getCompensationEndpoint(
+    accountSlug: string,
+  ): Promise<(StoredCompensationEndpoint & { encrypted_signing_secret: string }) | null>;
+  /** Toggle the endpoint without re-submitting the secret. */
+  setCompensationEndpointEnabled(accountSlug: string, enabled: boolean): Promise<boolean>;
+
+  /**
+   * Create an SDK-executor job. Structurally idempotent: a second create with
+   * the same idempotency_key returns the EXISTING job with created: false.
+   */
+  createCompensationJob(input: {
+    accountId: string;
+    agentId: string;
+    sessionId: string;
+    originalEventId: string;
+    descriptor: Record<string, unknown>;
+    idempotencyKey: string;
+  }): Promise<{ job: StoredCompensationJob; created: boolean }>;
+  /** Atomically claim up to `limit` pending jobs for one agent (one winner per job). */
+  claimCompensationJobs(
+    accountId: string,
+    agentId: string,
+    limit: number,
+  ): Promise<StoredCompensationJob[]>;
+  getCompensationJob(id: string): Promise<StoredCompensationJob | null>;
+  findCompensationJobByKey(idempotencyKey: string): Promise<StoredCompensationJob | null>;
+  /** Settle a job (only from pending/claimed). Returns the row or null if already settled. */
+  completeCompensationJob(
+    id: string,
+    status: "executed" | "failed",
+    result: Record<string, unknown>,
+  ): Promise<StoredCompensationJob | null>;
+  /** Expire pending/claimed jobs older than ttlMs. Returns the expired rows. */
+  expireCompensationJobs(accountId: string, ttlMs: number): Promise<StoredCompensationJob[]>;
 
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
@@ -908,6 +1003,253 @@ export class SupabaseStore implements EventStore {
     if (error) throw new Error(`listProviderKeys failed: ${error.message}`);
     return (data ?? []) as { provider: string; updated_at: string }[];
   }
+
+  /* ── Compensation executors (Phase 1) ──────────────────────────────────── */
+
+  async saveConnector(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedCredentials: string;
+    keyHint: string;
+  }): Promise<StoredConnector | null> {
+    const accountId = await this.accountIdForSlug(input.accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("connector_credentials")
+      .upsert(
+        {
+          account_id: accountId,
+          provider: input.provider,
+          encrypted_credentials: input.encryptedCredentials,
+          key_hint: input.keyHint,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "account_id,provider" },
+      )
+      .select("id, provider, key_hint, created_at, updated_at")
+      .single();
+    if (error) throw new Error(`saveConnector failed: ${error.message}`);
+    return data as StoredConnector;
+  }
+
+  async listConnectors(accountSlug: string): Promise<StoredConnector[]> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return [];
+    const { data, error } = await this.client
+      .from("connector_credentials")
+      .select("id, provider, key_hint, created_at, updated_at")
+      .eq("account_id", accountId);
+    if (error) throw new Error(`listConnectors failed: ${error.message}`);
+    return (data ?? []) as StoredConnector[];
+  }
+
+  async getConnectorCiphertext(accountSlug: string, provider: string): Promise<string | null> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("connector_credentials")
+      .select("encrypted_credentials")
+      .eq("account_id", accountId)
+      .eq("provider", provider)
+      .limit(1);
+    if (error) throw new Error(`getConnectorCiphertext failed: ${error.message}`);
+    return data && data.length > 0 ? (data[0]!.encrypted_credentials as string) : null;
+  }
+
+  async deleteConnector(id: string, accountSlug: string): Promise<boolean> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return false;
+    const { error, count } = await this.client
+      .from("connector_credentials")
+      .delete({ count: "exact" })
+      .eq("id", id)
+      .eq("account_id", accountId);
+    if (error) throw new Error(`deleteConnector failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
+  async saveCompensationEndpoint(input: {
+    accountSlug: string;
+    url: string;
+    encryptedSigningSecret: string;
+    secretHint: string;
+    enabled: boolean;
+  }): Promise<StoredCompensationEndpoint | null> {
+    const accountId = await this.accountIdForSlug(input.accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("compensation_endpoints")
+      .upsert(
+        {
+          account_id: accountId,
+          url: input.url,
+          encrypted_signing_secret: input.encryptedSigningSecret,
+          secret_hint: input.secretHint,
+          enabled: input.enabled,
+        },
+        { onConflict: "account_id" },
+      )
+      .select("id, url, secret_hint, enabled, created_at")
+      .single();
+    if (error) throw new Error(`saveCompensationEndpoint failed: ${error.message}`);
+    return data as StoredCompensationEndpoint;
+  }
+
+  async getCompensationEndpoint(
+    accountSlug: string,
+  ): Promise<(StoredCompensationEndpoint & { encrypted_signing_secret: string }) | null> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return null;
+    const { data, error } = await this.client
+      .from("compensation_endpoints")
+      .select("id, url, secret_hint, enabled, created_at, encrypted_signing_secret")
+      .eq("account_id", accountId)
+      .limit(1);
+    if (error) throw new Error(`getCompensationEndpoint failed: ${error.message}`);
+    return data && data.length > 0
+      ? (data[0] as StoredCompensationEndpoint & { encrypted_signing_secret: string })
+      : null;
+  }
+
+  async setCompensationEndpointEnabled(accountSlug: string, enabled: boolean): Promise<boolean> {
+    const accountId = await this.accountIdForSlug(accountSlug);
+    if (!accountId) return false;
+    const { error, count } = await this.client
+      .from("compensation_endpoints")
+      .update({ enabled }, { count: "exact" })
+      .eq("account_id", accountId);
+    if (error) throw new Error(`setCompensationEndpointEnabled failed: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
+  async createCompensationJob(input: {
+    accountId: string;
+    agentId: string;
+    sessionId: string;
+    originalEventId: string;
+    descriptor: Record<string, unknown>;
+    idempotencyKey: string;
+  }): Promise<{ job: StoredCompensationJob; created: boolean }> {
+    const { data, error } = await this.client
+      .from("compensation_jobs")
+      .insert({
+        account_id: input.accountId,
+        agent_id: input.agentId,
+        session_id: input.sessionId,
+        original_event_id: input.originalEventId,
+        compensation_descriptor: input.descriptor,
+        idempotency_key: input.idempotencyKey,
+        status: "pending",
+      })
+      .select("*")
+      .single();
+    if (!error && data) return { job: jobFromRow(data), created: true };
+    // Unique violation on idempotency_key: the job already exists — return it.
+    // A failed/expired job is REOPENED so undo stays retryable; an executed
+    // job is never reopened (double-execution stays structurally impossible).
+    if (error && (error.code === "23505" || /duplicate|unique/i.test(error.message))) {
+      const existing = await this.findCompensationJobByKey(input.idempotencyKey);
+      if (existing) {
+        if (existing.status === "failed" || existing.status === "expired") {
+          const { data: reopened, error: reopenErr } = await this.client
+            .from("compensation_jobs")
+            .update({ status: "pending", claimed_at: null, result: null })
+            .eq("id", existing.id)
+            .in("status", ["failed", "expired"])
+            .select("*");
+          if (!reopenErr && reopened && reopened.length > 0) {
+            return { job: jobFromRow(reopened[0]!), created: false };
+          }
+        }
+        return { job: existing, created: false };
+      }
+    }
+    throw new Error(`createCompensationJob failed: ${error?.message ?? "unknown"}`);
+  }
+
+  async claimCompensationJobs(
+    accountId: string,
+    agentId: string,
+    limit: number,
+  ): Promise<StoredCompensationJob[]> {
+    const { data, error } = await this.client.rpc("claim_compensation_jobs", {
+      p_account: accountId,
+      p_agent: agentId,
+      p_limit: limit,
+    });
+    if (error) {
+      throw new Error(
+        `claimCompensationJobs failed: ${error.message}. ` +
+          "If the function is missing, apply migration 20260620000000_compensation_jobs.sql.",
+      );
+    }
+    return ((data ?? []) as Record<string, unknown>[]).map(jobFromRow);
+  }
+
+  async getCompensationJob(id: string): Promise<StoredCompensationJob | null> {
+    const { data, error } = await this.client
+      .from("compensation_jobs")
+      .select("*")
+      .eq("id", id)
+      .limit(1);
+    if (error) throw new Error(`getCompensationJob failed: ${error.message}`);
+    return data && data.length > 0 ? jobFromRow(data[0]!) : null;
+  }
+
+  async findCompensationJobByKey(idempotencyKey: string): Promise<StoredCompensationJob | null> {
+    const { data, error } = await this.client
+      .from("compensation_jobs")
+      .select("*")
+      .eq("idempotency_key", idempotencyKey)
+      .limit(1);
+    if (error) throw new Error(`findCompensationJobByKey failed: ${error.message}`);
+    return data && data.length > 0 ? jobFromRow(data[0]!) : null;
+  }
+
+  async completeCompensationJob(
+    id: string,
+    status: "executed" | "failed",
+    result: Record<string, unknown>,
+  ): Promise<StoredCompensationJob | null> {
+    const { data, error } = await this.client
+      .from("compensation_jobs")
+      .update({ status, result })
+      .eq("id", id)
+      .in("status", ["pending", "claimed"])
+      .select("*");
+    if (error) throw new Error(`completeCompensationJob failed: ${error.message}`);
+    return data && data.length > 0 ? jobFromRow(data[0]!) : null;
+  }
+
+  async expireCompensationJobs(accountId: string, ttlMs: number): Promise<StoredCompensationJob[]> {
+    const cutoff = new Date(Date.now() - ttlMs).toISOString();
+    const { data, error } = await this.client
+      .from("compensation_jobs")
+      .update({ status: "expired" })
+      .eq("account_id", accountId)
+      .in("status", ["pending", "claimed"])
+      .lt("created_at", cutoff)
+      .select("*");
+    if (error) throw new Error(`expireCompensationJobs failed: ${error.message}`);
+    return ((data ?? []) as Record<string, unknown>[]).map(jobFromRow);
+  }
+}
+
+/** Map a compensation_jobs DB row to the StoredCompensationJob shape. */
+function jobFromRow(row: Record<string, unknown>): StoredCompensationJob {
+  return {
+    id: String(row.id),
+    account_id: String(row.account_id),
+    agent_id: String(row.agent_id),
+    session_id: String(row.session_id),
+    original_event_id: String(row.original_event_id),
+    descriptor: (row.compensation_descriptor ?? {}) as Record<string, unknown>,
+    idempotency_key: String(row.idempotency_key),
+    status: row.status as CompensationJobStatus,
+    result: (row.result ?? null) as Record<string, unknown> | null,
+    claimed_at: (row.claimed_at ?? null) as string | null,
+    created_at: String(row.created_at),
+  };
 }
 
 /** Map a canonical event to a DB row (drops the in-memory `received_at`). */
@@ -1049,7 +1391,8 @@ function toFlow(row: Record<string, unknown>): StoredFlow {
 /** Local stored event: the sealed event plus a NON-hashed account sidecar. */
 type LocalEvent = SealedEvent & { __account?: string };
 
-class LocalFileStore implements EventStore {
+// Exported for unit tests (job-queue semantics); production code uses getStore().
+export class LocalFileStore implements EventStore {
   readonly backend = "local-file" as const;
   private readonly file: string;
   private readonly policiesFile: string;
@@ -1057,6 +1400,9 @@ class LocalFileStore implements EventStore {
   private readonly keysFile: string;
   private readonly providerKeysFile: string;
   private readonly flowsFile: string;
+  private readonly connectorsFile: string;
+  private readonly endpointsFile: string;
+  private readonly jobsFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
@@ -1069,6 +1415,9 @@ class LocalFileStore implements EventStore {
       "provider_keys.json",
     );
     this.flowsFile = path.join(process.cwd(), ".local-store", "governance_flows.json");
+    this.connectorsFile = path.join(process.cwd(), ".local-store", "connectors.json");
+    this.endpointsFile = path.join(process.cwd(), ".local-store", "compensation_endpoints.json");
+    this.jobsFile = path.join(process.cwd(), ".local-store", "compensation_jobs.json");
   }
 
   /**
@@ -1618,6 +1967,264 @@ class LocalFileStore implements EventStore {
     return rows
       .filter((r) => r.account_slug === accountSlug)
       .map((r) => ({ provider: r.provider, updated_at: r.updated_at }));
+  }
+
+  /* ── Compensation executors (dev fallback) ─────────────────────────────── */
+
+  private async readJson<T>(file: string): Promise<T[]> {
+    try {
+      return JSON.parse(await fs.readFile(file, "utf8")) as T[];
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeJson<T>(file: string, rows: T[]): Promise<void> {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, JSON.stringify(rows, null, 2), "utf8");
+  }
+
+  /**
+   * Serialize all job-queue mutations onto one promise tail. This is the
+   * file-store equivalent of the SQL claim function's FOR UPDATE SKIP LOCKED:
+   * two concurrent claims can never both win the same job.
+   */
+  private jobsTail: Promise<unknown> = Promise.resolve();
+  private withJobs<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.jobsTail.then(fn, fn);
+    this.jobsTail = next.catch(() => {});
+    return next;
+  }
+
+  async saveConnector(input: {
+    accountSlug: string;
+    provider: string;
+    encryptedCredentials: string;
+    keyHint: string;
+  }): Promise<StoredConnector | null> {
+    type Row = StoredConnector & { account_slug: string; encrypted_credentials: string };
+    const rows = await this.readJson<Row>(this.connectorsFile);
+    const now = new Date().toISOString();
+    let row = rows.find(
+      (r) => r.account_slug === input.accountSlug && r.provider === input.provider,
+    );
+    if (row) {
+      row.encrypted_credentials = input.encryptedCredentials;
+      row.key_hint = input.keyHint;
+      row.updated_at = now;
+    } else {
+      row = {
+        id: crypto.randomUUID(),
+        account_slug: input.accountSlug,
+        provider: input.provider,
+        encrypted_credentials: input.encryptedCredentials,
+        key_hint: input.keyHint,
+        created_at: now,
+        updated_at: now,
+      };
+      rows.push(row);
+    }
+    await this.writeJson(this.connectorsFile, rows);
+    const { account_slug: _a, encrypted_credentials: _c, ...pub } = row;
+    return pub;
+  }
+
+  async listConnectors(accountSlug: string): Promise<StoredConnector[]> {
+    type Row = StoredConnector & { account_slug: string; encrypted_credentials: string };
+    const rows = await this.readJson<Row>(this.connectorsFile);
+    return rows
+      .filter((r) => r.account_slug === accountSlug)
+      .map(({ account_slug: _a, encrypted_credentials: _c, ...pub }) => pub);
+  }
+
+  async getConnectorCiphertext(accountSlug: string, provider: string): Promise<string | null> {
+    type Row = StoredConnector & { account_slug: string; encrypted_credentials: string };
+    const rows = await this.readJson<Row>(this.connectorsFile);
+    const row = rows.find((r) => r.account_slug === accountSlug && r.provider === provider);
+    return row ? row.encrypted_credentials : null;
+  }
+
+  async deleteConnector(id: string, accountSlug: string): Promise<boolean> {
+    type Row = StoredConnector & { account_slug: string; encrypted_credentials: string };
+    const rows = await this.readJson<Row>(this.connectorsFile);
+    const next = rows.filter((r) => !(r.id === id && r.account_slug === accountSlug));
+    if (next.length === rows.length) return false;
+    await this.writeJson(this.connectorsFile, next);
+    return true;
+  }
+
+  async saveCompensationEndpoint(input: {
+    accountSlug: string;
+    url: string;
+    encryptedSigningSecret: string;
+    secretHint: string;
+    enabled: boolean;
+  }): Promise<StoredCompensationEndpoint | null> {
+    type Row = StoredCompensationEndpoint & {
+      account_slug: string;
+      encrypted_signing_secret: string;
+    };
+    const rows = await this.readJson<Row>(this.endpointsFile);
+    const now = new Date().toISOString();
+    let row = rows.find((r) => r.account_slug === input.accountSlug);
+    if (row) {
+      row.url = input.url;
+      row.encrypted_signing_secret = input.encryptedSigningSecret;
+      row.secret_hint = input.secretHint;
+      row.enabled = input.enabled;
+    } else {
+      row = {
+        id: crypto.randomUUID(),
+        account_slug: input.accountSlug,
+        url: input.url,
+        encrypted_signing_secret: input.encryptedSigningSecret,
+        secret_hint: input.secretHint,
+        enabled: input.enabled,
+        created_at: now,
+      };
+      rows.push(row);
+    }
+    await this.writeJson(this.endpointsFile, rows);
+    const { account_slug: _a, encrypted_signing_secret: _s, ...pub } = row;
+    return pub;
+  }
+
+  async getCompensationEndpoint(
+    accountSlug: string,
+  ): Promise<(StoredCompensationEndpoint & { encrypted_signing_secret: string }) | null> {
+    type Row = StoredCompensationEndpoint & {
+      account_slug: string;
+      encrypted_signing_secret: string;
+    };
+    const rows = await this.readJson<Row>(this.endpointsFile);
+    const row = rows.find((r) => r.account_slug === accountSlug);
+    if (!row) return null;
+    const { account_slug: _a, ...rest } = row;
+    return rest;
+  }
+
+  async setCompensationEndpointEnabled(accountSlug: string, enabled: boolean): Promise<boolean> {
+    type Row = StoredCompensationEndpoint & {
+      account_slug: string;
+      encrypted_signing_secret: string;
+    };
+    const rows = await this.readJson<Row>(this.endpointsFile);
+    const row = rows.find((r) => r.account_slug === accountSlug);
+    if (!row) return false;
+    row.enabled = enabled;
+    await this.writeJson(this.endpointsFile, rows);
+    return true;
+  }
+
+  async createCompensationJob(input: {
+    accountId: string;
+    agentId: string;
+    sessionId: string;
+    originalEventId: string;
+    descriptor: Record<string, unknown>;
+    idempotencyKey: string;
+  }): Promise<{ job: StoredCompensationJob; created: boolean }> {
+    return this.withJobs(async () => {
+      const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+      const existing = rows.find((r) => r.idempotency_key === input.idempotencyKey);
+      if (existing) {
+        // Reopen failed/expired jobs so undo stays retryable; never reopen
+        // an executed job (double-execution stays structurally impossible).
+        if (existing.status === "failed" || existing.status === "expired") {
+          existing.status = "pending";
+          existing.claimed_at = null;
+          existing.result = null;
+          await this.writeJson(this.jobsFile, rows);
+        }
+        return { job: { ...existing }, created: false };
+      }
+      const job: StoredCompensationJob = {
+        id: crypto.randomUUID(),
+        account_id: input.accountId,
+        agent_id: input.agentId,
+        session_id: input.sessionId,
+        original_event_id: input.originalEventId,
+        descriptor: input.descriptor,
+        idempotency_key: input.idempotencyKey,
+        status: "pending",
+        result: null,
+        claimed_at: null,
+        created_at: new Date().toISOString(),
+      };
+      rows.push(job);
+      await this.writeJson(this.jobsFile, rows);
+      return { job, created: true };
+    });
+  }
+
+  async claimCompensationJobs(
+    accountId: string,
+    agentId: string,
+    limit: number,
+  ): Promise<StoredCompensationJob[]> {
+    return this.withJobs(async () => {
+      const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+      const claimed: StoredCompensationJob[] = [];
+      for (const r of rows) {
+        if (claimed.length >= limit) break;
+        if (r.account_id === accountId && r.agent_id === agentId && r.status === "pending") {
+          r.status = "claimed";
+          r.claimed_at = new Date().toISOString();
+          claimed.push(r);
+        }
+      }
+      if (claimed.length > 0) await this.writeJson(this.jobsFile, rows);
+      return claimed.map((j) => ({ ...j }));
+    });
+  }
+
+  async getCompensationJob(id: string): Promise<StoredCompensationJob | null> {
+    const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+    return rows.find((r) => r.id === id) ?? null;
+  }
+
+  async findCompensationJobByKey(idempotencyKey: string): Promise<StoredCompensationJob | null> {
+    const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+    return rows.find((r) => r.idempotency_key === idempotencyKey) ?? null;
+  }
+
+  async completeCompensationJob(
+    id: string,
+    status: "executed" | "failed",
+    result: Record<string, unknown>,
+  ): Promise<StoredCompensationJob | null> {
+    return this.withJobs(async () => {
+      const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+      const row = rows.find((r) => r.id === id);
+      if (!row || (row.status !== "pending" && row.status !== "claimed")) return null;
+      row.status = status;
+      row.result = result;
+      await this.writeJson(this.jobsFile, rows);
+      return { ...row };
+    });
+  }
+
+  async expireCompensationJobs(
+    accountId: string,
+    ttlMs: number,
+  ): Promise<StoredCompensationJob[]> {
+    return this.withJobs(async () => {
+      const cutoff = Date.now() - ttlMs;
+      const rows = await this.readJson<StoredCompensationJob>(this.jobsFile);
+      const expired: StoredCompensationJob[] = [];
+      for (const r of rows) {
+        if (
+          r.account_id === accountId &&
+          (r.status === "pending" || r.status === "claimed") &&
+          new Date(r.created_at).getTime() < cutoff
+        ) {
+          r.status = "expired";
+          expired.push(r);
+        }
+      }
+      if (expired.length > 0) await this.writeJson(this.jobsFile, rows);
+      return expired.map((j) => ({ ...j }));
+    });
   }
 }
 

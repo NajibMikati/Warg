@@ -33,12 +33,23 @@ import {
   SheetClose,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { describeEvent } from "@/lib/event-format";
 import { explainIntegrity } from "@/lib/integrity-explain";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
+
+type ExecutionMode = "sdk" | "webhook" | "stripe" | "recorded";
+
+/** Honest per-mode labels; metadata.execution.mode is the source of truth. */
+const MODE_LABEL: Record<ExecutionMode, string> = {
+  stripe: "via Stripe",
+  webhook: "via webhook",
+  sdk: "via your runtime",
+  recorded: "recorded only",
+};
 
 interface EventReversibility {
   classification: Reversibility;
@@ -48,6 +59,9 @@ interface EventReversibility {
   reverses: string | null;
   reversed_by: string | null;
   inverse_preview?: string;
+  execution_mode?: ExecutionMode;
+  waiting?: boolean;
+  last_failure?: { id: string; error: string | null; timestamp: string } | null;
 }
 
 interface ConeStep {
@@ -60,6 +74,7 @@ interface ConeStep {
   inverse_preview?: string;
   depends_on: string[];
   is_root: boolean;
+  execution_mode?: ExecutionMode;
 }
 interface UndoCone {
   root_event_id: string;
@@ -102,6 +117,8 @@ export function EvidencePanel({
   const [err, setErr] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
   const [cone, setCone] = useState<UndoCone | null>(null);
+  // SDK executor path: the cone paused while a runtime job is in flight.
+  const [waiting, setWaiting] = useState(false);
 
   const loadRev = useCallback(async (id: string) => {
     setRev(null);
@@ -124,8 +141,43 @@ export function EvidencePanel({
     setErr(null);
     setNoteText("");
     setCone(null);
+    setWaiting(false);
     if (eventId) void loadRev(eventId);
   }, [eventId, loadRev]);
+
+  // While waiting on the runtime, poll the status until the compensation lands
+  // (reversed_by) or a failure is recorded (compensation_failed / expiry).
+  useEffect(() => {
+    if (!waiting || !eventId) return;
+    const startedAt = Date.now();
+    const timer = setInterval(async () => {
+      try {
+        const r = await fetch(
+          `/api/reversibility/status?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&event_id=${encodeURIComponent(eventId)}`,
+          { cache: "no-store" },
+        );
+        if (!r.ok) return;
+        const d = (await r.json()) as EventReversibility;
+        if (d.reversed_by) {
+          setWaiting(false);
+          setMode("record");
+          setRev(d);
+          onReversed?.();
+          return;
+        }
+        const failedAt = d.last_failure ? new Date(d.last_failure.timestamp).getTime() : 0;
+        if (!d.waiting && failedAt >= startedAt - 5_000) {
+          setWaiting(false);
+          setMode("record");
+          setRev(d);
+          setErr(d.last_failure?.error ?? "Your runtime reported a failure.");
+        }
+      } catch {
+        /* keep polling */
+      }
+    }, 3_000);
+    return () => clearInterval(timer);
+  }, [waiting, eventId, onReversed]);
 
   // Fetch the causal cone for the preview, then switch to the confirm view.
   const startUndo = useCallback(async (id: string) => {
@@ -157,6 +209,11 @@ export function EvidencePanel({
         const d = await r.json();
         if (!r.ok) {
           setErr(d.message ?? "Reversal failed.");
+        } else if (d.waiting) {
+          // SDK path: the job is queued for the agent's runtime. Stay on the
+          // confirm view in a waiting state; the poll above resolves it.
+          setWaiting(true);
+          onReversed?.();
         } else if (d.stopped) {
           setErr(d.stop_reason ?? "Rollback stopped before completing.");
           onReversed?.();
@@ -260,6 +317,7 @@ export function EvidencePanel({
             rev={rev}
             cone={cone}
             busy={busy}
+            waiting={waiting}
             err={err}
             onCancel={() => {
               setErr(null);
@@ -457,16 +515,29 @@ function RevBody({
 
       {/* Action area by classification — Undo for the undoable classes
           (compensable + reversible), both surfaced by `can_undo`. */}
-      {rev.can_undo && (
-        <button
-          type="button"
-          onClick={onUndo}
-          disabled={busy}
-          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-        >
-          <ArrowUUpLeft size={14} weight="bold" />
-          {rev.classification === "compensable" ? "Compensate this action" : "Undo this action"}
-        </button>
+      {rev.can_undo && rev.waiting && (
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-pending/10 px-2 py-0.5 text-[11px] font-medium text-pending">
+          <span className="h-1 w-1 rounded-full bg-current" />
+          waiting for your runtime
+        </span>
+      )}
+      {rev.can_undo && !rev.waiting && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={busy}
+            className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+          >
+            <ArrowUUpLeft size={14} weight="bold" />
+            {rev.classification === "compensable" ? "Compensate this action" : "Undo this action"}
+          </button>
+          {rev.execution_mode && (
+            <span className="font-mono text-[11px] text-muted">
+              {MODE_LABEL[rev.execution_mode]}
+            </span>
+          )}
+        </div>
       )}
 
       {(rev.classification === "compensable" || rev.classification === "reversible") &&
@@ -549,6 +620,7 @@ function ConfirmReverse({
   rev,
   cone,
   busy,
+  waiting,
   err,
   onCancel,
   onConfirm,
@@ -557,6 +629,7 @@ function ConfirmReverse({
   rev: EventReversibility;
   cone: UndoCone | null;
   busy: boolean;
+  waiting: boolean;
   err: string | null;
   onCancel: () => void;
   onConfirm: () => void;
@@ -564,6 +637,11 @@ function ConfirmReverse({
   const key = event.tool_name && event.tool_name.length > 0 ? event.tool_name : event.action_type;
   const originalPreview = callPreview(key, event.inputs as Record<string, unknown>);
   const dependents = cone ? cone.steps.filter((s) => !s.is_root).length : 0;
+  // The root step's executor decides the confirm copy; per-step labels carry
+  // the detail for mixed cones. metadata.execution.mode is the source of truth
+  // once recorded; this is the matching preview of it.
+  const rootMode: ExecutionMode =
+    cone?.steps.find((s) => s.is_root)?.execution_mode ?? rev.execution_mode ?? "recorded";
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-card">
       <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
@@ -608,6 +686,11 @@ function ConfirmReverse({
                   <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-foreground">
                     {s.inverse_preview ?? s.action_type}
                   </code>
+                  {s.execution_mode && (
+                    <span className="shrink-0 font-mono text-[11px] text-muted">
+                      {MODE_LABEL[s.execution_mode]}
+                    </span>
+                  )}
                   {s.is_root && (
                     <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-accent">
                       target
@@ -643,10 +726,26 @@ function ConfirmReverse({
         </div>
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
-          Each reversal runs through the policy engine, applies the inverse against warg&apos;s
-          derived world state, and is recorded as new hash-chained evidence. Firing twice will not
-          double-apply. A reversal can itself be blocked or held for approval.
+          {rootMode === "stripe" && "This will execute the inverse through Stripe. "}
+          {rootMode === "webhook" && "This will execute the inverse through your webhook endpoint. "}
+          {rootMode === "sdk" && "This will execute the inverse through your runtime. "}
+          {rootMode === "recorded" &&
+            "This records a compensating event against warg's derived world state. "}
+          Each reversal runs through the policy engine and is recorded as new hash-chained
+          evidence. Firing twice will not double-apply. A reversal can itself be blocked or held
+          for approval.
         </p>
+
+        {waiting && (
+          <div className="mt-4 flex flex-col gap-2">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-pending/10 px-2 py-0.5 text-[11px] font-medium text-pending">
+              <span className="h-1 w-1 rounded-full bg-current" />
+              waiting for your runtime
+            </span>
+            <Skeleton className="h-5 w-full" />
+            <Skeleton className="h-5 w-2/3" />
+          </div>
+        )}
 
         {err && (
           <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
@@ -662,22 +761,24 @@ function ConfirmReverse({
           disabled={busy}
           className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground disabled:opacity-50"
         >
-          Cancel
+          {waiting ? "Close" : "Cancel"}
         </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
-        >
-          {busy ? (
-            <>
-              <CircleNotch size={14} weight="bold" className="animate-spin" /> Reversing…
-            </>
-          ) : (
-            <>Confirm reversal</>
-          )}
-        </button>
+        {!waiting && (
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
+          >
+            {busy ? (
+              <>
+                <CircleNotch size={14} weight="bold" className="animate-spin" /> Reversing…
+              </>
+            ) : (
+              <>Confirm reversal</>
+            )}
+          </button>
+        )}
       </footer>
     </div>
   );

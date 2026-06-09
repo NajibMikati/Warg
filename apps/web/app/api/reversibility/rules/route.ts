@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getStore } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
 import { listRules } from "@/lib/reversibility";
+import { executionModesFor } from "@/lib/executors/registry";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,15 @@ export async function GET(request: Request): Promise<NextResponse> {
   const accountId = url.searchParams.get("account_id") ?? "default";
   try {
     const rules = await listRules(accountId);
-    return NextResponse.json({ rules });
+    // Annotate each rule with the executor that would act on its inverse, for
+    // the Reversibility page's execution coverage panel and mode labels.
+    const inverses = [...new Set(rules.map((r) => r.inverse_action).filter(Boolean))] as string[];
+    const modes = await executionModesFor(accountId, inverses);
+    const annotated = rules.map((r) => ({
+      ...r,
+      execution_mode: r.inverse_action ? (modes.get(r.inverse_action) ?? null) : null,
+    }));
+    return NextResponse.json({ rules: annotated });
   } catch (err) {
     return NextResponse.json(
       { error: "list_failed", message: err instanceof Error ? err.message : String(err) },

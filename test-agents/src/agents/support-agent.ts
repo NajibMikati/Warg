@@ -5,7 +5,7 @@
  * completed ones.
  */
 
-import { gatewayChat, makeTracker, newSession, seedFromHead, think } from "../lib/warg.js";
+import { gatewayChat, makeTracker, newSession, seedFromHead, sleep, think } from "../lib/warg.js";
 import { type Agent, type AgentResult, callTool, newResult } from "./types.js";
 
 const NAME = "support-agent";
@@ -15,6 +15,21 @@ async function run(): Promise<AgentResult> {
   const t = makeTracker(NAME, session, "acme:support");
   await t.policyEngine?.refresh().catch(() => {});
   const result = newResult(NAME, session);
+
+  // SDK compensation executor: when the console undoes an issue_refund, warg
+  // queues the inverse ("charge") and this handler executes it in-process.
+  let compensationsExecuted = 0;
+  t.registerCompensation("charge", async (ctx) => {
+    compensationsExecuted += 1;
+    const inputs = ctx.compensation.inputs as { customer?: string; amount_usd?: number };
+    console.log(
+      `    [compensation] re-charging ${inputs.customer ?? "customer"} $${inputs.amount_usd ?? "?"} (${ctx.idempotency_key})`,
+    );
+    return {
+      executed: true,
+      outcome: { charge_id: `ch_${Math.random().toString(36).slice(2, 8)}`, recharged: true },
+    };
+  });
 
   const questions = [
     "A customer was charged twice for order #4821. Draft a short, friendly reply.",
@@ -72,6 +87,19 @@ async function run(): Promise<AgentResult> {
   }
 
   await t.flush(10000);
+
+  // Optionally stay alive so the console's undo can reach this runtime.
+  // WARG_COMPENSATION_LISTEN_MS=120000 keeps the poller up for 2 minutes.
+  const listenMs = Number(process.env.WARG_COMPENSATION_LISTEN_MS ?? 0);
+  if (listenMs > 0) {
+    console.log(
+      `    listening for compensation jobs for ${Math.round(listenMs / 1000)}s ` +
+        "(undo an issue_refund from the console now)",
+    );
+    await sleep(listenMs);
+    console.log(`    compensations executed: ${compensationsExecuted}`);
+  }
+
   t.close();
   return result;
 }

@@ -32,10 +32,17 @@ import {
   type AgentEvent,
   type SealedEvent,
 } from "@accountability/core";
-import { getStore, appendToSession, type ReversibilityClass } from "./store";
+import {
+  getStore,
+  appendToSession,
+  type ReversibilityClass,
+  type StoredCompensationJob,
+} from "./store";
 import { loadEnforcementRules } from "./governance";
 import { deriveWorld, executeInverse } from "./world-state";
 import { buildCausalGraph, causalCone, type CausalGraph } from "./causal";
+import { dispatchCompensation, SDK_JOB_TTL_MS } from "./compensation-dispatch";
+import { executionModeFor, type ExecutorKind } from "./executors/registry";
 
 export type Classification = ReversibilityClass;
 
@@ -191,6 +198,7 @@ export type CompensateStatus =
   | "failed"
   | "blocked"
   | "pending"
+  | "waiting"
   | "already_compensated"
   | "not_compensable"
   | "not_found";
@@ -203,6 +211,8 @@ export interface CompensateResult {
   compensation?: AgentEvent;
   /** The inverse call we constructed (for diffs / diagnostics). */
   inverse?: { name: string; inputs: Record<string, unknown> };
+  /** SDK path: the queued job the cone is waiting on (status "waiting"). */
+  job_id?: string;
 }
 
 const eventAccount = (e: AgentEvent): string =>
@@ -219,7 +229,7 @@ const eventAccount = (e: AgentEvent): string =>
 export async function compensateEvent(
   accountId: string,
   originalId: string,
-  opts: { manualNote?: string } = {},
+  opts: { manualNote?: string; coneRoot?: string } = {},
 ): Promise<CompensateResult> {
   const store = getStore();
   const original = await store.getById(originalId);
@@ -318,6 +328,73 @@ export async function compensateEvent(
     };
   }
 
+  // ── Execution (Phase 1): once policy allows, a registered executor can run
+  // the inverse against the REAL external system (SDK runtime via job queue,
+  // webhook, or a built-in connector). The projection below remains the
+  // precondition check and the evidence model; the executor is the arm.
+  const dispatch = await dispatchCompensation({
+    accountId,
+    original,
+    inverse,
+    idemKey,
+    coneRoot: opts.coneRoot ?? originalId,
+  });
+
+  // SDK path is asynchronous: the cone waits for the runtime to report back.
+  if (dispatch.kind === "waiting") {
+    return {
+      ok: true,
+      status: "waiting",
+      inverse,
+      reason: "Waiting for your runtime to execute the compensation.",
+      job_id: dispatch.jobId,
+    };
+  }
+
+  // Executor matched but could not act: record a hash-chained
+  // compensation_failed event, do NOT touch the projection, stop the cone.
+  if (dispatch.kind === "failed") {
+    const compensation = await recordCompensation({
+      accountId,
+      original,
+      toolName: inverse.name,
+      inputs: inverse.inputs,
+      reasoning: `Compensating action could not execute: reverse ${key} (${originalId}) via ${inverse.name} through ${dispatch.executor}.`,
+      status: "failed",
+      idemKey,
+      actionType: "compensation_failed",
+      extraOutcome: {
+        reverses_action: key,
+        inverse_action: inverse.name,
+        decision: "allow",
+        applied: false,
+        executed: false,
+        error: dispatch.error,
+        ...(dispatch.outcome ? { executor_outcome: dispatch.outcome } : {}),
+        ...(policySummary ? { policy: policySummary } : {}),
+      },
+      extraMeta: {
+        compensation: true,
+        classification: rule.classification,
+        execution: {
+          mode: "executed",
+          executor: dispatch.executor,
+          error: dispatch.error,
+          at: new Date().toISOString(),
+        },
+      },
+    });
+    return { ok: false, status: "failed", compensation, inverse, reason: dispatch.error };
+  }
+
+  // metadata.execution is the ONLY source of truth for executed/recorded UI
+  // labels. outcome.applied / outcome.executed keep their projection meaning.
+  const execution: Record<string, unknown> =
+    dispatch.kind === "executed"
+      ? { mode: "executed", executor: dispatch.executor, at: new Date().toISOString() }
+      : { mode: "recorded", ...(dispatch.note ? { note: dispatch.note } : {}) };
+  const executorOutcome = dispatch.kind === "executed" ? dispatch.outcome : undefined;
+
   // ── Execution: actually apply the inverse against the world state derived
   // from this session's effective events. Real preconditions can fail (you
   // cannot delete a record that no longer exists) — a failure is recorded and
@@ -345,9 +422,10 @@ export async function compensateEvent(
       executed: exec.ok,
       effect: exec.effect,
       ...(exec.error ? { error: exec.error } : {}),
+      ...(executorOutcome ? { executor_outcome: executorOutcome } : {}),
       ...(policySummary ? { policy: policySummary } : {}),
     },
-    extraMeta: { compensation: true, classification: rule.classification },
+    extraMeta: { compensation: true, classification: rule.classification, execution },
   });
 
   return {
@@ -371,6 +449,8 @@ async function recordCompensation(args: {
   reasoning: string;
   status: AgentEvent["status"];
   idemKey: string;
+  /** "compensation" (default) or "compensation_failed" for execution failures. */
+  actionType?: "compensation" | "compensation_failed";
   extraOutcome?: Record<string, unknown>;
   extraMeta?: Record<string, unknown>;
 }): Promise<AgentEvent> {
@@ -387,7 +467,7 @@ async function recordCompensation(args: {
         timestamp: new Date().toISOString(),
         agent_id: original.agent_id,
         session_id: original.session_id,
-        action_type: "compensation",
+        action_type: args.actionType ?? "compensation",
         tool_name: args.toolName,
         inputs: args.inputs,
         reasoning: args.reasoning,
@@ -530,6 +610,8 @@ export async function reverseRun(accountId: string, sessionId: string): Promise<
     const res = await compensateEvent(accountId, step.event_id);
     compensated.push({ event_id: step.event_id, status: res.status, reason: res.reason });
     if (res.status !== "completed" && res.status !== "already_compensated") {
+      // "waiting" (SDK job in flight) also pauses here; the result callback
+      // resumes the reversal once the runtime reports back.
       stopped = true;
       break;
     }
@@ -551,6 +633,8 @@ export interface ConeStep {
   /** Causes this step depends on, within the cone (drives the cone's edges). */
   depends_on: string[];
   is_root: boolean;
+  /** Which executor would act ("sdk" | "webhook" | "stripe"), or "recorded". */
+  execution_mode?: ExecutorKind | "recorded";
 }
 
 export interface UndoCone {
@@ -589,7 +673,19 @@ export async function buildUndoCone(accountId: string, eventId: string): Promise
   const reversedIds = collectReversed(events);
   const byId = new Map(events.map((e) => [e.id, e]));
 
-  const steps: ConeStep[] = coneNodes.map((n) => {
+  // Resolve the executor that would act per inverse action, for honest
+  // per-step mode labels in the cone preview (one lookup per distinct action).
+  const modeCache = new Map<string, ExecutorKind | "recorded">();
+  const modeFor = async (inverseAction: string): Promise<ExecutorKind | "recorded"> => {
+    const cached = modeCache.get(inverseAction);
+    if (cached) return cached;
+    const mode = (await executionModeFor(accountId, inverseAction)) ?? "recorded";
+    modeCache.set(inverseAction, mode);
+    return mode;
+  };
+
+  const steps: ConeStep[] = [];
+  for (const n of coneNodes) {
     const ev = byId.get(n.event_id) as AgentEvent;
     const rule = classifyEvent(ev, rules);
     const key = actionKey(ev);
@@ -609,7 +705,7 @@ export async function buildUndoCone(accountId: string, eventId: string): Promise
       .filter((e) => e.to === n.event_id && coneNodes.some((c) => c.event_id === e.from))
       .map((e) => e.from);
 
-    return {
+    steps.push({
       event_id: n.event_id,
       action_type: key,
       classification: rule.classification,
@@ -620,8 +716,9 @@ export async function buildUndoCone(accountId: string, eventId: string): Promise
       inverse_preview: inverse ? previewCall(inverse.name, inverse.inputs) : undefined,
       depends_on,
       is_root: n.event_id === eventId,
-    };
-  });
+      execution_mode: undoable && inverse ? await modeFor(inverse.name) : undefined,
+    });
+  }
 
   // The cone is fully reversible only if no step is blocked by a hard reason.
   const blockingStep = steps.find((s) => !s.undoable && !SKIPPABLE.has(s.skip_reason ?? ""));
@@ -643,6 +740,9 @@ export interface ReverseConeResult {
   compensated: { event_id: string; action_type: string; status: CompensateStatus; reason?: string }[];
   stopped: boolean;
   stop_reason?: string;
+  /** SDK path: the cone paused while a runtime job is in flight. */
+  waiting?: boolean;
+  waiting_job_id?: string;
 }
 
 /**
@@ -656,6 +756,8 @@ export async function reverseCone(accountId: string, eventId: string): Promise<R
   const compensated: ReverseConeResult["compensated"] = [];
   let stopped = false;
   let stop_reason: string | undefined;
+  let waiting = false;
+  let waiting_job_id: string | undefined;
 
   for (const step of cone.steps) {
     if (!step.undoable) {
@@ -664,20 +766,217 @@ export async function reverseCone(accountId: string, eventId: string): Promise<R
       stop_reason = `${step.action_type} is ${step.skip_reason}; stopping before its causes.`;
       break;
     }
-    const res = await compensateEvent(accountId, step.event_id);
+    const res = await compensateEvent(accountId, step.event_id, { coneRoot: eventId });
     compensated.push({
       event_id: step.event_id,
       action_type: step.action_type,
       status: res.status,
       reason: res.reason,
     });
+    if (res.status === "waiting") {
+      // SDK job in flight: pause here. The result callback resumes this cone
+      // (re-running it skips already-reversed steps), or expiry stops it.
+      stopped = true;
+      waiting = true;
+      waiting_job_id = res.job_id;
+      stop_reason = "Waiting for your runtime to execute the compensation.";
+      break;
+    }
     if (res.status !== "completed" && res.status !== "already_compensated") {
       stopped = true;
       stop_reason = res.reason ?? `${step.action_type} could not be reversed (${res.status}).`;
       break;
     }
   }
-  return { root_event_id: eventId, session_id: cone.session_id, compensated, stopped, stop_reason };
+  return {
+    root_event_id: eventId,
+    session_id: cone.session_id,
+    compensated,
+    stopped,
+    stop_reason,
+    ...(waiting ? { waiting, waiting_job_id } : {}),
+  };
+}
+
+/* ── SDK executor jobs: completion + expiry ──────────────────────────────── */
+
+export interface SdkJobReport {
+  executed: boolean;
+  outcome?: Record<string, unknown>;
+  error?: string;
+}
+
+/**
+ * Settle one SDK compensation job from the runtime's report:
+ *   • executed → record the compensation (projection applied as usual, with
+ *     metadata.execution = { mode: "executed", executor: "sdk" }) and RESUME
+ *     the paused cone (re-running it skips already-reversed steps).
+ *   • failed   → record a hash-chained compensation_failed event and stop.
+ * Settling is idempotent: a second report on the same job is a no-op.
+ */
+export async function completeSdkJob(
+  accountId: string,
+  jobId: string,
+  report: SdkJobReport,
+): Promise<{
+  ok: boolean;
+  status: "executed" | "failed" | "already_settled" | "not_found";
+  resumed?: ReverseConeResult | null;
+}> {
+  const store = getStore();
+  const job = await store.getCompensationJob(jobId);
+  if (!job || job.account_id !== accountId) return { ok: false, status: "not_found" };
+
+  // Atomic settle: only one report wins (pending/claimed -> executed/failed).
+  const settled = await store.completeCompensationJob(
+    jobId,
+    report.executed ? "executed" : "failed",
+    {
+      executed: report.executed,
+      ...(report.outcome ? { outcome: report.outcome } : {}),
+      ...(report.error ? { error: report.error } : {}),
+    },
+  );
+  if (!settled) return { ok: true, status: "already_settled" };
+
+  const original = await store.getById(job.original_event_id);
+  if (!original || eventAccount(original) !== accountId) {
+    return { ok: false, status: "not_found" };
+  }
+  const rules = await loadRules(accountId);
+  const rule = classifyEvent(original, rules);
+  const key = actionKey(original);
+  const desc = job.descriptor as {
+    action_type?: string;
+    inputs?: Record<string, unknown>;
+    cone_root?: string;
+  };
+  const inverseName = desc.action_type ?? "compensation";
+  const inverseInputs = desc.inputs ?? {};
+
+  if (!report.executed) {
+    const error = report.error ?? "Runtime handler reported a failure.";
+    await recordCompensation({
+      accountId,
+      original,
+      toolName: inverseName,
+      inputs: inverseInputs,
+      reasoning: `Compensating action could not execute: reverse ${key} (${original.id}) via ${inverseName} through your runtime.`,
+      status: "failed",
+      idemKey: job.idempotency_key,
+      actionType: "compensation_failed",
+      extraOutcome: {
+        reverses_action: key,
+        inverse_action: inverseName,
+        decision: "allow",
+        applied: false,
+        executed: false,
+        error,
+        ...(report.outcome ? { executor_outcome: report.outcome } : {}),
+      },
+      extraMeta: {
+        compensation: true,
+        classification: rule.classification,
+        execution: { mode: "executed", executor: "sdk", error, at: new Date().toISOString() },
+      },
+    });
+    return { ok: true, status: "failed" };
+  }
+
+  // Executed by the runtime: apply the projection update as usual. The real
+  // system already changed, so the compensation settles either way; applied /
+  // executed keep reporting the projection result honestly.
+  const sessionEvents = (await store.bySession(original.session_id)).filter(
+    (e) => eventAccount(e) === accountId,
+  );
+  const world = deriveWorld(sessionEvents);
+  const exec = executeInverse(world, inverseName, inverseInputs);
+  await recordCompensation({
+    accountId,
+    original,
+    toolName: inverseName,
+    inputs: inverseInputs,
+    reasoning: `Compensating action: reverse ${key} (${original.id}) via ${inverseName}, executed by your runtime.`,
+    status: "completed",
+    idemKey: job.idempotency_key,
+    extraOutcome: {
+      reverses_action: key,
+      inverse_action: inverseName,
+      decision: "allow",
+      applied: exec.ok,
+      executed: exec.ok,
+      effect: exec.effect,
+      ...(exec.error ? { error: exec.error } : {}),
+      ...(report.outcome ? { executor_outcome: report.outcome } : {}),
+    },
+    extraMeta: {
+      compensation: true,
+      classification: rule.classification,
+      execution: { mode: "executed", executor: "sdk", at: new Date().toISOString() },
+    },
+  });
+
+  // Resume the paused cone. Re-running skips already-reversed steps, so this
+  // continues exactly where the wait began (and may pause again on the next
+  // SDK step).
+  let resumed: ReverseConeResult | null = null;
+  const coneRoot = typeof desc.cone_root === "string" ? desc.cone_root : null;
+  if (coneRoot) {
+    resumed = await reverseCone(accountId, coneRoot);
+  }
+  return { ok: true, status: "executed", resumed };
+}
+
+/**
+ * Lazy TTL sweep: expire SDK jobs older than 10 minutes and record a
+ * hash-chained compensation_failed (reason timeout) for each, stopping their
+ * cones. Called from the job routes; cheap when nothing is overdue.
+ */
+export async function sweepExpiredSdkJobs(
+  accountId: string,
+  ttlMs: number = SDK_JOB_TTL_MS,
+): Promise<number> {
+  const store = getStore();
+  let expired: StoredCompensationJob[];
+  try {
+    expired = await store.expireCompensationJobs(accountId, ttlMs);
+  } catch {
+    return 0;
+  }
+  if (expired.length === 0) return 0;
+  const rules = await loadRules(accountId);
+  for (const job of expired) {
+    const original = await store.getById(job.original_event_id);
+    if (!original || eventAccount(original) !== accountId) continue;
+    const rule = classifyEvent(original, rules);
+    const key = actionKey(original);
+    const desc = job.descriptor as { action_type?: string; inputs?: Record<string, unknown> };
+    const error = "timeout: your runtime did not report a result within 10 minutes.";
+    await recordCompensation({
+      accountId,
+      original,
+      toolName: desc.action_type ?? "compensation",
+      inputs: desc.inputs ?? {},
+      reasoning: `Compensating action timed out: reverse ${key} (${original.id}) was queued for your runtime but no result arrived.`,
+      status: "failed",
+      idemKey: job.idempotency_key,
+      actionType: "compensation_failed",
+      extraOutcome: {
+        reverses_action: key,
+        inverse_action: desc.action_type ?? null,
+        decision: "allow",
+        applied: false,
+        executed: false,
+        error,
+      },
+      extraMeta: {
+        compensation: true,
+        classification: rule.classification,
+        execution: { mode: "executed", executor: "sdk", error, at: new Date().toISOString() },
+      },
+    });
+  }
+  return expired.length;
 }
 
 /** The causal graph for a session, for visualization (nodes + dependency edges). */
@@ -713,6 +1012,12 @@ export interface EventReversibility {
   reversed_by: string | null;
   /** Preview of the inverse call we would run. */
   inverse_preview?: string;
+  /** Which executor would act on the inverse, for honest UI labels. */
+  execution_mode?: ExecutorKind | "recorded";
+  /** An SDK job for this event is pending/claimed (cone is waiting). */
+  waiting?: boolean;
+  /** The most recent failed execution attempt, when one exists. */
+  last_failure?: { id: string; error: string | null; timestamp: string } | null;
 }
 
 export async function eventReversibility(
@@ -732,6 +1037,34 @@ export async function eventReversibility(
   const reverses = (ev.metadata as { reverses?: string })?.reverses ?? null;
   const inverse = isUndoableClass(rule.classification) ? buildInverse(key, ev.inputs, rule) : null;
 
+  // Executor visibility for the evidence panel: which arm would act, whether
+  // an SDK job is in flight, and the latest failed execution attempt.
+  const execution_mode = inverse
+    ? ((await executionModeFor(accountId, inverse.name)) ?? "recorded")
+    : undefined;
+  let waiting = false;
+  if (inverse && !settled) {
+    try {
+      const job = await getStore().findCompensationJobByKey(`compensate:${eventId}`);
+      waiting = job?.status === "pending" || job?.status === "claimed";
+    } catch {
+      /* job table unreachable — report not waiting */
+    }
+  }
+  const failed = comps
+    .filter((c) => c.status === "failed")
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+  const last_failure = failed
+    ? {
+        id: failed.id,
+        error:
+          typeof (failed.outcome as { error?: unknown })?.error === "string"
+            ? ((failed.outcome as { error?: string }).error as string)
+            : null,
+        timestamp: failed.timestamp,
+      }
+    : null;
+
   return {
     classification: rule.classification,
     inverse_action: rule.inverse_action,
@@ -744,6 +1077,9 @@ export async function eventReversibility(
     reverses,
     reversed_by: settled?.id ?? null,
     inverse_preview: inverse ? previewCall(inverse.name, inverse.inputs) : undefined,
+    execution_mode,
+    waiting,
+    last_failure,
   };
 }
 

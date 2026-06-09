@@ -25,6 +25,7 @@ import { createGenericTracker, type GenericTracker } from "./adapters/generic.js
 import { Recorder } from "./recorder.js";
 import { Transport, type TransportOptions } from "./transport.js";
 import { PolicyEngine, type Policy } from "./policy.js";
+import { CompensationPoller, type CompensationHandler } from "./compensation.js";
 
 /**
  * Resolve the ingestion endpoint: explicit option → ACCOUNTABILITY_API_URL env.
@@ -46,6 +47,14 @@ function derivePoliciesEndpoint(eventsEndpoint: string): string {
     return eventsEndpoint.replace(/\/events\/?$/, "/policies");
   }
   return `${eventsEndpoint.replace(/\/$/, "")}/policies`;
+}
+
+/** Derive the API base from the events endpoint (…/api/events → …/api). */
+function deriveApiBase(eventsEndpoint: string): string {
+  if (/\/events\/?$/.test(eventsEndpoint)) {
+    return eventsEndpoint.replace(/\/events\/?$/, "");
+  }
+  return eventsEndpoint.replace(/\/$/, "");
 }
 
 export interface TrackOptions {
@@ -107,9 +116,17 @@ export interface Tracked<Instrumented> {
   /** Wrap any function for capture (works with any adapter). */
   wrap: GenericTracker["wrap"];
 
+  /**
+   * Register an in-process compensation handler for one action type. When at
+   * least one handler is registered, a lazy poller starts polling the warg API
+   * for pending compensation jobs (every 5s, with backoff on failure), runs
+   * the handler, and reports the result. Stopped by close().
+   */
+  registerCompensation(actionType: string, handler: CompensationHandler): void;
+
   /** Drain pending events (for short-lived scripts / serverless). */
   flush(timeoutMs?: number): Promise<{ delivered: boolean; pending: number }>;
-  /** Stop background timers (transport + policy refresh). */
+  /** Stop background timers (transport + policy refresh + compensation poller). */
   close(): void;
 }
 
@@ -161,6 +178,26 @@ export function track<Instrumented = unknown>(
   // Generic controls are always available regardless of adapter.
   const generic = createGenericTracker(recorder);
 
+  // Compensation poller is LAZY: constructed (and started) only when the host
+  // registers its first handler, so agents that never register pay nothing.
+  let poller: CompensationPoller | null = null;
+  const registerCompensation = (actionType: string, handler: CompensationHandler): void => {
+    if (!poller) {
+      if (!endpoint) {
+        throw new Error(
+          "registerCompensation(): an `endpoint` (or ACCOUNTABILITY_API_URL) is required so the poller can reach the warg API.",
+        );
+      }
+      poller = new CompensationPoller({
+        apiBase: deriveApiBase(endpoint),
+        apiKey: secret,
+        agentId: options.agentId,
+        fetchImpl: options.transportOptions?.fetchImpl,
+      });
+    }
+    poller.register(actionType, handler);
+  };
+
   return {
     instrumented,
     adapter: adapter.name,
@@ -169,10 +206,12 @@ export function track<Instrumented = unknown>(
     policyEngine,
     record: generic.record,
     wrap: generic.wrap,
+    registerCompensation,
     flush: (timeoutMs?: number) => transport.drain(timeoutMs),
     close: () => {
       transport.close();
       policyEngine?.close();
+      poller?.stop();
     },
   };
 }

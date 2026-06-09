@@ -28,11 +28,23 @@ import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RevRulesDrawer } from "./rules-drawer";
 
+type ExecutionMode = "sdk" | "webhook" | "stripe" | "recorded";
+
+/** Honest mode labels; metadata.execution.mode is the source of truth. */
+const MODE_LABEL: Record<ExecutionMode, string> = {
+  stripe: "via Stripe",
+  webhook: "via webhook",
+  sdk: "via your runtime",
+  recorded: "recorded only",
+};
+
 interface Rule {
   action_type: string;
   classification: Reversibility;
   inverse_action: string | null;
   note: string | null;
+  /** The executor that would act on this rule's inverse, when one matches. */
+  execution_mode?: ExecutionMode | null;
 }
 interface Reversal {
   id: string;
@@ -42,7 +54,10 @@ interface Reversal {
   agent_id: string;
   inputs?: Record<string, unknown>;
   outcome?: { reverses?: string; reverses_action?: string; applied?: boolean };
-  metadata?: { manual_note?: boolean };
+  metadata?: {
+    manual_note?: boolean;
+    execution?: { mode?: "executed" | "recorded"; executor?: "sdk" | "webhook" | "stripe" };
+  };
 }
 
 const ORDER: Reversibility[] = ["idempotent", "reversible", "compensable", "pivot", "irreversible"];
@@ -149,20 +164,23 @@ export default function ReversibilityPage() {
             )}
           </div>
 
-          {/* ── 2. Action space by class + reversible share ────────────────── */}
-          <div className="mt-9 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-[32px] font-semibold leading-none tabular-nums text-foreground">
-                {rho === null ? "0%" : `${Math.round(rho * 100)}%`}
-              </span>
-              <span className="text-[13px] text-muted">reversible</span>
+          {/* ── 2. Stats row: reversible share + execution coverage ───────── */}
+          <div className="mt-9 grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-[32px] font-semibold leading-none tabular-nums text-foreground">
+                  {rho === null ? "0%" : `${Math.round(rho * 100)}%`}
+                </span>
+                <span className="text-[13px] text-muted">reversible</span>
+              </div>
+              <div className="min-w-0 sm:border-l sm:border-border sm:pl-4">
+                <div className="text-[12.5px] font-medium text-foreground">Reversibility ratio</div>
+                <p className="mt-0.5 max-w-xl text-[12px] leading-snug text-muted">
+                  Share of action types that can be undone automatically.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 sm:border-l sm:border-border sm:pl-4">
-              <div className="text-[12.5px] font-medium text-foreground">Reversibility ratio</div>
-              <p className="mt-0.5 max-w-xl text-[12px] leading-snug text-muted">
-                Share of action types that can be undone automatically.
-              </p>
-            </div>
+            <ExecutionCoverage rules={rules} />
           </div>
 
           <h2 className="mb-2 mt-7 text-[11px] font-semibold uppercase tracking-wider text-faint">
@@ -222,6 +240,13 @@ function ReversalRow({ rv }: { rv: Reversal }) {
   const original = rv.outcome?.reverses_action ?? "action";
   const compensating = isNote ? "manual note" : rv.tool_name ?? "compensation";
   const args = previewArgs(rv.inputs);
+  // metadata.execution.mode is the only source of truth for executed/recorded.
+  const exec = rv.metadata?.execution;
+  const modeLabel = exec
+    ? exec.mode === "executed" && exec.executor
+      ? MODE_LABEL[exec.executor]
+      : MODE_LABEL.recorded
+    : null;
   return (
     <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] transition-colors hover:bg-foreground/[0.03]">
       <div className="border-b border-r border-border px-3 py-2.5 font-mono text-[11.5px] tabular-nums text-muted">
@@ -247,9 +272,60 @@ function ReversalRow({ rv }: { rv: Reversal }) {
           {compensating}
           {args ? <span className="text-muted">({args})</span> : null}
         </Link>
+        {modeLabel && (
+          <span className="ml-auto shrink-0 pl-2 font-mono text-[11px] text-muted">
+            {modeLabel}
+          </span>
+        )}
       </div>
       <div className="border-b border-border px-3 py-2.5">
         <StatusBadge status={rv.status as Status} />
+      </div>
+    </div>
+  );
+}
+
+/*
+ * Execution coverage — the share of the undoable action space (by class) whose
+ * inverse has a matching executor. Proportion-bar grammar from the Overview.
+ */
+function ExecutionCoverage({ rules }: { rules: Rule[] }) {
+  const classes: Reversibility[] = ["reversible", "compensable"];
+  const rows = classes.map((c) => {
+    const inClass = rules.filter((r) => r.classification === c);
+    const covered = inClass.filter((r) => r.execution_mode && r.execution_mode !== null).length;
+    return { label: c, covered, total: inClass.length };
+  });
+  const total = rows.reduce((n, r) => n + r.total, 0);
+  const covered = rows.reduce((n, r) => n + r.covered, 0);
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[12.5px] font-medium text-foreground">Execution coverage</span>
+        <span className="font-mono text-[13px] tabular-nums text-foreground">
+          {total === 0 ? "0%" : `${Math.round((covered / total) * 100)}%`}
+        </span>
+      </div>
+      <p className="mt-0.5 text-[12px] leading-snug text-muted">
+        Undoable action types whose inverse a connector, webhook, or runtime can execute.
+      </p>
+      <div className="mt-3 flex flex-col gap-2">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center gap-3">
+            <span className="w-[92px] shrink-0 truncate font-mono text-[12px] text-secondary">
+              {r.label}
+            </span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+              <span
+                className="block h-full rounded-full bg-foreground/35"
+                style={{ width: r.total === 0 ? "0%" : `${(r.covered / r.total) * 100}%` }}
+              />
+            </span>
+            <span className="w-12 shrink-0 text-right font-mono text-[12px] tabular-nums text-foreground">
+              {r.covered}/{r.total}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );

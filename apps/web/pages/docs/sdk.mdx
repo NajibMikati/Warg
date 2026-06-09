@@ -92,10 +92,32 @@ await t.flush();                          // ensure delivery before a short scri
 | `instrumented`  | The adapter-instrumented target (client / tools / handler).      |
 | `record(event)` | Manually record one canonical event — works with any adapter.    |
 | `wrap(fn)`      | Wrap any function so each call is captured.                       |
+| `registerCompensation(actionType, handler)` | Register an in-process executor for one compensating action type. See below. |
 | `flush(ms?)`    | Drain pending events (use in short-lived scripts / serverless).  |
-| `close()`       | Stop background timers (transport + policy refresh).             |
+| `close()`       | Stop background timers (transport + policy refresh + compensation poller). |
 | `recorder`      | The recorder owning this session's hash chain.                   |
 | `policyEngine`  | The interception engine (`undefined` if disabled).               |
+
+### Compensation handlers
+
+When the console (or API) undoes one of this agent's actions, Warg can hand the
+inverse to your code instead of only recording it:
+
+```ts
+t.registerCompensation("charge", async (ctx) => {
+  // ctx.compensation = { action_type, inputs } — the inverse Warg constructed.
+  // ctx.idempotency_key = compensate:<original_event_id> — pass it downstream.
+  const res = await rechargeCustomer(ctx.compensation.inputs);
+  return { executed: true, outcome: { charge_id: res.id } };
+});
+```
+
+Poller lifecycle: the first `registerCompensation` call lazily starts a poller
+that checks `GET /api/compensations/pending` every 5 seconds (exponential
+backoff on failures, same machinery as the transport), claims jobs, runs your
+handler, and reports via `POST /api/compensations/:id/result`. It stops on
+`close()`. A throw in your handler is reported as a failed execution and Warg
+records a hash-chained `compensation_failed` event.
 
 ## Capturing a tool call
 

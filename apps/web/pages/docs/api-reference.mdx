@@ -96,6 +96,41 @@ the first break point — the authoritative source for the integrity badges:
 { "session_id": "…", "valid": true, "brokenAt": null, "count": 3 }
 ```
 
+## Compensations
+
+The SDK executor's job queue, polled by `registerCompensation` handlers.
+Authenticate with a Warg key (same as ingest).
+
+```text
+GET  /api/compensations/pending?agent_id=&action_types=   # claim pending jobs (atomic)
+POST /api/compensations/[id]/result                       # report a job's outcome
+```
+
+`GET` returns unclaimed jobs for the agent and atomically claims them (a job is
+only ever handed to one poller). `POST` settles the job; the server records the
+compensation (or a `compensation_failed` event) and resumes or stops the cone:
+
+```json
+{ "executed": true, "outcome": { "charge_id": "ch_…" } }
+```
+
+## Connectors & webhook
+
+Executor configuration for the console (**Settings → Connectors**).
+
+```text
+GET    /api/connectors?account_id=          # list connectors (last-4 hint only)
+POST   /api/connectors                      # save a credential (encrypted at rest)
+DELETE /api/connectors/[id]?account_id=     # remove a connector
+
+GET  /api/compensation-endpoints?account_id=  # webhook config (hint only)
+POST /api/compensation-endpoints              # save URL (secret generated, returned once)
+POST /api/compensation-endpoints/test         # signed test fire, returns the HTTP status
+```
+
+Connector credentials and signing secrets are AES-256-GCM encrypted and never
+returned after creation.
+
 ## Provider & API keys
 
 ```text

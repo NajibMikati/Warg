@@ -20,6 +20,7 @@ import {
   Robot,
   GearSix,
   Plugs,
+  PlugsConnected,
   Key,
   ShieldCheck,
   BookOpen,
@@ -56,6 +57,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     items: [
       { label: "General", icon: GearSix, keywords: "settings workspace name", perform: (c) => c.go("/console/settings") },
       { label: "Connect", icon: Plugs, keywords: "gateway base url provider key", perform: (c) => c.go("/console/settings/connect") },
+      { label: "Connectors", icon: PlugsConnected, keywords: "stripe webhook compensation executor runtime undo", perform: (c) => c.go("/console/settings/connectors") },
       { label: "API keys", icon: Key, keywords: "token secret", perform: (c) => c.go("/console/settings/keys") },
       { label: "Security", icon: ShieldCheck, keywords: "auth ingest", perform: (c) => c.go("/console/settings/security") },
     ],
