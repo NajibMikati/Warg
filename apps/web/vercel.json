@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "pnpm --filter @accountability/core run build && next build",
-  "installCommand": "pnpm install --frozen-lockfile=false --ignore-scripts"
+  "installCommand": "pnpm install --frozen-lockfile=false --ignore-scripts",
+  "crons": [{ "path": "/api/cron/checkpoint", "schedule": "0 */6 * * *" }]
 }

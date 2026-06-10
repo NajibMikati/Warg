@@ -1,5 +1,6 @@
 import { ShieldCheck, ShieldWarning } from "@phosphor-icons/react/dist/ssr";
 import { Section, Row, Divider, Switch } from "../ui";
+import { IntegritySection } from "./integrity-section";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +8,7 @@ export default function SecurityPage() {
   const secretRequired = !!process.env.INGEST_SECRET;
 
   return (
+    <>
     <Section title="Security" description="Control who can send evidence to your workspace.">
       <div className="flex items-start gap-3 rounded-md border border-border bg-background p-3">
         {secretRequired ? (
@@ -40,5 +42,7 @@ export default function SecurityPage() {
         Evidence can be proven authentic regardless of key settings.
       </p>
     </Section>
+      <IntegritySection />
+    </>
   );
 }

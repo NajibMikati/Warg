@@ -35,6 +35,7 @@ import {
   ShieldWarning,
   CaretLeft,
   CaretRight,
+  DownloadSimple,
   Robot,
   Tag,
   CircleDashed,
@@ -43,6 +44,7 @@ import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
+import { ExportSheet } from "./export-sheet";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
 import { fmtTime, summarize, captureDoor } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
@@ -147,6 +149,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
 
   const [viewMode, setViewMode] = useState<"events" | "runs">("events");
   const [openRunKey, setOpenRunKey] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const offset = page * PAGE_SIZE;
 
@@ -436,13 +439,22 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         )}
 
         <button
+          onClick={() => setExporting(true)}
+          className="ml-auto inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
+        >
+          <DownloadSimple size={13} />
+          Export
+        </button>
+        <button
           onClick={() => void load()}
           aria-label="Refresh"
-          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
+          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
           <ArrowsClockwise size={14} />
         </button>
       </div>
+
+      {exporting && <ExportSheet agents={facetAgents} onClose={() => setExporting(false)} />}
 
       {/* Filter controls row */}
       {showToolbarFilters && (

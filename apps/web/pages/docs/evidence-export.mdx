@@ -1,0 +1,98 @@
+import { Callout, Steps } from "nextra/components";
+
+# Evidence export
+
+One click produces an evidence bundle a regulator or auditor can verify
+**without trusting Warg**: tamper-evident, exportable, independently
+verifiable. Generate it from **Monitor → Events → Export**, or call
+`POST /api/export` with `{ agent_ids?, from, to }`.
+
+Sessions are always exported whole, never sliced to the time window: a partial
+hash chain cannot be verified, so the window selects which sessions are
+included. Exports are read-only and capped at 50,000 events.
+
+## What the bundle contains
+
+| File                  | Contents                                                                 |
+| --------------------- | ------------------------------------------------------------------------ |
+| `events.jsonl`        | Every event of every included session, chain order, canonical field order |
+| `verification.json`   | Per-session `verifyChain` results recomputed at export time, plus totals  |
+| `decisions.jsonl`     | Approval decisions with approver identity and the surface (`via`)         |
+| `compensations.jsonl` | Compensation events with their `reverses` linkage resolved                |
+| `policies.json`       | The ruleset snapshot at export time                                       |
+| `checkpoints.json`    | Signed integrity checkpoints created within the range                     |
+| `report.html`         | A self-contained, printable human-readable summary                        |
+| `manifest.json`       | SHA-256 of every file + an Ed25519 signature over the canonical manifest  |
+| `verify.mjs`          | A zero-dependency verifier with the deployment's public key embedded      |
+
+## Verifying a bundle
+
+Three commands, no packages, no network, no Warg:
+
+```bash
+unzip warg-evidence-default-2026-05-01-2026-06-01.zip -d evidence
+cd evidence
+node verify.mjs
+```
+
+`verify.mjs` checks, in order:
+
+1. **File hashes** — every file matches the SHA-256 the manifest records.
+2. **Manifest signature** — the Ed25519 signature over the canonicalized
+   manifest verifies against the public key embedded in the script itself.
+   Compare that key out-of-band with `GET /api/integrity/public-key` or with
+   the key your organization keeps on file.
+3. **Hash chains** — every event is re-hashed and linked to its predecessor.
+   If any field of any past event was altered, the script names the exact
+   event where the chain breaks.
+
+Exit code 0 means everything verified; 1 means at least one check failed.
+
+## Receipts and checkpoints
+
+**Receipts.** Every approval decision and compensation event carries
+`metadata.receipt = { key_id, sig }`: an Ed25519 signature over the event's
+canonical payload, made before sealing. Because the receipt rides inside
+`metadata`, the event hash covers the receipt too — you cannot strip or swap
+it without breaking the chain. Signatures are always over the canonical JSON
+form (sorted keys, fixed field order), never plain `JSON.stringify`.
+
+**Checkpoints.** Every 6 hours (and on **Settings → Security → Checkpoint
+now**) Warg signs a checkpoint: the Merkle root over the latest event hash of
+every session in the account, sorted by session id. Rewriting any past event
+changes a session head, changes the root, and disagrees with the signed
+checkpoint.
+
+<Callout type="warning">
+  Honesty about independence: a checkpoint stored only in Warg's own database
+  proves internal consistency, not independence. Set `WARG_ANCHOR_URL` to POST
+  each signed checkpoint to an external append-only location you control — a
+  webhook that writes to your own log, a repository, or a timestamping
+  service. The anchor outcome is recorded on each checkpoint and shown in the
+  console.
+</Callout>
+
+## EU AI Act Article 12
+
+Article 12 requires high-risk AI systems to technically allow the automatic
+recording of events over the system's lifetime. Warg's evidence model is
+**designed to support** these obligations; it is evidence tooling, not legal
+advice, and no compliance is guaranteed.
+
+| Article 12 expects                                  | Designed to support via                                        |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| Automatic recording of events ("logs") over the lifetime | Every action recorded as a hash-chained event at capture time |
+| Logging appropriate to the system's intended purpose | Doors capture model calls, tool executions, and custom code    |
+| Identification of situations presenting risk         | Policy verdicts (blocked / held) recorded on the event itself  |
+| Facilitation of post-market monitoring               | The export bundle: portable, recomputed verification, printable report |
+| Human oversight traceability                          | Approval decisions with approver identity, surface, and receipts |
+
+## Endpoint
+
+```text
+POST /api/export
+{ "account_id": "default", "agent_ids": ["support-agent"], "from": "2026-05-01T00:00:00Z", "to": "2026-06-01T00:00:00Z" }
+```
+
+Returns `application/zip`. Above 50,000 events the request fails with a clear
+`413` and a suggestion to narrow the range.

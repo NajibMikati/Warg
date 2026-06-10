@@ -19,6 +19,7 @@
 import { computeHash, type AgentEvent, type SealedEvent } from "@accountability/core";
 import { getStore, appendToSession, type StoredApprovalGrant } from "./store";
 import { armGrantForApproval } from "./approval-grants";
+import { signEventReceipt } from "./signing";
 
 const DECISION_ACTION = "approval_decision";
 const SCAN_PAGE = 200;
@@ -148,6 +149,15 @@ export async function decideApproval(args: {
         prev_hash: prevHash,
         hash: null,
       };
+      // Ed25519 receipt over the canonical (pre-receipt) payload. It rides
+      // INSIDE metadata so the event hash covers it. Best-effort: a signing
+      // failure never blocks the decision itself.
+      try {
+        const receipt = await signEventReceipt(draft, prevHash);
+        draft.metadata = { ...draft.metadata, receipt };
+      } catch (err) {
+        console.error("[warg:signing] decision receipt failed (decision still recorded)", err);
+      }
       const hash = await computeHash(draft, prevHash);
       return { ...draft, hash } as SealedEvent;
     },

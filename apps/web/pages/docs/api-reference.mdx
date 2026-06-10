@@ -97,7 +97,7 @@ identity in the decision metadata. Already-decided events record nothing; the
 card is updated either way. See
 [Deciding from Slack](/docs/approvals#deciding-from-slack).
 
-## Verify
+## Verify & evidence
 
 ```text
 GET /api/verify?session_id=…
@@ -109,6 +109,20 @@ the first break point — the authoritative source for the integrity badges:
 ```json
 { "session_id": "…", "valid": true, "brokenAt": null, "count": 3 }
 ```
+
+```text
+POST /api/export                          # the evidence bundle (zip)
+GET  /api/integrity/public-key            # the deployment's Ed25519 public key
+GET  /api/checkpoints?account_id=         # signed integrity checkpoints
+POST /api/checkpoints                     # "Checkpoint now"
+```
+
+`POST /api/export` takes `{ account_id?, agent_ids?, from, to }` (ISO
+timestamps) and returns a zip: full sessions in chain order, recomputed
+verification, decision and reversal logs, the policy snapshot, checkpoints, a
+printable report, a signed manifest, and a zero-dependency `verify.mjs`.
+Capped at 50k events (413 above). See
+[Evidence export](/docs/evidence-export).
 
 ## Compensations
 

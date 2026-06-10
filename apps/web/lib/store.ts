@@ -225,6 +225,35 @@ export interface StoredMcpServer {
   updated_at: string;
 }
 
+/** The deployment's Ed25519 signing key (seed stored encrypted only). */
+export interface StoredSigningKey {
+  key_id: string;
+  encrypted_seed: string;
+  public_key: string; // base64 raw public key — not secret
+  created_at: string;
+}
+
+/** One session's chain head for checkpointing. */
+export interface SessionHead {
+  session_id: string;
+  head_hash: string;
+  event_count: number;
+}
+
+/** A signed integrity checkpoint (Merkle root over session heads). */
+export interface StoredCheckpoint {
+  id: string;
+  account_id: string; // account slug
+  created_at: string;
+  root_hash: string;
+  session_count: number;
+  event_count: number;
+  key_id: string;
+  sig: string;
+  published: boolean;
+  publish_status: string | null;
+}
+
 export type ApprovalGrantStatus = "armed" | "consumed" | "expired";
 
 /** An approve-then-retry grant (Phase 2 Part B). */
@@ -490,6 +519,25 @@ export interface EventStore {
   ): Promise<StoredApprovalGrant | null>;
   /** The grant armed by one approval event, or null. Expiry computed on read. */
   getApprovalGrant(approvalEventId: string): Promise<StoredApprovalGrant | null>;
+
+  /* ── Integrity: deployment signing key + checkpoints (Phase 4) ─────────── */
+
+  /** The active deployment signing key (newest row), or null when none. */
+  getSigningKey(): Promise<StoredSigningKey | null>;
+  /** Persist a freshly generated signing key (seed already encrypted). */
+  insertSigningKey(input: {
+    keyId: string;
+    encryptedSeed: string;
+    publicKey: string;
+  }): Promise<StoredSigningKey>;
+  /** Latest event hash + event count of every session in an account. */
+  sessionHeads(accountId: string): Promise<SessionHead[]>;
+  /** Record a signed checkpoint (created_at is part of the signed payload). */
+  insertCheckpoint(input: Omit<StoredCheckpoint, "id">): Promise<StoredCheckpoint>;
+  /** Checkpoints for an account, newest first. */
+  listCheckpoints(accountId: string, limit: number): Promise<StoredCheckpoint[]>;
+  /** Record the anchor publish outcome for one checkpoint. */
+  setCheckpointPublishStatus(id: string, published: boolean, status: string): Promise<void>;
 
   /** Backend label for diagnostics / UI. */
   readonly backend: "supabase" | "local-file";
@@ -1508,6 +1556,75 @@ export class SupabaseStore implements EventStore {
     if (error) throw new Error(`getApprovalGrant failed: ${error.message}`);
     return data && data.length > 0 ? grantFromRow(data[0]! as Record<string, unknown>) : null;
   }
+
+  /* ── Integrity: signing key + checkpoints (Phase 4) ──────────────────── */
+
+  async getSigningKey(): Promise<StoredSigningKey | null> {
+    const { data, error } = await this.client
+      .from("signing_keys")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw new Error(`getSigningKey failed: ${error.message}`);
+    return data && data.length > 0 ? (data[0] as StoredSigningKey) : null;
+  }
+
+  async insertSigningKey(input: {
+    keyId: string;
+    encryptedSeed: string;
+    publicKey: string;
+  }): Promise<StoredSigningKey> {
+    const { data, error } = await this.client
+      .from("signing_keys")
+      .insert({
+        key_id: input.keyId,
+        encrypted_seed: input.encryptedSeed,
+        public_key: input.publicKey,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(`insertSigningKey failed: ${error.message}`);
+    return data as StoredSigningKey;
+  }
+
+  async sessionHeads(accountId: string): Promise<SessionHead[]> {
+    const { data, error } = await this.client.rpc("session_heads", { p_account: accountId });
+    if (error) throw new Error(`sessionHeads failed: ${error.message}`);
+    return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      session_id: String(r.session_id),
+      head_hash: String(r.head_hash),
+      event_count: Number(r.event_count),
+    }));
+  }
+
+  async insertCheckpoint(input: Omit<StoredCheckpoint, "id">): Promise<StoredCheckpoint> {
+    const { data, error } = await this.client
+      .from("integrity_checkpoints")
+      .insert(input)
+      .select("*")
+      .single();
+    if (error) throw new Error(`insertCheckpoint failed: ${error.message}`);
+    return data as StoredCheckpoint;
+  }
+
+  async listCheckpoints(accountId: string, limit: number): Promise<StoredCheckpoint[]> {
+    const { data, error } = await this.client
+      .from("integrity_checkpoints")
+      .select("*")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(`listCheckpoints failed: ${error.message}`);
+    return (data ?? []) as StoredCheckpoint[];
+  }
+
+  async setCheckpointPublishStatus(id: string, published: boolean, status: string): Promise<void> {
+    const { error } = await this.client
+      .from("integrity_checkpoints")
+      .update({ published, publish_status: status })
+      .eq("id", id);
+    if (error) throw new Error(`setCheckpointPublishStatus failed: ${error.message}`);
+  }
 }
 
 /** Columns returned to callers for an MCP server (never the auth ciphertext). */
@@ -1729,6 +1846,8 @@ export class LocalFileStore implements EventStore {
   private readonly runtimesFile: string;
   private readonly mcpServersFile: string;
   private readonly grantsFile: string;
+  private readonly signingKeysFile: string;
+  private readonly checkpointsFile: string;
 
   constructor() {
     this.file = path.join(process.cwd(), ".local-store", "events.json");
@@ -1747,6 +1866,8 @@ export class LocalFileStore implements EventStore {
     this.runtimesFile = path.join(process.cwd(), ".local-store", "sdk_runtimes.json");
     this.mcpServersFile = path.join(process.cwd(), ".local-store", "mcp_servers.json");
     this.grantsFile = path.join(process.cwd(), ".local-store", "approval_grants.json");
+    this.signingKeysFile = path.join(process.cwd(), ".local-store", "signing_keys.json");
+    this.checkpointsFile = path.join(process.cwd(), ".local-store", "integrity_checkpoints.json");
   }
 
   /**
@@ -2730,6 +2851,73 @@ export class LocalFileStore implements EventStore {
     const rows = await this.readJson<StoredApprovalGrant>(this.grantsFile);
     const row = rows.find((r) => r.approval_event_id === approvalEventId);
     return row ? localGrant(row) : null;
+  }
+
+  /* ── Integrity: signing key + checkpoints (Phase 4) ──────────────────── */
+
+  async getSigningKey(): Promise<StoredSigningKey | null> {
+    const rows = await this.readJson<StoredSigningKey>(this.signingKeysFile);
+    if (rows.length === 0) return null;
+    return rows.reduce((a, b) => (a.created_at >= b.created_at ? a : b));
+  }
+
+  async insertSigningKey(input: {
+    keyId: string;
+    encryptedSeed: string;
+    publicKey: string;
+  }): Promise<StoredSigningKey> {
+    const rows = await this.readJson<StoredSigningKey>(this.signingKeysFile);
+    const row: StoredSigningKey = {
+      key_id: input.keyId,
+      encrypted_seed: input.encryptedSeed,
+      public_key: input.publicKey,
+      created_at: new Date().toISOString(),
+    };
+    await this.writeJson(this.signingKeysFile, [...rows, row]);
+    return row;
+  }
+
+  async sessionHeads(accountId: string): Promise<SessionHead[]> {
+    const all = await this.readAll();
+    const bySession = new Map<string, { head: LocalEvent; count: number }>();
+    for (const e of all) {
+      if (localAccountId(e) !== accountId) continue;
+      const cur = bySession.get(e.session_id);
+      if (!cur) bySession.set(e.session_id, { head: e, count: 1 });
+      else {
+        cur.count += 1;
+        if (e.timestamp >= cur.head.timestamp) cur.head = e;
+      }
+    }
+    return [...bySession.entries()].map(([session_id, v]) => ({
+      session_id,
+      head_hash: v.head.hash,
+      event_count: v.count,
+    }));
+  }
+
+  async insertCheckpoint(input: Omit<StoredCheckpoint, "id">): Promise<StoredCheckpoint> {
+    const rows = await this.readJson<StoredCheckpoint>(this.checkpointsFile);
+    const row: StoredCheckpoint = { ...input, id: crypto.randomUUID() };
+    await this.writeJson(this.checkpointsFile, [...rows, row]);
+    return row;
+  }
+
+  async listCheckpoints(accountId: string, limit: number): Promise<StoredCheckpoint[]> {
+    const rows = await this.readJson<StoredCheckpoint>(this.checkpointsFile);
+    return rows
+      .filter((r) => r.account_id === accountId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit);
+  }
+
+  async setCheckpointPublishStatus(id: string, published: boolean, status: string): Promise<void> {
+    const rows = await this.readJson<StoredCheckpoint>(this.checkpointsFile);
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    row.published = published;
+    row.publish_status = status;
+    await this.writeJson(this.checkpointsFile, rows);
   }
 }
 

@@ -44,6 +44,7 @@ import { deriveWorld, executeInverse } from "./world-state";
 import { buildCausalGraph, causalCone, type CausalGraph } from "./causal";
 import { dispatchCompensation, SDK_JOB_TTL_MS } from "./compensation-dispatch";
 import { executionModeFor, type ExecutorKind } from "./executors/registry";
+import { signEventReceipt } from "./signing";
 
 export type Classification = ReversibilityClass;
 
@@ -493,6 +494,15 @@ async function recordCompensation(args: {
         prev_hash: prevHash,
         hash: null,
       };
+      // Ed25519 receipt over the canonical (pre-receipt) payload, inside
+      // metadata so the hash covers it. Best-effort: signing never blocks
+      // the compensation record.
+      try {
+        const receipt = await signEventReceipt(draft, prevHash);
+        draft.metadata = { ...draft.metadata, receipt };
+      } catch (err) {
+        console.error("[warg:signing] compensation receipt failed (still recorded)", err);
+      }
       const hash = await computeHash(draft, prevHash);
       return { ...draft, hash } satisfies SealedEvent;
     },

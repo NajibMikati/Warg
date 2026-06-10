@@ -32,6 +32,7 @@ export default {
   policies: "Policies & interception",
   "trust-tiers": "Trust tiers",
   approvals: "Approvals",
+  "evidence-export": "Evidence export",
   "-- reference": {
     type: "separator",
     title: "Reference",

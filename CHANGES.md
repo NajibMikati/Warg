@@ -168,3 +168,43 @@ the source of truth.
 Untouched by design: hashing/canonicalization, append paths, policy engine
 internals, the executor layer, projection internals, marketing files. Bot
 tokens and signing secrets are encrypted at rest and never logged or returned.
+
+## Phase 4 — The Article 12 evidence pack
+
+One click produces an evidence bundle a regulator can verify WITHOUT trusting
+warg: Ed25519 receipts on decisions and compensations, signed Merkle
+checkpoints (externally anchorable), and a zip export whose verify.mjs
+recomputes everything offline with zero dependencies.
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/signing.ts` | The deployment Ed25519 keypair: WARG_SIGNING_KEY seed wins, else generated once and persisted with the seed AES-256-GCM encrypted; all signatures over the canonical form (serializeForHash / canonicalize), never JSON.stringify; receipt sign/verify helpers. The seed never leaves the server. |
+| `apps/web/lib/merkle.ts` | Minimal Merkle root (root only, v1): domain-separated leaf/node hashing, odd node carried up, deterministic for sorted inputs. |
+| `apps/web/lib/checkpoint.ts` | createCheckpoint: Merkle root over every session head (sorted by session_id), signed payload, stored row, fire-and-forget POST to WARG_ANCHOR_URL with the outcome recorded honestly in publish_status. |
+| `apps/web/lib/approval-decision.ts` | Decision events now carry metadata.receipt (signed pre-receipt canonical payload, inside metadata so the event hash covers it); signing failures never block the decision. |
+| `apps/web/lib/reversibility.ts` | Compensation events carry the same metadata.receipt, attached in recordCompensation. |
+| `apps/web/lib/store.ts` | signing_keys + integrity_checkpoints + sessionHeads on both backends (Supabase RPC / file-store group-by); StoredSigningKey, SessionHead, StoredCheckpoint types. |
+| `apps/web/lib/zip.ts` | Minimal stored-method zip writer (local headers, central directory, EOCD) so the bundle needs no archive dependency. |
+| `apps/web/lib/export-bundle.ts` | The bundle builder: full sessions in chain order (a partial chain cannot be verified), recomputed per-session verifyChain, decision/reversal logs, policy snapshot, in-range checkpoints, printable report.html, signed manifest; 50k event cap. |
+| `apps/web/lib/verify-script.ts` | The verify.mjs template embedded in every bundle: zero-dependency, ~150 commented lines that check file hashes, verify the manifest signature against the embedded public key, and recompute every session chain, naming the first broken event. |
+| `apps/web/app/api/export/route.ts` | POST /api/export { account_id?, agent_ids?, from, to } → the zip; 413 with a clear message above the cap; read-only. |
+| `apps/web/app/api/integrity/public-key/route.ts` | The deployment public key (key_id + base64 raw), for out-of-band verification. |
+| `apps/web/app/api/checkpoints/route.ts` | GET list + POST "Checkpoint now" for the console. |
+| `apps/web/app/api/cron/checkpoint/route.ts` | 6-hourly Vercel cron: one signed checkpoint per account; CRON_SECRET-gated when set. |
+| `apps/web/vercel.json` | crons entry: /api/cron/checkpoint every 6 hours. |
+| `apps/web/app/console/settings/security/integrity-section.tsx` | Settings → Security "Integrity" section: public key CopyField, key id, checkpoint list (time, truncated mono root, anchored/state chip), Checkpoint now, and the honest no-anchor line. |
+| `apps/web/app/console/settings/security/page.tsx` | Mounts the Integrity section. |
+| `apps/web/app/console/export-sheet.tsx` | The 480px Export sheet: agent multi-select, date range, Generate, mono-filename download link, skeleton while generating. |
+| `apps/web/app/console/events-view.tsx` | Export button in the Events toolbar. |
+| `apps/web/pages/docs/evidence-export.mdx` | New page: bundle contents, the three verify commands, the receipt + checkpoint model, the anchor-independence honesty line, and the Article 12 mapping phrased as "designed to support". |
+| `apps/web/pages/docs/_meta.ts` | Evidence export in the sidebar under Govern. |
+| `apps/web/pages/docs/api-reference.mdx` | /api/export, /api/integrity/public-key, /api/checkpoints documented. |
+| `apps/web/test/evidence-pack.test.ts` | Receipt verifies / fails on tamper; checkpoint root deterministic + signature verifies; manifest signature fails on a flipped byte; verify.mjs run as a child process passes pristine and names the exact tampered event. |
+| `supabase/migrations/20260624000000_integrity.sql` | signing_keys + integrity_checkpoints tables and the session_heads RPC. |
+| `supabase/schema.sql` | Canonical schema updated with the same. |
+
+Untouched by design: hashing/canonicalization internals, append paths, the
+policy engine, the executor layer, the doors, marketing files. Export never
+mutates events. No retention deletion: chains must never be partially deleted
+(retention enforcement is a later, explicit decision). The signing seed is
+never logged or returned; only key_id and the public key leave the server.
