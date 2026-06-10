@@ -88,6 +88,11 @@ beforeAll(async () => {
     keyHash: await hashApiKey(RAW_KEY),
     keyPrefix: RAW_KEY.slice(0, 10),
   });
+  // touchApiKey is best-effort bookkeeping fired on every resolve. On the
+  // file store its non-atomic write can race a concurrent resolveApiKey read
+  // (parse of a half-written api_keys.json -> spurious 401), so neutralize it
+  // here; auth resolution itself stays fully exercised.
+  store.touchApiKey = async () => {};
   await store.saveMcpServer({
     accountSlug: ACCOUNT,
     slug: SLUG,

@@ -472,24 +472,47 @@ async function forwardAndRecord(p: {
 
 const HEARTBEAT_MS = 10_000;
 const DECISION_POLL_MS = 2_500;
+// maxDuration = 60 above: a hold past 50s would be killed mid-hold by the
+// platform, so the effective hold is clamped regardless of the stored value
+// (older rows may predate the 5..50 API validation).
+const MAX_HOLD_SECONDS = 50;
 
-/** Poll for the human decision on a held event. */
+const DECISION_PAGE = 200;
+const DECISION_MAX_PAGES = 5;
+
+/**
+ * Poll for the human decision on a held event. The grant row is the primary
+ * signal: it is armed at decision time keyed by the held event id, so its
+ * existence means "approved" exactly, no matter how many other decisions
+ * landed during the hold. The decision-event scan (bounded paging) only
+ * remains to distinguish "denied" (denial arms nothing).
+ */
 async function pollDecision(
   accountSlug: string,
   pendingId: string,
 ): Promise<"approved" | "denied" | null> {
+  const store = getStore();
   try {
-    const { events } = await getStore().query({
-      account_id: accountSlug,
-      action_type: "approval_decision",
-      limit: 100,
-      offset: 0,
-    });
-    for (const e of events) {
-      const m = e.metadata as { pending_event_id?: string; decision?: string };
-      if (m?.pending_event_id === pendingId) {
-        return m.decision === "approved" ? "approved" : "denied";
+    // Armed, consumed, or even expired: the grant only exists post-approval.
+    if (await store.getApprovalGrant(pendingId)) return "approved";
+  } catch {
+    /* grants table unreachable — the event scan below still decides */
+  }
+  try {
+    for (let page = 0; page < DECISION_MAX_PAGES; page++) {
+      const { events } = await store.query({
+        account_id: accountSlug,
+        action_type: "approval_decision",
+        limit: DECISION_PAGE,
+        offset: page * DECISION_PAGE,
+      });
+      for (const e of events) {
+        const m = e.metadata as { pending_event_id?: string; decision?: string };
+        if (m?.pending_event_id === pendingId) {
+          return m.decision === "approved" ? "approved" : "denied";
+        }
       }
+      if (events.length < DECISION_PAGE) break;
     }
   } catch {
     /* store unreachable — keep waiting */
@@ -520,7 +543,7 @@ function holdForApproval(p: {
   progressToken: string | number;
 }): Response {
   const encoder = new TextEncoder();
-  const holdMs = Math.max(5, p.server.hold_window_seconds) * 1000;
+  const holdMs = Math.min(Math.max(5, p.server.hold_window_seconds), MAX_HOLD_SECONDS) * 1000;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {

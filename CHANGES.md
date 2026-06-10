@@ -130,3 +130,13 @@ panel layout beyond the chip and grant state, and all marketing/landing
 files. Verdicts at the MCP door are tool-level results, never protocol
 errors. Decrypted upstream auth lives only inside the request that needs it
 and is never logged, recorded, or returned.
+
+## Phase 2 micro-fixes
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/api/mcp/[slug]/route.ts` | Effective hold clamped to min(hold_window_seconds, 50): the route runs with maxDuration = 60, so a longer hold would be killed mid-stream by the platform. pollDecision now reads the grant row first (armed at decision time, keyed by the held event id, cannot scroll out of a query window) and only scans decision events, with bounded paging, to distinguish denied. |
+| `apps/web/app/api/mcp-servers/route.ts` | hold_window_seconds validated 5..50 (was 5..300). |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Add server drawer clamps the hold window to 5..50 and says why. |
+| `apps/web/pages/docs/mcp.mdx` | Hold-window section states the 5..50 range and the platform ceiling. |
+| `apps/web/test/mcp-door.test.ts` | Deflake: neutralize the file store's best-effort touchApiKey, whose non-atomic write could race a concurrent key-resolve read into a spurious 401. |

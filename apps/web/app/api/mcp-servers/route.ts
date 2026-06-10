@@ -42,7 +42,9 @@ const SaveBody = z.object({
   clear_auth: z.boolean().optional(),
   default_agent_id: z.string().max(120).nullish(),
   record_full_traffic: z.boolean().optional(),
-  hold_window_seconds: z.number().int().min(5).max(300).optional(),
+  // The proxy route runs with maxDuration = 60; holds past 50s would be
+  // killed mid-hold by the platform, so 50 is the hard ceiling.
+  hold_window_seconds: z.number().int().min(5).max(50).optional(),
   enabled: z.boolean().optional(),
 });
 

@@ -396,14 +396,14 @@ function ServerDrawer({
           </Field>
           <Field
             label="Hold window (seconds)"
-            hint="How long a held tools/call stays open waiting for approval before returning the retry contract."
+            hint="How long a held tools/call stays open waiting for approval before returning the retry contract. 5 to 50; the platform caps held requests at 50 seconds."
           >
             <input
               type="number"
               min={5}
-              max={300}
+              max={50}
               value={holdSeconds}
-              onChange={(e) => setHoldSeconds(Math.max(5, Math.min(300, Number(e.target.value) || 50)))}
+              onChange={(e) => setHoldSeconds(Math.max(5, Math.min(50, Number(e.target.value) || 50)))}
               className={cn(inputCls, "w-28 font-mono tabular-nums")}
             />
           </Field>

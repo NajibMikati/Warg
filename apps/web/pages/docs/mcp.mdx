@@ -123,8 +123,10 @@ the same [Approvals](/docs/approvals) queue as every other door. Then:
 - If the request carried `_meta.progressToken`, the proxy **holds the request
   open**, emitting `notifications/progress` heartbeats every 10 seconds while
   it polls for the decision. Approved within the hold window (default 50
-  seconds, configurable per server): the call forwards upstream and the real
-  result returns. Denied: the blocked shape returns with `"decision": "denied"`.
+  seconds, configurable per server from 5 to 50; 50 is a hard ceiling because
+  the platform caps held requests at 60 seconds): the call forwards upstream
+  and the real result returns. Denied: the blocked shape returns with
+  `"decision": "denied"`.
 - On hold expiry, or when there is no progress token, the call returns
   `isError: true` with:
 
