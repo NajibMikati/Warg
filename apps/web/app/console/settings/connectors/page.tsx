@@ -23,6 +23,7 @@ import {
   CircleNotch,
   Copy,
   Lightning,
+  SlackLogo,
   Warning,
   X,
 } from "@phosphor-icons/react";
@@ -63,6 +64,7 @@ export default function ConnectorsPage() {
     <>
       <RuntimeSection />
       <WebhookSection />
+      <NotificationsSection />
       <BuiltInSection />
     </>
   );
@@ -314,7 +316,296 @@ function WebhookSection() {
   );
 }
 
-/* ── 3. Built-in connectors ──────────────────────────────────────────────── */
+/* ── 3. Notifications (Slack approvals) ──────────────────────────────────── */
+
+function NotificationsSection() {
+  const [connectors, setConnectors] = useState<Connector[] | null>(null);
+  const [configuring, setConfiguring] = useState(false);
+
+  const load = useCallback(() => {
+    fetch(`/api/connectors?account_id=${ACCOUNT}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setConnectors(d.connectors ?? []))
+      .catch(() => setConnectors([]));
+  }, []);
+  useEffect(load, [load]);
+
+  const slack = connectors?.find((c) => c.provider === "slack") ?? null;
+
+  return (
+    <Section
+      title="Notifications"
+      description="Pending approvals are posted to Slack with Approve and Deny buttons. Same decision path as the console."
+    >
+      {connectors === null ? (
+        <Skeleton className="h-10 w-full" />
+      ) : (
+        <ConnectorRow
+          mark={<SlackLogo size={18} className="text-foreground" />}
+          name="Slack"
+          description="One card per held action; one click decides it."
+          connected={Boolean(slack)}
+          hint={slack?.key_hint}
+          onConfigure={() => setConfiguring(true)}
+        />
+      )}
+      {configuring && (
+        <SlackDrawer
+          existing={slack}
+          onClose={() => setConfiguring(false)}
+          onChanged={() => {
+            setConfiguring(false);
+            load();
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+/* Slack configure drawer — the same 480px Sheet primitive as the rule builder. */
+function SlackDrawer({
+  existing,
+  onClose,
+  onChanged,
+}: {
+  existing: Connector | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [botToken, setBotToken] = useState("");
+  const [signingSecret, setSigningSecret] = useState("");
+  const [channelId, setChannelId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+
+  const canSave =
+    botToken.trim().startsWith("xoxb-") &&
+    signingSecret.trim().length >= 8 &&
+    channelId.trim().length >= 4;
+
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await fetch("/api/connectors", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          account_id: ACCOUNT,
+          provider: "slack",
+          slack: {
+            bot_token: botToken.trim(),
+            signing_secret: signingSecret.trim(),
+            channel_id: channelId.trim(),
+          },
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) setErr(d.message ?? "Could not save the Slack connector.");
+      else onChanged();
+    } catch {
+      setErr("Could not save the Slack connector.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!existing) return;
+    setRemoving(true);
+    setErr(null);
+    try {
+      const r = await fetch(`/api/connectors/${existing.id}?account_id=${ACCOUNT}`, {
+        method: "DELETE",
+      });
+      if (!r.ok) setErr("Could not remove the connector.");
+      else onChanged();
+    } catch {
+      setErr("Could not remove the connector.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true);
+    setTestStatus(null);
+    try {
+      const r = await fetch("/api/slack/test", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ account_id: ACCOUNT }),
+      });
+      const d = await r.json();
+      setTestStatus(d.ok ? "delivered" : (d.error ?? "failed"));
+    } catch {
+      setTestStatus("unreachable");
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const inputCls =
+    "mt-1.5 h-9 w-full rounded-md border border-border bg-inset px-2.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-md border border-border bg-background">
+              <SlackLogo size={16} className="text-foreground" />
+            </span>
+            <SheetTitle asChild>
+              <h2 className="text-[14px] font-semibold text-foreground">Configure Slack</h2>
+            </SheetTitle>
+          </div>
+          <SheetClose
+            aria-label="Close"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <X size={16} />
+          </SheetClose>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <label className="text-[12px] font-medium text-foreground">Bot token</label>
+          <input
+            type="password"
+            value={botToken}
+            onChange={(e) => setBotToken(e.target.value)}
+            placeholder={existing ? "xoxb-… (paste a new token to replace)" : "xoxb-…"}
+            className={inputCls}
+          />
+          <p className="mt-1.5 text-[12px] text-muted">
+            Needs the <code className="font-mono text-[11px]">chat:write</code> scope. Encrypted at
+            rest and never shown again.
+          </p>
+
+          <label className="mt-4 block text-[12px] font-medium text-foreground">
+            Signing secret
+          </label>
+          <input
+            type="password"
+            value={signingSecret}
+            onChange={(e) => setSigningSecret(e.target.value)}
+            placeholder="From your Slack app's Basic Information page"
+            className={inputCls}
+          />
+
+          <label className="mt-4 block text-[12px] font-medium text-foreground">Channel ID</label>
+          <input
+            value={channelId}
+            onChange={(e) => setChannelId(e.target.value)}
+            placeholder={existing ? `${existing.key_hint} (current)` : "C0123456789"}
+            className={inputCls}
+          />
+
+          <div className="mt-5 rounded-md border border-border bg-background p-3">
+            <span className="text-[12px] font-medium text-foreground">Setup</span>
+            <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-muted">
+              <li>Create a Slack app and install it to your workspace.</li>
+              <li>
+                Add the <code className="font-mono text-[11px]">chat:write</code> bot scope and
+                invite the bot to your approvals channel.
+              </li>
+              <li>Enable Interactivity on the app.</li>
+              <li>
+                Set the request URL to{" "}
+                <code className="font-mono text-[11px]">/api/slack/interactions</code> on this
+                deployment.
+              </li>
+            </ol>
+            <Link
+              href="/docs/approvals"
+              className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+            >
+              Deciding from Slack <ArrowSquareOut size={12} />
+            </Link>
+          </div>
+
+          {existing && (
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <span className="text-[12px] text-muted">Send a sample approval card.</span>
+              <div className="flex items-center gap-2">
+                {testStatus && (
+                  <code
+                    className={cn(
+                      "font-mono text-[12px]",
+                      testStatus === "delivered" ? "text-verified" : "text-tampered",
+                    )}
+                  >
+                    {testStatus}
+                  </code>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void sendTest()}
+                  disabled={testing}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                >
+                  <Lightning size={13} weight="bold" />
+                  {testing ? "Sending…" : "Send test message"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {err && (
+            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+              <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+            </p>
+          )}
+        </div>
+
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-5 py-3.5">
+          {existing ? (
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={removing || busy}
+              className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 disabled:opacity-50"
+            >
+              {removing ? "Removing…" : "Remove"}
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={busy || !canSave}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
+            >
+              {busy ? (
+                <>
+                  <CircleNotch size={14} weight="bold" className="animate-spin" /> Saving…
+                </>
+              ) : (
+                "Save"
+              )}
+            </button>
+          </div>
+        </footer>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ── 4. Built-in connectors ──────────────────────────────────────────────── */
 
 function BuiltInSection() {
   const [connectors, setConnectors] = useState<Connector[] | null>(null);
@@ -343,7 +634,7 @@ function BuiltInSection() {
           name="Stripe"
           description="Refund charges, cancel subscriptions, debit customer balances."
           connected={Boolean(stripe)}
-          hint={stripe?.key_hint}
+          hint={stripe ? `rk_…${stripe.key_hint}` : undefined}
           onConfigure={() => setConfiguring(true)}
         />
       )}
@@ -397,7 +688,7 @@ function ConnectorRow({
             >
               <span className="h-1 w-1 rounded-full bg-current" />
               {connected ? (
-                <span className="font-mono">Connected · rk_…{hint}</span>
+                <span className="font-mono">Connected{hint ? ` · ${hint}` : ""}</span>
               ) : (
                 "Not connected"
               )}

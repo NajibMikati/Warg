@@ -37,6 +37,7 @@ import {
   type GatewayDecision,
 } from "@/lib/gateway-shared";
 import { tryConsumeGrant } from "@/lib/approval-grants";
+import { notifyPendingApproval } from "@/lib/notify-slack";
 import {
   parseJsonRpc,
   rpcError,
@@ -266,6 +267,16 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
       outcome: { held_for_approval: true, policy: ruleSummary },
       status: "pending",
       reasoning: "Held for approval at the MCP door before reaching the server.",
+    });
+    // Fire-and-forget Slack card; covers both the hold-open and the
+    // no-progressToken return below (same discipline as fireRecord).
+    notifyPendingApproval(identity.accountSlug, {
+      id: pendingId,
+      agent_id: identity.agentId,
+      action_type: toolName,
+      tool_name: toolName,
+      inputs: args,
+      rule: ruleSummary,
     });
 
     if (progressToken !== undefined) {

@@ -140,3 +140,31 @@ and is never logged, recorded, or returned.
 | `apps/web/app/console/settings/connect/connect-tabs.tsx` | Add server drawer clamps the hold window to 5..50 and says why. |
 | `apps/web/pages/docs/mcp.mdx` | Hold-window section states the 5..50 range and the platform ceiling. |
 | `apps/web/test/mcp-door.test.ts` | Deflake: neutralize the file store's best-effort touchApiKey, whose non-atomic write could race a concurrent key-resolve read into a spurious 401. |
+
+## Phase 3 — Approvals where humans live (Slack)
+
+Every pending approval can now be decided from Slack with one click, through
+the SAME decision writer the console uses: one approval_decision event, one
+retry grant, identical evidence. Slack is a remote control; the console stays
+the source of truth.
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/approval-decision.ts` | The single shared decision writer, extracted from the approvals route: appends the hash-chained approval_decision event, arms the grant on approve, and is idempotent (grant-row lookup first, then a bounded 5-page scan), so console and Slack cannot fork two decision paths. |
+| `apps/web/lib/notify-slack.ts` | Slack config (one encrypted JSON blob on connector_credentials, hint = channel id), v0 HMAC signature verification with the 5 minute replay window, the Block Kit approval card (agent + tool + salient input, matched rule, event id, Approve/Deny), decided-state blocks, and the fire-and-forget notifyPendingApproval that never delays or fails the request path. |
+| `apps/web/app/api/slack/interactions/route.ts` | The buttons' request URL: verifies the signature against the raw body before any side effect, routes the decision through the shared writer with approved_via: "slack" and the Slack user identity, converges the card via chat.update, and treats a double click as a no-op refresh. |
+| `apps/web/app/api/slack/test/route.ts` | "Send test message": posts a sample approval card with the saved credentials and returns Slack's verdict, admin-gated, token never echoed. |
+| `apps/web/app/api/approvals/route.ts` | POST now delegates to the shared decision writer (no second writer); GET also returns recent decisions with via/approver/grant so the queue can show rows decided elsewhere. |
+| `apps/web/app/api/connectors/route.ts` | Provider "slack" accepted: { bot_token, signing_secret, channel_id } encrypted as one blob, hint = channel_id (an identifier, not secret material). |
+| `apps/web/lib/gateway.ts` | require_approval branch fires the Slack card after recording the pending event (same discipline as fireRecord). |
+| `apps/web/app/api/mcp/[slug]/route.ts` | The MCP hold fires the Slack card once, covering both the hold-open and no-progressToken paths. |
+| `apps/web/app/api/events/route.ts` | SDK ingest fires the Slack card for events arriving with status "pending". |
+| `apps/web/app/console/settings/connectors/page.tsx` | "Notifications" section above Stripe with a Slack ConnectorRow; 480px drawer: bot token, signing secret, channel ID, chat:write guidance, 4 numbered setup steps + docs link, Send test message with inline result. Connected chip now shows the provider-appropriate hint. |
+| `apps/web/app/console/monitor/approvals/page.tsx` | A pending row decided elsewhere moves to the decided strip with its source; rows decided via Slack append "via Slack" in the existing 11px mono grey decided line. |
+| `apps/web/pages/docs/approvals.mdx` | "Deciding from Slack": setup steps, the signature verification note, the identity recorded, and the honest line that Slack drives the same decision path. |
+| `apps/web/pages/docs/api-reference.mdx` | /api/slack/interactions and /api/slack/test documented under Approvals. |
+| `apps/web/test/slack-approvals.test.ts` | Signature verification (valid, tampered, stale); double-click idempotency (one decision, one grant); deny arms nothing; approver identity in metadata; a down Slack API never fails ingest. |
+
+Untouched by design: hashing/canonicalization, append paths, policy engine
+internals, the executor layer, projection internals, marketing files. Bot
+tokens and signing secrets are encrypted at rest and never logged or returned.

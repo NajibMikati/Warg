@@ -19,10 +19,9 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { computeHash, type AgentEvent, type SealedEvent } from "@accountability/core";
-import { getStore, appendToSession } from "@/lib/store";
+import { getStore } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
-import { armGrantForApproval } from "@/lib/approval-grants";
+import { decideApproval } from "@/lib/approval-decision";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,7 +69,36 @@ export async function GET(request: Request): Promise<NextResponse> {
         };
       });
 
-    return NextResponse.json({ approvals });
+    // Recently decided rows so the queue can show decisions made elsewhere
+    // (e.g. via Slack) with their retry-grant state. Newest first, capped.
+    const recent = decisions.slice(0, 15);
+    const decided = await Promise.all(
+      recent.map(async (d) => {
+        const m = d.metadata as {
+          pending_event_id?: string;
+          decision?: string;
+          approved_via?: string;
+          approver?: Record<string, string>;
+        };
+        const approvedHere = m.decision === "approved";
+        const grant =
+          approvedHere && m.pending_event_id
+            ? await store.getApprovalGrant(m.pending_event_id).catch(() => null)
+            : null;
+        return {
+          id: m.pending_event_id ?? d.id,
+          decided_at: d.timestamp,
+          agent_id: d.agent_id,
+          action_type: String((d.outcome as { resolves?: string })?.resolves ?? d.tool_name ?? ""),
+          decision: approvedHere ? ("approved" as const) : ("denied" as const),
+          via: m.approved_via ?? "console",
+          decided_by: d.authority,
+          grant: grant ? { status: grant.status, expires_at: grant.expires_at } : null,
+        };
+      }),
+    );
+
+    return NextResponse.json({ approvals, decided });
   } catch (err) {
     return NextResponse.json({ error: "store_error", message: String(err) }, { status: 500 });
   }
@@ -111,94 +139,38 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const { event_id, decision, decided_by, account_id } = parsed.data;
-  const store = getStore();
 
   try {
-    const original = await store.getById(event_id);
-    if (!original) {
-      return NextResponse.json({ error: "not_found", message: "No such event." }, { status: 404 });
+    // The single shared decision writer (lib/approval-decision.ts) — the same
+    // path the Slack interactions route uses. Records the hash-chained
+    // approval_decision event and arms the retry grant on approve.
+    const result = await decideApproval({
+      accountId: account_id,
+      eventId: event_id,
+      decision,
+      identity: { via: "console", decided_by: decided_by?.trim() || "console:reviewer" },
+    });
+
+    if (!result.ok) {
+      return result.error === "not_found"
+        ? NextResponse.json({ error: "not_found", message: "No such event." }, { status: 404 })
+        : NextResponse.json(
+            { error: "not_pending", message: "Event is not awaiting approval." },
+            { status: 409 },
+          );
     }
-    if (original.status !== "pending") {
-      return NextResponse.json(
-        { error: "not_pending", message: "Event is not awaiting approval." },
-        { status: 409 },
-      );
-    }
-
-    // Attribute the decision to the SAME account the held action was scoped to.
-    // The Approvals list is account-scoped, so the client passes the account it
-    // is viewing; fall back to the event's metadata account, then 'default'.
-    const accountId =
-      account_id ??
-      (original.metadata as { account_id?: string })?.account_id ??
-      "default";
-    const reviewer = decided_by?.trim() || "console:reviewer";
-    const decidedAt = new Date().toISOString();
-    const approved = decision === "approve";
-
-    // Append a new hash-chained decision event onto the session head. Atomic so
-    // a concurrent write to the same session cannot fork the chain.
-    const sealed = await appendToSession(
-      store,
-      original.session_id,
-      async (prevHash) => {
-        const draft: AgentEvent = {
-          id: crypto.randomUUID(),
-          timestamp: decidedAt,
-          agent_id: original.agent_id,
-          session_id: original.session_id,
-          action_type: DECISION_ACTION,
-          tool_name: original.tool_name,
-          inputs: original.inputs,
-          reasoning: `Human ${approved ? "approval" : "denial"} of held action "${original.action_type}".`,
-          authority: reviewer,
-          outcome: {
-            resolves: original.action_type,
-            pending_event_id: original.id,
-            decision: approved ? "approved" : "denied",
-            policy: (original.outcome as { policy?: unknown })?.policy ?? null,
-          },
-          status: approved ? "completed" : "blocked",
-          metadata: {
-            account_id: accountId,
-            decision: approved ? "approved" : "denied",
-            decided_by: reviewer,
-            decided_at: decidedAt,
-            pending_event_id: original.id,
-          },
-          prev_hash: prevHash,
-          hash: null,
-        };
-        const hash = await computeHash(draft, prevHash);
-        return { ...draft, hash } as SealedEvent;
-      },
-      accountId,
-    );
-
-    // Approval ARMS a one-shot retry grant for this exact call (same tool +
-    // arguments + agent); it never re-executes the action itself. The agent
-    // retries through any door (gateway, MCP, SDK) and the grant lets that
-    // single call through the require_approval rule. Denial arms nothing.
-    const grant = approved
-      ? await armGrantForApproval(accountId, {
-          id: original.id,
-          agent_id: original.agent_id,
-          action_type: original.action_type,
-          tool_name: original.tool_name,
-          inputs: (original.inputs ?? {}) as Record<string, unknown>,
-        })
-      : null;
 
     return NextResponse.json(
       {
         ok: true,
-        decision: approved ? "approved" : "denied",
-        event: sealed,
-        grant: grant
-          ? { status: grant.status, expires_at: grant.expires_at }
+        decision: result.decision,
+        already_decided: result.already,
+        event: result.event,
+        grant: result.grant
+          ? { status: result.grant.status, expires_at: result.grant.expires_at }
           : null,
       },
-      { status: 201 },
+      { status: result.already ? 200 : 201 },
     );
   } catch (err) {
     return NextResponse.json({ error: "store_error", message: String(err) }, { status: 500 });

@@ -29,11 +29,28 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 }
 
-const SaveBody = z.object({
-  account_id: z.string().min(1).optional(),
-  provider: z.enum(["stripe"]),
-  key: z.string().min(8).max(300),
-});
+/*
+ * Two credential shapes:
+ *   stripe — a single restricted key, hint = last 4.
+ *   slack  — { bot_token, signing_secret, channel_id } encrypted as ONE JSON
+ *            blob; hint = channel_id (an identifier, not secret material).
+ */
+const SaveBody = z.discriminatedUnion("provider", [
+  z.object({
+    account_id: z.string().min(1).optional(),
+    provider: z.literal("stripe"),
+    key: z.string().min(8).max(300),
+  }),
+  z.object({
+    account_id: z.string().min(1).optional(),
+    provider: z.literal("slack"),
+    slack: z.object({
+      bot_token: z.string().min(8).max(300).startsWith("xoxb-"),
+      signing_secret: z.string().min(8).max(200),
+      channel_id: z.string().min(4).max(60),
+    }),
+  }),
+]);
 
 export async function POST(request: Request): Promise<NextResponse> {
   if (!checkSecret(request).ok) {
@@ -58,14 +75,19 @@ export async function POST(request: Request): Promise<NextResponse> {
       { status: 400 },
     );
   }
-  const { provider, key } = parsed.data;
   const accountSlug = parsed.data.account_id ?? "default";
+  const { provider } = parsed.data;
+  const plaintext =
+    parsed.data.provider === "stripe" ? parsed.data.key : JSON.stringify(parsed.data.slack);
+  // Stripe hint = last 4 of the key; Slack hint = the channel id (never secret).
+  const keyHint =
+    parsed.data.provider === "stripe" ? parsed.data.key.slice(-4) : parsed.data.slack.channel_id;
   try {
     const connector = await getStore().saveConnector({
       accountSlug,
       provider,
-      encryptedCredentials: encryptSecret(key),
-      keyHint: key.slice(-4),
+      encryptedCredentials: encryptSecret(plaintext),
+      keyHint,
     });
     if (!connector) {
       return NextResponse.json(

@@ -79,6 +79,59 @@ const decision = await t.waitForDecision(eventId, { timeoutMs: 120_000 });
 // "approved" | "denied" | "timeout"
 ```
 
+## Deciding from Slack
+
+Every pending approval can also be decided from Slack with one click. Slack is a
+remote control for the **same** decision path the console uses: the same
+`approval_decision` event, the same retry grant, the same evidence. The console
+remains the source of truth.
+
+**Setup**
+
+<Steps>
+
+### Create a Slack app
+
+Install it to your workspace and add the `chat:write` bot scope. Invite the bot
+to the channel that should receive approval cards.
+
+### Enable Interactivity
+
+In the app's settings, turn Interactivity on and set the request URL to
+`https://<your-deployment>/api/slack/interactions`.
+
+### Connect it in the console
+
+In **Settings → Connectors → Notifications**, configure Slack with the bot
+token (`xoxb-...`), the signing secret, and the channel ID. Use **Send test
+message** to confirm delivery.
+
+### Decide from the card
+
+When a rule holds an action, Warg posts a card with the agent, the tool, the
+most salient input, the matched rule, and Approve / Deny buttons. One click
+decides it; the card updates to the decided state with the buttons removed.
+
+</Steps>
+
+**Verification.** Every interaction is verified with Slack's `v0` signing
+scheme: HMAC-SHA256 of the timestamp and raw body with your signing secret,
+rejected if older than 5 minutes (replay window) or mismatched. Unverified
+payloads are never processed.
+
+**Identity.** The decision event records `approved_via: "slack"` and the
+approver's Slack user ID and name in its metadata, so exports and the console
+show exactly who decided and where. Rows decided via Slack show "via Slack" in
+the Approvals queue.
+
+**Idempotency.** A double click (or a retried Slack delivery) records exactly
+one decision; the second interaction only refreshes the message.
+
+<Callout type="info">
+  The bot token and signing secret are encrypted at rest (AES-256-GCM) and never
+  logged or returned. Only the channel ID is shown as the connector hint.
+</Callout>
+
 ## Reviewing in practice
 
 - Filter the queue by agent to triage a single deployment.

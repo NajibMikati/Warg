@@ -24,6 +24,7 @@ import {
 import { getStore } from "@/lib/store";
 import { resolveIngestAccount } from "@/lib/auth";
 import { tryConsumeGrant } from "@/lib/approval-grants";
+import { notifyPendingApproval, type PendingNotification } from "@/lib/notify-slack";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -188,6 +189,18 @@ export async function POST(request: Request): Promise<NextResponse> {
           (ev.inputs ?? {}) as Record<string, unknown>,
           ev.id,
         );
+      }
+      // SDK door: an event arriving with status "pending" is a hold — post the
+      // Slack approval card. Fire-and-forget; never delays the ingest response.
+      if (ev.status === "pending") {
+        notifyPendingApproval(accountId, {
+          id: ev.id,
+          agent_id: ev.agent_id,
+          action_type: ev.action_type,
+          tool_name: ev.tool_name,
+          inputs: (ev.inputs ?? {}) as Record<string, unknown>,
+          rule: (ev.outcome as { policy?: PendingNotification["rule"] })?.policy ?? null,
+        });
       }
     }
     return NextResponse.json(

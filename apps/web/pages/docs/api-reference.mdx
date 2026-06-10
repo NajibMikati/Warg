@@ -83,6 +83,20 @@ Decision body:
 `approve` appends a `completed` decision event; `deny` appends a `blocked` one.
 See [Approvals](/docs/approvals).
 
+```text
+POST /api/slack/interactions              # Slack Approve / Deny buttons
+POST /api/slack/test                      # post a sample approval card
+```
+
+`/api/slack/interactions` is the request URL for your Slack app's
+Interactivity setting. It verifies the `v0` request signature (HMAC-SHA256 of
+timestamp + raw body, 5 minute replay window) before doing anything, then
+routes the decision through the same writer as `POST /api/approvals` — one
+decision event, one grant, with `approved_via: "slack"` and the Slack user
+identity in the decision metadata. Already-decided events record nothing; the
+card is updated either way. See
+[Deciding from Slack](/docs/approvals#deciding-from-slack).
+
 ## Verify
 
 ```text

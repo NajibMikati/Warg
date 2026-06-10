@@ -42,6 +42,7 @@ import {
   type ToolCall,
 } from "./gateway-shared";
 import { tryConsumeGrant, GRANT_TTL_MS } from "./approval-grants";
+import { notifyPendingApproval } from "./notify-slack";
 
 export type ProviderName = "openai" | "anthropic";
 
@@ -275,6 +276,15 @@ export async function handleGateway(
       outcome: { held_for_approval: true, policy: ruleSummary },
       status: "pending",
       reasoning: `Held for approval in the gateway path before forwarding to ${cfg.provider}.`,
+    });
+    // Fire-and-forget Slack card (same discipline as fireRecord above).
+    notifyPendingApproval(accountSlug, {
+      id: pendingId,
+      agent_id: agentId,
+      action_type: "tool_call",
+      tool_name: decision.call.name,
+      inputs: decision.call.inputs,
+      rule: ruleSummary,
     });
     return json(
       202,

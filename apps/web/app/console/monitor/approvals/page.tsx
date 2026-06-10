@@ -44,6 +44,16 @@ interface Decided {
   item: Approval;
   decision: "approved" | "denied";
   grant: { status: "armed" | "consumed" | "expired"; expires_at: string } | null;
+  /** Surface the decision came through: "console" (default) or "slack". */
+  via?: string;
+}
+
+/* Decision rows the server reports (decisions made elsewhere, e.g. Slack). */
+interface ServerDecided {
+  id: string;
+  decision: "approved" | "denied";
+  via: string;
+  grant: Decided["grant"];
 }
 
 export default function ApprovalsPage() {
@@ -63,7 +73,27 @@ export default function ApprovalsPage() {
     try {
       const res = await fetch(`/api/approvals?account_id=${ACCOUNT}`, { cache: "no-store" });
       const data = await res.json();
-      setItems(data.approvals ?? []);
+      const serverDecided: ServerDecided[] = data.decided ?? [];
+      // A pending row that vanished because someone decided it elsewhere
+      // (e.g. one click in Slack) moves to the decided strip with its source.
+      setItems((prev) => {
+        const next: Approval[] = data.approvals ?? [];
+        const nextIds = new Set(next.map((a) => a.id));
+        const byId = new Map(serverDecided.map((d) => [d.id, d]));
+        const moved = prev
+          .filter((p) => !nextIds.has(p.id))
+          .flatMap((item) => {
+            const sd = byId.get(item.id);
+            return sd ? [{ item, decision: sd.decision, grant: sd.grant, via: sd.via }] : [];
+          });
+        if (moved.length > 0) {
+          setDecided((prevD) => [
+            ...moved.filter((m) => !prevD.some((x) => x.item.id === m.item.id)),
+            ...prevD,
+          ]);
+        }
+        return next;
+      });
     } catch {
       /* keep last good */
     } finally {
@@ -285,6 +315,7 @@ function DecidedRow({ d }: { d: Decided }) {
           : expired || d.grant.status === "expired"
             ? "retry window expired"
             : `armed for retry until ${fmtTime(d.grant.expires_at)}`;
+  const viaText = d.via === "slack" ? " · via Slack" : "";
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -304,7 +335,7 @@ function DecidedRow({ d }: { d: Decided }) {
           {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
           {d.decision === "approved" ? "Approved" : "Denied"}
         </span>
-        <span className="font-mono text-[11px] text-faint">{grantText}</span>
+        <span className="font-mono text-[11px] text-faint">{grantText}{viaText}</span>
       </div>
     </div>
   );
