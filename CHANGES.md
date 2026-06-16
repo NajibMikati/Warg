@@ -410,3 +410,26 @@ green; tsc clean (pre-existing `test/mcp-door.test.ts` type warnings unrelated).
 Untouched by design: every route and API endpoint, hashing/verification, the
 export/Sheet logic itself, and marketing files. The Events-toolbar Export button
 stays; Integrity is its named home.
+
+# Settings polish — brand marks + populated General/Appearance + crisper copy
+
+Presentation only; no routes, endpoints, or behavior changed. Lifts the settings
+surfaces from sparse-and-grey to the Vercel/Supabase marketplace standard: real
+colored product logos on white app-icon tiles, denser and more useful General and
+Appearance pages, and copy that drops the placeholder/AI-slop phrasing.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/brand-marks.tsx` | `BrandMark` + `BRAND` registry: real colored product logos (Simple Icons) on a crisp white app-icon tile, with brand-tinted lettered fallbacks for the brands Simple Icons does not ship (Twilio, SendGrid, Salesforce, AWS, OpenAI) so the catalog never shows a grey blank or broken image. Shared by Connectors and Connect. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/connectors/page.tsx` | Cards use `BrandMark` (colored logos, white tiles) instead of the grey monochrome `Mark`; name promoted to its own line under the mark; available connectors drop the awkward "Not connected" label (rely on the Connect button); "Soon" rendered as a quiet pill; drawer headers reuse `BrandMark`. Removed the unused `hostOf` helper. |
+| `apps/web/app/console/settings/page.tsx` (General) | Replace the near-empty page with a populated Workspace card (name input + Environment chip + a real Save footer) and an Identifiers card exposing copyable Account ID and Workspace ID — the data buyers actually reference. |
+| `apps/web/app/console/settings/appearance/page.tsx` | Replace the lone theme toggle with a System / Light / Dark picker, each a card with a small chrome preview and a selected-state accent ring + check. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Gateway provider chips render colored brand logos with proper labels (OpenAI/Anthropic/n8n), wrap instead of overflowing; the arrive-step link reads "Open the activity feed" (was the stale "Monitor → Events"). |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | Provider logos accept a brand `color`; replace the placeholder-grade "Connected. First gateway request received" / "Waiting for first request…" with "Live · receiving traffic" / "Listening for your first request…". |

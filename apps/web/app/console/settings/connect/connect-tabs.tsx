@@ -38,7 +38,20 @@ import {
   PROVIDER_LOGO,
   type Provider,
 } from "./connect-quickstart";
+import { BRAND } from "../brand-marks";
 import { cn } from "@/lib/utils";
+
+const PROVIDER_BRAND: Record<Provider, string> = {
+  openai: BRAND.OpenAI!.color,
+  anthropic: BRAND.Anthropic!.color,
+  n8n: BRAND.n8n!.color,
+};
+
+const PROVIDER_LABEL: Record<Provider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  n8n: "n8n",
+};
 
 type Door = "gateway" | "mcp" | "sdk";
 
@@ -130,7 +143,7 @@ function ArriveLink() {
       href="/console/monitor/events"
       className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
     >
-      Open Monitor → Events <ArrowRight size={13} />
+      Open the activity feed <ArrowRight size={13} />
     </Link>
   );
 }
@@ -168,24 +181,34 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
         description="Pick the provider you call today, then point its base URL at warg and store your provider key."
       >
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => {
               const Logo = PROVIDER_LOGO[p];
+              const selected = tab === p;
               return (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setTab(p)}
-                  aria-pressed={tab === p}
+                  aria-pressed={selected}
                   className={cn(
-                    "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                    tab === p
-                      ? "bg-accent/10 text-accent"
-                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                    "flex h-8 items-center gap-2 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                    selected
+                      ? "border-accent/50 bg-accent/[0.06] text-foreground"
+                      : "border-border text-muted hover:border-border-strong hover:text-foreground",
                   )}
                 >
-                  {Logo && <Logo size={13} className="shrink-0" />}
-                  {p === "n8n" ? "n8n" : p}
+                  {Logo ? (
+                    <Logo size={14} color={PROVIDER_BRAND[p]} className="shrink-0" />
+                  ) : (
+                    <span
+                      className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] text-[9px] font-bold text-white"
+                      style={{ background: PROVIDER_BRAND[p] }}
+                    >
+                      O
+                    </span>
+                  )}
+                  {PROVIDER_LABEL[p]}
                 </button>
               );
             })}

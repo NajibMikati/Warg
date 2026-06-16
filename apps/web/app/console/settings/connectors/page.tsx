@@ -14,11 +14,9 @@ import {
   CircleNotch,
   Code,
   Lightning,
-  SlackLogo,
   Warning,
   X,
 } from "@phosphor-icons/react";
-import { SiStripe } from "@icons-pack/react-simple-icons";
 import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import {
   PageHeader,
@@ -31,9 +29,13 @@ import {
   StatusChip,
   CodeBlock,
 } from "../ui";
+import { BrandMark } from "../brand-marks";
 import { CopyField } from "../copy";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
+
+const SDK_COLOR = "#5B5BD6";
+const WEBHOOK_COLOR = "#E0992B";
 
 /* ── Types mirrored from the API ─────────────────────────────────────────── */
 
@@ -118,7 +120,6 @@ export default function ConnectorsPage() {
         <div className="flex flex-col gap-7">
           <ConnectorGroup label="Payments">
             <ConnectorCard
-              icon={SiStripe}
               name="Stripe"
               description="Refund charges, cancel subscriptions, debit balances with a restricted key."
               status={stripe ? "connected" : "available"}
@@ -129,7 +130,6 @@ export default function ConnectorsPage() {
 
           <ConnectorGroup label="Communication">
             <ConnectorCard
-              icon={SlackLogo}
               name="Slack"
               description="Post approval cards to a channel; one click decides a held action."
               status={slack ? "connected" : "available"}
@@ -142,14 +142,14 @@ export default function ConnectorsPage() {
 
           <ConnectorGroup label="Developer">
             <ConnectorCard
-              icon={Code}
+              mark={<BrandMark name="SDK" icon={Code} color={SDK_COLOR} />}
               name="Your runtime (SDK)"
               description="In-process compensation handlers registered from your agent code. Matched first."
               status={runtimeConnected ? "connected" : "available"}
               onAction={() => setDrawer("runtime")}
             />
             <ConnectorCard
-              icon={Lightning}
+              mark={<BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} />}
               name="Compensation webhook"
               description="A signed POST of the compensation context to your endpoint. Matched second."
               status={endpoint ? "connected" : "available"}
@@ -211,41 +211,24 @@ export default function ConnectorsPage() {
 /* ── Catalog primitives ──────────────────────────────────────────────────── */
 
 type ConnectorStatus = "connected" | "available" | "soon";
-// Loose enough to accept both phosphor and simple-icons component types.
-type IconCmp = React.ComponentType<{ size?: number; className?: string }> | typeof SiStripe | typeof Code;
-
-/* A 16px mark; any absent icon falls back to a neutral lettered tile. */
-function Mark({ icon: Icon, name }: { icon?: IconCmp; name: string }) {
-  return (
-    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-background">
-      {Icon ? (
-        <Icon size={16} className="text-foreground" />
-      ) : (
-        <span className="font-mono text-[11px] font-medium text-secondary">
-          {name.charAt(0).toUpperCase()}
-        </span>
-      )}
-    </span>
-  );
-}
 
 function ConnectorGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-faint">{label}</h3>
+      <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-faint">{label}</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </div>
   );
 }
 
 function ConnectorCard({
-  icon,
+  mark,
   name,
   description,
   status,
   onAction,
 }: {
-  icon?: IconCmp;
+  mark?: React.ReactNode;
   name: string;
   description: string;
   status: ConnectorStatus;
@@ -253,29 +236,31 @@ function ConnectorCard({
 }) {
   const soon = status === "soon";
   return (
-    <div className="flex flex-col rounded-lg border border-border bg-card p-4">
+    <div
+      className={cn(
+        "group flex flex-col rounded-xl border border-border bg-card p-4 transition-colors duration-150",
+        !soon && "[@media(hover:hover)and(pointer:fine)]:hover:border-border-strong",
+        soon && "opacity-[0.82]",
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Mark icon={icon} name={name} />
-          <span className="truncate text-[13px] font-medium text-foreground">{name}</span>
-        </div>
-        <StatusChip tone={status === "connected" ? "verified" : "neutral"} dot={status === "connected"}>
-          {status === "connected" ? "Connected" : status === "available" ? "Available" : "Coming soon"}
-        </StatusChip>
+        {mark ?? <BrandMark name={name} />}
+        {status === "connected" ? (
+          <StatusChip tone="verified" dot>
+            Connected
+          </StatusChip>
+        ) : status === "soon" ? (
+          <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-faint">
+            Soon
+          </span>
+        ) : null}
       </div>
-      <p className="mt-2.5 line-clamp-2 min-h-[34px] text-[12px] leading-relaxed text-muted">
+      <span className="mt-3 truncate text-[13.5px] font-medium text-foreground">{name}</span>
+      <p className="mt-1 line-clamp-2 min-h-[34px] text-[12px] leading-relaxed text-muted">
         {description}
       </p>
-      <div className="mt-3 flex">
-        {soon ? (
-          <button
-            type="button"
-            disabled
-            className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-[12px] text-faint opacity-60"
-          >
-            Soon
-          </button>
-        ) : (
+      {!soon && (
+        <div className="mt-3 flex">
           <button
             type="button"
             onClick={onAction}
@@ -283,8 +268,8 @@ function ConnectorCard({
           >
             {status === "connected" ? "Configure" : "Connect"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -295,7 +280,7 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="max-w-[480px]">
         <DrawerHeader
-          mark={<Code size={16} className="text-foreground" />}
+          mark={<BrandMark name="SDK" icon={Code} color={SDK_COLOR} size="sm" />}
           title="Your runtime (SDK)"
           onClose={onClose}
         />
@@ -400,7 +385,7 @@ function WebhookDrawer({
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="max-w-[480px]">
         <DrawerHeader
-          mark={<Lightning size={16} weight="bold" className="text-foreground" />}
+          mark={<BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} size="sm" />}
           title="Compensation webhook"
           onClose={onClose}
         />
@@ -592,7 +577,7 @@ function SlackDrawer({
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="max-w-[480px]">
         <DrawerHeader
-          mark={<SlackLogo size={16} className="text-foreground" />}
+          mark={<BrandMark name="Slack" size="sm" />}
           title="Configure Slack"
           onClose={onClose}
         />
@@ -781,7 +766,7 @@ function StripeDrawer({
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="max-w-[480px]">
         <DrawerHeader
-          mark={<SiStripe size={16} className="text-foreground" />}
+          mark={<BrandMark name="Stripe" size="sm" />}
           title="Configure Stripe"
           onClose={onClose}
         />
@@ -849,11 +834,9 @@ function DrawerHeader({
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-border bg-background">
-          {mark}
-        </span>
+        {mark}
         <SheetTitle asChild>
-          <h2 className="truncate font-mono text-[13px] font-medium text-foreground">{title}</h2>
+          <h2 className="truncate text-[14px] font-medium text-foreground">{title}</h2>
         </SheetTitle>
       </div>
       <SheetClose
@@ -915,14 +898,6 @@ const drawerPrimaryBtn =
   "inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60";
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 
 function relTime(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));

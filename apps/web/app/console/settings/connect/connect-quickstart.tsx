@@ -16,11 +16,10 @@ export type Provider = "openai" | "anthropic" | "n8n";
 
 /* Brand marks via Simple Icons. OpenAI was delisted from Simple Icons for
  * trademark reasons, so it falls back to its text label. */
-export const PROVIDER_LOGO: Partial<
-  Record<Provider, React.ComponentType<{ size?: number; className?: string }>>
-> = {
-  anthropic: SiAnthropic as React.ComponentType<{ size?: number; className?: string }>,
-  n8n: SiN8n as React.ComponentType<{ size?: number; className?: string }>,
+type LogoCmp = React.ComponentType<{ size?: number; color?: string; className?: string }>;
+export const PROVIDER_LOGO: Partial<Record<Provider, LogoCmp>> = {
+  anthropic: SiAnthropic as LogoCmp,
+  n8n: SiN8n as LogoCmp,
 };
 
 /* ── API key — masked, with Reveal / Copy / Roll ───────────────────────────*/
@@ -152,7 +151,7 @@ export function WaitingIndicator({ account }: { account: string }) {
           connected ? "text-verified" : "text-muted",
         )}
       >
-        {connected ? "Connected. First gateway request received" : "Waiting for first request…"}
+        {connected ? "Live · receiving traffic" : "Listening for your first request…"}
       </span>
     </div>
   );
