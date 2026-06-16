@@ -126,17 +126,6 @@ function Step({
   );
 }
 
-function ArriveLink() {
-  return (
-    <Link
-      href="/console/monitor/events"
-      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
-    >
-      Open the activity feed <ArrowRight size={13} />
-    </Link>
-  );
-}
-
 function CaptionedField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
@@ -199,18 +188,23 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
           <ProviderKeyField account={account} />
         </div>
       </Step>
-      <Step n={3} title="Send a request" description={`Drop-in setup for ${chosen.name}. The base URL is the only change.`}>
-        <CodeBlock label={chosen.lang} code={snippetFor(pick, { openaiBase, anthropicBase, keyValue })} />
-      </Step>
-      <Step n={4} title="Watch it arrive" description="The first gateway call lights up here, then lands in the evidence feed." last>
+      <Step
+        n={3}
+        title="Send your first request"
+        description={`Drop-in setup for ${chosen.name} — the base URL is the only change.`}
+        last
+      >
         <div className="flex flex-col gap-2.5">
-          <WaitingIndicator account={account} />
-          <ArriveLink />
+          <CodeBlock label={chosen.lang} code={snippetFor(pick, { openaiBase, anthropicBase, keyValue })} />
+          <WaitingIndicator account={account} detect={detectGateway} />
         </div>
       </Step>
     </Stepper>
   );
 }
+
+const detectGateway = (events: { metadata?: { gateway?: string } | null }[]) =>
+  events.some((e) => e.metadata?.gateway);
 
 /* ════════════════════════════ MCP tab ═════════════════════════════════════ */
 
@@ -308,11 +302,12 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
           n={3}
           title="Call a tool"
           description="Any tools/call your client makes now flows through warg: gated, recorded, reversible."
+          last
         >
-          <CopyField value={`${origin}/api/mcp/${slug}`} />
-        </Step>
-        <Step n={4} title="Watch it arrive" last>
-          <ArriveLink />
+          <div className="flex flex-col gap-2.5">
+            <CopyField value={`${origin}/api/mcp/${slug}`} />
+            <WaitingIndicator account={account} idleLabel="Listening for your first tool call" liveLabel="First tool call received" />
+          </div>
         </Step>
       </Stepper>
 
@@ -613,10 +608,12 @@ const issueRefund = t.wrap(refund, {
             ? "Provisioning your workspace key…"
             : "Pre-filled with your real workspace key. Deepest capture, same evidence chain."
         }
+        last
       >
         <div className="flex flex-col gap-3">
           <CaptionedField label="Ingest endpoint" value={`${origin}/api/events`} />
           <CodeBlock label="agent.ts" code={snippet} />
+          <WaitingIndicator account={account} idleLabel="Listening for your first action" liveLabel="First action received" />
           <Link
             href="/docs/sdk"
             className="inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
@@ -624,9 +621,6 @@ const issueRefund = t.wrap(refund, {
             SDK quickstart <ArrowRight size={12} />
           </Link>
         </div>
-      </Step>
-      <Step n={3} title="Watch it arrive" last>
-        <ArriveLink />
       </Step>
     </Stepper>
   );

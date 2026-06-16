@@ -8,10 +8,13 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash } from "@phosphor-icons/react";
+import Link from "next/link";
+import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash, ArrowRight } from "@phosphor-icons/react";
 import { SiAnthropic } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
+
+type WargEvent = { metadata?: { gateway?: string } | null };
 
 export type Provider = "openai" | "anthropic";
 
@@ -96,8 +99,23 @@ function IconBtn({
   );
 }
 
-/* ── Live "waiting for first request" indicator ────────────────────────────*/
-export function WaitingIndicator({ account }: { account: string }) {
+/* ── Live first-request status ─────────────────────────────────────────────
+ * The "your request landed" confirmation every gateway/observability product
+ * ships (Helicone, Stripe CLI, Resend): a calm status line that flips from
+ * "listening" to "received", with a link straight to the logs. Folded into the
+ * final setup step — never its own ceremony. */
+export function WaitingIndicator({
+  account,
+  detect,
+  idleLabel = "Listening for your first request",
+  liveLabel = "First request received",
+}: {
+  account: string;
+  /** Returns true once the relevant first event has landed. Defaults to "any event". */
+  detect?: (events: WargEvent[]) => boolean;
+  idleLabel?: string;
+  liveLabel?: string;
+}) {
   const [connected, setConnected] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -109,10 +127,9 @@ export function WaitingIndicator({ account }: { account: string }) {
           cache: "no-store",
         });
         const d = await res.json();
-        const hasGateway = (d.events ?? []).some(
-          (e: { metadata?: { gateway?: string } }) => e.metadata?.gateway,
-        );
-        if (hasGateway && !stopped) {
+        const events: WargEvent[] = d.events ?? [];
+        const landed = detect ? detect(events) : events.length > 0;
+        if (landed && !stopped) {
           setConnected(true);
           if (timer.current) clearInterval(timer.current);
         }
@@ -124,7 +141,7 @@ export function WaitingIndicator({ account }: { account: string }) {
       stopped = true;
       if (timer.current) clearInterval(timer.current);
     };
-  }, [account]);
+  }, [account, detect]);
 
   return (
     <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 shadow-card">
@@ -135,14 +152,15 @@ export function WaitingIndicator({ account }: { account: string }) {
         )}
         aria-hidden
       />
-      <span className="text-[12.5px] text-secondary">
-        {connected ? "Receiving traffic" : "Waiting for your first request"}
+      <span className={cn("text-[12.5px]", connected ? "text-foreground" : "text-secondary")}>
+        {connected ? liveLabel : idleLabel}
       </span>
-      {connected && (
-        <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-verified">
-          Live
-        </span>
-      )}
+      <Link
+        href="/console/monitor/events"
+        className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+      >
+        View in activity <ArrowRight size={12} />
+      </Link>
     </div>
   );
 }
