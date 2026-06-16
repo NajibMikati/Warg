@@ -503,3 +503,22 @@ Console presentation only. No endpoint, schema, or behavior change.
 | `apps/web/components/workspace-provider.tsx` | Added `remove(id)` that detaches a workspace from the console (re-seeds if it was the last); recorded evidence is untouched. |
 | `apps/web/lib/workspace.ts` | `WorkspaceContextValue` gains `remove`. |
 | `apps/web/app/globals.css` | Honors `data-reduce-motion="true"` with the same treatment as the OS prefers-reduced-motion block. |
+
+# Settings polish IV — card elevation, real Security, frameworks placement
+
+Console presentation only. Grounded in how Stripe/Vercel/Linear treat dashboard
+surfaces (soft close-range card shadow, near-invisible borders, status-first
+security) rather than "elevation without shadows," which left white cards reading
+as one flat grey field.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/globals.css` | Added `--shadow-card` / `--shadow-card-hover` elevation tokens (light + dark) so a white card lifts off the canvas instead of looking grey. |
+| `apps/web/tailwind.config.ts` | Exposed the tokens as `shadow-card` / `shadow-card-hover`. |
+| `apps/web/app/console/settings/ui.tsx` | SettingsCard and Section now carry `shadow-card`; CardFooter dropped its grey `bg-muted/30` tint for a clean hairline-topped footer on the card surface. |
+| `apps/web/app/console/settings/page.tsx` | Danger-zone card gets the same elevation. |
+| `apps/web/app/console/settings/security/page.tsx` | Rebuilt Access as a status-first list (API-key state + always-on tamper-evident chain with a link to Integrity); removed the fake disabled "managed by owner" toggle. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Dropped n8n as an offered provider (not advertised on the site); added a "Works with your stack" strip reusing the landing-page framework marks; elevated the MCP server card; removed the dead lettered provider fallback. |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | `Provider` narrowed to openai/anthropic; removed the n8n snippet and logo entry. |

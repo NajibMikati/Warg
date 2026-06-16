@@ -39,18 +39,17 @@ import {
   type Provider,
 } from "./connect-quickstart";
 import { BRAND } from "../brand-marks";
+import { FRAMEWORK_BRANDS, FrameworkMark } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 const PROVIDER_BRAND: Record<Provider, string> = {
   openai: BRAND.OpenAI!.color,
   anthropic: BRAND.Anthropic!.color,
-  n8n: BRAND.n8n!.color,
 };
 
 const PROVIDER_LABEL: Record<Provider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
-  n8n: "n8n",
 };
 
 type Door = "gateway" | "mcp" | "sdk";
@@ -96,8 +95,32 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
           {door === "mcp" && <McpTab origin={origin} account={account} />}
           {door === "sdk" && <SdkTab origin={origin} account={account} />}
         </div>
+
+        <WorksWith />
       </ScaffoldSection>
     </ScaffoldContainer>
+  );
+}
+
+/* Compatibility strip: the same agent frameworks the landing page advertises.
+ * They are clients that route through the doors above, not configurable
+ * integrations, so this is presentational, mirroring the marketing marks. */
+function WorksWith() {
+  return (
+    <div className="mt-8 border-t border-border pt-5">
+      <p className="text-[11px] font-medium uppercase tracking-wider text-faint">Works with your stack</p>
+      <p className="mt-1 text-[12.5px] text-muted">
+        Any of these route through warg unchanged. Point them at a door above; no rewrites.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-muted">
+        {FRAMEWORK_BRANDS.map((b) => (
+          <span key={b.id} className="inline-flex items-center gap-1.5" title={b.name}>
+            <FrameworkMark id={b.id} size={16} />
+            <span className="text-[12.5px] text-secondary">{b.name}</span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -167,8 +190,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
   const [tab, setTab] = useState<Provider>("openai");
 
   const providerBase = tab === "anthropic" ? anthropicBase : openaiBase;
-  const providerBaseLabel =
-    tab === "anthropic" ? "Anthropic base URL" : tab === "n8n" ? "OpenAI-compatible base URL" : "OpenAI base URL";
+  const providerBaseLabel = tab === "anthropic" ? "Anthropic base URL" : "OpenAI base URL";
 
   return (
     <Stepper>
@@ -182,7 +204,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       >
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => {
+            {(["openai", "anthropic"] as Provider[]).map((p) => {
               const Logo = PROVIDER_LOGO[p];
               const selected = tab === p;
               return (
@@ -198,20 +220,11 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
                       : "border-border text-muted hover:border-border-strong hover:text-foreground",
                   )}
                 >
-                  {Logo ? (
-                    <Logo
-                      size={14}
-                      color={p === "openai" ? "currentColor" : PROVIDER_BRAND[p]}
-                      className="shrink-0"
-                    />
-                  ) : (
-                    <span
-                      className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] text-[9px] font-bold text-white"
-                      style={{ background: PROVIDER_BRAND[p] }}
-                    >
-                      O
-                    </span>
-                  )}
+                  <Logo
+                    size={14}
+                    color={p === "openai" ? "currentColor" : PROVIDER_BRAND[p]}
+                    className="shrink-0"
+                  />
                   {PROVIDER_LABEL[p]}
                 </button>
               );
@@ -222,10 +235,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
         </div>
       </Step>
       <Step n={3} title="Send a request">
-        <CodeBlock
-          label={tab === "n8n" ? "n8n credential" : "python"}
-          code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
-        />
+        <CodeBlock label="python" code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })} />
       </Step>
       <Step n={4} title="Watch it arrive" description="The first gateway call lights up here, then lands in the evidence feed." last>
         <div className="flex flex-col gap-2.5">
@@ -292,7 +302,7 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
             {servers === null ? (
               <Skeleton className="h-[52px] w-full rounded-lg" />
             ) : servers.length > 0 ? (
-              <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
                 <div className="divide-y divide-border">
                   {servers.map((s) => (
                     <StateRow

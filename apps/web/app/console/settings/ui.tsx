@@ -66,7 +66,7 @@ export function SettingsCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card">
+    <div className="rounded-lg border border-border bg-card shadow-card">
       <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
         {children}
       </div>
@@ -98,7 +98,7 @@ export function Section({
       {mode === "bare" ? (
         <div className="flex flex-col gap-3">{children}</div>
       ) : (
-        <div className="rounded-lg border border-border bg-card">
+        <div className="rounded-lg border border-border bg-card shadow-card">
           <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
             {children}
           </div>
@@ -118,7 +118,7 @@ export function CardFooter({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-[52px] items-center justify-between gap-4 border-t border-border bg-muted/30 px-4">
+    <div className="flex h-[52px] items-center justify-between gap-4 rounded-b-lg border-t border-border px-4">
       {helper ? <p className="text-[12px] text-muted">{helper}</p> : <span />}
       {children}
     </div>

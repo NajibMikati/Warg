@@ -9,19 +9,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash } from "@phosphor-icons/react";
-import { SiAnthropic, SiN8n } from "@icons-pack/react-simple-icons";
+import { SiAnthropic } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
 
-export type Provider = "openai" | "anthropic" | "n8n";
+export type Provider = "openai" | "anthropic";
 
-/* Real brand marks: Anthropic + n8n from Simple Icons, OpenAI from its official
- * logo (Simple Icons drops it for trademark). No text fallbacks. */
+/* Real brand marks: Anthropic from Simple Icons, OpenAI from its official logo
+ * (Simple Icons drops it for trademark). No text fallbacks. */
 type LogoCmp = React.ComponentType<{ size?: number; color?: string; className?: string }>;
-export const PROVIDER_LOGO: Partial<Record<Provider, LogoCmp>> = {
+export const PROVIDER_LOGO: Record<Provider, LogoCmp> = {
   openai: OpenAILogo as LogoCmp,
   anthropic: SiAnthropic as LogoCmp,
-  n8n: SiN8n as LogoCmp,
 };
 
 /* ── API key — masked, with Reveal / Copy / Roll ───────────────────────────*/
@@ -267,8 +266,7 @@ client.chat.completions.create(
     },
 )`;
   }
-  if (provider === "anthropic") {
-    return `import anthropic
+  return `import anthropic
 
 client = anthropic.Anthropic(
     base_url="${ctx.anthropicBase}",  # ← the only change
@@ -281,12 +279,4 @@ client.messages.create(
     messages=[{"role": "user", "content": "hello"}],
     extra_headers={"x-warg-agent-id": "support-bot"},
 )`;
-  }
-  return `n8n → OpenAI (or Anthropic) credential:
-
-  Base URL : ${ctx.openaiBase}
-  API Key  : ${ctx.keyValue}
-
-Every call your n8n workflow makes now routes through Warg:
-captured, verified, and policy-checked. No node changes needed.`;
 }

@@ -95,7 +95,7 @@ export default function GeneralPage() {
         title="Danger zone"
         description="Irreversible actions. Deleting a workspace detaches it from this console. Recorded evidence is retained on the backend for your audit trail and is never altered."
       >
-        <div className="rounded-lg border border-tampered/30 bg-card">
+        <div className="rounded-lg border border-tampered/30 bg-card shadow-card">
           <div className="flex items-center justify-between gap-4 p-4">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-foreground">Delete this workspace</p>

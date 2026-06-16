@@ -49,6 +49,10 @@ const config: Config = {
         md: "6px",
         lg: "8px",
       },
+      boxShadow: {
+        card: "var(--shadow-card)",
+        "card-hover": "var(--shadow-card-hover)",
+      },
       transitionTimingFunction: {
         // Strong custom curves — the built-in CSS easings are too weak.
         "out-expo": "cubic-bezier(0.23, 1, 0.32, 1)",

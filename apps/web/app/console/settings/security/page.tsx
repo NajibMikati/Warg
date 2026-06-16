@@ -1,4 +1,14 @@
-import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, Row, Divider, Switch, StatusChip } from "../ui";
+import Link from "next/link";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import {
+  PageHeader,
+  ScaffoldContainer,
+  ScaffoldSection,
+  SettingsCard,
+  StateRow,
+  StatusDot,
+  StatusChip,
+} from "../ui";
 import { RedactionSection } from "./redaction-section";
 
 export const dynamic = "force-dynamic";
@@ -10,23 +20,43 @@ export default function SecurityPage() {
     <ScaffoldContainer>
       <PageHeader
         title="Security"
-        description="Control who can send evidence to your workspace. Every action is sealed with a tamper-evident hash chain regardless of these settings."
+        description="Who can write evidence, what gets stripped before it is stored, and the chain that proves none of it was altered."
       />
 
-      <ScaffoldSection title="Access" description="Who can write evidence to this workspace and how those writes are authenticated.">
-        <SettingsCard>
-          <Row label="Evidence writes">
-            <StatusChip tone={secretRequired ? "verified" : "neutral"} dot>
-              {secretRequired ? "API key required" : "API key recommended"}
-            </StatusChip>
-          </Row>
-          <Divider />
-          <Row label="Require an API key for all writes">
-            <div className="flex flex-col items-end gap-1">
-              <Switch checked={secretRequired} disabled label="Require an API key for all writes" />
-              <span className="text-[11.5px] text-muted">Managed by your workspace owner</span>
-            </div>
-          </Row>
+      <ScaffoldSection
+        title="Access"
+        description="How writes into this workspace are authenticated, and the integrity guarantee that holds regardless of these settings."
+      >
+        <SettingsCard mode="list">
+          <StateRow
+            mono={false}
+            leading={<StatusDot tone={secretRequired ? "verified" : "muted"} />}
+            name="API key on writes"
+            meta={
+              secretRequired
+                ? "Required. Writes without a valid workspace key are rejected."
+                : "Recommended. Add a workspace key to require authentication on every write."
+            }
+            trailing={
+              <StatusChip tone={secretRequired ? "verified" : "neutral"} dot>
+                {secretRequired ? "Enforced" : "Recommended"}
+              </StatusChip>
+            }
+          />
+          <StateRow
+            mono={false}
+            leading={<StatusDot tone="verified" />}
+            name="Tamper-evident chain"
+            meta="Every recorded action is sealed into a hash chain. This holds whatever these settings are."
+            trailing={
+              <Link
+                href="/console/integrity"
+                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
+              >
+                Integrity <ArrowRight size={13} />
+              </Link>
+            }
+          />
         </SettingsCard>
       </ScaffoldSection>
 
