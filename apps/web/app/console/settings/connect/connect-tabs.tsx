@@ -12,9 +12,9 @@
  * vertical spine of steps, each with a title and a copyable value or snippet.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Warning, X, Plus } from "@phosphor-icons/react";
+import { ArrowRight, Warning, X, Plus, CaretUpDown, MagnifyingGlass, Check } from "@phosphor-icons/react";
 import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -36,6 +36,7 @@ import {
   snippetFor,
   INTEGRATIONS,
   INTEGRATION_BY_ID,
+  type Integration,
   type IntegrationId,
 } from "./connect-quickstart";
 import { FrameworkMark } from "@/components/marketing/brand-marks";
@@ -134,6 +135,121 @@ function CaptionedField({ label, value }: { label: string; value: string }) {
   );
 }
 
+/* ── IntegrationPicker — searchable, grouped combobox ──────────────────────
+ * A flat chip grid stops scaling past a handful of options; with 100+ providers
+ * the right control (Helicone/Vercel/Linear pattern) is a searchable select that
+ * groups providers from frameworks and filters as you type. Selecting one drives
+ * the base URL and the generated snippet below. */
+function IntegrationPicker({
+  value,
+  onChange,
+}: {
+  value: IntegrationId;
+  onChange: (id: IntegrationId) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const chosen = INTEGRATION_BY_ID[value];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const q = query.trim().toLowerCase();
+  const groups: { label: string; items: Integration[] }[] = (
+    [
+      { label: "Providers", group: "provider" as const },
+      { label: "Frameworks", group: "framework" as const },
+    ]
+  )
+    .map((g) => ({
+      label: g.label,
+      items: INTEGRATIONS.filter((i) => i.group === g.group && i.name.toLowerCase().includes(q)),
+    }))
+    .filter((g) => g.items.length > 0);
+
+  return (
+    <div ref={ref} className="relative w-full max-w-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] outline-none transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        <FrameworkMark id={chosen.id} size={15} />
+        <span className="font-medium text-foreground">{chosen.name}</span>
+        <CaretUpDown size={14} className="ml-auto shrink-0 text-faint" />
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 z-20 mt-1.5 overflow-hidden rounded-lg border border-border bg-card shadow-card-hover">
+          <div className="flex items-center gap-2 border-b border-border px-2.5">
+            <MagnifyingGlass size={14} className="shrink-0 text-faint" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search providers and frameworks…"
+              aria-label="Search integrations"
+              className="h-9 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
+            />
+          </div>
+          <div className="max-h-64 overflow-y-auto p-1">
+            {groups.length === 0 ? (
+              <div className="px-2.5 py-6 text-center text-[12.5px] text-muted">No matches</div>
+            ) : (
+              groups.map((g) => (
+                <div key={g.label} className="pb-1">
+                  <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
+                    {g.label}
+                  </div>
+                  {g.items.map((it) => {
+                    const sel = it.id === value;
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => {
+                          onChange(it.id);
+                          setOpen(false);
+                          setQuery("");
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none transition-colors duration-150",
+                          sel
+                            ? "bg-accent/[0.08] text-foreground"
+                            : "text-secondary hover:bg-foreground/[0.04] hover:text-foreground",
+                        )}
+                      >
+                        <FrameworkMark id={it.id} size={15} />
+                        <span className="flex-1 text-left">{it.name}</span>
+                        {sel && <Check size={14} weight="bold" className="shrink-0 text-accent" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ════════════════════════════ Gateway tab ═════════════════════════════════ */
 
 function GatewayTab({ origin, account }: { origin: string; account: string }) {
@@ -150,32 +266,9 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <Step
         n={1}
         title="Choose your provider"
-        description="Pick the provider or framework you call today. Everything here speaks the OpenAI or Anthropic protocol, so connecting is a base-URL swap — no rewrites."
+        description="Pick the provider or framework you call today — we generate the exact drop-in setup below. Everything speaks the OpenAI or Anthropic protocol, so connecting is a base-URL swap, no rewrites."
       >
-        <div className="flex flex-wrap items-center gap-1.5">
-          {INTEGRATIONS.map((it) => {
-            const selected = pick === it.id;
-            return (
-              <button
-                key={it.id}
-                type="button"
-                onClick={() => setPick(it.id)}
-                aria-pressed={selected}
-                className={cn(
-                  "flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                  selected
-                    ? "border-accent/50 bg-accent/[0.06] text-foreground"
-                    : "border-border text-muted hover:border-border-strong hover:text-foreground",
-                )}
-              >
-                <span className="shrink-0">
-                  <FrameworkMark id={it.id} size={14} />
-                </span>
-                {it.name}
-              </button>
-            );
-          })}
-        </div>
+        <IntegrationPicker value={pick} onChange={setPick} />
       </Step>
       <Step
         n={2}

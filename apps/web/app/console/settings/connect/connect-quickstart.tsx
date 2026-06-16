@@ -13,6 +13,7 @@ import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash, ArrowRight } from "@
 import { SiAnthropic } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
+import { FrameworkMark } from "@/components/marketing/brand-marks";
 
 type WargEvent = { metadata?: { gateway?: string } | null };
 
@@ -237,7 +238,10 @@ export function ProviderKeyField({ account }: { account: string }) {
           const s = savedFor(p);
           return (
             <div key={p} className="flex items-center justify-between text-[12.5px]">
-              <span className="capitalize text-muted">{p}</span>
+              <span className="inline-flex items-center gap-1.5 text-secondary">
+                <FrameworkMark id={p} size={14} />
+                {p === "openai" ? "OpenAI" : "Anthropic"}
+              </span>
               {s ? (
                 <span className="inline-flex items-center gap-1.5 text-verified">
                   <Check size={14} weight="bold" />
@@ -282,19 +286,21 @@ export type Integration = {
   protocol: Provider;
   /** Snippet language label shown on the code block. */
   lang: string;
+  /** Native model provider vs. a framework that wraps one. */
+  group: "provider" | "framework";
 };
 
 export const INTEGRATIONS: Integration[] = [
-  { id: "openai", name: "OpenAI", protocol: "openai", lang: "python" },
-  { id: "anthropic", name: "Anthropic", protocol: "anthropic", lang: "python" },
-  { id: "langchain", name: "LangChain", protocol: "openai", lang: "python" },
-  { id: "langgraph", name: "LangGraph", protocol: "openai", lang: "python" },
-  { id: "llamaindex", name: "LlamaIndex", protocol: "openai", lang: "python" },
-  { id: "crewai", name: "CrewAI", protocol: "openai", lang: "python" },
-  { id: "autogen", name: "AutoGen", protocol: "openai", lang: "python" },
-  { id: "pydantic", name: "Pydantic AI", protocol: "openai", lang: "python" },
-  { id: "vercel", name: "Vercel AI SDK", protocol: "openai", lang: "typescript" },
-  { id: "mastra", name: "Mastra", protocol: "openai", lang: "typescript" },
+  { id: "openai", name: "OpenAI", protocol: "openai", lang: "python", group: "provider" },
+  { id: "anthropic", name: "Anthropic", protocol: "anthropic", lang: "python", group: "provider" },
+  { id: "langchain", name: "LangChain", protocol: "openai", lang: "python", group: "framework" },
+  { id: "langgraph", name: "LangGraph", protocol: "openai", lang: "python", group: "framework" },
+  { id: "llamaindex", name: "LlamaIndex", protocol: "openai", lang: "python", group: "framework" },
+  { id: "crewai", name: "CrewAI", protocol: "openai", lang: "python", group: "framework" },
+  { id: "autogen", name: "AutoGen", protocol: "openai", lang: "python", group: "framework" },
+  { id: "pydantic", name: "Pydantic AI", protocol: "openai", lang: "python", group: "framework" },
+  { id: "vercel", name: "Vercel AI SDK", protocol: "openai", lang: "typescript", group: "framework" },
+  { id: "mastra", name: "Mastra", protocol: "openai", lang: "typescript", group: "framework" },
 ];
 
 export const INTEGRATION_BY_ID: Record<IntegrationId, Integration> = Object.fromEntries(
