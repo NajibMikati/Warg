@@ -129,44 +129,8 @@ export default function ReversibilityPage() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-4xl px-6 py-6">
-          {/* ── 1. RECENT REVERSALS — the proof, first ─────────────────────── */}
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
-              Recent reversals
-            </h2>
-            <span className="text-[11px] text-muted">
-              live · {reversals.length} recorded
-            </span>
-          </div>
-          <p className="mb-3 max-w-2xl text-[12.5px] leading-relaxed text-muted">
-            Each reversal runs through the policy engine, applies the inverse against warg&apos;s
-            derived world state, and is recorded as a new hash-chained event.
-          </p>
-
-          <div className="overflow-hidden rounded-lg border border-border">
-            <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] bg-surface text-[11px] font-medium uppercase tracking-wide text-faint">
-              <div className="border-b border-r border-border px-3 py-2">when</div>
-              <div className="border-b border-r border-border px-3 py-2">reversal</div>
-              <div className="border-b border-border px-3 py-2">status</div>
-            </div>
-            {loading ? (
-              <div className="flex flex-col gap-2 p-3">
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-full" />
-              </div>
-            ) : reversals.length === 0 ? (
-              <div className="px-4 py-10 text-center text-[13px] text-muted">
-                No reversals yet. Open an event and use{" "}
-                <span className="font-medium text-foreground">Undo</span>, or reverse a whole run from
-                the run timeline. It appears here instantly.
-              </div>
-            ) : (
-              reversals.map((rv) => <ReversalRow key={rv.id} rv={rv} />)
-            )}
-          </div>
-
-          {/* ── 2. Stats row: reversible share + execution coverage ───────── */}
-          <div className="mt-9 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {/* ── 1. THE ANSWER — what can I undo, and is it wired up ───────── */}
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
               <div className="flex items-baseline gap-1.5">
                 <span className="font-mono text-[32px] font-semibold leading-none tabular-nums text-foreground">
@@ -222,6 +186,42 @@ export default function ReversibilityPage() {
             ))}
           </div>
           )}
+
+          {/* ── 2. RECENT REVERSALS — the proof, below the capability ─────── */}
+          <div className="mb-2 mt-9 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+              Recent reversals
+            </h2>
+            <span className="text-[11px] text-muted">
+              live · {reversals.length} recorded
+            </span>
+          </div>
+          <p className="mb-3 max-w-2xl text-[12.5px] leading-relaxed text-muted">
+            Each reversal runs through the policy engine, applies the inverse against warg&apos;s
+            derived world state, and is recorded as a new hash-chained event.
+          </p>
+
+          <div className="overflow-hidden rounded-lg border border-border">
+            <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] bg-surface text-[11px] font-medium uppercase tracking-wide text-faint">
+              <div className="border-b border-r border-border px-3 py-2">when</div>
+              <div className="border-b border-r border-border px-3 py-2">reversal</div>
+              <div className="border-b border-border px-3 py-2">status</div>
+            </div>
+            {loading ? (
+              <div className="flex flex-col gap-2 p-3">
+                <Skeleton className="h-6 w-full" />
+                <Skeleton className="h-6 w-full" />
+              </div>
+            ) : reversals.length === 0 ? (
+              <div className="px-4 py-10 text-center text-[13px] text-muted">
+                No reversals yet. Open an event and use{" "}
+                <span className="font-medium text-foreground">Undo</span>, or reverse a whole run from
+                the run timeline. It appears here instantly.
+              </div>
+            ) : (
+              reversals.map((rv) => <ReversalRow key={rv.id} rv={rv} />)
+            )}
+          </div>
         </div>
       </div>
 

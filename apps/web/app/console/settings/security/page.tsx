@@ -1,5 +1,4 @@
 import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, Row, Divider, Switch, StatusChip } from "../ui";
-import { IntegritySection } from "./integrity-section";
 import { RedactionSection } from "./redaction-section";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +31,6 @@ export default function SecurityPage() {
       </ScaffoldSection>
 
       <RedactionSection />
-
-      <IntegritySection />
     </ScaffoldContainer>
   );
 }

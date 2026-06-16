@@ -179,6 +179,7 @@ export default function RulesPage() {
 
       {/* List */}
       <div className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto w-full max-w-[1100px]">
         {loading ? (
           <div className="flex flex-col">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -226,6 +227,7 @@ export default function RulesPage() {
             ))}
           </div>
         )}
+        </div>
       </div>
 
       {/* Footer */}
@@ -333,12 +335,12 @@ function RuleRow({
       <div className="flex items-center gap-2.5 px-2 py-3">
         <Sparkline data={stats?.spark ?? []} />
         <div className="min-w-0">
-          <div className="text-[12px] tabular-nums text-foreground">
-            <span className="font-mono font-medium">{stats?.week ?? 0}</span>{" "}
-            <span className="text-muted">this week</span>
+          <div className="text-[12.5px] tabular-nums text-foreground">
+            <span className="font-mono text-[13px] font-semibold">{stats?.week ?? 0}</span>{" "}
+            <span className="text-secondary">fired this week</span>
           </div>
           <div className="text-[11px] text-faint">
-            {stats?.last_fired ? `fired ${relTime(stats.last_fired)} ago` : "no firings yet"}
+            {stats?.last_fired ? `last ${relTime(stats.last_fired)} ago` : "no firings yet"}
           </div>
         </div>
       </div>

@@ -14,10 +14,14 @@ import { useTheme } from "next-themes";
 import { Command } from "cmdk";
 import {
   House,
-  Table,
+  Pulse,
   ListChecks,
   Tray,
   Robot,
+  Coins,
+  Stack,
+  ChartLineUp,
+  ArrowUUpLeft,
   GearSix,
   Plugs,
   PlugsConnected,
@@ -43,13 +47,28 @@ type Ctx = {
 
 const GROUPS: { heading: string; items: Item[] }[] = [
   {
-    heading: "Navigate",
+    heading: "Observe",
     items: [
-      { label: "Overview", icon: House, keywords: "home dashboard", perform: (c) => c.go("/console") },
-      { label: "Events", icon: Table, keywords: "monitor feed activity log", perform: (c) => c.go("/console/monitor/events") },
-      { label: "Rules", icon: ListChecks, keywords: "policies rules intercept block governance", perform: (c) => c.go("/console/governance/rules") },
+      { label: "Overview", icon: House, keywords: "home dashboard health", perform: (c) => c.go("/console") },
+      { label: "Activity", icon: Pulse, keywords: "monitor events feed log", perform: (c) => c.go("/console/monitor") },
       { label: "Approvals", icon: Tray, keywords: "review queue pending approve", perform: (c) => c.go("/console/monitor/approvals") },
       { label: "Agents", icon: Robot, keywords: "bots", perform: (c) => c.go("/console/monitor/agents") },
+      { label: "Costs", icon: Coins, keywords: "spend tokens model usage", perform: (c) => c.go("/console/monitor/costs") },
+    ],
+  },
+  {
+    heading: "Govern",
+    items: [
+      { label: "Rules", icon: ListChecks, keywords: "policies rules intercept block guardrail", perform: (c) => c.go("/console/governance/rules") },
+      { label: "Trust tiers", icon: Stack, keywords: "tiers trust agent risk", perform: (c) => c.go("/console/governance/tiers") },
+      { label: "Rule activity", icon: ChartLineUp, keywords: "firings caught enforcement log", perform: (c) => c.go("/console/governance/activity") },
+    ],
+  },
+  {
+    heading: "Recover",
+    items: [
+      { label: "Reversibility", icon: ArrowUUpLeft, keywords: "undo reverse compensation rollback", perform: (c) => c.go("/console/reversibility") },
+      { label: "Integrity", icon: ShieldCheck, keywords: "checkpoints signing key export evidence verify", perform: (c) => c.go("/console/integrity") },
     ],
   },
   {

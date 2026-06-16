@@ -69,6 +69,13 @@ export default function ApprovalsPage() {
     [items, agent],
   );
 
+  // Oldest waiting item, so the queue leads with "N waiting · oldest X ago".
+  const oldestAge = useMemo(() => {
+    if (shown.length === 0) return null;
+    const oldest = Math.min(...shown.map((i) => new Date(i.timestamp).getTime()));
+    return ageSince(oldest);
+  }, [shown]);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/approvals?account_id=${ACCOUNT}`, { cache: "no-store" });
@@ -195,6 +202,16 @@ export default function ApprovalsPage() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-3xl px-6 py-6">
+          {shown.length > 0 && (
+            <div className="mb-4 flex items-baseline gap-2">
+              <span className="text-[15px] font-semibold tabular-nums text-foreground">
+                {shown.length} action{shown.length === 1 ? "" : "s"} waiting
+              </span>
+              {oldestAge && (
+                <span className="text-[12.5px] text-muted">· oldest {oldestAge} ago</span>
+              )}
+            </div>
+          )}
           {decided.length > 0 && (
             <div className="mb-5 flex flex-col gap-2">
               {decided.map((d) => (
@@ -300,6 +317,18 @@ export default function ApprovalsPage() {
       </div>
     </div>
   );
+}
+
+/* Compact relative age: "just now" / "5m" / "3h" / "2 days". */
+function ageSince(ms: number): string {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"}`;
 }
 
 /* One just-decided row: decision plus the retry-grant state. */

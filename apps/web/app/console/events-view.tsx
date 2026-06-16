@@ -46,7 +46,7 @@ import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
 import { ExportSheet } from "./export-sheet";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
-import { fmtTime, summarize, captureDoor } from "@/lib/event-format";
+import { fmtTime, summarize } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -338,13 +338,9 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       case "agent_id":
         return <span className="truncate font-mono text-[12px] text-secondary">{e.agent_id}</span>;
       case "action_type":
-        return (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>
-            {/* Capture path: which door recorded this (gateway / mcp / sdk). */}
-            <span className="shrink-0 font-mono text-[11px] text-faint">{captureDoor(e)}</span>
-          </span>
-        );
+        // The capture path (gateway / mcp / sdk) is internal plumbing; it lives
+        // in the Evidence panel detail, not the default row.
+        return <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>;
       case "summary":
         return (
           <span title={summarize(e)} className="truncate text-[13px] text-muted">
@@ -353,7 +349,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         );
       case "cost": {
         const c = eventCost(e);
-        if (!c) return <span className="font-mono text-[12px] text-faint">·</span>;
+        if (!c) return <span className="font-mono text-[12px] text-faint">—</span>;
         return (
           <span className="flex items-baseline gap-1.5 truncate" title={`${c.totalTokens} tokens`}>
             <span className="font-mono text-[12px] tabular-nums text-foreground">
@@ -683,7 +679,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
             <ShieldWarning size={14} weight="fill" />
-            {integrityRollup.tampered} of {integrityRollup.checked} tampered
+            {integrityRollup.tampered} of {integrityRollup.checked} failed verification
           </span>
         )}
       </div>

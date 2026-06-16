@@ -48,33 +48,37 @@ One canonical event schema (`packages/core/src/schema.ts`) is the contract every
   - `block` → refuse, gateway `403`, event `blocked`.
   - `require_approval` → hold, gateway `202`, event `pending`.
   - `allow` → explicitly allow and **short-circuit** lower-priority block rules.
-  - `alert` → runs, flagged in Governance → Activity (observational; evaluation continues).
+  - `alert` → runs, flagged in Govern → Rule activity (observational; evaluation continues).
   - `log` → runs, recorded quietly (observational; evaluation continues).
 - Two layered exceptions to "first match": (a) a gateway request with **multiple tool calls** blocks the whole request if *any* call blocks; (b) the **trust-tier baseline** is layered on top with most-restrictive-wins.
 
-## Console structure (three-level nav, `apps/web/app/console/layout.tsx`)
+## Console structure (`apps/web/app/console/layout.tsx`)
 - **Top bar**: `// warg` logo, workspace switcher, command menu (⌘K), theme toggle, workspace-initial avatar.
-- **Level 1 — icon rail**: Overview · Monitor · Governance · Reversibility, then Settings + Docs pinned at the bottom. Rail mode is `hover | expanded | collapsed` (set in Appearance; cycles from the rail foot).
-- **Level 2 — sub-nav panel** (only Monitor/Governance/Settings have one): grouped under small uppercase labels. Toggle with ⌘. .
+- **Rail** — a single, always-labeled, grouped nav (no icon-only resting state). Overview on top, then task groups:
+  - **Observe**: Activity (`/console/monitor`), Approvals (live count badge), Agents, Costs.
+  - **Govern**: Rules, Trust tiers, Rule activity.
+  - **Recover**: Reversibility, Integrity (`/console/integrity`).
+  - Pinned at the foot below a divider: Settings, Docs.
+- **Level 2 — sub-nav panel**: only Settings keeps one (its pages are not in the rail); toggle with ⌘. .
 - **Level 3 — in-page tabs** live inside each page.
 
 ### Overview (`/console`)
 Status-first dashboard (modeled on Supabase Studio project home):
-- **Identity row**: workspace name + environment badge (Production/Development).
-- **KPI status strip** (each cell links to its detail view): Events today, Active agents (24h), Blocked, Pending approvals, Verified (with "all verified" / "N tampered"), Spend (+ model calls).
+- **Identity row**: workspace name + environment badge (Production/Development), with a one-line **health line** under the title ("All agents operating normally." or "N actions need your review · M integrity issues", worrying parts linked).
+- **KPI status strip** (each cell links to its detail view), ranked act-now first: Pending approvals, Blocked (→ Activity status=blocked), then Events today, Active agents (24h; "no activity in 24h" instead of a bare 0), Verified (with "all verified" / "N failed verification" → Activity integrity=tampered), Spend (+ model calls).
 - **Activity chart**: events bucketed across a 500-event window into a calm monochrome bar chart (hover reads count + time).
 - **By action / By outcome**: proportion bars and a segmented outcome bar (completed/blocked/pending/failed with semantic colors).
 - **Recent activity**: last 8 events with plain-English summaries.
 - **Get connected** card pair shows only until the workspace has agents.
 - Bottom status bar: live dot, `public.events`, today's count.
 
-### Monitor (observability; read-only)
-- **Events** (`/console/monitor/events`): the full event table; "All events" and "By run" views; clicking a row opens the **Evidence panel**.
+### Observe — Activity (observability; read-only)
+- **Activity** (`/console/monitor`, `/console/monitor/events`): the full event table; "All events" and "By run" views; clicking a row opens the **Evidence panel**. The internal capture-path chip (gateway/mcp/sdk) lives only in the Evidence panel, not the default row.
 - **Costs** (`/console/monitor/costs`): spend rollup from token usage (drives the Overview Spend KPI and the `clothing` agent's budget cap).
 - **Approvals** (`/console/monitor/approvals`): the human-in-the-loop queue of `pending` actions; approve/deny appends a decision event. Approving **does not re-execute** the original action (honest copy in docs). The nav item shows a live pending count badge.
 - **Agents** (`/console/monitor/agents`, `/[agentId]`): per-agent rollups (totals, blocked, sessions, last active, integrity state) and detail.
 
-### Governance (the controls)
+### Govern (the controls)
 - **Trust tiers** (`/console/governance/tiers`): grade autonomy instead of writing a rule per agent. Four tiers with inherited baselines:
   - `observed` (everything held), `supervised` (high-impact held), `trusted` (only irreversible held — **default**), `principal` (nothing held, still recorded).
   - Tier enforcement is **opt-in**: unassigned agents stay autonomous; it engages once an operator assigns a tier.
@@ -82,12 +86,15 @@ Status-first dashboard (modeled on Supabase Studio project home):
   - "warg-native conditions" (reversibility/run/integrity/baseline-aware) are enforced **inline** (tier baseline) or via the **breaker** — they are *not* editable numeric policy rules.
   - Tier changes are stored as accountable `trust_assignment` events under a `__governance__` agent (so the trust ladder is itself auditable).
 - **Rules** (`/console/governance/rules`): a Stripe-Radar-style ruleset. Each row = one plain-language sentence + verdict badge + scope (all agents / one agent) + live "fired N this week" sparkline. **Drag to reorder** (priority); toggle on/off; duplicate; delete. The guided drawer composes to the same `Policy` the gateway enforces. Banner reminds: "First match wins."
-- **Activity** (`/console/governance/activity`): replay/stats of which rules fired (where `alert`/`log` outcomes surface).
+- **Rule activity** (`/console/governance/activity`): replay/stats of which rules fired (where `alert`/`log` outcomes surface).
 
-### Reversibility (its own pillar, `/console/reversibility`)
-Leads with proof:
-- **Recent reversals**: live log of every undo that fired — original action `↩` compensating call, status, links to both events.
-- **Reversibility ratio** + **action space by class**: each `action_type` is classified `idempotent | reversible | compensable | pivot | irreversible`; editable inline via "Edit rules."
+### Recover — Reversibility (its own pillar, `/console/reversibility`)
+Leads with the capability, then the proof:
+- **Reversibility ratio** + **execution coverage** + **action space by class**: each `action_type` is classified `idempotent | reversible | compensable | pivot | irreversible`; editable inline via "Edit rules."
+- **Recent reversals** (below): live log of every undo that fired — original action `↩` compensating call, status, links to both events.
+
+### Recover — Integrity (`/console/integrity`)
+The deployment's signing key + checkpoint history ("Checkpoint now"), and the named home for **Export evidence** (the same bundle Sheet still reachable from the Activity toolbar). Integrity/export were promoted out of Settings → Security.
 - **Where undo is triggered**: the **Evidence panel** (Undo on any event) and the **run timeline** (per-step Undo + "Reverse run"). This page is the reference/log view, not a trigger. The **causal graph** lives on the run timeline.
 
 **Important accuracy point for whoever reads this:** Warg does **not** reach into external systems to undo. `apps/web/lib/reversibility.ts` + `world-state.ts`: it derives a deterministic projection of entity state from the session's recorded events, applies the inverse against **that projection** (with real preconditions that can fail), runs the compensation through the **same policy engine** (so a reversal can itself be blocked/held), and records a new **hash-chained compensation event** linked via `reverses`/`reversed_by`. Undo computes the **causal cone** (the action + its downstream dependents) and reverses in **reverse causal order**, stopping at a pivot or first failure rather than leaving a half-undone cone. (Two UI strings — Reversibility page line ~126 and the Evidence panel's confirm step — say "executes the inverse/real inverse," which slightly overstates this; the docs were corrected to the projection-based wording.)

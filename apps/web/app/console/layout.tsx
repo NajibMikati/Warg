@@ -1,18 +1,18 @@
 "use client";
 
 /*
- * Console shell — Supabase Studio's three-level navigation, Warg's content.
+ * Console shell — Supabase Studio's navigation grammar, Warg's content.
  *
- *   LEVEL 1  Thin icon rail (far left, icon-only): top-level AREAS.
- *              Overview · Monitor    ·    Settings · Docs (pinned bottom)
- *   LEVEL 2  Sub-nav panel: the active area's children, grouped under small
- *              UPPERCASE labels (Studio's MANAGE / CONFIGURATION pattern).
- *              Overview has no children, so it renders full width (no panel).
- *   LEVEL 3  In-page tabs under the page title (e.g. Events: All events / By run)
- *              live inside the page itself, not here.
+ *   RAIL (far left)  A single always-labeled, grouped nav. Overview on top,
+ *                    then OBSERVE / GOVERN / RECOVER task groups, with Settings
+ *                    and Docs pinned at the foot. No icon-only resting state:
+ *                    every destination shows its text label at all times.
+ *   PANEL (Level 2)  Only Settings keeps a sub-nav panel (its pages are not in
+ *                    the rail). It collapses with ⌘. to hand width back.
+ *   IN-PAGE TABS     Level-3 tabs (e.g. Events: All events / By run) live inside
+ *                    the page itself, not here.
  *
- * Adding a feature = add a rail icon (new area) or a panel item (new child).
- * No structural change required.
+ * Adding a feature = add a rail item (new destination) or a Settings panel item.
  */
 
 import { useEffect, useState } from "react";
@@ -24,20 +24,18 @@ import {
   Pulse,
   GearSix,
   BookOpen,
-  Table,
-  CurrencyDollar,
+  Coins,
   Tray,
   Robot,
   ShieldCheck,
   Scales,
   Stack,
   ChartLineUp,
-  ArrowCounterClockwise,
+  ArrowUUpLeft,
   CaretLineLeft,
   CaretLineRight,
   Sun,
   Moon,
-  SidebarSimple,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -47,30 +45,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
-import {
-  SidebarPrefProvider,
-  useSidebarPref,
-  type SidebarMode,
-} from "@/components/sidebar-pref";
+import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useWorkspace } from "@/lib/workspace";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
-type Area = "overview" | "monitor" | "governance" | "reversibility" | "settings";
-
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  const area: Area = pathname.startsWith("/console/settings")
-    ? "settings"
-    : pathname.startsWith("/console/governance")
-      ? "governance"
-      : pathname.startsWith("/console/reversibility")
-        ? "reversibility"
-        : pathname.startsWith("/console/monitor")
-          ? "monitor"
-          : "overview";
 
   return (
     <WorkspaceProvider>
@@ -79,9 +62,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           <CommandMenu />
           <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
             <TopBar />
-            <Shell area={area} pathname={pathname}>
-              {children}
-            </Shell>
+            <Shell pathname={pathname}>{children}</Shell>
           </div>
         </TooltipProvider>
       </SidebarPrefProvider>
@@ -89,21 +70,13 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   );
 }
 
-/* Inner shell — reads the sidebar preference so the level-2 panel can collapse
- * independently of the rail (gives canvas/table pages full width). */
-function Shell({
-  area,
-  pathname,
-  children,
-}: {
-  area: Area;
-  pathname: string;
-  children: React.ReactNode;
-}) {
+/* Inner shell — the rail is the primary nav; Settings keeps a collapsible
+ * Level-2 panel because its pages do not live in the rail. */
+function Shell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
   const { panelCollapsed, togglePanel } = useSidebarPref();
-  const hasPanel = area === "monitor" || area === "settings" || area === "governance";
+  const hasPanel = pathname.startsWith("/console/settings");
 
-  // ⌘. / Ctrl+. toggles the sub-nav panel (progressive disclosure for big canvases).
+  // ⌘. / Ctrl+. toggles the Settings sub-nav panel.
   useEffect(() => {
     if (!hasPanel) return;
     const onKey = (e: KeyboardEvent) => {
@@ -118,18 +91,15 @@ function Shell({
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      <Rail area={area} />
-      {hasPanel && !panelCollapsed && (
-        <Panel area={area} pathname={pathname} onCollapse={togglePanel} />
-      )}
+      <Rail pathname={pathname} />
+      {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
       <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
     </div>
   );
 }
 
-/* Slim strip shown when the sub-nav is collapsed — keeps re-open one click away
- * while surrendering ~92% of the panel's width back to the page. */
+/* Slim strip shown when the Settings sub-nav is collapsed. */
 function PanelReopen({ onExpand }: { onExpand: () => void }) {
   return (
     <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-surface pt-2.5">
@@ -196,117 +166,123 @@ function TopBarTheme() {
   );
 }
 
-/* ── Level 1: icon rail ──────────────────────────────────────────────
- * Three behaviors (Supabase Studio), driven by the Appearance preference:
- *   hover    → 48px rail that grows to labels on hover, OVERLAYING the panel
- *              (the reserved slot stays 48px so content never reflows).
- *   expanded → always-open labeled rail that takes layout width.
- *   collapsed→ 48px icon-only rail, tooltips, no hover growth.
- */
-function Rail({ area }: { area: Area }) {
-  const { mode } = useSidebarPref();
-  const items = (
-    <>
-      <div className="flex flex-1 flex-col gap-0.5">
-        <RailIcon icon={House} label="Overview" href="/console" active={area === "overview"} mode={mode} />
-        <RailIcon icon={Pulse} label="Monitor" href="/console/monitor" active={area === "monitor"} mode={mode} />
-        <RailIcon
-          icon={ShieldCheck}
-          label="Governance"
-          href="/console/governance/rules"
-          active={area === "governance"}
-          mode={mode}
+/* ── Rail: the grouped, always-labeled primary nav ───────────────────
+ * Overview, then the three task groups (Observe / Govern / Recover), with
+ * Settings + Docs pinned at the foot. Labels are always visible. */
+function Rail({ pathname }: { pathname: string }) {
+  const starts = (p: string) => pathname.startsWith(p);
+  return (
+    <aside className="flex w-[228px] shrink-0 flex-col border-r border-border bg-surface">
+      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
+        <RailItem icon={House} label="Overview" href="/console" active={pathname === "/console"} />
+
+        <RailGroup label="Observe" />
+        <RailItem
+          icon={Pulse}
+          label="Activity"
+          href="/console/monitor"
+          active={pathname === "/console/monitor" || starts("/console/monitor/events")}
         />
-        <RailIcon
-          icon={ArrowCounterClockwise}
+        <RailApprovals active={starts("/console/monitor/approvals")} />
+        <RailItem
+          icon={Robot}
+          label="Agents"
+          href="/console/monitor/agents"
+          active={starts("/console/monitor/agents")}
+        />
+        <RailItem
+          icon={Coins}
+          label="Costs"
+          href="/console/monitor/costs"
+          active={starts("/console/monitor/costs")}
+        />
+
+        <RailGroup label="Govern" />
+        <RailItem
+          icon={Scales}
+          label="Rules"
+          href="/console/governance/rules"
+          active={starts("/console/governance/rules")}
+        />
+        <RailItem
+          icon={Stack}
+          label="Trust tiers"
+          href="/console/governance/tiers"
+          active={starts("/console/governance/tiers")}
+        />
+        <RailItem
+          icon={ChartLineUp}
+          label="Rule activity"
+          href="/console/governance/activity"
+          active={starts("/console/governance/activity")}
+        />
+
+        <RailGroup label="Recover" />
+        <RailItem
+          icon={ArrowUUpLeft}
           label="Reversibility"
           href="/console/reversibility"
-          active={area === "reversibility"}
-          mode={mode}
+          active={starts("/console/reversibility")}
         />
-      </div>
-      <div className="flex flex-col gap-0.5">
-        <RailIcon
+        <RailItem
+          icon={ShieldCheck}
+          label="Integrity"
+          href="/console/integrity"
+          active={starts("/console/integrity")}
+        />
+      </nav>
+
+      <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
+        <RailItem
           icon={GearSix}
           label="Settings"
           href="/console/settings"
-          active={area === "settings"}
-          mode={mode}
+          active={starts("/console/settings")}
         />
-        <RailIcon icon={BookOpen} label="Docs" href="/docs" active={false} mode={mode} external />
-        <div className="my-1 h-px bg-border" />
-        <SidebarModeControl mode={mode} />
+        <RailItem icon={BookOpen} label="Docs" href="/docs" active={false} external />
       </div>
-    </>
+    </aside>
   );
+}
 
-  // Reserved width: 48px unless pinned-expanded (then it takes real layout space).
-  const reserve = mode === "expanded" ? "w-52" : "w-12";
-
+/* Quiet, non-interactive group header (Supabase grammar). */
+function RailGroup({ label }: { label: string }) {
   return (
-    <div className={cn("relative shrink-0", reserve)}>
-      <nav
-        className={cn(
-          "group absolute inset-y-0 left-0 z-30 flex w-12 flex-col overflow-hidden border-r border-border bg-surface px-2 py-2",
-          "transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none",
-          mode === "expanded" && "w-52",
-          mode === "hover" &&
-            "hover:w-52 hover:shadow-[8px_0_24px_-12px_rgba(0,0,0,0.35)]",
-        )}
-        data-mode={mode}
-      >
-        {items}
-      </nav>
+    <div className="px-2 pb-1 pt-5 text-[11px] font-medium uppercase tracking-wider text-faint">
+      {label}
     </div>
   );
 }
 
-function RailIcon({
+function RailItem({
   icon: Icon,
   label,
   href,
   active,
-  mode,
   external,
+  badge,
 }: {
   icon: PhosphorIcon;
   label: string;
   href: string;
   active: boolean;
-  mode: "hover" | "expanded" | "collapsed";
   external?: boolean;
+  badge?: React.ReactNode;
 }) {
-  const collapsed = mode === "collapsed";
   const className = cn(
-    // No horizontal padding on the row itself: the fixed-width icon column below
-    // (w-8 inside the 48px rail) keeps the glyph dead-centered in EVERY mode, and
-    // the label flows after it — so the icon never shifts between rest/hover/open.
-    "flex h-9 items-center gap-1 rounded-md outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     active
-      ? "bg-foreground/[0.07] text-foreground"
-      : "text-muted hover:bg-foreground/[0.05] hover:text-foreground",
+      ? "bg-foreground/[0.07] font-medium text-foreground"
+      : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
   );
   const inner = (
     <>
-      <span className="grid h-9 w-8 shrink-0 place-items-center">
-        <Icon size={18} weight={active ? "fill" : "regular"} />
-      </span>
-      {!collapsed && (
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate pr-2 text-[13px]",
-            active && "font-medium",
-            // In hover mode labels fade in only while the rail is expanded.
-            mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
-          )}
-        >
-          {label}
-        </span>
-      )}
+      <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {badge}
     </>
   );
-
-  const link = external ? (
+  return external ? (
     <a href={href} aria-label={label} className={className}>
       {inner}
     </a>
@@ -315,204 +291,10 @@ function RailIcon({
       {inner}
     </Link>
   );
-
-  // Tooltips only matter when labels are never shown (collapsed mode).
-  if (mode === "collapsed") {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{link}</TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    );
-  }
-  return link;
 }
 
-/* Quick sidebar-display control pinned at the rail's foot (Supabase pattern).
- * Clicking cycles Expand on hover → Expanded → Collapsed; the full picker also
- * lives in Settings → Appearance. */
-const MODE_NEXT: Record<SidebarMode, SidebarMode> = {
-  hover: "expanded",
-  expanded: "collapsed",
-  collapsed: "hover",
-};
-const MODE_LABEL: Record<SidebarMode, string> = {
-  hover: "Expand on hover",
-  expanded: "Expanded",
-  collapsed: "Collapsed",
-};
-
-function SidebarModeControl({ mode }: { mode: SidebarMode }) {
-  const { setMode } = useSidebarPref();
-  const collapsed = mode === "collapsed";
-  const button = (
-    <button
-      type="button"
-      onClick={() => setMode(MODE_NEXT[mode])}
-      aria-label={`Sidebar display: ${MODE_LABEL[mode]}. Click to change`}
-      className="flex h-9 w-full items-center gap-1 rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-    >
-      <span className="grid h-9 w-8 shrink-0 place-items-center">
-        <SidebarSimple size={18} weight={mode === "expanded" ? "fill" : "regular"} />
-      </span>
-      {!collapsed && (
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate pr-2 text-left text-[13px]",
-            mode === "hover" && "opacity-0 transition-opacity duration-150 group-hover:opacity-100",
-          )}
-        >
-          {MODE_LABEL[mode]}
-        </span>
-      )}
-    </button>
-  );
-
-  if (mode === "collapsed") {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent side="right">Sidebar: {MODE_LABEL[mode]} (click to change)</TooltipContent>
-      </Tooltip>
-    );
-  }
-  return button;
-}
-
-/* ── Level 2: sub-nav panel ──────────────────────────────────────── */
-function Panel({
-  area,
-  pathname,
-  onCollapse,
-}: {
-  area: Area;
-  pathname: string;
-  onCollapse: () => void;
-}) {
-  return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold capitalize">
-        {area}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onCollapse}
-              aria-label="Collapse sidebar (⌘.)"
-              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              <CaretLineLeft size={15} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">Collapse sidebar (⌘.)</TooltipContent>
-        </Tooltip>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        {area === "monitor" ? (
-          <MonitorNav pathname={pathname} />
-        ) : area === "governance" ? (
-          <GovernanceNav pathname={pathname} />
-        ) : (
-          <SettingsNav pathname={pathname} />
-        )}
-      </div>
-    </aside>
-  );
-}
-
-function Group({ label }: { label: string }) {
-  return (
-    <div className="px-2 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-wider text-faint first:pt-3">
-      {label}
-    </div>
-  );
-}
-
-function MonitorNav({ pathname }: { pathname: string }) {
-  return (
-    <nav className="flex flex-col gap-px">
-      <Group label="Tables" />
-      <PanelItem
-        icon={Table}
-        label="Events"
-        href="/console/monitor/events"
-        active={pathname.startsWith("/console/monitor/events")}
-      />
-      <PanelItem
-        icon={CurrencyDollar}
-        label="Costs"
-        href="/console/monitor/costs"
-        active={pathname.startsWith("/console/monitor/costs")}
-      />
-      <Group label="Review" />
-      <ApprovalsItem active={pathname.startsWith("/console/monitor/approvals")} />
-      <Group label="Agents" />
-      <PanelItem
-        icon={Robot}
-        label="Agents"
-        href="/console/monitor/agents"
-        active={pathname.startsWith("/console/monitor/agents")}
-      />
-    </nav>
-  );
-}
-
-function GovernanceNav({ pathname }: { pathname: string }) {
-  return (
-    <nav className="flex flex-col gap-px">
-      <Group label="Build" />
-      <PanelItem
-        icon={Stack}
-        label="Trust tiers"
-        href="/console/governance/tiers"
-        active={pathname.startsWith("/console/governance/tiers")}
-      />
-      <PanelItem
-        icon={Scales}
-        label="Rules"
-        href="/console/governance/rules"
-        active={pathname.startsWith("/console/governance/rules")}
-      />
-      <Group label="Review" />
-      <PanelItem
-        icon={ChartLineUp}
-        label="Activity"
-        href="/console/governance/activity"
-        active={pathname.startsWith("/console/governance/activity")}
-      />
-    </nav>
-  );
-}
-
-function PanelItem({
-  icon: Icon,
-  label,
-  href,
-  active,
-}: {
-  icon: PhosphorIcon;
-  label: string;
-  href: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-        active
-          ? "bg-foreground/[0.07] font-medium text-foreground"
-          : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-      )}
-    >
-      <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0" />
-      <span className="truncate">{label}</span>
-    </Link>
-  );
-}
-
-/* Approvals item with a live pending-count badge. */
-function ApprovalsItem({ active }: { active: boolean }) {
+/* Approvals rail item with a live pending-count badge. */
+function RailApprovals({ active }: { active: boolean }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -530,27 +312,49 @@ function ApprovalsItem({ active }: { active: boolean }) {
   }, []);
 
   return (
-    <Link
+    <RailItem
+      icon={Tray}
+      label="Approvals"
       href="/console/monitor/approvals"
-      className={cn(
-        "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-        active
-          ? "bg-foreground/[0.07] font-medium text-foreground"
-          : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-      )}
-    >
-      <Tray size={16} weight={active ? "fill" : "regular"} className="shrink-0" />
-      <span className="flex-1 truncate">Approvals</span>
-      {count > 0 && (
-        <span className="ml-auto rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
-          {count}
-        </span>
-      )}
-    </Link>
+      active={active}
+      badge={
+        count > 0 ? (
+          <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
+            {count}
+          </span>
+        ) : undefined
+      }
+    />
   );
 }
 
-/* ── Settings sub-nav (same panel, grouped) ──────────────────────── */
+/* ── Level 2: Settings sub-nav panel ─────────────────────────────── */
+function SettingsPanel({ pathname, onCollapse }: { pathname: string; onCollapse: () => void }) {
+  return (
+    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-surface">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold">
+        Settings
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label="Collapse sidebar (⌘.)"
+              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <CaretLineLeft size={15} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">Collapse sidebar (⌘.)</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        <SettingsNav pathname={pathname} />
+      </div>
+    </aside>
+  );
+}
+
 const SETTINGS_GROUPS: {
   label: string;
   items: { href: string; label: string; exact?: boolean; soon?: boolean }[];
@@ -587,7 +391,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
     <nav className="flex flex-col gap-px">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.label} className="flex flex-col gap-px">
-          <Group label={g.label} />
+          <RailGroup label={g.label} />
           {g.items.map((t) => (
             <Link
               key={t.href}

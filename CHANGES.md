@@ -373,3 +373,40 @@ step. No endpoints or behavior changed. 49 core + 74 web tests green.
 
 Untouched by design: all settings API endpoints and drawer behavior, the
 governance/monitor surfaces, and marketing files.
+
+# Restructure — task-based nav + rail legibility + polish
+
+IA + presentation only: regroup the console into task-based areas
+(Observe / Govern / Recover), make the rail always-labeled (no icon-only resting
+state), promote Integrity + evidence export to a first-class Recover page, and
+polish each surface to lead with its answer. Routes are unchanged; only visible
+labels, grouping, and layout move. No feature removed. 49 core + 74 web tests
+green; tsc clean (pre-existing `test/mcp-door.test.ts` type warnings unrelated).
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/integrity/page.tsx` | New Recover → Integrity destination: signing key, checkpoint history + "Checkpoint now", and a primary "Export evidence" button that opens the existing export Sheet (no new export logic). |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/layout.tsx` | Replace the icon rail + per-area Level-2 panels with one always-labeled, grouped rail: Overview, then Observe (Activity / Approvals+count / Agents / Costs), Govern (Rules / Trust tiers / Rule activity), Recover (Reversibility / Integrity), with Settings + Docs pinned below a divider. Only Settings keeps a Level-2 panel (its pages are not in the rail); ⌘. still collapses it. Quiet, non-interactive group headers. |
+| `apps/web/app/console/settings/appearance/page.tsx` | Drop the now-dead sidebar-mode picker (the rail is fixed and always labeled); keep Theme. |
+| `apps/web/components/command-menu.tsx` | ⌘K palette regrouped into Observe / Govern / Recover; "Events"→"Activity", add Costs, Trust tiers, Rule activity, Reversibility, Integrity. |
+| `apps/web/app/console/settings/security/page.tsx` | Remove the duplicated Integrity section (now its own Recover page); Redaction stays. |
+| `apps/web/app/console/settings/security/integrity-section.tsx` | Deleted; content relocated to `/console/integrity`. |
+| `apps/web/app/console/governance/activity/page.tsx` | Page header "Activity" → "Rule activity". |
+| `apps/web/app/console/page.tsx` | Overview leads with a one-line health line under the title (calm when clear, else linked "N actions need your review · M integrity issues"); KPI strip reranked act-now first (Approvals, Blocked → status=blocked) then context; Verified links to integrity=tampered and reads "N failed verification"; Active agents 0 reads "no activity in 24h"; sparse activity chart renders a calm baseline + "Collecting events…" instead of one tall bar. |
+| `apps/web/app/console/events-view.tsx` | Drop the internal capture-path chip from the default row (kept in the Evidence panel); empty cost reads "—" not "·"; footer rollup says "N of M failed verification". |
+| `apps/web/app/console/monitor/approvals/page.tsx` | Lead with "N actions waiting · oldest X ago". |
+| `apps/web/app/console/governance/rules/page.tsx` | Constrain the list to max-w-[1100px] so rows do not float across the canvas (pulls the toggle/menu back beside the row); surface "N fired this week" more prominently. |
+| `apps/web/app/console/reversibility/page.tsx` | Lead with the coverage stat + action-space taxonomy (the "what can I undo" answer); move recent reversals below as proof. |
+| `docs/internal/ONBOARDING.md` | Rewrite the console-structure / Overview / area sections to the new rail grouping, labels, and the Integrity page. |
+| `README.md` | "Monitor → Approvals" → "Observe → Approvals"; public-key/export now described on Recover → Integrity. |
+
+Untouched by design: every route and API endpoint, hashing/verification, the
+export/Sheet logic itself, and marketing files. The Events-toolbar Export button
+stays; Integrity is its named home.

@@ -64,7 +64,7 @@ export default function ActivityPage() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        <span className="text-[13px] font-medium">Activity</span>
+        <span className="text-[13px] font-medium">Rule activity</span>
         <button
           onClick={load}
           aria-label="Refresh"

@@ -153,9 +153,11 @@ export default function OverviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <PageTitle>{workspace.name}</PageTitle>
-              <p className="mt-0.5 text-[13px] text-muted">
-                Accountability for every action your agents take.
-              </p>
+              <HealthLine
+                loading={loading}
+                pending={metrics?.pending ?? 0}
+                tampered={tampered}
+              />
             </div>
             <div className="flex items-center gap-1.5">
               <span
@@ -176,6 +178,24 @@ export default function OverviewPage() {
               or a leading status dot — never on the value itself. */}
           <div className="overflow-hidden rounded-lg border border-border bg-border">
             <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-6">
+              {/* Act-now metrics lead: approvals + blocked. */}
+              <Stat
+                label="Pending approvals"
+                value={metrics ? fmtInt(metrics.pending) : ""}
+                dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
+                sub={metrics && metrics.pending > 0 ? "awaiting your review" : "queue clear"}
+                href="/console/monitor/approvals"
+                loading={loading}
+              />
+              <Stat
+                label="Blocked"
+                value={metrics ? fmtInt(metrics.blocked) : ""}
+                dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
+                sub={metrics && metrics.blocked > 0 ? "policy-blocked actions" : "none blocked"}
+                href="/console/monitor/events?status=blocked"
+                loading={loading}
+              />
+              {/* Context + reassurance follow. */}
               <Stat
                 label="Events today"
                 value={metrics ? fmtInt(metrics.eventsToday) : ""}
@@ -185,37 +205,21 @@ export default function OverviewPage() {
               <Stat
                 label="Active agents"
                 value={metrics ? fmtInt(metrics.activeAgents) : ""}
-                sub="last 24h"
+                sub={metrics && metrics.activeAgents === 0 ? "no activity in 24h" : "last 24h"}
                 href="/console/monitor/agents"
-                loading={loading}
-              />
-              <Stat
-                label="Blocked"
-                value={metrics ? fmtInt(metrics.blocked) : ""}
-                dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
-                sub={metrics && metrics.blocked > 0 ? "policy-blocked actions" : "none blocked"}
-                href="/console/monitor/events"
-                loading={loading}
-              />
-              <Stat
-                label="Pending approvals"
-                value={metrics ? fmtInt(metrics.pending) : ""}
-                dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
-                sub={metrics && metrics.pending > 0 ? "awaiting review" : "queue clear"}
-                href="/console/monitor/approvals"
                 loading={loading}
               />
               <Stat
                 label="Verified"
                 value={metrics ? fmtInt(metrics.integrityChecked - metrics.integrityTampered) : ""}
                 dotClass={tampered > 0 ? "bg-tampered" : undefined}
-                href="/console/monitor/agents"
+                href={tampered > 0 ? "/console/monitor/events?integrity=tampered" : "/console/monitor/agents"}
                 loading={loading}
                 sub={
                   metrics ? (
                     tampered > 0 ? (
                       <span className="inline-flex items-center gap-1 text-tampered">
-                        <ShieldWarning size={12} weight="fill" /> {fmtInt(tampered)} tampered
+                        <ShieldWarning size={12} weight="fill" /> {fmtInt(tampered)} failed verification
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-verified">
@@ -276,6 +280,58 @@ export default function OverviewPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/* One plain sentence of workspace health, directly under the title. Calm when
+ * nothing needs attention; the worrying parts link to their filtered view. */
+function HealthLine({
+  loading,
+  pending,
+  tampered,
+}: {
+  loading: boolean;
+  pending: number;
+  tampered: number;
+}) {
+  if (loading) {
+    return <Skeleton className="mt-1.5 h-3.5 w-64" />;
+  }
+  if (pending === 0 && tampered === 0) {
+    return <p className="mt-0.5 text-[13px] text-muted">All agents operating normally.</p>;
+  }
+  const parts: React.ReactNode[] = [];
+  if (pending > 0) {
+    parts.push(
+      <Link
+        key="pending"
+        href="/console/monitor/approvals"
+        className="font-medium text-pending underline-offset-2 hover:underline"
+      >
+        {fmtInt(pending)} action{pending === 1 ? "" : "s"} need your review
+      </Link>,
+    );
+  }
+  if (tampered > 0) {
+    parts.push(
+      <Link
+        key="tampered"
+        href="/console/monitor/events?integrity=tampered"
+        className="font-medium text-tampered underline-offset-2 hover:underline"
+      >
+        {fmtInt(tampered)} integrity issue{tampered === 1 ? "" : "s"}
+      </Link>,
+    );
+  }
+  return (
+    <p className="mt-0.5 text-[13px] text-muted">
+      {parts.map((p, i) => (
+        <span key={i}>
+          {i > 0 && <span className="px-1 text-border-strong">·</span>}
+          {p}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -376,6 +432,9 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const total = buckets.reduce((n, b) => n + b.count, 0);
   const active = hover != null ? buckets[hover] : null;
+  // Too few events to read as a trend: a lone tall bar beside flat dashes looks
+  // broken. Render a calm baseline instead and say plainly that data is thin.
+  const sparse = total > 0 && total < 12;
 
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-card">
@@ -393,6 +452,17 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
         ) : total === 0 ? (
           <div className="flex h-28 items-center justify-center text-[13px] text-muted">
             No activity in the recent window
+          </div>
+        ) : sparse ? (
+          <div className="flex h-28 flex-col items-center justify-center gap-3">
+            <div className="flex h-10 w-full items-end gap-[3px]" aria-hidden>
+              {Array.from({ length: ACTIVITY_BUCKETS }).map((_, i) => (
+                <div key={i} className="h-1 flex-1 rounded-sm bg-foreground/[0.08]" />
+              ))}
+            </div>
+            <span className="text-[12.5px] text-muted">
+              Collecting events… {fmtInt(total)} so far
+            </span>
           </div>
         ) : (
           <>
