@@ -26,6 +26,9 @@ import {
   ArrowBendUpLeft,
   Warning,
   CircleNotch,
+  CaretRight,
+  ListBullets,
+  Path,
 } from "@phosphor-icons/react";
 import {
   Sheet,
@@ -35,11 +38,23 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
-import { describeEvent, captureDoor } from "@/lib/event-format";
+import { describeEvent, captureDoor, summarize, impactLine } from "@/lib/event-format";
 import { explainIntegrity } from "@/lib/integrity-explain";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
+
+/** Client mirror of the core DecisionTrace persisted at metadata.decision. */
+interface DecisionTrace {
+  classified: string;
+  policy:
+    | { matched: string | null; decision: string; rule_expr?: string; rule_id?: string }
+    | "no match";
+  tier: { agentTier: string; baselineApplied: boolean; upgraded?: string } | "not enforced";
+  final: string;
+  fail_open?: boolean;
+  grant?: boolean;
+}
 
 type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
 
@@ -94,6 +109,10 @@ export function EvidencePanel({
   computeHash,
   onReversed,
   onSelectEvent,
+  onViewRun,
+  onViewAgent,
+  onOpenRule,
+  onSiblingsLoaded,
 }: {
   event: AgentEvent | null;
   valid: boolean | null;
@@ -104,6 +123,14 @@ export function EvidencePanel({
   onReversed?: () => void;
   /** Navigate to a linked event (the reversal or the original). */
   onSelectEvent?: (id: string) => void;
+  /** Open the Events view filtered to this run (session_id). */
+  onViewRun?: (sessionId: string) => void;
+  /** Open the Events view filtered to this agent. */
+  onViewAgent?: (agentId: string) => void;
+  /** Open the matched governing rule. */
+  onOpenRule?: (ruleId: string) => void;
+  /** Report fetched session siblings so the parent can resolve cross-page opens. */
+  onSiblingsLoaded?: (events: AgentEvent[]) => void;
 }) {
   // Retain the last opened event so the exit animation has content to show.
   const [last, setLast] = useState<AgentEvent | null>(event);
@@ -120,6 +147,36 @@ export function EvidencePanel({
   const [cone, setCone] = useState<UndoCone | null>(null);
   // SDK executor path: the cone paused while a runtime job is in flight.
   const [waiting, setWaiting] = useState(false);
+
+  // ── Session siblings (the run/timeline strip) ────────────────────────────
+  const [siblings, setSiblings] = useState<AgentEvent[] | null>(null);
+  const sessionId = event?.session_id ?? null;
+  useEffect(() => {
+    if (!sessionId) {
+      setSiblings(null);
+      return;
+    }
+    let alive = true;
+    setSiblings(null);
+    fetch(
+      `/api/events?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&session_id=${encodeURIComponent(sessionId)}&limit=100`,
+      { cache: "no-store" },
+    )
+      .then((r) => r.json())
+      .then((d: { events?: AgentEvent[] }) => {
+        if (!alive) return;
+        // Causal/time order (the API returns newest-first).
+        const ordered = [...(d.events ?? [])].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+        setSiblings(ordered);
+        onSiblingsLoaded?.(ordered);
+      })
+      .catch(() => {
+        /* strip simply hides on failure */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionId, onSiblingsLoaded]);
 
   const loadRev = useCallback(async (id: string) => {
     setRev(null);
@@ -276,7 +333,9 @@ export function EvidencePanel({
 
   if (!last) return null;
   const e = last;
-  const policy = (e.outcome as { policy?: Record<string, unknown> })?.policy;
+  const decision = (e.metadata as { decision?: DecisionTrace })?.decision ?? null;
+  const ruleId =
+    decision && decision.policy !== "no match" ? decision.policy.rule_id ?? null : null;
   const integrity = explainIntegrity(reason, valid);
 
   return (
@@ -328,6 +387,22 @@ export function EvidencePanel({
           />
         ) : (
         <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
+          {/* Run timeline — sibling events in this session, this one highlighted.
+              Turns the event from an island into a narrative. */}
+          {siblings && siblings.length > 1 && (
+            <TimelineStrip
+              events={siblings}
+              activeId={e.id}
+              onOpen={(id) => onSelectEvent?.(id)}
+              onViewRun={() => onViewRun?.(e.session_id)}
+            />
+          )}
+
+          {/* Impact — the salient business quantity, surfaced loud (money wedge). */}
+          {impactLine(e) && (
+            <p className="mb-3 font-mono text-[14px] tabular-nums text-foreground">{impactLine(e)}</p>
+          )}
+
           {/* Verdict — a slim line, not a hero chip */}
           <div
             className={cn(
@@ -365,6 +440,44 @@ export function EvidencePanel({
           <p className="mt-3 text-[13px] leading-relaxed text-secondary">
             {describeEvent(e)}
           </p>
+
+          {/* Reasoning — given real space when present. For llm_completion the
+              reasoning IS the story. Omitted entirely when absent (no noise). */}
+          {e.reasoning && e.reasoning.trim() && (
+            <div className="mt-3 rounded-lg border border-border bg-card px-3.5 py-3">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">
+                {e.action_type === "llm_completion" ? "Model reasoning" : "Reasoning"}
+              </div>
+              <p className="text-[13px] leading-relaxed text-secondary [overflow-wrap:anywhere]">
+                {e.reasoning.trim()}
+              </p>
+            </div>
+          )}
+
+          {/* Decision — always present, plain English first, detail on expand. */}
+          <DecisionBlock event={e} decision={decision} />
+
+          {/* Navigation — turn the microscope into a console. */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <NavButton
+              icon={<ListBullets size={13} />}
+              label="View run"
+              onClick={() => onViewRun?.(e.session_id)}
+              disabled={!onViewRun}
+            />
+            <NavButton
+              icon={<Robot size={13} />}
+              label="Agent activity"
+              onClick={() => onViewAgent?.(e.agent_id)}
+              disabled={!onViewAgent}
+            />
+            <NavButton
+              icon={<Path size={13} />}
+              label="Governing rule"
+              onClick={() => ruleId && onOpenRule?.(ruleId)}
+              disabled={!ruleId || !onOpenRule}
+            />
+          </div>
 
           {/* Reversibility — saga classification + undo / link affordances */}
           {rev && (
@@ -415,28 +528,6 @@ export function EvidencePanel({
             <Dl>
               <DlRow k="Authority">
                 <span className="font-mono text-[12px]">{e.authority}</span>
-              </DlRow>
-              {policy ? (
-                <DlRow k="Policy">
-                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                    <code className="font-mono text-[12px] text-foreground">
-                      {String(policy.field)} {String(policy.operator)} {String(policy.threshold)}
-                    </code>
-                    <span className="rounded-full bg-blocked/15 px-2 py-0.5 text-[11px] font-medium capitalize text-blocked">
-                      {String(policy.decision)}
-                    </span>
-                    {policy.observed !== undefined && (
-                      <span className="text-[12px] text-muted">obs {String(policy.observed)}</span>
-                    )}
-                  </span>
-                </DlRow>
-              ) : null}
-              <DlRow k="Reasoning">
-                {e.reasoning ? (
-                  <span className="text-[12.5px] leading-relaxed">{e.reasoning}</span>
-                ) : (
-                  <span className="text-[12px] text-faint">None captured</span>
-                )}
               </DlRow>
             </Dl>
           </Block>
@@ -617,6 +708,245 @@ function LinkLine({
         {id}
       </button>
     </div>
+  );
+}
+
+/* ── Run timeline strip (B1) ─────────────────────────────────────────────── */
+
+const STRIP_CAP = 40;
+
+/** Status → dot color, matching the verdict palette used elsewhere. */
+function statusDot(status: string): string {
+  switch (status) {
+    case "completed":
+      return "bg-verified";
+    case "blocked":
+      return "bg-tampered";
+    case "pending":
+      return "bg-pending";
+    case "failed":
+      return "bg-tampered";
+    default:
+      return "bg-border-strong";
+  }
+}
+
+function TimelineStrip({
+  events,
+  activeId,
+  onOpen,
+  onViewRun,
+}: {
+  events: AgentEvent[];
+  activeId: string;
+  onOpen: (id: string) => void;
+  onViewRun: () => void;
+}) {
+  const overflow = events.length > STRIP_CAP;
+  const shown = overflow ? events.slice(0, STRIP_CAP - 1) : events;
+  const hidden = events.length - shown.length;
+  return (
+    <div className="mb-3">
+      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">
+        Run · {events.length} events
+      </div>
+      <div className="flex items-center gap-1 overflow-x-auto pb-1">
+        {shown.map((ev) => {
+          const active = ev.id === activeId;
+          return (
+            <button
+              key={ev.id}
+              type="button"
+              onClick={() => onOpen(ev.id)}
+              title={summarize(ev)}
+              aria-label={`Open event ${summarize(ev)}`}
+              aria-current={active ? "true" : undefined}
+              className={cn(
+                "flex max-w-[140px] shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                active
+                  ? "border-accent/60 bg-accent/[0.06] ring-1 ring-accent"
+                  : "border-border bg-card hover:border-border-strong",
+              )}
+            >
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", statusDot(ev.status))} />
+              <span
+                className={cn(
+                  "truncate text-[11.5px]",
+                  active ? "text-foreground" : "text-muted",
+                )}
+              >
+                {summarize(ev)}
+              </span>
+            </button>
+          );
+        })}
+        {overflow && (
+          <button
+            type="button"
+            onClick={onViewRun}
+            className="flex shrink-0 items-center rounded-md border border-border bg-card px-2 py-1 text-[11.5px] text-accent outline-none transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            +{hidden} more
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Decision block (B2) ─────────────────────────────────────────────────── */
+
+/** A plain-English sentence for the decision, lifecycle rendered. */
+function decisionSentence(d: DecisionTrace): string {
+  if (d.fail_open) {
+    return "Allowed — the policy path errored, so warg failed open and forwarded the action.";
+  }
+  const matched = d.policy !== "no match" ? d.policy.matched : null;
+  const tierNote =
+    d.tier !== "not enforced" ? `the ${d.tier.agentTier} tier holds ${d.classified} actions` : null;
+  switch (d.final) {
+    case "block":
+      return matched ? `Blocked — ${matched}.` : `Blocked — ${d.classified} action stopped by policy.`;
+    case "require_approval":
+      if (matched) return `Held for approval — ${matched}.`;
+      if (tierNote) return `Held for approval — ${tierNote}.`;
+      return "Held for approval before the action could run.";
+    case "allow":
+    default:
+      if (d.grant) return "Allowed on a one-time approval grant after a human approved it.";
+      if (matched) return `Allowed — ${matched} permits it.`;
+      if (d.tier !== "not enforced")
+        return `Allowed — no rule matched; the ${d.tier.agentTier} tier permits ${d.classified} actions.`;
+      return "Allowed — no rule matched.";
+  }
+}
+
+function DecisionBlock({ event, decision }: { event: AgentEvent; decision: DecisionTrace | null }) {
+  const [open, setOpen] = useState(false);
+  // Fallback for pre-existing events without metadata.decision: today's policy row.
+  const policy = (event.outcome as { policy?: Record<string, unknown> })?.policy;
+
+  if (!decision) {
+    if (!policy) return null;
+    return (
+      <Block title="Decision">
+        <div className="rounded-lg border border-border bg-card px-3.5 py-3">
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <code className="font-mono text-[12px] text-foreground">
+              {String(policy.field)} {String(policy.operator)} {String(policy.threshold)}
+            </code>
+            <span className="rounded-full bg-blocked/15 px-2 py-0.5 text-[11px] font-medium capitalize text-blocked">
+              {String(policy.decision)}
+            </span>
+            {policy.observed !== undefined && (
+              <span className="text-[12px] text-muted">obs {String(policy.observed)}</span>
+            )}
+          </span>
+        </div>
+      </Block>
+    );
+  }
+
+  return (
+    <Block title="Decision">
+      <div className="rounded-lg border border-border bg-card px-3.5 py-3">
+        <p className="text-[13px] leading-relaxed text-secondary">{decisionSentence(decision)}</p>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+        >
+          <CaretRight
+            size={12}
+            weight="bold"
+            className={cn("transition-transform duration-150", open && "rotate-90")}
+          />
+          Decision detail
+        </button>
+        {open && (
+          <dl className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2.5 text-[12px]">
+            <TraceRow k="Classified">
+              <ReversibilityBadge kind={decision.classified as Reversibility} />
+            </TraceRow>
+            <TraceRow k="Policy">
+              {decision.policy === "no match" ? (
+                <span className="text-muted">no rule matched</span>
+              ) : (
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <span className="text-foreground">{decision.policy.matched ?? "matched"}</span>
+                  <span className="font-mono text-[11px] capitalize text-muted">
+                    {decision.policy.decision}
+                  </span>
+                  {decision.policy.rule_expr && (
+                    <code className="font-mono text-[11px] text-faint">{decision.policy.rule_expr}</code>
+                  )}
+                </span>
+              )}
+            </TraceRow>
+            <TraceRow k="Tier">
+              {decision.tier === "not enforced" ? (
+                <span className="text-muted">not enforced</span>
+              ) : (
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <span className="font-mono text-foreground">{decision.tier.agentTier}</span>
+                  {decision.tier.upgraded && (
+                    <span className="font-mono text-[11px] text-pending">{decision.tier.upgraded}</span>
+                  )}
+                </span>
+              )}
+            </TraceRow>
+            <TraceRow k="Final">
+              <span className="font-mono capitalize text-foreground">{decision.final}</span>
+            </TraceRow>
+            {decision.fail_open && (
+              <TraceRow k="Fail-open">
+                <span className="font-mono text-pending">forwarded</span>
+              </TraceRow>
+            )}
+            {decision.grant && (
+              <TraceRow k="Grant">
+                <span className="font-mono text-verified">consumed</span>
+              </TraceRow>
+            )}
+          </dl>
+        )}
+      </div>
+    </Block>
+  );
+}
+
+function TraceRow({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <span className="shrink-0 text-muted">{k}</span>
+      <span className="flex items-center gap-1.5 text-right text-foreground">{children}</span>
+    </div>
+  );
+}
+
+function NavButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 disabled:hover:border-border disabled:hover:text-muted"
+    >
+      {icon}
+      {label}
+    </button>
   );
 }
 

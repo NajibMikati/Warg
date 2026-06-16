@@ -30,10 +30,10 @@
 import { getStore } from "@/lib/store";
 import { loadEnforcementRules } from "@/lib/governance";
 import {
-  decide,
-  applyTier,
+  resolveDecision,
   fireRecord,
   resolveWargAccount,
+  type DecisionTrace,
   type GatewayDecision,
 } from "@/lib/gateway-shared";
 import { tryConsumeGrant } from "@/lib/approval-grants";
@@ -195,19 +195,24 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
       : {};
   const progressToken = params._meta?.progressToken;
 
-  // The synchronous, fail-open policy decision (shared with the gateway).
+  // The synchronous, fail-open policy decision (shared with the gateway). The
+  // decision trace (classified → policy → tier → final) is identical to the
+  // gateway's for the same logical action and is persisted on the event.
   let decision: GatewayDecision = { decision: "allow" };
+  let trace: DecisionTrace | null = null;
   let consumedApprovalId: string | null = null;
   try {
     const rules = await loadEnforcementRules(accountSlug);
     const calls = [{ name: toolName, inputs: args }];
-    decision = decide(rules, calls, agentId);
-    decision = await applyTier(accountSlug, agentId, calls, decision);
+    const resolved = await resolveDecision(accountSlug, agentId, calls, rules);
+    decision = resolved.decision;
+    trace = resolved.trace;
     if (decision.decision === "require_approval") {
       const grant = await tryConsumeGrant(accountSlug, agentId, toolName, args);
       if (grant) {
         consumedApprovalId = grant.approval_event_id;
         decision = { decision: "allow" };
+        trace = { ...trace, final: "allow", grant: true };
       }
     }
   } catch (err) {
@@ -243,6 +248,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
       outcome: { blocked_by_policy: true, policy: ruleSummary },
       status: "blocked",
       reasoning: "Blocked at the MCP door before reaching the server.",
+      extraMeta: { mcp_server: identity.slug, ...(trace ? { decision: trace } : {}) },
     });
     return json(
       200,
@@ -267,6 +273,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
       outcome: { held_for_approval: true, policy: ruleSummary },
       status: "pending",
       reasoning: "Held for approval at the MCP door before reaching the server.",
+      extraMeta: { mcp_server: identity.slug, ...(trace ? { decision: trace } : {}) },
     });
     // Fire-and-forget Slack card; covers both the hold-open and the
     // no-progressToken return below (same discipline as fireRecord).
@@ -291,6 +298,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
         pendingId,
         ruleName,
         progressToken,
+        trace,
       });
     }
 
@@ -317,6 +325,7 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
     args,
     policy: ruleSummary,
     approvalId: consumedApprovalId,
+    trace,
   });
 }
 
@@ -405,6 +414,7 @@ async function forwardAndRecord(p: {
   args: Record<string, unknown>;
   policy: Record<string, unknown> | null;
   approvalId: string | null;
+  trace?: DecisionTrace | null;
 }): Promise<Response> {
   let upstream: Response;
   try {
@@ -420,6 +430,7 @@ async function forwardAndRecord(p: {
       extraMeta: {
         mcp_server: p.identity.slug,
         ...(p.approvalId ? { approval_id: p.approvalId } : {}),
+        ...(p.trace ? { decision: p.trace } : {}),
       },
     });
     return json(502, rpcError(p.msgId, -32002, `Upstream MCP server unreachable: ${String(err)}`));
@@ -428,6 +439,7 @@ async function forwardAndRecord(p: {
   const meta = {
     mcp_server: p.identity.slug,
     ...(p.approvalId ? { approval_id: p.approvalId } : {}),
+    ...(p.trace ? { decision: p.trace } : {}),
   };
   const record = (result: JsonRpcMessage | null, httpStatus: number) => {
     const toolResult = (result?.result ?? null) as { isError?: boolean } | null;
@@ -552,6 +564,7 @@ function holdForApproval(p: {
   pendingId: string;
   ruleName: string | null;
   progressToken: string | number;
+  trace?: DecisionTrace | null;
 }): Response {
   const encoder = new TextEncoder();
   const holdMs = Math.min(Math.max(5, p.server.hold_window_seconds), MAX_HOLD_SECONDS) * 1000;
@@ -586,7 +599,11 @@ function holdForApproval(p: {
                 },
                 status:
                   result.error || toolResult?.isError || !upstream.ok ? "failed" : "completed",
-                extraMeta: { mcp_server: p.identity.slug, approval_id: p.pendingId },
+                extraMeta: {
+                  mcp_server: p.identity.slug,
+                  approval_id: p.pendingId,
+                  ...(p.trace ? { decision: { ...p.trace, final: "allow", grant: true } } : {}),
+                },
               });
               emit({ ...result, id: p.msgId });
             } else {

@@ -131,8 +131,40 @@ can evaluate, because only it holds the verified record: reversibility-aware,
 run/session-aware, integrity-aware, and baseline-aware rules, scoped by agent or
 [trust tier](/docs/trust-tiers).
 
+## Match on reversibility class
+
+Every action is [classified](/docs/reversibility) the moment it is recorded
+(`idempotent`, `reversible`, `compensable`, `pivot`, or `irreversible`) and the
+class is stamped on the event. A rule can match on that class instead of a
+numeric input, using the reserved field `reversibility_class` with `==` or `!=`:
+
+```json
+{
+  "action_type": "*",
+  "field": "reversibility_class",
+  "operator": "==",
+  "value": "irreversible",
+  "outcome": "require_approval",
+  "label": "Require approval for irreversible actions"
+}
+```
+
+`action_type: "*"` matches every action, so the rule keys purely on the class. The
+comparand goes in `value` (a string), not `threshold`. This is the one rule no
+threshold can express: "anything an agent cannot take back needs a human first."
+
+<Callout type="info">
+  In **Governance → Rules**, the rule drawer offers this as a one-click template,
+  **Require approval for irreversible actions**. It is suggested, never
+  auto-enabled.
+</Callout>
+
+If an event predates classification and carries no class, a `reversibility_class`
+condition simply does not match — existing rules and events are unaffected.
+
 ## Current limits
 
-- A single rule compares one **numeric field** to a threshold. Compound boolean
-  logic and string/regex matching are not yet supported — model them as multiple
-  rules on the same `action_type`.
+- A single rule compares one **numeric field** to a threshold, or the reserved
+  **`reversibility_class`** field to a class string. Compound boolean logic and
+  regex matching are not yet supported — model them as multiple rules on the same
+  `action_type`.

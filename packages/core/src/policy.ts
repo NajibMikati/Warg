@@ -26,6 +26,60 @@
 /** Comparison operators for the numeric-threshold rule. */
 export type PolicyOperator = ">" | ">=" | "<" | "<=" | "==" | "!=";
 
+/**
+ * The reversibility taxonomy (saga I/R/K + pivot + irreversible). Lives here so
+ * the SDK can classify an action in-process without reaching the server's rules
+ * table. The server's lib/reversibility.ts layers DB overrides on top of the
+ * same taxonomy; these defaults must agree with its DEFAULT_RULES.
+ */
+export type ReversibilityClass =
+  | "idempotent"
+  | "reversible"
+  | "compensable"
+  | "pivot"
+  | "irreversible";
+
+/**
+ * Reserved condition field: a rule whose condition keys on this matches the
+ * action's reversibility class (a STRING compare, == / !=), not a numeric input.
+ * This is what lets a rule say "require approval when class == irreversible".
+ */
+export const REVERSIBILITY_CLASS_FIELD = "reversibility_class";
+
+/** Default action_type/tool → class map (mirrors lib/reversibility DEFAULT_RULES). */
+export const DEFAULT_REVERSIBILITY_CLASSES: Record<string, ReversibilityClass> = {
+  search: "idempotent",
+  lookup: "idempotent",
+  get_record: "idempotent",
+  create_record: "reversible",
+  delete_record: "reversible",
+  update_record: "reversible",
+  add_to_list: "reversible",
+  remove_from_list: "reversible",
+  issue_refund: "compensable",
+  charge: "compensable",
+  place_order: "pivot",
+  send_email: "irreversible",
+  settle_payment: "irreversible",
+};
+
+/**
+ * Pure, deterministic classifier. Keys on the specific tool name when present,
+ * else the action_type. Unknown actions are treated as irreversible (the safe
+ * default: never assume an action can be undone). `classes` overrides defaults.
+ * Inputs are accepted for forward-compatibility (future input-aware rules) but
+ * are not consulted today, keeping the function referentially transparent.
+ */
+export function classifyAction(
+  actionType: string,
+  toolName: string | null | undefined,
+  _inputs: Record<string, unknown> | undefined,
+  classes: Record<string, ReversibilityClass> = DEFAULT_REVERSIBILITY_CLASSES,
+): ReversibilityClass {
+  const key = toolName && toolName.length > 0 ? toolName : actionType;
+  return classes[key] ?? "irreversible";
+}
+
 /** What to do when a rule matches (legacy enforcement field — see `outcome`). */
 export type PolicyMode = "block" | "require_approval";
 
@@ -42,11 +96,18 @@ export type PolicyOutcome =
   | "log"
   | "allow";
 
-/** One numeric comparison (field op threshold). */
+/** One condition: a numeric (field op threshold) OR a class string compare. */
 export interface PolicyCondition {
   field: string;
   operator: PolicyOperator;
   threshold: number;
+  /**
+   * String comparand for non-numeric reserved fields (today only
+   * `reversibility_class`, e.g. value "irreversible" with operator "=="/"!=").
+   * Optional and ignored for numeric fields, so the shape stays additive and
+   * round-trips through the existing `conditions` JSONB with no schema change.
+   */
+  value?: string;
 }
 
 /**
@@ -66,7 +127,9 @@ export interface PolicyCondition {
 export interface Policy {
   id?: string;
   account_id?: string;
-  /** Tool/action name this rule applies to (matched against the tool name). */
+  /** Tool/action name this rule applies to (matched against the tool name). The
+   * wildcard "*" matches every action — used by class-based rules (e.g. "require
+   * approval for any irreversible action") that key on a condition, not a name. */
   action_type: string;
   /**
    * Numeric input field to inspect (e.g. "amount_usd"). An EMPTY string means
@@ -96,6 +159,8 @@ export interface Policy {
   agent_id?: string | null;
   /** Optional additional ANDed conditions (all must also hold to fire). */
   all?: PolicyCondition[];
+  /** String comparand for a reserved-field primary condition (e.g. class). */
+  value?: string;
 }
 
 /** Resolve a rule's effective outcome (new `outcome` wins over legacy `mode`). */
@@ -115,21 +180,87 @@ export function ruleMatches(
   inputs: Record<string, unknown>,
   ctx?: PolicyEvalContext,
 ): boolean {
-  if (rule.action_type !== toolName) return false;
+  if (rule.action_type !== "*" && rule.action_type !== toolName) return false;
   if (rule.agent_id != null && rule.agent_id !== ctx?.agentId) return false;
   const hasPrimary = typeof rule.field === "string" && rule.field.length > 0;
-  if (hasPrimary && !matches(inputs, rule.field, rule.operator, rule.threshold)) return false;
+  if (
+    hasPrimary &&
+    !conditionMatches(
+      { field: rule.field, operator: rule.operator, threshold: rule.threshold, value: rule.value },
+      inputs,
+      ctx,
+    )
+  )
+    return false;
   if (rule.all && rule.all.length > 0) {
     for (const c of rule.all) {
-      if (!matches(inputs, c.field, c.operator, c.threshold)) return false;
+      if (!conditionMatches(c, inputs, ctx)) return false;
     }
   }
   return true;
 }
 
+/**
+ * Evaluate one condition. The reserved `reversibility_class` field compares the
+ * context's class (a string) with == / !=; every other field is the numeric
+ * input comparison. An unknown class never matches (we never over-enforce a
+ * class rule without knowing the class).
+ */
+function conditionMatches(
+  c: PolicyCondition,
+  inputs: Record<string, unknown> | undefined,
+  ctx?: PolicyEvalContext,
+): boolean {
+  if (c.field === REVERSIBILITY_CLASS_FIELD) {
+    const cls = ctx?.reversibilityClass;
+    if (typeof cls !== "string") return false;
+    if (c.operator === "==") return cls === c.value;
+    if (c.operator === "!=") return cls !== c.value;
+    return false;
+  }
+  return matches(inputs, c.field, c.operator, c.threshold);
+}
+
 /** Per-call context for evaluation (e.g. which agent is acting). */
 export interface PolicyEvalContext {
   agentId?: string;
+  /**
+   * The action's reversibility class. Set by every door so a rule condition on
+   * `reversibility_class` can fire. Absent = class-based rules simply do not
+   * match (backward-compatible).
+   */
+  reversibilityClass?: string;
+}
+
+/**
+ * The full resolution of one decision, captured as a structured trace and
+ * persisted on the event as metadata.decision. Built identically by the gateway
+ * and MCP doors (shared path); the SDK produces the same shape with
+ * tier = "not enforced". Backward-compatible: absent on pre-existing events.
+ */
+export interface DecisionTrace {
+  /** The reversibility class the action was classified as at capture. */
+  classified: ReversibilityClass | string;
+  /** The first-match policy result, or "no match" when no rule fired. */
+  policy:
+    | {
+        matched: string | null;
+        decision: "allow" | "block" | "require_approval";
+        rule_expr?: string;
+        /** Id of the matched rule (for "open the governing rule" navigation). */
+        rule_id?: string;
+      }
+    | "no match";
+  /** The trust-tier baseline layer, or "not enforced" for unassigned agents. */
+  tier:
+    | { agentTier: string; baselineApplied: boolean; upgraded?: string }
+    | "not enforced";
+  /** The final, layered verdict actually applied. */
+  final: PolicyOutcome;
+  /** Set when the policy path threw and we forwarded (fail-open). */
+  fail_open?: true;
+  /** Set when an approve-then-retry grant let an otherwise-held call through. */
+  grant?: true;
 }
 
 /** The result of evaluating an action against the loaded rules. */

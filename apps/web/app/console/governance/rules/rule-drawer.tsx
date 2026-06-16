@@ -20,6 +20,7 @@ import {
   OP_GLYPH,
   OUTCOME_META,
   OUTCOME_ORDER,
+  REVERSIBILITY_CLASS_FIELD,
   RuleSentence,
   type Condition,
   type GuardRule,
@@ -28,6 +29,33 @@ import {
 } from "./shared";
 
 const OPERATORS: Operator[] = [">", ">=", "<", "<=", "==", "!="];
+
+/**
+ * One-click starting templates. These compose to the same Policy shape the
+ * gateway enforces; the reversibility template keys on the action's class
+ * (any action), the edge only warg can see.
+ */
+interface RuleTemplate {
+  id: string;
+  label: string;
+  blurb: string;
+  body: Record<string, unknown>;
+}
+
+const TEMPLATES: RuleTemplate[] = [
+  {
+    id: "irreversible-approval",
+    label: "Require approval for irreversible actions",
+    blurb: "Any action classified irreversible is held for a human.",
+    body: {
+      action_type: "*",
+      field: "",
+      outcome: "require_approval",
+      label: "Require approval for irreversible actions",
+      all: [{ field: REVERSIBILITY_CLASS_FIELD, operator: "==", threshold: 0, value: "irreversible" }],
+    },
+  },
+];
 
 interface DraftCondition {
   field: string;
@@ -41,6 +69,8 @@ interface Draft {
   agent_id: string;
   outcome: Outcome;
   conditions: DraftCondition[];
+  /** Reserved class conditions carried through edits (not numerically editable). */
+  classConds: Condition[];
 }
 
 const OUTCOME_DESC: Record<Outcome, string> = {
@@ -53,17 +83,23 @@ const OUTCOME_DESC: Record<Outcome, string> = {
 
 function toDraft(rule: GuardRule | null): Draft {
   if (!rule) {
-    return { label: "", action_type: "", agent_id: "", outcome: "block", conditions: [] };
+    return { label: "", action_type: "", agent_id: "", outcome: "block", conditions: [], classConds: [] };
   }
   const conditions: DraftCondition[] = [];
-  if (rule.field) conditions.push({ field: rule.field, operator: rule.operator, threshold: String(rule.threshold) });
-  for (const c of rule.all ?? []) conditions.push({ field: c.field, operator: c.operator, threshold: String(c.threshold) });
+  const classConds: Condition[] = [];
+  if (rule.field && rule.field !== REVERSIBILITY_CLASS_FIELD)
+    conditions.push({ field: rule.field, operator: rule.operator, threshold: String(rule.threshold) });
+  for (const c of rule.all ?? []) {
+    if (c.field === REVERSIBILITY_CLASS_FIELD) classConds.push(c);
+    else conditions.push({ field: c.field, operator: c.operator, threshold: String(c.threshold) });
+  }
   return {
     label: rule.label ?? "",
     action_type: rule.action_type,
     agent_id: rule.agent_id ?? "",
     outcome: rule.outcome,
     conditions,
+    classConds,
   };
 }
 
@@ -81,7 +117,10 @@ function previewRule(draft: Draft): GuardRule {
     outcome: draft.outcome,
     enabled: true,
     agent_id: draft.agent_id.trim() || null,
-    all: rest.map((c) => ({ field: c.field.trim(), operator: c.operator, threshold: Number(c.threshold) })),
+    all: [
+      ...rest.map((c) => ({ field: c.field.trim(), operator: c.operator, threshold: Number(c.threshold) })),
+      ...draft.classConds,
+    ],
     priority: 0,
     label: draft.label.trim() || null,
   };
@@ -137,7 +176,9 @@ export function RuleDrawer({
       threshold: primary?.threshold ?? 0,
       outcome: draft.outcome,
       agent_id: draft.agent_id.trim() || null,
-      all: rest as Condition[],
+      // Re-append any reserved class conditions so editing a class rule never
+      // silently drops them.
+      all: [...(rest as Condition[]), ...draft.classConds],
       label: draft.label.trim() || undefined,
     };
     if (isEdit && rule) body.id = rule.id;
@@ -154,6 +195,28 @@ export function RuleDrawer({
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // One-click template: create the composed rule directly (no numeric draft).
+  const applyTemplate = async (t: RuleTemplate) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/policies", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ account_id: account, ...t.body }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.message ?? "Could not add template");
+      }
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not add template");
     } finally {
       setSaving(false);
     }
@@ -182,6 +245,33 @@ export function RuleDrawer({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {/* Templates — one-click starting points (new rule only). */}
+          {!isEdit && (
+            <div className="mb-4">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">
+                Start from a template
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => void applyTemplate(t)}
+                    disabled={saving}
+                    className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2 text-left outline-none transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                  >
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-pending" />
+                    <span className="min-w-0">
+                      <span className="block text-[12.5px] font-medium text-foreground">{t.label}</span>
+                      <span className="block truncate text-[11.5px] text-muted">{t.blurb}</span>
+                    </span>
+                    <Plus size={13} weight="bold" className="ml-auto shrink-0 text-muted" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Live preview */}
           <div className="rounded-lg border border-border bg-background px-3.5 py-3">
             <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">

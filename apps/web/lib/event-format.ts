@@ -143,6 +143,39 @@ export function describeEvent(e: AgentEvent): string {
   }
 }
 
+/**
+ * The salient business quantity for an action, as a prominent fact line:
+ * "$4,200.00 · order #1188 · refund". Returns null when no money/order/customer
+ * is present (so the panel can omit the line entirely). Reuses the same field
+ * detection as describeEvent so the wedge (money-moving actions) reads loud.
+ */
+export function impactLine(e: AgentEvent): string | null {
+  const inp = e.inputs ?? {};
+  const out = e.outcome ?? {};
+  const parts: string[] = [];
+
+  const amountRaw = pick(inp, ["amount_usd", "amount", "total", "value"]) ?? pick(out, ["amount_usd", "amount", "total"]);
+  const amountNum =
+    typeof amountRaw === "number" ? amountRaw : typeof amountRaw === "string" ? Number(amountRaw) : NaN;
+  if (Number.isFinite(amountNum)) {
+    parts.push(amountNum.toLocaleString("en-US", { style: "currency", currency: "USD" }));
+  }
+
+  const order = pick(inp, ["order_id", "order", "orderId", "order_number"]);
+  if (order !== undefined) parts.push(`order #${short(order)}`);
+
+  const customer = pick(inp, ["customer", "customer_id", "customer_email"]);
+  if (customer !== undefined) parts.push(`customer ${short(customer)}`);
+
+  if (parts.length === 0) return null;
+
+  // Trailing tag: the action itself, humanized (e.g. "issue refund").
+  const key = (e.tool_name ?? e.action_type ?? "").replace(/[_-]+/g, " ").trim();
+  if (key && key !== "tool call" && key !== "llm completion") parts.push(key);
+
+  return parts.join(" · ");
+}
+
 export function short(v: unknown): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "object") return Array.isArray(v) ? `[${v.length}]` : "{…}";

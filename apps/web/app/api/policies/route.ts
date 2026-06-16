@@ -23,7 +23,10 @@ const OUTCOME = z.enum(["block", "require_approval", "alert", "log", "allow"]);
 const Condition = z.object({
   field: z.string().min(1),
   operator: OPERATOR,
-  threshold: z.number().finite(),
+  // Numeric threshold (default 0 for a class condition, which compares `value`).
+  threshold: z.number().finite().optional().default(0),
+  // String comparand for the reserved `reversibility_class` field.
+  value: z.string().optional(),
 });
 
 const PolicyBody = z.object({

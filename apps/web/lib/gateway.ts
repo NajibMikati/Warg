@@ -33,10 +33,10 @@ import { parseSseTranscript, extractResponseToolCalls } from "./stream-parse";
 // The decision spine (decide / applyTier / recording / auth) is shared with
 // the MCP door — see lib/gateway-shared.ts. Do not fork copies of it here.
 import {
-  decide,
-  applyTier,
+  resolveDecision,
   fireRecord,
   resolveWargAccount,
+  type DecisionTrace,
   type GatewayDecision,
   type RecordParams,
   type ToolCall,
@@ -196,15 +196,20 @@ export async function handleGateway(
   // (b)+(c) Extract governed actions and run the SYNCHRONOUS, FAIL-OPEN policy
   // check BEFORE forwarding.
   let decision: GatewayDecision = { decision: "allow" };
+  // The structured trace of the whole resolution (classified → policy → tier →
+  // final), persisted on the recorded event as metadata.decision.
+  let trace: DecisionTrace | null = null;
   // Set when an approve-then-retry grant let this exact call through once.
   let consumedApprovalId: string | null = null;
   try {
     const calls = cfg.extractToolCalls(body);
     if (calls.length > 0) {
-      // Explicit rules first, then the agent's tier baseline (most restrictive wins).
+      // One shared path: first-match policy, then the tier baseline, plus the
+      // full decision trace (identical to the MCP door for the same action).
       const rules = await loadEnforcementRules(accountSlug);
-      decision = decide(rules, calls, agentId);
-      decision = await applyTier(accountSlug, agentId, calls, decision);
+      const resolved = await resolveDecision(accountSlug, agentId, calls, rules);
+      decision = resolved.decision;
+      trace = resolved.trace;
       // Approve-then-retry: before holding on require_approval, check whether
       // an operator already approved this exact call (same tool + arguments +
       // agent). Consuming the grant is atomic — it bypasses the rule ONCE.
@@ -218,6 +223,7 @@ export async function handleGateway(
         if (grant) {
           consumedApprovalId = grant.approval_event_id;
           decision = { decision: "allow" };
+          trace = { ...trace, final: "allow", grant: true };
         }
       }
     }
@@ -252,6 +258,7 @@ export async function handleGateway(
       outcome: { blocked_by_policy: true, policy: ruleSummary },
       status: "blocked",
       reasoning: `Blocked in the gateway path before forwarding to ${cfg.provider}.`,
+      ...(trace ? { extraMeta: { decision: trace } } : {}),
     });
     return json(403, cfg.blockedBody(msg, { rule: ruleSummary }));
   }
@@ -276,6 +283,7 @@ export async function handleGateway(
       outcome: { held_for_approval: true, policy: ruleSummary },
       status: "pending",
       reasoning: `Held for approval in the gateway path before forwarding to ${cfg.provider}.`,
+      ...(trace ? { extraMeta: { decision: trace } } : {}),
     });
     // Fire-and-forget Slack card (same discipline as fireRecord above).
     notifyPendingApproval(accountSlug, {
@@ -341,8 +349,12 @@ export async function handleGateway(
     return json(502, cfg.errorBody(`Upstream ${cfg.provider} request failed: ${String(err)}`));
   }
 
-  // Link the executed exchange to the approval decision when a grant let it through.
-  const approvalMeta = consumedApprovalId ? { approval_id: consumedApprovalId } : {};
+  // Link the executed exchange to the approval decision when a grant let it
+  // through, and carry the decision trace (notably grant:true on a retry).
+  const approvalMeta = {
+    ...(consumedApprovalId ? { approval_id: consumedApprovalId } : {}),
+    ...(trace ? { decision: trace } : {}),
+  };
   const baseMeta = {
     accountSlug,
     agentId,

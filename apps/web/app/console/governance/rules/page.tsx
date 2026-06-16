@@ -56,6 +56,21 @@ export default function RulesPage() {
   }, []);
   useEffect(load, [load]);
 
+  // Deep link from the Evidence panel ("Governing rule") opens that rule once.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current || rules.length === 0) return;
+    const id = new URLSearchParams(window.location.search).get("rule");
+    if (!id) return;
+    const rule = rules.find((r) => r.id === id);
+    deepLinked.current = true;
+    if (rule) setEditing(rule);
+    // Clear the param so a refresh does not reopen it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("rule");
+    window.history.replaceState(null, "", url.toString());
+  }, [rules]);
+
   const toggle = async (r: GuardRule) => {
     setBusyId(r.id);
     setRules((prev) => prev.map((x) => (x.id === r.id ? { ...x, enabled: !x.enabled } : x)));

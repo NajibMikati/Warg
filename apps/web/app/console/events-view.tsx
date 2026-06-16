@@ -145,6 +145,10 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const [facetTypes, setFacetTypes] = useState<string[]>([]);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
   const [selectedId, setSelectedId] = useState<string | null>(() => sp?.get("event") ?? null);
+  const [sessionFilter, setSessionFilter] = useState<string | null>(() => initial("session"));
+  // Events seen across pages + fetched session siblings, so the panel can open
+  // a sibling that is not on the current page.
+  const [cache, setCache] = useState<Record<string, AgentEvent>>({});
   const [loading, setLoading] = useState(true);
 
   const [viewMode, setViewMode] = useState<"events" | "runs">("events");
@@ -162,7 +166,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   // Any filter change returns to the first page.
   useEffect(() => {
     setPage(0);
-  }, [q, agents, actionTypes, statuses, integrity, range]);
+  }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter]);
 
   // Mirror filter state into the URL (replace, so we don't spam history).
   useEffect(() => {
@@ -173,11 +177,12 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     if (statuses.length) p.set("status", statuses.join(","));
     if (integrity) p.set("integrity", integrity);
     if (range !== "all") p.set("range", range);
+    if (sessionFilter) p.set("session", sessionFilter);
     if (page > 0) p.set("page", String(page));
     const qs = p.toString();
     const base = pathname ?? "";
     router.replace(qs ? `${base}?${qs}` : base, { scroll: false });
-  }, [q, agents, actionTypes, statuses, integrity, range, page, fixedAgentId, pathname, router]);
+  }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter, page, fixedAgentId, pathname, router]);
 
   // Distinct agents + action types for the dropdowns.
   useEffect(() => {
@@ -215,11 +220,12 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     for (const t of actionTypes) p.append("action_type", t);
     for (const s of statuses) p.append("status", s);
     if (q) p.set("q", q);
+    if (sessionFilter) p.set("session_id", sessionFilter);
     if (fromIso) p.set("from", fromIso);
     p.set("limit", String(PAGE_SIZE));
     p.set("offset", String(offset));
     return p.toString();
-  }, [fixedAgentId, agents, actionTypes, statuses, q, fromIso, offset]);
+  }, [fixedAgentId, agents, actionTypes, statuses, q, sessionFilter, fromIso, offset]);
 
   const load = useCallback(async () => {
     try {
@@ -228,6 +234,12 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       const evts: AgentEvent[] = data.events ?? [];
       setEvents(evts);
       setTotal(data.total ?? evts.length);
+      if (evts.length)
+        setCache((c) => {
+          const next = { ...c };
+          for (const ev of evts) next[ev.id] = ev;
+          return next;
+        });
 
       const sessions = Array.from(new Set(evts.map((e) => e.session_id)));
       const results = await Promise.all(
@@ -285,9 +297,19 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   }, [events, integrity, integrityOf]);
 
   const selected = useMemo(
-    () => events.find((e) => e.id === selectedId) ?? null,
-    [events, selectedId],
+    () => (selectedId ? events.find((e) => e.id === selectedId) ?? cache[selectedId] ?? null : null),
+    [events, cache, selectedId],
   );
+
+  // Stable so the panel's sibling-fetch effect does not loop.
+  const cacheSiblings = useCallback((evs: AgentEvent[]) => {
+    if (!evs.length) return;
+    setCache((c) => {
+      const next = { ...c };
+      for (const ev of evs) next[ev.id] = ev;
+      return next;
+    });
+  }, []);
 
   const runs = useMemo(() => buildRuns(displayEvents), [displayEvents]);
   const openRun = useMemo<Run | null>(
@@ -377,12 +399,18 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       });
     if (integrity)
       chips.push({ key: "integrity", label: integrity, clear: () => setIntegrity("") });
+    if (sessionFilter)
+      chips.push({
+        key: "session",
+        label: `run: ${sessionFilter}`,
+        clear: () => setSessionFilter(null),
+      });
     if (range !== "all") {
       const r = RANGE_OPTIONS.find((o) => o.value === range)?.label ?? range;
       chips.push({ key: "range", label: `time: ${r}`, clear: () => setRange("all") });
     }
     return chips;
-  }, [q, agents, actionTypes, statuses, integrity, range, fixedAgentId]);
+  }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter, fixedAgentId]);
 
   const anyFilter = filterChips.length > 0;
 
@@ -394,6 +422,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     setStatuses([]);
     setIntegrity("");
     setRange("all");
+    setSessionFilter(null);
   };
 
   const pageStart = total === 0 ? 0 : offset + 1;
@@ -667,6 +696,20 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         computeHash={computeHash}
         onReversed={() => void load()}
         onSelectEvent={setSelectedId}
+        onViewRun={(sid) => {
+          setViewMode("events");
+          setSessionFilter(sid);
+          setSelectedId(null);
+        }}
+        onViewAgent={(aid) => {
+          if (!fixedAgentId) setAgents([aid]);
+          setSessionFilter(null);
+          setSelectedId(null);
+        }}
+        onOpenRule={(ruleId) =>
+          router.push(`/console/governance/rules?rule=${encodeURIComponent(ruleId)}`)
+        }
+        onSiblingsLoaded={cacheSiblings}
       />
     </div>
   );

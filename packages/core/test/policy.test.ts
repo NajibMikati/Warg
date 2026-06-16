@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PolicyEngine, type Policy } from "../src/policy.js";
+import {
+  PolicyEngine,
+  classifyAction,
+  REVERSIBILITY_CLASS_FIELD,
+  DEFAULT_REVERSIBILITY_CLASSES,
+  type Policy,
+} from "../src/policy.js";
 
 const blockRefund: Policy = {
   action_type: "issue_refund",
@@ -55,5 +61,69 @@ describe("PolicyEngine", () => {
   it("ignores disabled rules", () => {
     const e = new PolicyEngine({ rules: [{ ...blockRefund, enabled: false }] });
     expect(e.evaluate("issue_refund", { amount_usd: 9999 }).decision).toBe("allow");
+  });
+});
+
+describe("classifyAction (pure + deterministic)", () => {
+  it("keys on the tool name when present, else action_type", () => {
+    expect(classifyAction("tool_call", "issue_refund", {})).toBe("compensable");
+    expect(classifyAction("send_email", null, {})).toBe("irreversible");
+    expect(classifyAction("search", undefined, {})).toBe("idempotent");
+  });
+
+  it("treats unknown actions as irreversible (safe default)", () => {
+    expect(classifyAction("frobnicate", "frobnicate", {})).toBe("irreversible");
+  });
+
+  it("is referentially transparent — inputs do not change the result", () => {
+    const a = classifyAction("issue_refund", "issue_refund", { amount_usd: 1 });
+    const b = classifyAction("issue_refund", "issue_refund", { amount_usd: 999999 });
+    expect(a).toBe(b);
+  });
+
+  it("honours an override map", () => {
+    const classes = { ...DEFAULT_REVERSIBILITY_CLASSES, place_order: "irreversible" as const };
+    expect(classifyAction("place_order", "place_order", {}, classes)).toBe("irreversible");
+  });
+});
+
+describe("reversibility_class policy condition (A2)", () => {
+  const requireApprovalIrreversible: Policy = {
+    action_type: "*",
+    field: REVERSIBILITY_CLASS_FIELD,
+    operator: "==",
+    threshold: 0,
+    value: "irreversible",
+    mode: "require_approval",
+    label: "Require approval for irreversible actions",
+  };
+
+  it("fires on any action when class == irreversible", () => {
+    const e = new PolicyEngine({ rules: [requireApprovalIrreversible] });
+    const d = e.evaluate("send_email", {}, { reversibilityClass: "irreversible" });
+    expect(d.decision).toBe("require_approval");
+    expect(d.rule?.label).toBe("Require approval for irreversible actions");
+  });
+
+  it("does not fire for a different class", () => {
+    const e = new PolicyEngine({ rules: [requireApprovalIrreversible] });
+    expect(e.evaluate("issue_refund", {}, { reversibilityClass: "compensable" }).decision).toBe(
+      "allow",
+    );
+  });
+
+  it("does not fire when the class is absent (backward-compatible)", () => {
+    const e = new PolicyEngine({ rules: [requireApprovalIrreversible] });
+    expect(e.evaluate("send_email", {}).decision).toBe("allow");
+  });
+
+  it("supports != on the class field", () => {
+    const e = new PolicyEngine({
+      rules: [{ ...requireApprovalIrreversible, operator: "!=", value: "idempotent" }],
+    });
+    expect(e.evaluate("send_email", {}, { reversibilityClass: "irreversible" }).decision).toBe(
+      "require_approval",
+    );
+    expect(e.evaluate("search", {}, { reversibilityClass: "idempotent" }).decision).toBe("allow");
   });
 });

@@ -135,6 +135,21 @@ export function classifyEvent(
   );
 }
 
+/**
+ * Pure classifier returning just the class. The authoritative server-side
+ * function for the doors and compute-on-read: it reuses classifyEvent so the
+ * DB rule overrides apply (unlike the SDK's default-only classifyAction in
+ * core). Given the same `rules` map it is referentially transparent.
+ */
+export function classifyAction(
+  actionType: string,
+  toolName: string | null | undefined,
+  _inputs: Record<string, unknown> | undefined,
+  rules: Map<string, ReversibilityRule>,
+): Classification {
+  return classifyEvent({ action_type: actionType, tool_name: toolName ?? null }, rules).classification;
+}
+
 /** True if the event is itself a compensation we recorded (never compensate one). */
 export function isCompensation(ev: AgentEvent): boolean {
   const m = ev.metadata as { compensation?: boolean; reverses?: string } | undefined;
@@ -287,7 +302,12 @@ export async function compensateEvent(
   // A compensation is itself a governed action — it can be blocked or held.
   const enforce = await loadEnforcementRules(accountId);
   const engine = new PolicyEngine({ rules: enforce });
-  const decision = engine.evaluate(inverse.name, inverse.inputs, { agentId: original.agent_id });
+  const decision = engine.evaluate(inverse.name, inverse.inputs, {
+    agentId: original.agent_id,
+    // Expose the inverse action's class so a class-based rule can govern the
+    // compensation too (the inverse is itself an intercepted, governed action).
+    reversibilityClass: classifyAction(inverse.name, inverse.name, inverse.inputs, rules),
+  });
 
   const policySummary = decision.rule
     ? {

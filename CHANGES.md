@@ -247,3 +247,58 @@ Docs reviewed: every /docs reference is to a section or route name (Connect,
 Connectors → Notifications, MCP, API keys, Security) — all unchanged by this
 presentation refit — so no doc copy described the old layout or needed editing.
 README unchanged: no features added or removed.
+
+# Restructuring I — lifecycle wiring + Evidence panel
+
+Wires the four pillars into one visible decision lifecycle. Reversibility is now
+classified at capture (stamped on every event), exposed to the policy engine as
+a matchable condition, and the whole verdict resolution is captured as one
+structured decision trace persisted on the event. The Evidence panel becomes
+operational: a run timeline, a plain-English decision block, an impact line, and
+navigation. No hashing, append path, or canonicalization changed — all new data
+rides in `metadata` and is hash-covered automatically. Every new field is
+optional with a compute-on-read / render-fallback path for pre-existing events.
+
+## Backend — lifecycle wiring (Part A)
+
+| File | Reason |
+| --- | --- |
+| `packages/core/src/policy.ts` | Added the `ReversibilityClass` taxonomy, the pure `classifyAction(actionType, toolName, inputs, rules)` classifier and its `DEFAULT_REVERSIBILITY_CLASSES`, the reserved `reversibility_class` condition field (string `==`/`!=` via a new optional `PolicyCondition.value`), `action_type: "*"` wildcard matching, the `reversibilityClass` field on `PolicyEvalContext`, and the `DecisionTrace` interface. All additive; first-match-wins and existing operators unchanged. |
+| `packages/core/src/recorder.ts` | SDK ingest stamps `metadata.reversibility_class` (via `classifyAction`) when absent and passes the class into `PolicyEngine.evaluate`, so SDK-captured events carry the class and class rules fire in-process. |
+| `packages/core/src/adapters/base.ts` | `instrumentTool` builds a `DecisionTrace` (tier "not enforced") for intercepted blocked/pending events and stores it at `metadata.decision`, so the SDK path produces the same trace shape as the doors. |
+| `apps/web/lib/reversibility.ts` | Exported a `classifyAction` wrapper that layers DB rule overrides on the core classifier; `compensateEvent` passes the inverse action's class to the policy re-evaluation. |
+| `apps/web/lib/gateway-shared.ts` | `decide` accepts a per-call `classOf` so class rules fire; new `resolveDecision` orchestrates policy → tier → one `DecisionTrace` (with `rule_id`), identical for gateway and MCP, failing open with `fail_open` set; `recordEvent` stamps `metadata.reversibility_class` from the 30s-cached rules (no extra DB round-trip), caller-supplied class wins. |
+| `apps/web/lib/gateway.ts` | Replaced the inline `decide`/`applyTier` pair with `resolveDecision`; blocked/pending records carry the `trace` at `metadata.decision`; approval-grant allows record `final: "allow", grant: true`. |
+| `apps/web/app/api/mcp/[slug]/route.ts` | Same switch to `resolveDecision`; `forwardAndRecord`/`holdForApproval` thread the `trace` into `metadata.decision`; grant consumption marks the trace `allow`/`grant`. |
+| `apps/web/app/api/policies/route.ts` | Zod `Condition` schema gains an optional string `value` and makes `threshold` optional when `value` is present, so class conditions round-trip through the existing `conditions` JSONB. |
+| `packages/core/test/policy.test.ts` | Tests for `classifyAction` purity/determinism/override and the `reversibility_class` condition (fires on irreversible, ignores other classes, no-match when class absent, `!=`). |
+| `apps/web/test/lifecycle-wiring.test.ts` | New: `resolveDecision` trace shape + gateway/MCP parity, `recordEvent` class stamping (and extraMeta override), and a mixed stamped/unstamped session that still verifies via `verifyChain` (backward-compat, hash/append untouched). |
+
+## Governance Rules — the irreversible template (A2)
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/governance/rules/rule-drawer.tsx` | One-click "Require approval for irreversible actions" starting template (suggested, not auto-enabled); `Draft` preserves class conditions across edit/preview/save. |
+| `apps/web/app/console/governance/rules/shared.tsx` | `Condition`/`GuardRule` gain optional `value`; `condText` renders class conditions ("class is irreversible"); `RuleSentence` shows "any action" for `action_type: "*"`. |
+
+## Frontend — Evidence panel (Part B)
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/evidence-panel.tsx` | Added the run/session `TimelineStrip` (sibling fetch, time order, active node ringed, "+N more" → View run), the `DecisionBlock` (plain-English sentence from `metadata.decision` with an expandable structured trace; falls back to today's policy row when absent), an impact line, a navigation row (`NavButton`s for View run / Agent activity / Governing rule), and reasoning given real space (primary for `llm_completion`, omitted when absent). Forensic sections (verdict, tamper, hash chain, reversibility, raw payloads, identifiers) unchanged. |
+| `apps/web/lib/event-format.ts` | New `impactLine(e)` surfaces the salient business quantity (currency with thousands separators, order, customer, action tag) or null; reused the existing `summarize` field detection. |
+| `apps/web/app/console/events-view.tsx` | A `session` filter (URL-mirrored, chip, query param), a cross-page event cache so the panel can open off-page siblings, a stable `cacheSiblings` callback, and the new panel callbacks (`onViewRun`, `onViewAgent`, `onOpenRule`, `onSiblingsLoaded`). |
+| `apps/web/app/console/governance/rules/page.tsx` | Opens a specific rule once when deep-linked with `?rule=<id>` (the panel's "Governing rule"), then clears the param. |
+
+## Docs & roadmap
+
+| File | Reason |
+| --- | --- |
+| `docs/internal/ARCHITECTURE.md` | Corrected the stale "Build phases" list to the true done/remaining state (Part 0). |
+| `apps/web/pages/docs/policies.mdx` | Documented the `reversibility_class` condition (reserved field, `value` comparand, `action_type: "*"`) and the one-click irreversible template; updated the limits note. |
+| `apps/web/pages/docs/reversibility.mdx` | Documented classify-at-capture (`metadata.reversibility_class`, compute-on-read fallback) and the `metadata.decision` trace built identically across doors. |
+| `README.md` | Capability table Intercept row notes rules can match the action's reversibility class. |
+
+Untouched by design: canonicalization/hashing, `append_batch`, the integrity
+verifier, the executor layer's execution logic, the doors' forwarding/streaming,
+marketing files. All 40 core + 70 web tests green.

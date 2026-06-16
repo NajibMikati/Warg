@@ -30,7 +30,7 @@
 
 import type { EventInput } from "../schema.js";
 import type { Recorder } from "../recorder.js";
-import { PolicyBlockedError } from "../policy.js";
+import { PolicyBlockedError, classifyAction, type DecisionTrace } from "../policy.js";
 
 /**
  * The abstract adapter contract. Concrete adapters implement this.
@@ -158,6 +158,23 @@ export function instrumentTool<Args extends unknown[], Result>(
     // the refusal gracefully. evaluatePolicy itself fails open (any error → allow).
     const decision = recorder.evaluatePolicy(toolName, inputs);
     if (decision.decision !== "allow") {
+      // Same decision-trace shape the gateway/MCP doors persist. The SDK has no
+      // trust-tier layer in-process, so tier is "not enforced".
+      const trace: DecisionTrace = {
+        classified: classifyAction(action_type, toolName, inputs),
+        policy: decision.rule
+          ? {
+              matched: decision.rule.label ?? decision.rule.action_type,
+              decision: decision.decision,
+              rule_expr:
+                decision.rule.field && decision.rule.field.length > 0
+                  ? `${decision.rule.field} ${decision.rule.operator} ${decision.rule.threshold}`
+                  : undefined,
+            }
+          : "no match",
+        tier: "not enforced",
+        final: decision.decision,
+      };
       let held: { id?: string } | null = null;
       try {
         held = await recorder.record({
@@ -178,7 +195,7 @@ export function instrumentTool<Args extends unknown[], Result>(
           },
           // "block" → blocked; "require_approval" → pending (held awaiting approval)
           status: decision.decision === "block" ? "blocked" : "pending",
-          metadata: { ...metadata, intercepted: true },
+          metadata: { ...metadata, intercepted: true, decision: trace },
         });
       } catch {
         // Capture must never break the agent (Principle #1).

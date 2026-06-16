@@ -16,7 +16,12 @@ export interface Condition {
   field: string;
   operator: Operator;
   threshold: number;
+  /** String comparand for the reserved `reversibility_class` field. */
+  value?: string;
 }
+
+/** Reserved condition field: matches the action's reversibility class (string). */
+export const REVERSIBILITY_CLASS_FIELD = "reversibility_class";
 
 export interface GuardRule {
   id: string;
@@ -31,6 +36,8 @@ export interface GuardRule {
   all?: Condition[];
   priority: number;
   label: string | null;
+  /** String comparand for a reserved-field primary condition. */
+  value?: string;
 }
 
 /** Pretty math glyphs for the operators (the "fonts for numbers" detail). */
@@ -81,7 +88,11 @@ function Mono({ children }: { children: React.ReactNode }) {
   );
 }
 
-function condText(c: { field: string; operator: Operator; threshold: number }): string {
+function condText(c: { field: string; operator: Operator; threshold: number; value?: string }): string {
+  // Reserved class condition reads as plain English: "class is irreversible".
+  if (c.field === REVERSIBILITY_CLASS_FIELD) {
+    return `class ${c.operator === "!=" ? "is not" : "is"} ${c.value ?? "?"}`;
+  }
   return `${c.field} ${OP_GLYPH[c.operator]} ${c.threshold}`;
 }
 
@@ -90,6 +101,7 @@ export function ruleConditions(rule: {
   field: string;
   operator: Operator;
   threshold: number;
+  value?: string;
   all?: Condition[];
 }): string[] {
   const out: string[] = [];
@@ -113,6 +125,7 @@ export function RuleSentence({
 }) {
   const conds = ruleConditions(rule);
   const agent = rule.agent_id;
+  const anyAction = rule.action_type === "*";
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-relaxed text-foreground">
       <span className="text-muted">When</span>
@@ -130,8 +143,14 @@ export function RuleSentence({
               <Mono>{c}</Mono>
             </span>
           ))}
-          <span className="text-muted">on</span>
-          <Mono>{rule.action_type}</Mono>
+          {anyAction ? (
+            <span className="text-muted">on any action</span>
+          ) : (
+            <>
+              <span className="text-muted">on</span>
+              <Mono>{rule.action_type}</Mono>
+            </>
+          )}
         </>
       ) : (
         <>

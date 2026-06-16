@@ -29,7 +29,7 @@ import {
   type SealedEvent,
 } from "./schema.js";
 import type { Transport } from "./transport.js";
-import type { PolicyDecision, PolicyEngine } from "./policy.js";
+import { classifyAction, type PolicyDecision, type PolicyEngine } from "./policy.js";
 
 export interface RecorderContext {
   agent_id: string;
@@ -100,10 +100,12 @@ export class Recorder {
     inputs: Record<string, unknown>,
   ): PolicyDecision {
     if (!this.policyEngine) return { decision: "allow" };
-    // Pass the acting agent so agent-scoped rules (e.g. from a Governance flow)
-    // evaluate correctly in-process.
+    // Pass the acting agent (agent-scoped rules) AND the reversibility class
+    // (so a rule can match "class == irreversible"). The class is derived from
+    // the built-in default taxonomy in-process; the server layers DB overrides.
     return this.policyEngine.evaluate(toolName, inputs, {
       agentId: this.ctx.agent_id,
+      reversibilityClass: classifyAction("tool_call", toolName, inputs),
     });
   }
 
@@ -132,6 +134,15 @@ export class Recorder {
     try {
       const parsedInput = EventInputSchema.parse(input);
 
+      // Classify at capture: stamp the reversibility class into metadata so it
+      // is covered by the event hash (zero schema change). A caller-provided
+      // class wins; otherwise derive it from the default taxonomy in-process.
+      const callerMeta = toJsonObject(parsedInput.metadata ?? {});
+      const stampedClass =
+        typeof callerMeta.reversibility_class === "string"
+          ? callerMeta.reversibility_class
+          : classifyAction(parsedInput.action_type, parsedInput.tool_name ?? null, parsedInput.inputs);
+
       const draft = EventSchema.parse({
         id: this.idFactory(),
         timestamp: this.now(),
@@ -149,7 +160,8 @@ export class Recorder {
         // so the schema + hash stay stable). Storage projects it into a column.
         metadata: {
           account_id: this.accountId,
-          ...toJsonObject(parsedInput.metadata ?? {}),
+          reversibility_class: stampedClass,
+          ...callerMeta,
         },
         prev_hash: this.prevHash,
         hash: null,

@@ -21,6 +21,45 @@ Each action type carries a reversibility class. The console colors actions by it
 
 Edit these in the console under **Reversibility → Edit rules**.
 
+## Classified at capture
+
+Classification happens the moment an action is **recorded**, not when an undo is
+attempted. Every event is stamped with `metadata.reversibility_class` at every
+door (gateway, MCP, SDK), derived from the rules above. Because the class lives
+in metadata, it is covered by the event hash with no schema or hashing change.
+
+This is what lets the [policy engine](/docs/policies) see reversibility: a rule
+can require approval for anything `irreversible` before it ever runs. It also
+means the class you see in the Evidence panel is the one that was true at
+capture, not one recomputed later.
+
+Events recorded before this change carry no class. Any consumer treats a missing
+`metadata.reversibility_class` as "compute on read" and falls back to the old
+classify-on-undo path, so old events keep working and still undo correctly.
+
+## The decision trace
+
+When a door resolves a verdict it captures the whole resolution as one structured
+trace and persists it on the event as `metadata.decision`:
+
+```json
+{
+  "classified": "compensable",
+  "policy": { "matched": "Refunds over $4,000", "decision": "require_approval", "rule_id": "…" },
+  "tier": { "agentTier": "trusted", "baselineApplied": false },
+  "final": "require_approval"
+}
+```
+
+It records what the action was classified as, which policy rule matched (or
+`"no match"`), how the agent's [trust tier](/docs/trust-tiers) layered on top
+(or `"not enforced"`), and the `final` verdict actually applied. A `fail_open`
+flag is set if the policy path errored and the action was forwarded. The gateway
+and MCP doors build identical traces for the same logical action; the SDK
+produces the same shape. The Evidence panel renders this as a plain-English
+sentence with the structured trace one click away, and falls back to the legacy
+rendering when the field is absent on older events.
+
 ## Causal dependency graph
 
 Within a run, action B depends on A if B used A's output, touched the same

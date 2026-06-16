@@ -24,15 +24,25 @@ connectors (Stripe first). No match: recorded-only mode against the
 world-state projection, labeled honestly as such.
 
 ## Build phases
-Phase 1: Compensation Executor.
-Phase 2: MCP proxy, plus approve-then-retry grants generalized to all three
-doors.
-Phase 3: approvals convenience layer (Slack approve/deny, framework resume
-bridges for LangGraph, OpenAI Agents SDK, Vercel AI SDK).
-Phase 4: redaction at ingest, per-rule and per-agent fail-closed option.
-Phase 5: intent-drift as a policy rule condition.
-Phase 6: Python SDK and framework capture adapters.
-Phase 7: auth and self-serve onboarding.
+This list was renumbered mid-flight; it reflects the true current state.
+
+Done:
+1. Compensation Executor.
+2. MCP proxy, plus universal approve-then-retry grants across all three doors.
+3. Slack approvals (decide a held action from Slack; same decision path).
+4. Article 12 evidence pack (Ed25519 receipts, checkpoints, verifiable export).
+   Settings refit (single-column console settings, shared primitives).
+
+Remaining:
+5. Restructuring: lifecycle wiring + Evidence panel (THIS phase). Classify at
+   capture, expose reversibility to policy, unify the decision trace, and make
+   the Evidence panel operational (run timeline, decision-in-English, impact,
+   navigation).
+6. Redaction at ingest, per-rule and per-agent fail-closed option.
+7. Intent-drift as a policy rule condition.
+8. Run as a first-class object.
+9. Python SDK and framework capture adapters.
+10. Auth and self-serve onboarding.
 
 ## Invariants (never violate, in any phase)
 1. Evidence first: every action and every compensation is recorded as a

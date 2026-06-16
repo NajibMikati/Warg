@@ -18,13 +18,16 @@ import {
   PolicyEngine,
   computeHash,
   type AgentEvent,
+  type DecisionTrace,
   type Policy,
   type SealedEvent,
 } from "@accountability/core";
 import { getStore, appendToSession } from "./store";
-import { loadRules, classifyEvent, type ReversibilityRule } from "./reversibility";
+import { loadRules, classifyAction, classifyEvent, type ReversibilityRule } from "./reversibility";
 import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
 import { hashApiKey } from "./api-key";
+
+export type { DecisionTrace } from "@accountability/core";
 
 /** A governed action extracted from the request (a tool/function call). */
 export interface ToolCall {
@@ -46,13 +49,23 @@ export interface GatewayDecision {
  * are loaded, and FAILS OPEN: any error → allow + log. We only block on an
  * explicit, successful match.
  */
-export function decide(rules: Policy[], calls: ToolCall[], agentId: string): GatewayDecision {
+export function decide(
+  rules: Policy[],
+  calls: ToolCall[],
+  agentId: string,
+  /** Per-call reversibility class, so a rule can match `class == irreversible`. */
+  classOf?: (call: ToolCall) => string | undefined,
+): GatewayDecision {
   try {
     const engine = new PolicyEngine({ rules });
     let pending: GatewayDecision | null = null;
     for (const call of calls) {
-      // Pass the acting agent so agent-scoped flow rules evaluate correctly.
-      const d = engine.evaluate(call.name, call.inputs, { agentId });
+      // Pass the acting agent so agent-scoped flow rules evaluate correctly, and
+      // the action's class so reversibility-class rules can fire.
+      const d = engine.evaluate(call.name, call.inputs, {
+        agentId,
+        reversibilityClass: classOf?.(call),
+      });
       if (d.decision === "block") {
         return { decision: "block", call, rule: d.rule, observed: d.observed };
       }
@@ -145,6 +158,95 @@ export async function applyTier(
   return decision;
 }
 
+/* ── Unified decision (policy + tier) with a structured trace ──────────────*/
+
+/** A human-readable rule name for the trace (label, else action + condition). */
+function ruleName(rule: Policy): string {
+  if (rule.label && rule.label.length > 0) return rule.label;
+  const cond = rule.field && rule.field.length > 0 ? ` ${rule.field} ${rule.operator} ${rule.threshold}` : "";
+  return `${rule.action_type}${cond}`;
+}
+
+function ruleExpr(rule: Policy): string | undefined {
+  if (rule.field && rule.field.length > 0) return `${rule.field} ${rule.operator} ${rule.threshold}`;
+  if (rule.value) return `${rule.field || "class"} ${rule.operator} ${rule.value}`;
+  return undefined;
+}
+
+export interface ResolvedDecision {
+  decision: GatewayDecision;
+  trace: DecisionTrace;
+  /** The reversibility class of the governing call (the first when allow). */
+  governingClass: string;
+}
+
+/**
+ * Resolve a tool call the way both doors do — first-match policy, then the
+ * agent's tier baseline (most restrictive wins) — and capture the WHOLE
+ * resolution as one DecisionTrace. Fails open (and records fail_open) so a
+ * broken policy path never denies the agent. Gateway and MCP call this with the
+ * same inputs, so they produce identical traces for the same logical action.
+ */
+export async function resolveDecision(
+  accountSlug: string,
+  agentId: string,
+  calls: ToolCall[],
+  enforceRules: Policy[],
+): Promise<ResolvedDecision> {
+  try {
+    const ctx = await tierContext(accountSlug);
+    const classOf = (call: ToolCall): string =>
+      classifyAction(call.name, call.name, call.inputs, ctx.rules);
+
+    const policyDecision = decide(enforceRules, calls, agentId, classOf);
+    const finalDecision = await applyTier(accountSlug, agentId, calls, policyDecision);
+
+    const governingCall = finalDecision.call ?? policyDecision.call ?? calls[0];
+    const governingClass = governingCall ? classOf(governingCall) : "irreversible";
+
+    const policyTrace: DecisionTrace["policy"] = policyDecision.rule
+      ? {
+          matched: ruleName(policyDecision.rule),
+          decision: policyDecision.decision,
+          rule_expr: ruleExpr(policyDecision.rule),
+          ...(policyDecision.rule.id ? { rule_id: policyDecision.rule.id } : {}),
+        }
+      : "no match";
+
+    let tierTrace: DecisionTrace["tier"] = "not enforced";
+    if (agentId !== GOV_AGENT) {
+      const entry = ctx.tiers.get(agentId);
+      if (entry) {
+        const upgraded =
+          policyDecision.decision !== finalDecision.decision
+            ? `${policyDecision.decision}→${finalDecision.decision}`
+            : undefined;
+        tierTrace = {
+          agentTier: entry.tier,
+          baselineApplied: Boolean(upgraded) || entry.suspended,
+          ...(upgraded ? { upgraded } : {}),
+        };
+      }
+    }
+
+    const trace: DecisionTrace = {
+      classified: governingClass,
+      policy: policyTrace,
+      tier: tierTrace,
+      final: finalDecision.decision,
+    };
+    return { decision: finalDecision, trace, governingClass };
+  } catch (err) {
+    // FAIL OPEN — a broken policy path forwards the action and says so.
+    console.error("[warg:door] resolveDecision threw — failing open", err);
+    return {
+      decision: { decision: "allow" },
+      trace: { classified: "irreversible", policy: "no match", tier: "not enforced", final: "allow", fail_open: true },
+      governingClass: "irreversible",
+    };
+  }
+}
+
 /* ── Recording (fire-and-forget, never delays the response) ────────────────*/
 
 export interface RecordParams {
@@ -175,6 +277,22 @@ export interface RecordParams {
 export async function recordEvent(p: RecordParams): Promise<void> {
   try {
     const store = getStore();
+    // Classify at capture: stamp the reversibility class into metadata (covered
+    // by the event hash, zero schema change) so policy and the panel can read it
+    // without recomputing. One place for both server doors. A caller-supplied
+    // class in extraMeta wins. Best-effort — never blocks recording.
+    const extra = p.extraMeta ?? {};
+    let revClass = extra.reversibility_class;
+    if (typeof revClass !== "string") {
+      try {
+        // Reuse the 30s-cached reversibility rules (same cache the tier path
+        // uses), so stamping adds no extra DB round-trip on the hot path.
+        const { rules } = await tierContext(p.accountSlug);
+        revClass = classifyAction(p.action_type, p.tool_name, p.inputs, rules);
+      } catch {
+        /* leave unset → consumers fall back to compute-on-read */
+      }
+    }
     // Atomic append: serializes against concurrent writers to the same
     // session and re-chains on conflict, so the chain can never fork.
     await appendToSession(
@@ -193,7 +311,12 @@ export async function recordEvent(p: RecordParams): Promise<void> {
           authority: p.authority,
           outcome: p.outcome,
           status: p.status,
-          metadata: { account_id: p.accountSlug, gateway: p.door, ...(p.extraMeta ?? {}) },
+          metadata: {
+            account_id: p.accountSlug,
+            gateway: p.door,
+            ...(typeof revClass === "string" ? { reversibility_class: revClass } : {}),
+            ...extra,
+          },
           prev_hash: prevHash,
           hash: null,
         };
