@@ -166,89 +166,133 @@ function TopBarTheme() {
   );
 }
 
-/* ── Rail: the grouped, always-labeled primary nav ───────────────────
+/* ── Rail: the grouped primary nav ───────────────────────────────────
  * Overview, then the three task groups (Observe / Govern / Recover), with
- * Settings + Docs pinned at the foot. Labels are always visible. */
+ * Settings + Docs pinned at the foot. The Appearance setting picks one of:
+ *   expanded  — labels always shown, takes layout width (default).
+ *   hover     — icon-only at rest; expands to a floating labeled panel on hover.
+ *   collapsed — icon-only, no hover expand (tooltips name each item).
+ * A foot toggle flips expanded ⇄ hover so the choice is one click from the rail.*/
 function Rail({ pathname }: { pathname: string }) {
+  const { mode, setMode } = useSidebarPref();
+  const [hovering, setHovering] = useState(false);
   const starts = (p: string) => pathname.startsWith(p);
+
+  const expanded = mode === "expanded" || (mode === "hover" && hovering);
+  const overlay = mode !== "expanded"; // floating panel that does not reflow content
+  const footprint = mode === "expanded" ? "w-[228px]" : "w-[64px]";
+
   return (
-    <aside className="flex w-[228px] shrink-0 flex-col border-r border-border bg-surface">
-      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
-        <RailItem icon={House} label="Overview" href="/console" active={pathname === "/console"} />
+    <aside className={cn("relative z-30 shrink-0", footprint)}>
+      <div
+        onMouseEnter={() => mode === "hover" && setHovering(true)}
+        onMouseLeave={() => setHovering(false)}
+        className={cn(
+          "flex h-full flex-col border-r border-border bg-surface transition-[width,box-shadow] duration-200 ease-out",
+          overlay ? "absolute inset-y-0 left-0" : "w-full",
+          expanded ? "w-[228px]" : "w-[64px]",
+          overlay && expanded && "shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)]",
+        )}
+      >
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 py-3">
+          <RailItem
+            icon={House}
+            label="Overview"
+            href="/console"
+            active={pathname === "/console"}
+            expanded={expanded}
+          />
 
-        <RailGroup label="Observe" />
-        <RailItem
-          icon={Pulse}
-          label="Activity"
-          href="/console/monitor"
-          active={pathname === "/console/monitor" || starts("/console/monitor/events")}
-        />
-        <RailApprovals active={starts("/console/monitor/approvals")} />
-        <RailItem
-          icon={Robot}
-          label="Agents"
-          href="/console/monitor/agents"
-          active={starts("/console/monitor/agents")}
-        />
-        <RailItem
-          icon={Coins}
-          label="Costs"
-          href="/console/monitor/costs"
-          active={starts("/console/monitor/costs")}
-        />
+          <RailGroup label="Observe" expanded={expanded} />
+          <RailItem
+            icon={Pulse}
+            label="Activity"
+            href="/console/monitor"
+            active={pathname === "/console/monitor" || starts("/console/monitor/events")}
+            expanded={expanded}
+          />
+          <RailApprovals active={starts("/console/monitor/approvals")} expanded={expanded} />
+          <RailItem
+            icon={Robot}
+            label="Agents"
+            href="/console/monitor/agents"
+            active={starts("/console/monitor/agents")}
+            expanded={expanded}
+          />
+          <RailItem
+            icon={Coins}
+            label="Costs"
+            href="/console/monitor/costs"
+            active={starts("/console/monitor/costs")}
+            expanded={expanded}
+          />
 
-        <RailGroup label="Govern" />
-        <RailItem
-          icon={Scales}
-          label="Rules"
-          href="/console/governance/rules"
-          active={starts("/console/governance/rules")}
-        />
-        <RailItem
-          icon={Stack}
-          label="Trust tiers"
-          href="/console/governance/tiers"
-          active={starts("/console/governance/tiers")}
-        />
-        <RailItem
-          icon={ChartLineUp}
-          label="Rule activity"
-          href="/console/governance/activity"
-          active={starts("/console/governance/activity")}
-        />
+          <RailGroup label="Govern" expanded={expanded} />
+          <RailItem
+            icon={Scales}
+            label="Rules"
+            href="/console/governance/rules"
+            active={starts("/console/governance/rules")}
+            expanded={expanded}
+          />
+          <RailItem
+            icon={Stack}
+            label="Trust tiers"
+            href="/console/governance/tiers"
+            active={starts("/console/governance/tiers")}
+            expanded={expanded}
+          />
+          <RailItem
+            icon={ChartLineUp}
+            label="Rule activity"
+            href="/console/governance/activity"
+            active={starts("/console/governance/activity")}
+            expanded={expanded}
+          />
 
-        <RailGroup label="Recover" />
-        <RailItem
-          icon={ArrowUUpLeft}
-          label="Reversibility"
-          href="/console/reversibility"
-          active={starts("/console/reversibility")}
-        />
-        <RailItem
-          icon={ShieldCheck}
-          label="Integrity"
-          href="/console/integrity"
-          active={starts("/console/integrity")}
-        />
-      </nav>
+          <RailGroup label="Recover" expanded={expanded} />
+          <RailItem
+            icon={ArrowUUpLeft}
+            label="Reversibility"
+            href="/console/reversibility"
+            active={starts("/console/reversibility")}
+            expanded={expanded}
+          />
+          <RailItem
+            icon={ShieldCheck}
+            label="Integrity"
+            href="/console/integrity"
+            active={starts("/console/integrity")}
+            expanded={expanded}
+          />
+        </nav>
 
-      <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
-        <RailItem
-          icon={GearSix}
-          label="Settings"
-          href="/console/settings"
-          active={starts("/console/settings")}
-        />
-        <RailItem icon={BookOpen} label="Docs" href="/docs" active={false} external />
+        <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
+          <RailItem
+            icon={GearSix}
+            label="Settings"
+            href="/console/settings"
+            active={starts("/console/settings")}
+            expanded={expanded}
+          />
+          <RailItem icon={BookOpen} label="Docs" href="/docs" active={false} external expanded={expanded} />
+          <RailCollapseToggle
+            collapsed={mode !== "expanded"}
+            expanded={expanded}
+            onToggle={() => setMode(mode === "expanded" ? "hover" : "expanded")}
+          />
+        </div>
       </div>
     </aside>
   );
 }
 
-/* Quiet, non-interactive group header (Supabase grammar). */
-function RailGroup({ label }: { label: string }) {
+/* Quiet, non-interactive group header. Collapses to a hairline rule when the
+ * rail is icon-only, so the groups still read without text. */
+function RailGroup({ label, expanded }: { label: string; expanded: boolean }) {
+  if (!expanded) return <div className="mx-2 my-2 h-px bg-border" aria-hidden />;
   return (
-    <div className="px-2 pb-1 pt-5 text-[11px] font-medium uppercase tracking-wider text-faint">
+    <div className="truncate px-2 pb-1 pt-5 text-[11px] font-medium uppercase tracking-wider text-faint">
       {label}
     </div>
   );
@@ -261,6 +305,7 @@ function RailItem({
   active,
   external,
   badge,
+  expanded,
 }: {
   icon: PhosphorIcon;
   label: string;
@@ -268,9 +313,11 @@ function RailItem({
   active: boolean;
   external?: boolean;
   badge?: React.ReactNode;
+  expanded: boolean;
 }) {
   const className = cn(
-    "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    "flex h-8 items-center rounded-md text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    expanded ? "gap-2.5 px-2" : "justify-center px-0",
     active
       ? "bg-foreground/[0.07] font-medium text-foreground"
       : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -278,11 +325,11 @@ function RailItem({
   const inner = (
     <>
       <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {badge}
+      {expanded && <span className="min-w-0 flex-1 truncate">{label}</span>}
+      {expanded && badge}
     </>
   );
-  return external ? (
+  const link = external ? (
     <a href={href} aria-label={label} className={className}>
       {inner}
     </a>
@@ -291,10 +338,55 @@ function RailItem({
       {inner}
     </Link>
   );
+  if (expanded) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/* Foot control: flip the rail between full labels and icon-only-on-hover. */
+function RailCollapseToggle({
+  collapsed,
+  expanded,
+  onToggle,
+}: {
+  collapsed: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  const btn = (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={label}
+      className={cn(
+        "flex h-8 items-center rounded-md text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+        expanded ? "gap-2.5 px-2" : "justify-center px-0",
+      )}
+    >
+      {collapsed ? (
+        <CaretLineRight size={16} className="shrink-0" />
+      ) : (
+        <CaretLineLeft size={16} className="shrink-0" />
+      )}
+      {expanded && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
+    </button>
+  );
+  if (expanded) return btn;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{btn}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 /* Approvals rail item with a live pending-count badge. */
-function RailApprovals({ active }: { active: boolean }) {
+function RailApprovals({ active, expanded }: { active: boolean; expanded: boolean }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -311,12 +403,41 @@ function RailApprovals({ active }: { active: boolean }) {
     };
   }, []);
 
+  // Collapsed: a small count dot on the icon stands in for the labeled badge.
+  if (!expanded) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            href="/console/monitor/approvals"
+            aria-label={count > 0 ? `Approvals, ${count} pending` : "Approvals"}
+            className={cn(
+              "relative flex h-8 items-center justify-center rounded-md text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+              active
+                ? "bg-foreground/[0.07] text-foreground"
+                : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+            )}
+          >
+            <Tray size={16} weight={active ? "fill" : "regular"} />
+            {count > 0 && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blocked ring-2 ring-surface" />
+            )}
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          {count > 0 ? `Approvals · ${count} pending` : "Approvals"}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
   return (
     <RailItem
       icon={Tray}
       label="Approvals"
       href="/console/monitor/approvals"
       active={active}
+      expanded={expanded}
       badge={
         count > 0 ? (
           <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
@@ -391,7 +512,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
     <nav className="flex flex-col gap-px">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.label} className="flex flex-col gap-px">
-          <RailGroup label={g.label} />
+          <RailGroup label={g.label} expanded />
           {g.items.map((t) => (
             <Link
               key={t.href}

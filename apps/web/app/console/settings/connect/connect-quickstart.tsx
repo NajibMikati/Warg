@@ -8,16 +8,18 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ArrowsClockwise, Lock, Circle, Eye, EyeSlash } from "@phosphor-icons/react";
+import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash } from "@phosphor-icons/react";
 import { SiAnthropic, SiN8n } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
+import { OpenAILogo } from "../brand-logos";
 
 export type Provider = "openai" | "anthropic" | "n8n";
 
-/* Brand marks via Simple Icons. OpenAI was delisted from Simple Icons for
- * trademark reasons, so it falls back to its text label. */
+/* Real brand marks: Anthropic + n8n from Simple Icons, OpenAI from its official
+ * logo (Simple Icons drops it for trademark). No text fallbacks. */
 type LogoCmp = React.ComponentType<{ size?: number; color?: string; className?: string }>;
 export const PROVIDER_LOGO: Partial<Record<Provider, LogoCmp>> = {
+  openai: OpenAILogo as LogoCmp,
   anthropic: SiAnthropic as LogoCmp,
   n8n: SiN8n as LogoCmp,
 };
@@ -126,33 +128,22 @@ export function WaitingIndicator({ account }: { account: string }) {
   }, [account]);
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2.5 rounded-md border px-3 py-2.5 transition-colors duration-300 ease-out",
-        connected ? "border-verified/40 bg-verified/10" : "border-border bg-inset",
-      )}
-    >
-      <span className="relative flex h-2.5 w-2.5">
-        {!connected && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted/40 motion-reduce:hidden" />
-        )}
-        <Circle
-          size={10}
-          weight="fill"
-          className={cn(
-            "transition-colors duration-300 ease-out",
-            connected ? "text-verified" : "text-muted/40",
-          )}
-        />
-      </span>
+    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-inset px-3 py-2.5">
       <span
         className={cn(
-          "text-[12.5px] font-medium transition-colors duration-300 ease-out",
-          connected ? "text-verified" : "text-muted",
+          "h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ease-out",
+          connected ? "bg-verified" : "bg-faint",
         )}
-      >
-        {connected ? "Live · receiving traffic" : "Listening for your first request…"}
+        aria-hidden
+      />
+      <span className="text-[12.5px] text-secondary">
+        {connected ? "Receiving traffic" : "Waiting for your first request"}
       </span>
+      {connected && (
+        <span className="ml-auto text-[11px] font-medium uppercase tracking-wide text-verified">
+          Live
+        </span>
+      )}
     </div>
   );
 }

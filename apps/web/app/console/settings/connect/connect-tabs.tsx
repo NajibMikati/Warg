@@ -199,7 +199,11 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
                   )}
                 >
                   {Logo ? (
-                    <Logo size={14} color={PROVIDER_BRAND[p]} className="shrink-0" />
+                    <Logo
+                      size={14}
+                      color={p === "openai" ? "currentColor" : PROVIDER_BRAND[p]}
+                      className="shrink-0"
+                    />
                   ) : (
                     <span
                       className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] text-[9px] font-bold text-white"

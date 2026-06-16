@@ -70,8 +70,24 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Removes a workspace from the console. The recorded evidence in the backend is
+  // not touched; this detaches the workspace from this browser. If it was the last
+  // one, we re-seed so the console always has somewhere to land.
+  const remove = useCallback((id: string) => {
+    const remaining = loadWorkspaces().filter((w) => w.id !== id);
+    if (remaining.length === 0) {
+      const seed = { ...SEED_WORKSPACE };
+      saveWorkspaces([seed]);
+      setActive(seed);
+    } else {
+      saveWorkspaces(remaining);
+      setActive(remaining[0]!);
+    }
+    window.location.assign("/console");
+  }, []);
+
   return (
-    <WorkspaceContext.Provider value={{ workspace, workspaces, switchTo, add, rename }}>
+    <WorkspaceContext.Provider value={{ workspace, workspaces, switchTo, add, rename, remove }}>
       {children}
     </WorkspaceContext.Provider>
   );

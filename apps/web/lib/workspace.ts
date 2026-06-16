@@ -120,6 +120,7 @@ export interface WorkspaceContextValue {
   switchTo: (id: string) => void;
   add: (name: string) => void;
   rename: (id: string, name: string) => void;
+  remove: (id: string) => void;
 }
 
 export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);

@@ -478,3 +478,28 @@ Untouched by design: canonicalization/hashing, `append_batch`, the integrity
 verifier, the executor layer, the doors' forwarding/streaming, projection
 internals, marketing files. No event schema or hashing change; intent is session
 metadata and score/reason ride `metadata.decision`.
+
+# Settings polish III — real logos, collapsible rail, denser settings
+
+Console presentation only. No endpoint, schema, or behavior change.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/brand-logos.tsx` | Official full-color product logos (OpenAI, Slack, Salesforce, Twilio, SendGrid, AWS) sourced from each brand's own SVG, so cited external services render their real mark instead of a lettered tile. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/brand-marks.tsx` | BrandMark now prefers an official multi-color `logo` over the single-color Simple Icon; removed every lettered fallback for a cited brand. Tile inherits brand color so the monochrome OpenAI mark stays legible. |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | WaitingIndicator redesigned: dropped the green fill box and the animated ping dot for a calm neutral row with a small state dot and a quiet "Live" tag. OpenAI provider chip now uses the real OpenAI logo (currentColor so it reads in dark mode). |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | OpenAI provider chip inherits text color instead of forcing brand black, so the mark is visible on dark chips. |
+| `apps/web/components/sidebar-pref.tsx` | Default rail mode set to `expanded` (no regression); added a persisted `reduceMotion` preference applied via `data-reduce-motion` on the root. |
+| `apps/web/app/console/layout.tsx` | Rail honors the sidebar mode: expanded, expand-on-hover (floating labeled overlay), or collapsed icon rail with tooltips and a count dot on Approvals. Added a foot toggle that flips expanded ⇄ hover. |
+| `apps/web/app/console/settings/appearance/page.tsx` | Added a functional Sidebar behavior section (Expanded / Expand on hover / Collapsed with previews) and a working Reduce-motion toggle. |
+| `apps/web/app/console/settings/page.tsx` | Added a Danger zone with a typed-confirmation Delete-workspace dialog. |
+| `apps/web/components/workspace-provider.tsx` | Added `remove(id)` that detaches a workspace from the console (re-seeds if it was the last); recorded evidence is untouched. |
+| `apps/web/lib/workspace.ts` | `WorkspaceContextValue` gains `remove`. |
+| `apps/web/app/globals.css` | Honors `data-reduce-motion="true"` with the same treatment as the OS prefers-reduced-motion block. |
