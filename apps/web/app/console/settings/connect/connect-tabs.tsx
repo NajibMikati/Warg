@@ -19,6 +19,8 @@ import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/she
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   PageHeader,
+  ScaffoldContainer,
+  ScaffoldSection,
   StateRow,
   StatusChip,
   StatusDot,
@@ -48,36 +50,41 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
     ["sdk", "SDK"],
   ];
   return (
-    <>
+    <ScaffoldContainer>
       <PageHeader
         title="Connect"
         description="Three doors, one evidence chain. Pick the one that matches your agent."
       />
-      <div className="mt-6 flex h-[26px] w-fit items-center rounded-md border border-border bg-card p-0.5">
-        {opts.map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setDoor(v)}
-            aria-pressed={door === v}
-            className={cn(
-              "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-              door === v
-                ? "bg-accent/[0.1] font-medium text-accent"
-                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <ScaffoldSection
+        title="Connect your agent"
+        description="Inbound traffic. Route an agent through warg so every action is gated, recorded, and reversible. Pick the door that matches how your agent runs."
+      >
+        <div className="flex h-[26px] w-fit items-center rounded-md border border-border bg-card p-0.5">
+          {opts.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setDoor(v)}
+              aria-pressed={door === v}
+              className={cn(
+                "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                door === v
+                  ? "bg-accent/[0.1] font-medium text-accent"
+                  : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-      <div className="mt-6">
-        {door === "gateway" && <GatewayTab origin={origin} account={account} />}
-        {door === "mcp" && <McpTab origin={origin} account={account} />}
-        {door === "sdk" && <SdkTab origin={origin} account={account} />}
-      </div>
-    </>
+        <div className="mt-6">
+          {door === "gateway" && <GatewayTab origin={origin} account={account} />}
+          {door === "mcp" && <McpTab origin={origin} account={account} />}
+          {door === "sdk" && <SdkTab origin={origin} account={account} />}
+        </div>
+      </ScaffoldSection>
+    </ScaffoldContainer>
   );
 }
 
@@ -146,20 +153,21 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
   const anthropicBase = `${origin}/api/gateway`;
   const [tab, setTab] = useState<Provider>("openai");
 
+  const providerBase = tab === "anthropic" ? anthropicBase : openaiBase;
+  const providerBaseLabel =
+    tab === "anthropic" ? "Anthropic base URL" : tab === "n8n" ? "OpenAI-compatible base URL" : "OpenAI base URL";
+
   return (
     <Stepper>
       <Step n={1} title="Get your key" description="Pre-filled with your real workspace key. One key serves any number of agents.">
         <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
       </Step>
-      <Step n={2} title="Point your base URL" description="Change the base URL on your existing client, then store your provider key.">
+      <Step
+        n={2}
+        title="Choose your provider"
+        description="Pick the provider you call today, then point its base URL at warg and store your provider key."
+      >
         <div className="flex flex-col gap-3">
-          <CaptionedField label="OpenAI base URL" value={openaiBase} />
-          <CaptionedField label="Anthropic base URL" value={anthropicBase} />
-          <ProviderKeyField account={account} />
-        </div>
-      </Step>
-      <Step n={3} title="Send a request">
-        <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1">
             {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => {
               const Logo = PROVIDER_LOGO[p];
@@ -182,11 +190,15 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
               );
             })}
           </div>
-          <CodeBlock
-            label={tab === "n8n" ? "n8n credential" : "python"}
-            code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
-          />
+          <CaptionedField label={providerBaseLabel} value={providerBase} />
+          <ProviderKeyField account={account} />
         </div>
+      </Step>
+      <Step n={3} title="Send a request">
+        <CodeBlock
+          label={tab === "n8n" ? "n8n credential" : "python"}
+          code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
+        />
       </Step>
       <Step n={4} title="Watch it arrive" description="The first gateway call lights up here, then lands in the evidence feed." last>
         <div className="flex flex-col gap-2.5">

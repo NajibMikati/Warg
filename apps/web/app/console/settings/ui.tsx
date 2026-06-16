@@ -23,6 +23,58 @@ export function PageHeader({
   );
 }
 
+/* ── Scaffold shell — the wide two-column settings model (Stripe/Vercel) ────*/
+
+/** The page frame: a centered, wide column. Holds PageHeader + ScaffoldSections. */
+export function ScaffoldContainer({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto w-full max-w-[1100px] px-8 py-8">{children}</div>;
+}
+
+/**
+ * A settings section: a left rail (title + description) beside a right content
+ * column. Below `lg` the rail stacks above the content. Every section carries a
+ * description so the left rail is never empty.
+ */
+export function ScaffoldSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid grid-cols-1 gap-x-12 gap-y-3 border-b border-border py-8 first:pt-2 last:border-b-0 lg:grid-cols-[1fr,2fr]">
+      <div>
+        <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
+        <p className="mt-1 text-pretty text-[12.5px] text-muted">{description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+/** The bordered card that lives in a ScaffoldSection's right column. */
+export function SettingsCard({
+  mode = "form",
+  footer,
+  children,
+}: {
+  mode?: "list" | "form";
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card">
+      <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
+        {children}
+      </div>
+      {footer}
+    </div>
+  );
+}
+
 /* ── Section — header above a full-width card; LIST or FORM body ────────────*/
 export function Section({
   title,
@@ -283,17 +335,19 @@ export function ComingSoon({
   icon: React.ReactNode;
 }) {
   return (
-    <>
+    <ScaffoldContainer>
       <PageHeader title={title} description={description} />
-      <div className="mt-10 rounded-lg border border-border bg-card">
-        <div className="flex flex-col items-center gap-2.5 py-10 text-center">
-          <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
-            {icon}
-          </span>
-          <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-          <p className="max-w-sm text-[13px] text-muted">{description}</p>
+      <ScaffoldSection title={title} description={description}>
+        <div className="rounded-lg border border-border bg-card">
+          <div className="flex flex-col items-center gap-2.5 py-10 text-center">
+            <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
+              {icon}
+            </span>
+            <p className="text-[13px] font-medium text-foreground">Coming soon</p>
+            <p className="max-w-sm text-[13px] text-muted">{description}</p>
+          </div>
         </div>
-      </div>
-    </>
+      </ScaffoldSection>
+    </ScaffoldContainer>
   );
 }

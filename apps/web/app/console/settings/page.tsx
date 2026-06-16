@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PageHeader, Section, Row, Divider, StatusChip } from "./ui";
+import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, Row, Divider, StatusChip } from "./ui";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function GeneralPage() {
@@ -20,9 +20,10 @@ export default function GeneralPage() {
   const prod = workspace.env === "production";
 
   return (
-    <>
+    <ScaffoldContainer>
       <PageHeader title="General" description="Your workspace identity and environment." />
-      <Section title="Workspace">
+      <ScaffoldSection title="Workspace" description="How this workspace is identified across the console and the evidence it records.">
+        <SettingsCard>
         <Row label="Workspace name">
           <input
             value={name}
@@ -43,7 +44,8 @@ export default function GeneralPage() {
             {prod ? "Production" : "Development"}
           </StatusChip>
         </Row>
-      </Section>
-    </>
+        </SettingsCard>
+      </ScaffoldSection>
+    </ScaffoldContainer>
   );
 }

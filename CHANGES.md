@@ -348,3 +348,28 @@ Untouched by design: canonicalization/hashing, `append_batch`, the integrity
 verifier, the executor execution logic, the doors' forwarding. Fail-open remains
 the default at every scope; redaction never alters forwarded traffic and stores no
 unredacted copy.
+
+# Settings II — scaffold shell + connector catalog
+
+Presentation/IA only: every settings page moves to a wide two-column scaffold
+(left rail = title + description, right = content), Connectors becomes a grouped
+connector catalog, and the Connect provider chips fold into the Gateway base-URL
+step. No endpoints or behavior changed. 49 core + 74 web tests green.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/ui.tsx` | New `ScaffoldContainer` (centered max-w-[1100px] frame), `ScaffoldSection` (two-column grid, stacks below lg, every section carries a left-rail description), and `SettingsCard` (the bordered list/form card for the right column); `ComingSoon` migrated to the scaffold. |
+| `apps/web/app/console/settings/layout.tsx` | Drop the old centered max-w-[680px] wrapper so each page owns its scaffold width. |
+| `apps/web/app/console/settings/page.tsx` | General page on the scaffold (Workspace section). |
+| `apps/web/app/console/settings/appearance/page.tsx` | Appearance page on the scaffold (Interface section). |
+| `apps/web/app/console/settings/api-keys.tsx` | API keys on the scaffold: New key / Create a key / Active keys sections, reveal-first ordering. |
+| `apps/web/app/console/settings/security/page.tsx` | Security on the scaffold; order Access → Redaction → Integrity. |
+| `apps/web/app/console/settings/security/redaction-section.tsx` | Redaction + Custom rules as ScaffoldSections with SettingsCards. |
+| `apps/web/app/console/settings/security/integrity-section.tsx` | Signing key + Checkpoints as ScaffoldSections with SettingsCards. |
+| `apps/web/app/console/settings/connectors/page.tsx` | Connector catalog: bordered `ConnectorCard` (16px mark + name, status chip, line-clamp-2 description, Configure/Connect or disabled Soon) in a `sm:grid-cols-2 lg:grid-cols-3` grid, grouped Payments / Communication / Developer / Data / CRM (functional first). Stripe, Slack, Compensation webhook, and Your runtime/SDK open the existing 480px Sheets; the rest are roadmap placeholders with no backend. Marks fall back to a neutral lettered tile when no icon component is present. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Connect on the scaffold; provider chips (openai/anthropic/n8n) moved into the Gateway tab's "Choose your provider" base-URL step (no longer a top-level concept), showing the selected provider's base URL. Connect (inbound) and Connectors (outbound) stay separate. |
+
+Untouched by design: all settings API endpoints and drawer behavior, the
+governance/monitor surfaces, and marketing files.

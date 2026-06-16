@@ -1,14 +1,10 @@
 "use client";
 
 /*
- * CONNECTORS — how warg acts on the world when you undo, plus where it asks
- * humans for approval. Single-column Stripe/Linear list model: each section is
- * a full-width card of dense StateRows; every action edits in a 480px Sheet.
- *
- *   • Notifications        — Slack approval cards (same decision path).
- *   • Your runtime (SDK)   — in-process handlers, matched first.
- *   • Compensation webhook — a signed POST to your endpoint, matched second.
- *   • Connectors           — built-in executors (Stripe), matched last.
+ * CONNECTORS — outbound: how warg acts on the world when you undo, plus where
+ * it asks humans for approval. A catalog of ConnectorCards grouped by category;
+ * functional ones (Stripe, Slack, Compensation webhook, your runtime/SDK) open
+ * the existing 480px configuration Sheet, the rest are roadmap placeholders.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -16,6 +12,7 @@ import Link from "next/link";
 import {
   ArrowSquareOut,
   CircleNotch,
+  Code,
   Lightning,
   SlackLogo,
   Warning,
@@ -23,18 +20,15 @@ import {
 } from "@phosphor-icons/react";
 import { SiStripe } from "@icons-pack/react-simple-icons";
 import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   PageHeader,
-  Section,
+  ScaffoldContainer,
+  ScaffoldSection,
   Row,
-  Divider,
   Switch,
   StateRow,
   StatusDot,
   StatusChip,
-  QuietButton,
-  EmptyState,
   CodeBlock,
 } from "../ui";
 import { CopyField } from "../copy";
@@ -65,83 +59,31 @@ t.registerCompensation("charge", async (ctx) => {
   return await rechargeCustomer(ctx.compensation.inputs); // your inverse
 });`;
 
+type DrawerKind = "slack" | "stripe" | "webhook" | "runtime";
+
 export default function ConnectorsPage() {
-  return (
-    <>
-      <PageHeader title="Connectors" description="How warg acts on the world when you undo." />
-      <NotificationsSection />
-      <RuntimeSection />
-      <WebhookSection />
-      <BuiltInSection />
-    </>
-  );
-}
-
-/* ── Notifications (Slack approvals) ─────────────────────────────────────── */
-
-function NotificationsSection() {
   const [connectors, setConnectors] = useState<Connector[] | null>(null);
-  const [configuring, setConfiguring] = useState(false);
+  const [endpoint, setEndpoint] = useState<Endpoint | null | undefined>(undefined);
+  const [runtimes, setRuntimes] = useState<Runtime[] | null>(null);
+  const [drawer, setDrawer] = useState<DrawerKind | null>(null);
 
-  const load = useCallback(() => {
+  const loadConnectors = useCallback(() => {
     fetch(`/api/connectors?account_id=${ACCOUNT}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setConnectors(d.connectors ?? []))
       .catch(() => setConnectors([]));
   }, []);
-  useEffect(load, [load]);
+  const loadEndpoint = useCallback(() => {
+    fetch(`/api/compensation-endpoints?account_id=${ACCOUNT}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setEndpoint(d.endpoint ?? null))
+      .catch(() => setEndpoint(null));
+  }, []);
 
-  const slack = connectors?.find((c) => c.provider === "slack") ?? null;
-
-  return (
-    <Section
-      title="Notifications"
-      description="Pending approvals are posted to Slack with Approve and Deny buttons — the same decision path as the console."
-      mode="list"
-    >
-      {connectors === null ? (
-        <EmptyState>
-          <Skeleton className="h-7 w-2/3" />
-        </EmptyState>
-      ) : (
-        <StateRow
-          leading={<SlackLogo size={16} className="text-foreground" />}
-          name="Slack"
-          mono={false}
-          meta={
-            slack
-              ? `One card per held action; one click decides it`
-              : "Post approval cards to a channel"
-          }
-          trailing={
-            <>
-              <StatusChip tone={slack ? "verified" : "neutral"} dot>
-                {slack ? `Connected · ${slack.key_hint}` : "Not connected"}
-              </StatusChip>
-              <QuietButton onClick={() => setConfiguring(true)}>Configure</QuietButton>
-            </>
-          }
-        />
-      )}
-      {configuring && (
-        <SlackDrawer
-          existing={slack}
-          onClose={() => setConfiguring(false)}
-          onChanged={() => {
-            setConfiguring(false);
-            load();
-          }}
-        />
-      )}
-    </Section>
-  );
-}
-
-/* ── Your runtime (SDK) ──────────────────────────────────────────────────── */
-
-function RuntimeSection() {
-  const [runtimes, setRuntimes] = useState<Runtime[] | null>(null);
-  const [viewing, setViewing] = useState<Runtime | null>(null);
+  useEffect(() => {
+    loadConnectors();
+    loadEndpoint();
+  }, [loadConnectors, loadEndpoint]);
 
   useEffect(() => {
     let alive = true;
@@ -158,129 +100,241 @@ function RuntimeSection() {
     };
   }, []);
 
+  const slack = connectors?.find((c) => c.provider === "slack") ?? null;
+  const stripe = connectors?.find((c) => c.provider === "stripe") ?? null;
+  const runtimeConnected = (runtimes?.length ?? 0) > 0;
+  const close = () => setDrawer(null);
+
   return (
-    <Section
-      title="Your runtime (SDK)"
-      description="In-process compensation handlers registered from your agent code. Matched first."
-      mode="list"
-    >
-      {runtimes === null ? (
-        <EmptyState>
-          <Skeleton className="h-7 w-2/3" />
-        </EmptyState>
-      ) : runtimes.length === 0 ? (
-        <EmptyState>
-          <p className="mb-2.5 text-[12.5px] text-muted">
-            No runtime is polling right now. Register a handler and the poller starts
-            automatically.
-          </p>
-          <CodeBlock label="registerCompensation" code={SDK_SNIPPET} />
-          <Link
-            href="/docs/reversibility"
-            className="mt-2.5 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
-          >
-            Executed vs recorded compensation <ArrowSquareOut size={12} />
-          </Link>
-        </EmptyState>
-      ) : (
-        runtimes.map((r) => (
-          <StateRow
-            key={r.agent_id}
-            leading={<StatusDot tone="verified" />}
-            name={r.agent_id}
-            meta={`${r.action_types.length} action ${r.action_types.length === 1 ? "type" : "types"} · seen ${relTime(r.last_seen)}`}
-            trailing={<QuietButton onClick={() => setViewing(r)}>View</QuietButton>}
-          />
-        ))
+    <ScaffoldContainer>
+      <PageHeader
+        title="Connectors"
+        description="Outbound. How warg acts on the world when you undo, and where it asks a human to approve."
+      />
+      <ScaffoldSection
+        title="Connectors"
+        description="Outbound integrations warg uses to execute compensations and request approvals. Functional connectors wire to a configuration drawer; the rest are on the roadmap."
+      >
+        <div className="flex flex-col gap-7">
+          <ConnectorGroup label="Payments">
+            <ConnectorCard
+              icon={SiStripe}
+              name="Stripe"
+              description="Refund charges, cancel subscriptions, debit balances with a restricted key."
+              status={stripe ? "connected" : "available"}
+              onAction={() => setDrawer("stripe")}
+            />
+            <ConnectorCard name="Shopify" description="Refund orders and cancel fulfillments." status="soon" />
+          </ConnectorGroup>
+
+          <ConnectorGroup label="Communication">
+            <ConnectorCard
+              icon={SlackLogo}
+              name="Slack"
+              description="Post approval cards to a channel; one click decides a held action."
+              status={slack ? "connected" : "available"}
+              onAction={() => setDrawer("slack")}
+            />
+            <ConnectorCard name="Twilio" description="Send SMS notifications for held actions." status="soon" />
+            <ConnectorCard name="SendGrid" description="Email approvers when an action is held." status="soon" />
+            <ConnectorCard name="Zendesk" description="Open and resolve tickets on compensation." status="soon" />
+          </ConnectorGroup>
+
+          <ConnectorGroup label="Developer">
+            <ConnectorCard
+              icon={Code}
+              name="Your runtime (SDK)"
+              description="In-process compensation handlers registered from your agent code. Matched first."
+              status={runtimeConnected ? "connected" : "available"}
+              onAction={() => setDrawer("runtime")}
+            />
+            <ConnectorCard
+              icon={Lightning}
+              name="Compensation webhook"
+              description="A signed POST of the compensation context to your endpoint. Matched second."
+              status={endpoint ? "connected" : "available"}
+              onAction={() => setDrawer("webhook")}
+            />
+            <ConnectorCard name="GitHub" description="Revert commits and close pull requests." status="soon" />
+            <ConnectorCard name="AWS" description="Roll back infrastructure changes." status="soon" />
+          </ConnectorGroup>
+
+          <ConnectorGroup label="Data">
+            <ConnectorCard name="Postgres" description="Run compensating SQL transactions." status="soon" />
+            <ConnectorCard name="Notion" description="Archive or restore pages on undo." status="soon" />
+            <ConnectorCard name="Google Sheets" description="Revert row and cell edits." status="soon" />
+          </ConnectorGroup>
+
+          <ConnectorGroup label="CRM">
+            <ConnectorCard name="HubSpot" description="Reverse contact and deal updates." status="soon" />
+            <ConnectorCard name="Salesforce" description="Roll back records and opportunities." status="soon" />
+            <ConnectorCard name="Linear" description="Reopen or cancel issues on undo." status="soon" />
+          </ConnectorGroup>
+        </div>
+      </ScaffoldSection>
+
+      {drawer === "stripe" && (
+        <StripeDrawer
+          existing={stripe}
+          onClose={close}
+          onChanged={() => {
+            close();
+            loadConnectors();
+          }}
+        />
       )}
-      {viewing && <RuntimeDrawer runtime={viewing} onClose={() => setViewing(null)} />}
-    </Section>
+      {drawer === "slack" && (
+        <SlackDrawer
+          existing={slack}
+          onClose={close}
+          onChanged={() => {
+            close();
+            loadConnectors();
+          }}
+        />
+      )}
+      {drawer === "webhook" && (
+        <WebhookDrawer
+          existing={endpoint ?? null}
+          onClose={close}
+          onChanged={() => {
+            close();
+            loadEndpoint();
+          }}
+        />
+      )}
+      {drawer === "runtime" && <RuntimeDrawer runtimes={runtimes ?? []} onClose={close} />}
+    </ScaffoldContainer>
   );
 }
 
-/* Read-only drawer: the action-type list a runtime advertises. */
-function RuntimeDrawer({ runtime, onClose }: { runtime: Runtime; onClose: () => void }) {
+/* ── Catalog primitives ──────────────────────────────────────────────────── */
+
+type ConnectorStatus = "connected" | "available" | "soon";
+// Loose enough to accept both phosphor and simple-icons component types.
+type IconCmp = React.ComponentType<{ size?: number; className?: string }> | typeof SiStripe | typeof Code;
+
+/* A 16px mark; any absent icon falls back to a neutral lettered tile. */
+function Mark({ icon: Icon, name }: { icon?: IconCmp; name: string }) {
+  return (
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border bg-background">
+      {Icon ? (
+        <Icon size={16} className="text-foreground" />
+      ) : (
+        <span className="font-mono text-[11px] font-medium text-secondary">
+          {name.charAt(0).toUpperCase()}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ConnectorGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h3 className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-faint">{label}</h3>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </div>
+  );
+}
+
+function ConnectorCard({
+  icon,
+  name,
+  description,
+  status,
+  onAction,
+}: {
+  icon?: IconCmp;
+  name: string;
+  description: string;
+  status: ConnectorStatus;
+  onAction?: () => void;
+}) {
+  const soon = status === "soon";
+  return (
+    <div className="flex flex-col rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Mark icon={icon} name={name} />
+          <span className="truncate text-[13px] font-medium text-foreground">{name}</span>
+        </div>
+        <StatusChip tone={status === "connected" ? "verified" : "neutral"} dot={status === "connected"}>
+          {status === "connected" ? "Connected" : status === "available" ? "Available" : "Coming soon"}
+        </StatusChip>
+      </div>
+      <p className="mt-2.5 line-clamp-2 min-h-[34px] text-[12px] leading-relaxed text-muted">
+        {description}
+      </p>
+      <div className="mt-3 flex">
+        {soon ? (
+          <button
+            type="button"
+            disabled
+            className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3 text-[12px] text-faint opacity-60"
+          >
+            Soon
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onAction}
+            className="inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {status === "connected" ? "Configure" : "Connect"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* Runtime drawer: the SDK handler snippet plus any polling runtimes. */
+function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="max-w-[480px]">
         <DrawerHeader
-          mark={<StatusDot tone="verified" />}
-          title={runtime.agent_id}
+          mark={<Code size={16} className="text-foreground" />}
+          title="Your runtime (SDK)"
           onClose={onClose}
         />
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <p className="text-[12.5px] text-muted">
-            Compensation handlers this runtime advertises, seen {relTime(runtime.last_seen)}.
+            In-process compensation handlers registered from your agent code. Matched first when
+            warg needs to undo an action.
           </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {runtime.action_types.map((t) => (
-              <code
-                key={t}
-                className="rounded bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-secondary"
-              >
-                {t}
-              </code>
-            ))}
+          <div className="mt-3">
+            <CodeBlock label="registerCompensation" code={SDK_SNIPPET} />
           </div>
+          {runtimes.length > 0 ? (
+            <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
+              <div className="divide-y divide-border">
+                {runtimes.map((r) => (
+                  <StateRow
+                    key={r.agent_id}
+                    leading={<StatusDot tone="verified" />}
+                    name={r.agent_id}
+                    meta={`${r.action_types.length} action ${r.action_types.length === 1 ? "type" : "types"} · seen ${relTime(r.last_seen)}`}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 text-[12px] text-muted">
+              No runtime is polling right now. Register a handler and the poller starts
+              automatically.
+            </p>
+          )}
+          <Link
+            href="/docs/reversibility"
+            className="mt-3 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+          >
+            Executed vs recorded compensation <ArrowSquareOut size={12} />
+          </Link>
         </div>
       </SheetContent>
     </Sheet>
-  );
-}
-
-/* ── Compensation webhook ────────────────────────────────────────────────── */
-
-function WebhookSection() {
-  const [endpoint, setEndpoint] = useState<Endpoint | null | undefined>(undefined);
-  const [configuring, setConfiguring] = useState(false);
-
-  const load = useCallback(() => {
-    fetch(`/api/compensation-endpoints?account_id=${ACCOUNT}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setEndpoint(d.endpoint ?? null))
-      .catch(() => setEndpoint(null));
-  }, []);
-  useEffect(load, [load]);
-
-  return (
-    <Section
-      title="Compensation webhook"
-      description="warg POSTs the compensation context to your endpoint, HMAC-SHA256 signed. Matched second."
-      mode="list"
-    >
-      {endpoint === undefined ? (
-        <EmptyState>
-          <Skeleton className="h-7 w-2/3" />
-        </EmptyState>
-      ) : (
-        <StateRow
-          leading={<StatusDot tone={endpoint?.enabled ? "verified" : "muted"} />}
-          name={endpoint ? hostOf(endpoint.url) : "Not configured"}
-          mono={Boolean(endpoint)}
-          meta={endpoint ? `whsec_…${endpoint.secret_hint}` : "Receive signed compensation events"}
-          trailing={
-            <>
-              {endpoint && (
-                <StatusChip tone={endpoint.enabled ? "verified" : "neutral"} dot>
-                  {endpoint.enabled ? "Enabled" : "Disabled"}
-                </StatusChip>
-              )}
-              <QuietButton onClick={() => setConfiguring(true)}>Configure</QuietButton>
-            </>
-          }
-        />
-      )}
-      {configuring && (
-        <WebhookDrawer
-          existing={endpoint ?? null}
-          onClose={() => setConfiguring(false)}
-          onChanged={() => {
-            setConfiguring(false);
-            load();
-          }}
-        />
-      )}
-    </Section>
   );
 }
 
@@ -444,62 +498,6 @@ function WebhookDrawer({
         />
       </SheetContent>
     </Sheet>
-  );
-}
-
-/* ── Connectors (built-in executors) ─────────────────────────────────────── */
-
-function BuiltInSection() {
-  const [connectors, setConnectors] = useState<Connector[] | null>(null);
-  const [configuring, setConfiguring] = useState(false);
-
-  const load = useCallback(() => {
-    fetch(`/api/connectors?account_id=${ACCOUNT}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setConnectors(d.connectors ?? []))
-      .catch(() => setConnectors([]));
-  }, []);
-  useEffect(load, [load]);
-
-  const stripe = connectors?.find((c) => c.provider === "stripe") ?? null;
-
-  return (
-    <Section
-      title="Connectors"
-      description="warg acts on the external system directly with a restricted key. Matched last."
-      mode="list"
-    >
-      {connectors === null ? (
-        <EmptyState>
-          <Skeleton className="h-7 w-2/3" />
-        </EmptyState>
-      ) : (
-        <StateRow
-          leading={<SiStripe size={16} className="text-foreground" />}
-          name="Stripe"
-          mono={false}
-          meta="Refund charges, cancel subscriptions, debit balances"
-          trailing={
-            <>
-              <StatusChip tone={stripe ? "verified" : "neutral"} dot>
-                {stripe ? `Connected · rk_…${stripe.key_hint}` : "Not connected"}
-              </StatusChip>
-              <QuietButton onClick={() => setConfiguring(true)}>Configure</QuietButton>
-            </>
-          }
-        />
-      )}
-      {configuring && (
-        <StripeDrawer
-          existing={stripe}
-          onClose={() => setConfiguring(false)}
-          onChanged={() => {
-            setConfiguring(false);
-            load();
-          }}
-        />
-      )}
-    </Section>
   );
 }
 

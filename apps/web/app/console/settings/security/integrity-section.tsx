@@ -15,7 +15,8 @@ import Link from "next/link";
 import { ArrowSquareOut, SealCheck } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Section,
+  ScaffoldSection,
+  SettingsCard,
   Row,
   CardFooter,
   StateRow,
@@ -84,48 +85,51 @@ export function IntegritySection() {
 
   return (
     <>
-      <Section
+      <ScaffoldSection
         title="Signing key"
         description="The deployment signs decision receipts, checkpoints, and export manifests with this Ed25519 key. Verify them without trusting warg."
-        mode="bare"
       >
-        {publicKey ? (
-          <CodeBlock label={`ed25519 · ${publicKey.key_id}`} code={publicKey.public_key} />
-        ) : (
-          <Skeleton className="h-[88px] w-full rounded-md" />
-        )}
-        <div className="rounded-lg border border-border bg-card p-4">
-          <Row label="Key id">
-            <span className="truncate font-mono text-[12px] text-secondary">
-              {publicKey?.key_id ?? "—"}
-            </span>
-          </Row>
+        <div className="flex flex-col gap-3">
+          {publicKey ? (
+            <CodeBlock label={`ed25519 · ${publicKey.key_id}`} code={publicKey.public_key} />
+          ) : (
+            <Skeleton className="h-[88px] w-full rounded-md" />
+          )}
+          <div className="rounded-lg border border-border bg-card p-4">
+            <Row label="Key id">
+              <span className="truncate font-mono text-[12px] text-secondary">
+                {publicKey?.key_id ?? "—"}
+              </span>
+            </Row>
+          </div>
         </div>
-      </Section>
+      </ScaffoldSection>
 
-      <Section
+      <ScaffoldSection
         title="Checkpoints"
         description={
           anchorConfigured
             ? "A signed Merkle root over every session’s chain head, every 6 hours. Anchored externally via WARG_ANCHOR_URL."
             : "A signed Merkle root over every session’s chain head, every 6 hours. No external anchor is configured, so checkpoints prove internal consistency, not independence."
         }
-        mode="list"
-        footer={
-          <CardFooter helper={err ? undefined : "Or wait for the 6-hour schedule."}>
-            {err && <p className="text-[12px] text-tampered">{err}</p>}
-            <button
-              type="button"
-              onClick={() => void checkpointNow()}
-              disabled={busy}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-            >
-              <SealCheck size={13} weight="bold" />
-              {busy ? "Checkpointing…" : "Checkpoint now"}
-            </button>
-          </CardFooter>
-        }
       >
+        <SettingsCard
+          mode="list"
+          footer={
+            <CardFooter helper={err ? undefined : "Or wait for the 6-hour schedule."}>
+              {err && <p className="text-[12px] text-tampered">{err}</p>}
+              <button
+                type="button"
+                onClick={() => void checkpointNow()}
+                disabled={busy}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              >
+                <SealCheck size={13} weight="bold" />
+                {busy ? "Checkpointing…" : "Checkpoint now"}
+              </button>
+            </CardFooter>
+          }
+        >
         {checkpoints === null ? (
           <EmptyState>
             <Skeleton className="h-7 w-2/3" />
@@ -151,14 +155,14 @@ export function IntegritySection() {
             />
           ))
         )}
-      </Section>
-
-      <Link
-        href="/docs/evidence-export"
-        className="mt-4 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
-      >
-        The evidence pack and how to verify it <ArrowSquareOut size={12} />
-      </Link>
+        </SettingsCard>
+        <Link
+          href="/docs/evidence-export"
+          className="mt-4 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+        >
+          The evidence pack and how to verify it <ArrowSquareOut size={12} />
+        </Link>
+      </ScaffoldSection>
     </>
   );
 }

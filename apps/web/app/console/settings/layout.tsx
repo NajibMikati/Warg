@@ -13,9 +13,7 @@ export default function SettingsContentLayout({
       <div className="flex h-12 shrink-0 items-center border-b border-border bg-surface px-4">
         <span className="text-[13px] font-medium text-foreground">Settings</span>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-[680px] px-6 py-8">{children}</div>
-      </div>
+      <div className="min-h-0 flex-1 overflow-auto">{children}</div>
     </div>
   );
 }

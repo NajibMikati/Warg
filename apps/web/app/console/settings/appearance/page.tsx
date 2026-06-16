@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "@phosphor-icons/react";
-import { PageHeader, Section, Row, Divider } from "../ui";
+import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, Row, Divider } from "../ui";
 import { useSidebarPref, type SidebarMode } from "@/components/sidebar-pref";
 import { cn } from "@/lib/utils";
 
@@ -21,9 +21,10 @@ export default function AppearancePage() {
   const dark = mounted && resolvedTheme === "dark";
 
   return (
-    <>
+    <ScaffoldContainer>
       <PageHeader title="Appearance" description="Choose how the console looks and behaves." />
-      <Section title="Interface">
+      <ScaffoldSection title="Interface" description="Theme and sidebar behavior for this browser.">
+        <SettingsCard>
       <Row label="Theme">
         <button
           type="button"
@@ -57,7 +58,8 @@ export default function AppearancePage() {
           ))}
         </div>
       </Row>
-      </Section>
-    </>
+        </SettingsCard>
+      </ScaffoldSection>
+    </ScaffoldContainer>
   );
 }

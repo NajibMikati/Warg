@@ -11,7 +11,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Trash, ArrowsClockwise } from "@phosphor-icons/react";
 import {
   PageHeader,
-  Section,
+  ScaffoldContainer,
+  ScaffoldSection,
+  SettingsCard,
   Row,
   CardFooter,
   StateRow,
@@ -147,38 +149,39 @@ export function ApiKeysSection() {
   const activeKeys = keys.filter((k) => !k.revoked);
 
   return (
-    <>
+    <ScaffoldContainer>
       <PageHeader
         title="API keys"
         description="Keys authenticate your agents and attribute every action to this account."
       />
 
       {revealed && (
-        <Section
+        <ScaffoldSection
           title="New key"
           description={`Copy this now — it won’t be shown again. Keys are stored hashed; only the prefix is kept.`}
-          mode="bare"
         >
           <CodeBlock label={revealed.label} code={revealed.raw} />
-        </Section>
+        </ScaffoldSection>
       )}
 
-      <Section
+      <ScaffoldSection
         title="Create a key"
         description="One key serves any number of agents. Roll to rotate, revoke to invalidate."
-        footer={
-          <CardFooter helper="A new key is revealed once on creation.">
-            <button
-              type="button"
-              onClick={onCreate}
-              disabled={busy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-            >
-              <Plus size={14} weight="bold" /> New key
-            </button>
-          </CardFooter>
-        }
       >
+        <SettingsCard
+          footer={
+            <CardFooter helper="A new key is revealed once on creation.">
+              <button
+                type="button"
+                onClick={onCreate}
+                disabled={busy}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              >
+                <Plus size={14} weight="bold" /> New key
+              </button>
+            </CardFooter>
+          }
+        >
         <Row label="Account">
           <select
             value={account}
@@ -203,9 +206,11 @@ export function ApiKeysSection() {
             className="h-9 w-full max-w-xs rounded-md border border-border bg-inset px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
         </Row>
-      </Section>
+        </SettingsCard>
+      </ScaffoldSection>
 
-      <Section title="Active keys" mode="list">
+      <ScaffoldSection title="Active keys" description="Keys with write access to this account. Roll to rotate or revoke to invalidate.">
+        <SettingsCard mode="list">
         {loading && activeKeys.length === 0 ? (
           <EmptyState>
             <p className="text-[12.5px] text-muted">Provisioning your key…</p>
@@ -247,7 +252,8 @@ export function ApiKeysSection() {
             />
           ))
         )}
-      </Section>
-    </>
+        </SettingsCard>
+      </ScaffoldSection>
+    </ScaffoldContainer>
   );
 }

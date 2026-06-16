@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Section,
+  ScaffoldSection,
+  SettingsCard,
   StateRow,
   StatusDot,
   StatusChip,
@@ -80,11 +81,11 @@ export function RedactionSection() {
 
   return (
     <>
-      <Section
+      <ScaffoldSection
         title="Redaction"
         description="Redaction applies to recorded evidence only, before it is hashed. Forwarded traffic is never modified, and no unredacted copy is stored."
-        mode="list"
       >
+        <SettingsCard mode="list">
         {config === null ? (
           <EmptyState>
             <Skeleton className="h-7 w-2/3" />
@@ -107,23 +108,26 @@ export function RedactionSection() {
             );
           })
         )}
-      </Section>
+        </SettingsCard>
+      </ScaffoldSection>
 
-      <Section
+      <ScaffoldSection
         title="Custom rules"
         description="Redact by key path (e.g. inputs.card or inputs.*.token) or by a regex over string values. Either match redacts."
-        mode="list"
-        footer={
-          <CardFooter helper="Match a key path or a value pattern.">
-            <QuietButton
-              onClick={() => setEditing({ index: -1, rule: { name: "" } })}
-              aria-label="Add custom redaction rule"
-            >
-              <Plus size={13} weight="bold" className="mr-1" /> Add rule
-            </QuietButton>
-          </CardFooter>
-        }
       >
+        <SettingsCard
+          mode="list"
+          footer={
+            <CardFooter helper="Match a key path or a value pattern.">
+              <QuietButton
+                onClick={() => setEditing({ index: -1, rule: { name: "" } })}
+                aria-label="Add custom redaction rule"
+              >
+                <Plus size={13} weight="bold" className="mr-1" /> Add rule
+              </QuietButton>
+            </CardFooter>
+          }
+        >
         {config === null ? (
           <EmptyState>
             <Skeleton className="h-7 w-1/2" />
@@ -154,7 +158,8 @@ export function RedactionSection() {
             />
           ))
         )}
-      </Section>
+        </SettingsCard>
+      </ScaffoldSection>
 
       <RuleSheet
         open={editing !== null}
