@@ -174,6 +174,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       inserted += group.length;
     }
     if (auth.keyId) void store.touchApiKey(auth.keyId).catch(() => {});
+    // SDK door: the session's declared intent (track({ intent })) rides the
+    // x-warg-intent header. Store it once per session (session metadata, not an
+    // event field). First write wins; best-effort and never blocks ingest.
+    const sdkIntent = request.headers.get("x-warg-intent")?.trim();
+    if (sdkIntent) {
+      for (const sessionId of bySession.keys()) {
+        void store.saveSessionIntent(accountId, sessionId, sdkIntent).catch(() => {});
+      }
+    }
     // Approve-then-retry (SDK door): an event that declares
     // metadata.approval_id is the retry an approval armed. Consume the grant
     // best-effort so the console shows it as consumed and it can never arm a

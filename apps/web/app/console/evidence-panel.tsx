@@ -55,6 +55,8 @@ interface DecisionTrace {
   final: string;
   fail_open?: boolean;
   grant?: boolean;
+  /** Intent-drift score + reason, present only when a drift rule was evaluated. */
+  drift?: { score: number; reason: string };
 }
 
 type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
@@ -151,7 +153,27 @@ export function EvidencePanel({
 
   // ── Session siblings (the run/timeline strip) ────────────────────────────
   const [siblings, setSiblings] = useState<AgentEvent[] | null>(null);
+  const [sessionIntent, setSessionIntent] = useState<string | null>(null);
   const sessionId = event?.session_id ?? null;
+
+  // The session's declared goal (if any), shown once at the top of the run view.
+  useEffect(() => {
+    setSessionIntent(null);
+    if (!sessionId) return;
+    let alive = true;
+    fetch(
+      `/api/session-intent?account_id=${encodeURIComponent(CONSOLE_ACCOUNT)}&session_id=${encodeURIComponent(sessionId)}`,
+      { cache: "no-store" },
+    )
+      .then((r) => r.json())
+      .then((d: { intent?: string | null }) => {
+        if (alive) setSessionIntent(d.intent && d.intent.trim() ? d.intent : null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sessionId]);
   useEffect(() => {
     if (!sessionId) {
       setSiblings(null);
@@ -390,6 +412,15 @@ export function EvidencePanel({
           />
         ) : (
         <div className="flex-1 animate-fade-up overflow-y-auto px-5 py-4">
+          {/* Goal — the session's declared intent, shown once at the top of the
+              run view so the operator sees what the agent set out to do. Omitted
+              entirely when no intent was resolved. */}
+          {sessionIntent && (
+            <p className="mb-3 text-[12.5px] leading-relaxed text-secondary">
+              <span className="text-faint">Goal:</span> {sessionIntent}
+            </p>
+          )}
+
           {/* Run timeline — sibling events in this session, this one highlighted.
               Turns the event from an island into a narrative. */}
           {siblings && siblings.length > 1 && (
@@ -843,6 +874,12 @@ function decisionSentence(d: DecisionTrace): string {
   if (d.fail_open) {
     return "Allowed — the policy path errored, so warg failed open and forwarded the action.";
   }
+  // Drift-driven holds get the plain-English drift story, not a bare number.
+  if (d.drift && (d.final === "require_approval" || d.final === "block")) {
+    const pct = d.drift.score.toFixed(2);
+    const verb = d.final === "block" ? "Blocked" : "Held for review";
+    return `${verb}. This action drifted from the session goal (${pct}): ${d.drift.reason}`;
+  }
   const matched = d.policy !== "no match" ? d.policy.matched : null;
   const tierNote =
     d.tier !== "not enforced" ? `the ${d.tier.agentTier} tier holds ${d.classified} actions` : null;
@@ -938,6 +975,14 @@ function DecisionBlock({ event, decision }: { event: AgentEvent; decision: Decis
                 </span>
               )}
             </TraceRow>
+            {decision.drift && (
+              <TraceRow k="Intent drift">
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <span className="font-mono tabular-nums text-foreground">{decision.drift.score.toFixed(2)}</span>
+                  <span className="text-[11px] text-muted">{decision.drift.reason}</span>
+                </span>
+              </TraceRow>
+            )}
             <TraceRow k="Final">
               <span className="font-mono capitalize text-foreground">{decision.final}</span>
             </TraceRow>

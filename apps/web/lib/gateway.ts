@@ -148,6 +148,41 @@ export const ANTHROPIC: ProviderConfig = {
   errorBody: (message) => ({ type: "error", error: { type: "warg_gateway_error", message } }),
 };
 
+/**
+ * Pull the first system + first user message out of a request body for the
+ * best-effort intent derivation (OpenAI `messages[]`, Anthropic `system` +
+ * `messages[]`). Content may be a string or an array of blocks; we stringify
+ * conservatively. Only ever read when a drift rule is enabled and no intent was
+ * declared, so it is off the hot path by default.
+ */
+function firstMessages(body: unknown): { system?: string; user?: string } | undefined {
+  const b = body as { system?: unknown; messages?: unknown };
+  const msgs = Array.isArray(b?.messages) ? (b.messages as Record<string, unknown>[]) : [];
+  let system = typeof b?.system === "string" ? b.system : undefined;
+  let user: string | undefined;
+  for (const m of msgs) {
+    const role = m?.role;
+    const content = blockText(m?.content);
+    if (role === "system" && !system) system = content;
+    if (role === "user" && !user) user = content;
+    if (system && user) break;
+  }
+  if (!system && !user) return undefined;
+  return { system, user };
+}
+
+/** Flatten message content (string, or an array of {text}/{content} blocks). */
+function blockText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((c) => (typeof c === "string" ? c : typeof (c as { text?: unknown })?.text === "string" ? (c as { text: string }).text : ""))
+      .filter(Boolean)
+      .join(" ");
+  }
+  return "";
+}
+
 function parseArgs(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     return raw as Record<string, unknown>;
@@ -207,7 +242,14 @@ export async function handleGateway(
       // One shared path: first-match policy, then the tier baseline, plus the
       // full decision trace (identical to the MCP door for the same action).
       const rules = await loadEnforcementRules(accountSlug);
-      const resolved = await resolveDecision(accountSlug, agentId, calls, rules);
+      // Intent (header > derivation) only matters when a drift rule is enabled;
+      // resolveDecision evaluates that laziness internally before touching it.
+      const headerIntent = request.headers.get("x-warg-intent")?.trim() || undefined;
+      const resolved = await resolveDecision(accountSlug, agentId, calls, rules, {
+        sessionId,
+        intentHint: headerIntent,
+        deriveMessages: firstMessages(body),
+      });
       decision = resolved.decision;
       trace = resolved.trace;
       // Approve-then-retry: before holding on require_approval, check whether

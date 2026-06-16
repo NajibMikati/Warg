@@ -50,6 +50,11 @@ export interface TransportOptions {
   endpoint: string;
   /** Optional bearer token / API key sent as Authorization header. */
   apiKey?: string;
+  /**
+   * Extra headers sent on every ingest POST (e.g. the session's declared
+   * `x-warg-intent`). Additive and optional; never overrides content-type/auth.
+   */
+  headers?: Record<string, string>;
   /** Max events per network request. Default 50. */
   batchSize?: number;
   /** Base delay (ms) for exponential backoff. Default 500. */
@@ -69,6 +74,7 @@ export interface TransportOptions {
 export class Transport {
   private readonly endpoint: string;
   private readonly apiKey?: string;
+  private readonly extraHeaders: Record<string, string>;
   private readonly batchSize: number;
   private readonly baseRetryDelayMs: number;
   private readonly maxRetryDelayMs: number;
@@ -88,6 +94,7 @@ export class Transport {
   constructor(options: TransportOptions) {
     this.endpoint = options.endpoint;
     this.apiKey = options.apiKey;
+    this.extraHeaders = options.headers ?? {};
     this.batchSize = options.batchSize ?? 50;
     this.baseRetryDelayMs = options.baseRetryDelayMs ?? 500;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30_000;
@@ -166,6 +173,7 @@ export class Transport {
   private async send(batch: SealedEvent[]): Promise<boolean> {
     try {
       const headers: Record<string, string> = {
+        ...this.extraHeaders,
         "content-type": "application/json",
       };
       if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;

@@ -46,6 +46,15 @@ export type ReversibilityClass =
  */
 export const REVERSIBILITY_CLASS_FIELD = "reversibility_class";
 
+/**
+ * Reserved condition field: a rule whose condition keys on this matches the
+ * action's INTENT DRIFT score (a numeric 0..1 compare), not a tool input. The
+ * score (how far the action strays from the session's declared goal) is the one
+ * place warg reads meaning; it is computed lazily and only when an enabled rule
+ * references this field. Absent score = the condition never matches (fail-open).
+ */
+export const INTENT_DRIFT_FIELD = "intent_drift";
+
 /** Default action_type/tool → class map (mirrors lib/reversibility DEFAULT_RULES). */
 export const DEFAULT_REVERSIBILITY_CLASSES: Record<string, ReversibilityClass> = {
   search: "idempotent",
@@ -224,6 +233,14 @@ function conditionMatches(
     if (c.operator === "!=") return cls !== c.value;
     return false;
   }
+  if (c.field === INTENT_DRIFT_FIELD) {
+    // The score lives on the context, not the inputs. A missing score (no
+    // intent, judge timeout, parse error) NEVER matches — the condition is
+    // fail-open by construction, so a drift rule can only ever ADD a hold.
+    const score = ctx?.intentDrift;
+    if (typeof score !== "number" || !Number.isFinite(score)) return false;
+    return compare(score, c.operator, c.threshold);
+  }
   return matches(inputs, c.field, c.operator, c.threshold);
 }
 
@@ -236,6 +253,13 @@ export interface PolicyEvalContext {
    * match (backward-compatible).
    */
   reversibilityClass?: string;
+  /**
+   * How far this action strays from the session's declared goal, 0..1
+   * (0 = on goal, 1 = unrelated). Set by the shared decide path ONLY when an
+   * enabled rule references `intent_drift`. Null/absent = the intent_drift
+   * condition never matches (fail-open: a missing or failed score never blocks).
+   */
+  intentDrift?: number | null;
 }
 
 /**
@@ -269,6 +293,13 @@ export interface DecisionTrace {
   fail_closed?: true;
   /** Set when an approve-then-retry grant let an otherwise-held call through. */
   grant?: true;
+  /**
+   * The intent-drift score and one-line reason, recorded ONLY when a drift rule
+   * was evaluated (an enabled rule referenced `intent_drift` and a score was
+   * obtained for the governing call). Never the judge prompt or response — only
+   * the resulting score and short reason. Absent when no drift rule ran.
+   */
+  drift?: { score: number; reason: string };
 }
 
 /** The result of evaluating an action against the loaded rules. */

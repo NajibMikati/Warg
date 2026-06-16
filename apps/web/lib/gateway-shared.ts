@@ -19,6 +19,7 @@ import {
   computeHash,
   redactParts,
   DEFAULT_REDACTION_CONFIG,
+  INTENT_DRIFT_FIELD,
   type AgentEvent,
   type DecisionTrace,
   type Policy,
@@ -29,6 +30,9 @@ import { getStore, appendToSession } from "./store";
 import { loadRules, classifyAction, classifyEvent, type ReversibilityRule } from "./reversibility";
 import { tierBaseline, GOV_AGENT, TRUST_ACTION, DEFAULT_TIER, type Tier } from "./trust";
 import { hashApiKey } from "./api-key";
+// Imported as a namespace so the lazy drift call goes through the module and can
+// be spied/asserted in tests (the "scoreDrift is never called" guarantee).
+import * as intentDrift from "./intent-drift";
 
 export type { DecisionTrace } from "@accountability/core";
 
@@ -64,16 +68,24 @@ export function decide(
   classOf?: (call: ToolCall) => string | undefined,
   /** The acting agent's failure mode for an ENGINE-level error. Default "open". */
   failMode: "open" | "closed" = "open",
+  /**
+   * Per-call intent-drift score (0..1), precomputed by `resolveDecision` ONLY
+   * when an enabled rule references `intent_drift`. Null/absent = the
+   * `intent_drift` condition never matches (fail-open).
+   */
+  driftOf?: (call: ToolCall) => number | null,
 ): GatewayDecision {
   try {
     const engine = new PolicyEngine({ rules });
     let pending: GatewayDecision | null = null;
     for (const call of calls) {
-      // Pass the acting agent so agent-scoped flow rules evaluate correctly, and
-      // the action's class so reversibility-class rules can fire.
+      // Pass the acting agent so agent-scoped flow rules evaluate correctly, the
+      // action's class so reversibility-class rules can fire, and the drift score
+      // so an `intent_drift` rule can fire (null when none applies).
       const d = engine.evaluate(call.name, call.inputs, {
         agentId,
         reversibilityClass: classOf?.(call),
+        intentDrift: driftOf?.(call) ?? null,
       });
       // A fail-closed RULE blocked because its own evaluation threw.
       if (d.failClosed) {
@@ -220,6 +232,27 @@ function ruleExpr(rule: Policy): string | undefined {
   return undefined;
 }
 
+/** True iff this rule's primary or ANDed conditions reference intent_drift. */
+function ruleUsesIntentDrift(rule: Policy): boolean {
+  if (rule.field === INTENT_DRIFT_FIELD) return true;
+  return Boolean(rule.all?.some((c) => c.field === INTENT_DRIFT_FIELD));
+}
+
+/** True iff at least one ENABLED rule in the set references intent_drift. */
+export function rulesUseIntentDrift(rules: Policy[]): boolean {
+  return rules.some((r) => r.enabled !== false && ruleUsesIntentDrift(r));
+}
+
+/** Optional inputs for the (lazy, off-by-default) intent-drift path. */
+export interface ResolveOptions {
+  /** Session scope: resolves/stores intent and caches the drift score. */
+  sessionId?: string;
+  /** Explicit intent (x-warg-intent header / SDK option), if present. */
+  intentHint?: string;
+  /** Live first messages for best-effort derivation (gateway only). */
+  deriveMessages?: { system?: string; user?: string };
+}
+
 export interface ResolvedDecision {
   decision: GatewayDecision;
   trace: DecisionTrace;
@@ -239,6 +272,7 @@ export async function resolveDecision(
   agentId: string,
   calls: ToolCall[],
   enforceRules: Policy[],
+  opts?: ResolveOptions,
 ): Promise<ResolvedDecision> {
   try {
     const ctx = await tierContext(accountSlug);
@@ -246,7 +280,37 @@ export async function resolveDecision(
     const classOf = (call: ToolCall): string =>
       classifyAction(call.name, call.name, call.inputs, ctx.rules);
 
-    const policyDecision = decide(enforceRules, calls, agentId, classOf, failMode);
+    // ── Intent drift (LAZY, OFF BY DEFAULT) ───────────────────────────────
+    // scoreDrift runs ONLY when an enabled rule references intent_drift AND the
+    // session has a resolvable intent. Otherwise there is zero added latency and
+    // zero judge cost. A null score never matches the condition (fail-open).
+    let driftOf: ((call: ToolCall) => number | null) | undefined;
+    let driftByCall: Map<ToolCall, intentDrift.DriftResult> | undefined;
+    if (opts?.sessionId && rulesUseIntentDrift(enforceRules)) {
+      const intent = await intentDrift.resolveSessionIntent(accountSlug, opts.sessionId, {
+        header: opts.intentHint,
+        deriveMessages: opts.deriveMessages,
+        accountId: accountSlug,
+      });
+      if (intent) {
+        driftByCall = new Map();
+        const scoreByCall = new Map<ToolCall, number | null>();
+        await Promise.all(
+          calls.map(async (call) => {
+            const r = await intentDrift.scoreDrift(
+              intent,
+              { action_type: call.name, tool_name: call.name, inputs: call.inputs },
+              { accountId: accountSlug, sessionId: opts.sessionId },
+            );
+            scoreByCall.set(call, r ? r.score : null);
+            if (r) driftByCall!.set(call, r);
+          }),
+        );
+        driftOf = (call) => scoreByCall.get(call) ?? null;
+      }
+    }
+
+    const policyDecision = decide(enforceRules, calls, agentId, classOf, failMode, driftOf);
     // A fail-closed block is already most-restrictive; skip tier layering.
     const finalDecision = policyDecision.failClosed
       ? policyDecision
@@ -280,12 +344,17 @@ export async function resolveDecision(
       }
     }
 
+    // Record the drift score + reason only when a drift rule was evaluated and a
+    // score was obtained for the governing call (never the prompt or response).
+    const governingDrift = governingCall && driftByCall ? driftByCall.get(governingCall) : undefined;
+
     const trace: DecisionTrace = {
       classified: governingClass,
       policy: policyTrace,
       tier: tierTrace,
       final: finalDecision.decision,
       ...(finalDecision.failClosed ? { fail_closed: true } : {}),
+      ...(governingDrift ? { drift: governingDrift } : {}),
     };
     return { decision: finalDecision, trace, governingClass };
   } catch (err) {

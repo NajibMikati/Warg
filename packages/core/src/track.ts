@@ -72,6 +72,15 @@ export interface TrackOptions {
   authority: string;
 
   /**
+   * The session's declared goal, in one line ("issue refunds for order 4182").
+   * Sent to the server as `x-warg-intent` so warg can store it as session
+   * metadata and (if an enabled rule uses `intent_drift`) score how far each
+   * action strays from it. Optional and advisory; absence simply means no drift
+   * scoring for this session. Never alters the traffic your agent sends.
+   */
+  intent?: string;
+
+  /**
    * Ingestion endpoint URL. Defaults to the ACCOUNTABILITY_API_URL env var.
    * Required (via option or env) unless you pass a prebuilt `transport`.
    */
@@ -161,11 +170,15 @@ export function track<Instrumented = unknown>(
   const accountId = options.accountId ?? "default";
   const endpoint = resolveEndpoint(options.endpoint);
 
+  const intent = options.intent?.trim();
   const transport =
     options.transport ??
     new Transport({
       endpoint: mustHaveEndpoint(endpoint ?? options.transportOptions?.endpoint),
       apiKey: secret,
+      // Declare the session goal once so the server can store it as session
+      // metadata for optional intent-drift scoring. Header carries no secrets.
+      ...(intent ? { headers: { "x-warg-intent": intent } } : {}),
       ...options.transportOptions,
     });
 

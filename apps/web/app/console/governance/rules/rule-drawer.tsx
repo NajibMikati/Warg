@@ -21,6 +21,7 @@ import {
   OUTCOME_META,
   OUTCOME_ORDER,
   REVERSIBILITY_CLASS_FIELD,
+  INTENT_DRIFT_FIELD,
   RuleSentence,
   type Condition,
   type GuardRule,
@@ -53,6 +54,19 @@ const TEMPLATES: RuleTemplate[] = [
       outcome: "require_approval",
       label: "Require approval for irreversible actions",
       all: [{ field: REVERSIBILITY_CLASS_FIELD, operator: "==", threshold: 0, value: "irreversible" }],
+    },
+  },
+  {
+    id: "intent-drift-approval",
+    label: "Hold actions that drift from the session goal",
+    blurb: "Any action that strays far from the declared goal is held for a human.",
+    body: {
+      action_type: "*",
+      field: INTENT_DRIFT_FIELD,
+      operator: ">",
+      threshold: 0.7,
+      outcome: "require_approval",
+      label: "Hold actions that drift from the session goal",
     },
   },
 ];
@@ -337,7 +351,7 @@ export function RuleDrawer({
                     value={c.field}
                     onChange={(v) => updateCond(setDraft, i, "field", v)}
                     placeholder="amount_usd"
-                    options={["amount_usd", "amount", "quantity", "count"]}
+                    options={["amount_usd", "amount", "quantity", "count", INTENT_DRIFT_FIELD]}
                     listId="rule-fields"
                     mono
                   />
@@ -370,6 +384,15 @@ export function RuleDrawer({
                 </div>
               ))}
             </div>
+          )}
+
+          {draft.conditions.some((c) => c.field.trim() === INTENT_DRIFT_FIELD) && (
+            <p className="mt-2 rounded-md border border-border bg-background px-3 py-2 text-[11.5px] leading-relaxed text-muted">
+              <span className="font-mono text-foreground">intent_drift</span> is how far this action
+              strays from the session&apos;s stated goal (0 = on goal, 1 = unrelated). warg scores it
+              with a quick model judge only when this rule is enabled. A common threshold is 0.7. If no
+              goal is set or the score cannot be read, the rule does not fire.
+            </p>
           )}
 
           {/* THEN */}

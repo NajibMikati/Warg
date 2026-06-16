@@ -374,6 +374,14 @@ export interface EventStore {
   /** Create or replace the account's redaction config. */
   saveRedactionConfig(accountId: string, config: RedactionConfig): Promise<void>;
 
+  /**
+   * The session's declared intent (goal text), or null. Session-level metadata,
+   * NOT an event field — set once per session, read cheaply by the drift path.
+   */
+  getSessionIntent(accountId: string, sessionId: string): Promise<string | null>;
+  /** Store the resolved session intent. First write wins (set once per session). */
+  saveSessionIntent(accountId: string, sessionId: string, intent: string): Promise<void>;
+
   /** List all accounts (tenants). */
   listAccounts(): Promise<Account[]>;
   /** Resolve a key HASH to its (non-revoked) owning account, or null. */
@@ -1035,6 +1043,30 @@ export class SupabaseStore implements EventStore {
         { onConflict: "account_id" },
       );
     if (error) throw new Error(`saveRedactionConfig failed: ${error.message}`);
+  }
+
+  async getSessionIntent(accountId: string, sessionId: string): Promise<string | null> {
+    const { data, error } = await this.client
+      .from("session_intent")
+      .select("intent")
+      .eq("account_id", accountId)
+      .eq("session_id", sessionId)
+      .maybeSingle();
+    if (error) throw new Error(`getSessionIntent failed: ${error.message}`);
+    const intent = data?.intent;
+    return typeof intent === "string" && intent.length > 0 ? intent : null;
+  }
+
+  async saveSessionIntent(accountId: string, sessionId: string, intent: string): Promise<void> {
+    // First write wins: the intent is set once per session. ignoreDuplicates
+    // keeps a later derivation from clobbering an explicit declaration.
+    const { error } = await this.client
+      .from("session_intent")
+      .upsert(
+        { account_id: accountId, session_id: sessionId, intent },
+        { onConflict: "account_id,session_id", ignoreDuplicates: true },
+      );
+    if (error) throw new Error(`saveSessionIntent failed: ${error.message}`);
   }
 
   async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {
@@ -2316,6 +2348,31 @@ export class LocalFileStore implements EventStore {
     all[accountId] = config;
     await fs.mkdir(path.dirname(this.redactionFile), { recursive: true });
     await fs.writeFile(this.redactionFile, JSON.stringify(all, null, 2), "utf8");
+  }
+
+  // ── session intent (dev fallback) ───────────────────────────────────────────
+  private get sessionIntentFile(): string {
+    return path.join(process.cwd(), ".local-store", "session_intent.json");
+  }
+  private async readSessionIntents(): Promise<Record<string, string>> {
+    try {
+      return JSON.parse(await fs.readFile(this.sessionIntentFile, "utf8")) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  }
+  async getSessionIntent(accountId: string, sessionId: string): Promise<string | null> {
+    const all = await this.readSessionIntents();
+    const v = all[`${accountId}:${sessionId}`];
+    return typeof v === "string" && v.length > 0 ? v : null;
+  }
+  async saveSessionIntent(accountId: string, sessionId: string, intent: string): Promise<void> {
+    const all = await this.readSessionIntents();
+    const key = `${accountId}:${sessionId}`;
+    if (all[key]) return; // first write wins
+    all[key] = intent;
+    await fs.mkdir(path.dirname(this.sessionIntentFile), { recursive: true });
+    await fs.writeFile(this.sessionIntentFile, JSON.stringify(all, null, 2), "utf8");
   }
 
   async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {

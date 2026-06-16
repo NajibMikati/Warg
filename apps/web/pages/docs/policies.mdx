@@ -162,6 +162,52 @@ threshold can express: "anything an agent cannot take back needs a human first."
 If an event predates classification and carries no class, a `reversibility_class`
 condition simply does not match — existing rules and events are unaffected.
 
+## Match on intent drift
+
+Structure rules (numeric fields, reversibility class) catch actions that are
+out of bounds. They cannot catch an action that is structurally valid but
+semantically **wrong**: a refund that is within limits yet unrelated to what the
+session set out to do. The `intent_drift` condition closes that gap.
+
+A session can declare an optional **goal** (one line of task text). Warg resolves
+it once, first non-empty wins:
+
+1. the `x-warg-intent` header on a gateway or MCP request,
+2. the SDK `track({ intent })` option,
+3. a best-effort summary of the session's first model prompt.
+
+When an **enabled** rule references `intent_drift`, Warg asks a quick model judge
+how far the action strays from that goal and returns a score from `0` (on goal) to
+`1` (unrelated). A rule then compares the score with the usual numeric operators:
+
+```json
+{
+  "action_type": "*",
+  "field": "intent_drift",
+  "operator": ">",
+  "threshold": 0.7,
+  "outcome": "require_approval",
+  "label": "Hold actions that drift from the session goal"
+}
+```
+
+In **Governance → Rules**, this is the one-click template **Hold actions that
+drift from the session goal**. It is suggested, never auto-enabled. When a drift
+rule was evaluated, the score and a one-line reason appear in the Evidence panel
+decision block ("Held for review. This action drifted from the session goal
+(0.82): ..."), and the session goal is shown at the top of the run view.
+
+<Callout type="warning">
+  Intent drift uses a single LLM judge call, so it is **best-effort and
+  advisory**. It is **optional and off by default**: the judge is never called
+  unless an enabled rule uses `intent_drift`, so there is zero added latency or
+  cost otherwise. It is **fail-open**: a session with no goal, a judge timeout
+  (hard 1.5s), or a parse failure never matches the condition and never blocks an
+  action. Warg never logs the provider key, the judge prompt, or the judge
+  response. Only the resulting score and short reason are stored, on the decision
+  trace.
+</Callout>
+
 ## On evaluation error (`on_error`)
 
 Warg fails **open** by default: if a rule's evaluation throws, the rule is skipped
@@ -195,7 +241,8 @@ audit trail shows exactly why the action was held.
 
 ## Current limits
 
-- A single rule compares one **numeric field** to a threshold, or the reserved
-  **`reversibility_class`** field to a class string. Compound boolean logic and
+- A single rule compares one **numeric field** to a threshold, the reserved
+  **`reversibility_class`** field to a class string, or the reserved
+  **`intent_drift`** score to a `0..1` threshold. Compound boolean logic and
   regex matching are not yet supported — model them as multiple rules on the same
   `action_type`.

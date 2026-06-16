@@ -554,3 +554,15 @@ alter table public.redaction_config enable row level security;
 alter table public.policies
   add column if not exists on_error text
   check (on_error is null or on_error in ('open', 'closed'));
+
+-- Session intent (Phase 7 — intent drift). Optional declared goal per session,
+-- stored as session metadata (NOT an event field; the event schema is frozen).
+create table if not exists public.session_intent (
+  account_id  text        not null,
+  session_id  text        not null,
+  intent      text        not null,
+  created_at  timestamptz not null default now(),
+  primary key (account_id, session_id)
+);
+
+alter table public.session_intent enable row level security;

@@ -204,7 +204,14 @@ export async function POST(request: Request, ctx: Ctx): Promise<Response> {
   try {
     const rules = await loadEnforcementRules(accountSlug);
     const calls = [{ name: toolName, inputs: args }];
-    const resolved = await resolveDecision(accountSlug, agentId, calls, rules);
+    // MCP carries no LLM messages to derive from, so intent comes from the
+    // explicit x-warg-intent header (when present). Drift stays lazy/off unless
+    // an enabled rule uses it.
+    const headerIntent = request.headers.get("x-warg-intent")?.trim() || undefined;
+    const resolved = await resolveDecision(accountSlug, agentId, calls, rules, {
+      sessionId,
+      intentHint: headerIntent,
+    });
     decision = resolved.decision;
     trace = resolved.trace;
     if (decision.decision === "require_approval") {

@@ -433,3 +433,48 @@ Appearance pages, and copy that drops the placeholder/AI-slop phrasing.
 | `apps/web/app/console/settings/appearance/page.tsx` | Replace the lone theme toggle with a System / Light / Dark picker, each a card with a small chrome preview and a selected-state accent ring + check. |
 | `apps/web/app/console/settings/connect/connect-tabs.tsx` | Gateway provider chips render colored brand logos with proper labels (OpenAI/Anthropic/n8n), wrap instead of overflowing; the arrive-step link reads "Open the activity feed" (was the stale "Monitor → Events"). |
 | `apps/web/app/console/settings/connect/connect-quickstart.tsx` | Provider logos accept a brand `color`; replace the placeholder-grade "Connected. First gateway request received" / "Waiting for first request…" with "Live · receiving traffic" / "Listening for your first request…". |
+
+# Intent drift
+
+A new semantic rule condition: how far does an action stray from the session's
+declared goal? It absorbs the one feature AgentRein leads on into warg's existing
+first-match-wins engine with zero new pillars, no new nav, and no new section.
+Configured in Govern → Rules; observed in the Evidence panel decision block and
+the Observe → Activity run view. OFF BY DEFAULT, fully fail-open, and lazy: the
+LLM judge is never called unless an enabled rule uses `intent_drift`, so there is
+zero added latency or cost otherwise. No event schema, hashing, or canonicalization
+change — intent rides session metadata, score/reason ride `metadata.decision`. 49
+core + 86 web tests green.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/intent-drift.ts` | The ONE place warg reads meaning: `scoreDrift(intent, action)` (single cheap judge via the existing provider-key decrypt path, hard 1.5s timeout, cache by (session, action fingerprint), null on any failure), `deriveIntent` (one-line goal summary), and `resolveSessionIntent` (header > SDK option > derivation, stored once per session). Never logs the key, prompt, or response. |
+| `apps/web/app/api/session-intent/route.ts` | GET the stored session goal (account_id + session_id) for the Evidence panel "Goal:" line. |
+| `apps/web/test/intent-drift.test.ts` | Laziness (scoreDrift + resolveSessionIntent never called without an enabled drift rule, asserted via spies), high-drift hold + score/reason in the trace, judge null → fail-open allow, absent intent → no match, resolution order (header > SDK > derive), and scoreDrift cache (judge once) + timeout + parse-failure. |
+| `supabase/migrations/20260626000000_session_intent.sql` | `session_intent` table (account_id + session_id → intent), session metadata only; NOT an event field. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `packages/core/src/policy.ts` | `INTENT_DRIFT_FIELD`; `PolicyEvalContext.intentDrift` (numeric, fail-open when absent); `conditionMatches` handles `intent_drift` with the existing numeric operators; `DecisionTrace.drift` carries score + reason. |
+| `packages/core/src/track.ts` | `TrackOptions.intent` — declare the session goal once; sent to the server as the `x-warg-intent` header. |
+| `packages/core/src/transport.ts` | Optional `headers` on the transport so the SDK can carry `x-warg-intent` on ingest (additive; never overrides content-type/auth). |
+| `apps/web/lib/gateway-shared.ts` | `decide` accepts a per-call `driftOf`; `resolveDecision` accepts `{ sessionId, intentHint, deriveMessages }` and, ONLY when an enabled rule uses `intent_drift`, resolves the session intent and scores each call lazily, then records the governing call's score/reason in `trace.drift`. `rulesUseIntentDrift` is the once-per-evaluation laziness gate. scoreDrift is reached through the module namespace so tests can assert it is never called. |
+| `apps/web/lib/gateway.ts` | Pass `sessionId`, the `x-warg-intent` header, and the request's first system/user message (for best-effort derivation) into `resolveDecision`. |
+| `apps/web/app/api/mcp/[slug]/route.ts` | Pass `sessionId` + the `x-warg-intent` header into `resolveDecision` (MCP has no messages to derive from). |
+| `apps/web/app/api/events/route.ts` | Store the SDK-declared `x-warg-intent` as the session intent on ingest (first write wins, best-effort, never blocks ingest). |
+| `apps/web/lib/store.ts` | `getSessionIntent`/`saveSessionIntent` (Supabase `session_intent` table + dev file store), first-write-wins. |
+| `apps/web/app/console/governance/rules/rule-drawer.tsx` | `intent_drift` selectable as a condition field, the "Hold actions that drift from the session goal" one-click template, and the 0..1 explainer. |
+| `apps/web/app/console/governance/rules/shared.tsx` | `INTENT_DRIFT_FIELD`; render the condition as "intent drift > 0.7". |
+| `apps/web/app/console/evidence-panel.tsx` | Decision block shows the drift hold in plain English ("Held for review. This action drifted from the session goal (0.82): ..."); a Drift trace row; and a "Goal: <intent>" line at the top of the run view (omitted when no intent). |
+| `supabase/schema.sql` | Canonical copy of the `session_intent` table. |
+| `apps/web/pages/docs/policies.mdx` | "Match on intent drift" section: the condition, the suggested template, and the honest note (LLM judge, best-effort/advisory, optional, off by default, fail-open, never logs key/prompt/response). |
+| `README.md` | Capability table Intercept row notes intent-drift matching. |
+
+Untouched by design: canonicalization/hashing, `append_batch`, the integrity
+verifier, the executor layer, the doors' forwarding/streaming, projection
+internals, marketing files. No event schema or hashing change; intent is session
+metadata and score/reason ride `metadata.decision`.

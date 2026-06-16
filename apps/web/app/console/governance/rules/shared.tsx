@@ -23,6 +23,9 @@ export interface Condition {
 /** Reserved condition field: matches the action's reversibility class (string). */
 export const REVERSIBILITY_CLASS_FIELD = "reversibility_class";
 
+/** Reserved condition field: matches the action's intent-drift score (0..1). */
+export const INTENT_DRIFT_FIELD = "intent_drift";
+
 export interface GuardRule {
   id: string;
   account_id: string;
@@ -94,6 +97,10 @@ function condText(c: { field: string; operator: Operator; threshold: number; val
   // Reserved class condition reads as plain English: "class is irreversible".
   if (c.field === REVERSIBILITY_CLASS_FIELD) {
     return `class ${c.operator === "!=" ? "is not" : "is"} ${c.value ?? "?"}`;
+  }
+  // Reserved drift condition reads as "intent drift > 0.7".
+  if (c.field === INTENT_DRIFT_FIELD) {
+    return `intent drift ${OP_GLYPH[c.operator]} ${c.threshold}`;
   }
   return `${c.field} ${OP_GLYPH[c.operator]} ${c.threshold}`;
 }
