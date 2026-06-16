@@ -14,9 +14,7 @@ export default function SettingsContentLayout({
         <span className="text-[13px] font-medium text-foreground">Settings</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-6 py-8">
-          {children}
-        </div>
+        <div className="mx-auto w-full max-w-[680px] px-6 py-8">{children}</div>
       </div>
     </div>
   );

@@ -1,36 +1,215 @@
 "use client";
 
-/* Shared settings primitives — used across the tabbed settings routes. See DESIGN.md. */
+/* Shared settings primitives — the single-column Stripe/Linear model. See DESIGN.md. */
 
+import { useState } from "react";
+import { Check, Copy } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
+/* ── Page header ───────────────────────────────────────────────────────────*/
+export function PageHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div>
+      <h1 className="text-[19px] font-medium tracking-[-0.01em] text-foreground">{title}</h1>
+      {description && <p className="mt-1 text-pretty text-[13px] text-muted">{description}</p>}
+      <hr className="mt-6 h-px border-0 bg-border" />
+    </div>
+  );
+}
+
+/* ── Section — header above a full-width card; LIST or FORM body ────────────*/
 export function Section({
   title,
   description,
+  mode = "form",
+  footer,
   children,
 }: {
   title: string;
   description?: string;
+  mode?: "list" | "form" | "bare";
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section>
+    <section className="mt-10 first:mt-8">
       <div className="mb-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{title}</h2>
-        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+        <h2 className="text-[13px] font-medium text-foreground">{title}</h2>
+        {description && <p className="mt-0.5 text-pretty text-[12.5px] text-muted">{description}</p>}
       </div>
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        {children}
-      </div>
+      {mode === "bare" ? (
+        <div className="flex flex-col gap-3">{children}</div>
+      ) : (
+        <div className="rounded-lg border border-border bg-card">
+          <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
+            {children}
+          </div>
+          {footer}
+        </div>
+      )}
     </section>
   );
 }
 
+/* ── CardFooter — the home for a section's one primary action ──────────────*/
+export function CardFooter({
+  helper,
+  children,
+}: {
+  helper?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-[52px] items-center justify-between gap-4 border-t border-border bg-muted/30 px-4">
+      {helper ? <p className="text-[12px] text-muted">{helper}</p> : <span />}
+      {children}
+    </div>
+  );
+}
+
+/* ── StateRow — the dense Stripe/Linear list row (52px) ────────────────────*/
+export function StateRow({
+  leading,
+  name,
+  meta,
+  mono = true,
+  trailing,
+}: {
+  leading?: React.ReactNode;
+  name: React.ReactNode;
+  meta?: React.ReactNode;
+  mono?: boolean;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-[52px] items-center gap-3 px-3.5">
+      {leading != null && (
+        <span className="flex shrink-0 items-center justify-center">{leading}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className={cn("truncate text-[12.5px] text-foreground", mono && "font-mono tabular-nums")}>
+          {name}
+        </div>
+        {meta != null && <div className="truncate text-[12px] tabular-nums text-muted">{meta}</div>}
+      </div>
+      {trailing != null && (
+        <div className="flex shrink-0 items-center gap-2.5">{trailing}</div>
+      )}
+    </div>
+  );
+}
+
+/* An 8px status dot for the StateRow leading slot. */
+export function StatusDot({ tone = "muted" }: { tone?: "verified" | "muted" | "blocked" | "danger" }) {
+  const color =
+    tone === "verified"
+      ? "bg-verified"
+      : tone === "blocked"
+        ? "bg-blocked"
+        : tone === "danger"
+          ? "bg-tampered"
+          : "bg-muted/50";
+  return <span className={cn("h-2 w-2 rounded-full", color)} />;
+}
+
+/* ── StatusChip ────────────────────────────────────────────────────────────*/
+const CHIP_TONE: Record<string, string> = {
+  verified: "border-verified/30 bg-verified/10 text-verified",
+  blocked: "border-blocked/30 bg-blocked/10 text-blocked",
+  danger: "border-tampered/30 bg-tampered/10 text-tampered",
+  accent: "border-accent/30 bg-accent/10 text-accent",
+  neutral: "border-border bg-foreground/[0.04] text-muted",
+};
+
+export function StatusChip({
+  tone = "neutral",
+  dot = false,
+  children,
+}: {
+  tone?: "verified" | "blocked" | "danger" | "accent" | "neutral";
+  dot?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[22px] items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium",
+        CHIP_TONE[tone],
+      )}
+    >
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+      {children}
+    </span>
+  );
+}
+
+/* A quiet trailing action button for a StateRow. */
+export function QuietButton({
+  children,
+  onClick,
+  type = "button",
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type={type === "submit" ? "submit" : "button"}
+      onClick={onClick}
+      className="inline-flex h-7 items-center rounded-md border border-border bg-card px-2.5 text-[12px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ── EmptyState — inside a LIST card when n = 0 ────────────────────────────*/
+export function EmptyState({ children }: { children: React.ReactNode }) {
+  return <div className="px-3.5 py-5">{children}</div>;
+}
+
+/* ── CodeBlock — labelled, copyable; replaces every ad-hoc <pre> ───────────*/
+export function CodeBlock({ label, code }: { label?: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="overflow-hidden rounded-md border border-border bg-muted/40">
+      <div className="flex h-9 items-center justify-between border-b border-border px-3">
+        <span className="font-mono text-[11px] text-faint">{label}</span>
+        <button
+          type="button"
+          aria-label="Copy"
+          onClick={() => {
+            navigator.clipboard?.writeText(code).then(
+              () => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              },
+              () => {},
+            );
+          }}
+          className="grid h-6 w-6 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          {copied ? <Check size={13} weight="bold" className="text-verified" /> : <Copy size={13} />}
+        </button>
+      </div>
+      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-foreground">
+        {code}
+      </pre>
+    </div>
+  );
+}
+
+/* ── Row — label left, control right (FORM mode) ───────────────────────────*/
 export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="text-[13px] font-medium text-secondary">{label}</span>
-      <div className="flex justify-end">{children}</div>
+      <div className="flex min-w-0 justify-end">{children}</div>
     </div>
   );
 }
@@ -104,14 +283,17 @@ export function ComingSoon({
   icon: React.ReactNode;
 }) {
   return (
-    <Section title={title} description={description}>
-      <div className="flex flex-col items-center gap-2.5 py-8 text-center">
-        <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
-          {icon}
-        </span>
-        <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-        <p className="max-w-sm text-[13px] text-muted">{description}</p>
+    <>
+      <PageHeader title={title} description={description} />
+      <div className="mt-10 rounded-lg border border-border bg-card">
+        <div className="flex flex-col items-center gap-2.5 py-10 text-center">
+          <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
+            {icon}
+          </span>
+          <p className="text-[13px] font-medium text-foreground">Coming soon</p>
+          <p className="max-w-sm text-[13px] text-muted">{description}</p>
+        </div>
       </div>
-    </Section>
+    </>
   );
 }

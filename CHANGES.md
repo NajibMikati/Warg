@@ -208,3 +208,42 @@ policy engine, the executor layer, the doors, marketing files. Export never
 mutates events. No retention deletion: chains must never be partially deleted
 (retention enforcement is a later, explicit decision). The signing seed is
 never logged or returned; only key_id and the public key leave the server.
+
+# Settings refit + Phase 4 fixes
+
+A presentation-only refactor of the console settings tree to the single-column
+Stripe/Linear model (full-width cards, dense 52px rows, edit-in-drawer). No
+behavior, API, data, or route changes: every action still hits its original
+endpoint. Plus three test-only fixes to the Phase 4 evidence-pack suite.
+
+## Phase 4 test fixes
+
+| File | Reason |
+| --- | --- |
+| `apps/web/test/evidence-pack.test.ts` | Manifest tamper now bumps `totals.events` (a guaranteed byte change the signature covers) instead of the `generated_at` slice that could re-create the same string ~10% of runs; pinned a constant `WARG_SIGNING_KEY` seed so signatures and the embedded verify.mjs public key are deterministic; verify.mjs child-process test now asserts exit code 0 on the pristine bundle and non-zero on the tampered one. No signing/export/verify logic touched. |
+
+## Settings primitives
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/ui.tsx` | Added the literal primitives: `PageHeader`, `StateRow` (52px, min-w-0 truncating body), `StatusChip`/`StatusDot`, `CardFooter`, `EmptyState`, `CodeBlock` (labelled, copyable), `QuietButton`. `Section` now takes a `mode` ("list" | "form" | "bare") and an optional `footer`; its h2 dropped from 15px semibold to 13px medium. No font-semibold/bold remains in the settings tree. |
+| `apps/web/app/console/settings/layout.tsx` | Centered column tightened to `max-w-[680px]` with no flex gap; sections own their `mt-10` spacing. |
+
+## Pages refit
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/page.tsx` | General: PageHeader + a FORM section; environment badge is now a StatusChip, account id uses tabular-nums. |
+| `apps/web/app/console/settings/appearance/page.tsx` | PageHeader + a single FORM section. |
+| `apps/web/app/console/settings/api-keys.tsx` | PageHeader; create controls in a FORM card with the "New key" action in a CardFooter; active keys as a LIST of StateRows; one-time reveal as a bare CodeBlock; removed the nested reveal box. |
+| `apps/web/app/console/settings/security/page.tsx` | PageHeader; access state as a FORM section (StatusChip + read-only Switch); removed the nested callout box. |
+| `apps/web/app/console/settings/security/integrity-section.tsx` | Public key in a bare CodeBlock, key id in a one-row card, checkpoints as a LIST of StateRows with anchored/internal chips, "Checkpoint now" in a CardFooter, the no-anchor honesty line as the section description. |
+| `apps/web/app/console/settings/connectors/page.tsx` | PageHeader "Connectors / How warg acts on the world when you undo." Four LIST sections — Notifications (Slack StateRow), Your runtime (StateRow per runtime, chip-wall moved to a read-only View drawer, EmptyState shows the registerCompensation CodeBlock), Compensation webhook (one StateRow; URL/secret-once/enabled/send-test moved into a Sheet, inline form + nested box deleted), Connectors (Stripe StateRow). Shared DrawerHeader/DrawerFooter chrome. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Gateway/MCP/SDK tabs kept; each tab body is now a numbered stepper (Resend pattern, 22px nodes + spine). Gateway: Get your key / Point your base URL / Send a request / Watch it arrive. MCP: Register a server (StateRow list + Add drawer) / Point your client / Call a tool / Watch it arrive. SDK: Install / Wrap your tools / Watch it arrive. MCP server drawer title de-bolded. |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | Reduced to the reusable Gateway building blocks the stepper composes (ApiKeyField, ProviderKeyField, WaitingIndicator, snippetFor, provider logos); removed the old PathChooser / Quickstart disclosure / Section wrapper and the ad-hoc `<pre>`. |
+| `apps/web/app/console/settings/members/page.tsx`, `billing/page.tsx` | Unchanged; ComingSoon now renders a PageHeader (the icon-box pattern is preserved as the only allowed icon block). |
+
+Docs reviewed: every /docs reference is to a section or route name (Connect,
+Connectors → Notifications, MCP, API keys, Security) — all unchanged by this
+presentation refit — so no doc copy described the old layout or needed editing.
+README unchanged: no features added or removed.

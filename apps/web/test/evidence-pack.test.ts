@@ -46,6 +46,9 @@ beforeAll(async () => {
   delete process.env.INGEST_SECRET;
   delete process.env.WARG_ANCHOR_URL;
   process.env.APP_ENCRYPTION_KEY = "evidence-pack-test-key";
+  // Pin a constant Ed25519 seed so the deployment key (and therefore every
+  // signature and the embedded verify.mjs public key) is deterministic.
+  process.env.WARG_SIGNING_KEY = Buffer.alloc(32, 7).toString("base64");
 
   store = (await import("../lib/store")).getStore();
   signing = await import("../lib/signing");
@@ -199,8 +202,16 @@ describe("the evidence bundle", () => {
     const { sig, ...unsigned } = manifest;
     expect(signing.verifyCanonical(canonicalize(unsigned), sig, manifest.public_key)).toBe(true);
 
-    // Flip one byte of the signed content → the signature must fail.
-    const flipped = { ...unsigned, generated_at: `${manifest.generated_at.slice(0, -2)}9Z` };
+    // Tamper must alter bytes the signature covers: bump a signed field by a
+    // guaranteed-different value (the old generated_at slice could re-create
+    // the same string ~10% of runs).
+    const flipped = {
+      ...unsigned,
+      totals: {
+        ...(unsigned.totals as { events: number; sessions: number }),
+        events: ((unsigned.totals as { events?: number }).events ?? 0) + 1,
+      },
+    };
     expect(signing.verifyCanonical(canonicalize(flipped), sig, manifest.public_key)).toBe(false);
   });
 
@@ -227,8 +238,17 @@ describe("the evidence bundle", () => {
     mkdirSync(dir, { recursive: true });
     for (const [name, data] of entries) writeFileSync(path.join(dir, name), data);
 
-    // (a) Pristine bundle verifies, exit code 0.
-    const goodOut = execFileSync("node", ["verify.mjs"], { cwd: dir, encoding: "utf8" });
+    // (a) Pristine bundle verifies with exit code 0.
+    let goodOut = "";
+    let goodExit = 0;
+    try {
+      goodOut = execFileSync("node", ["verify.mjs"], { cwd: dir, encoding: "utf8" });
+    } catch (err) {
+      const e = err as { status?: number; stdout?: string };
+      goodExit = e.status ?? 1;
+      goodOut = e.stdout ?? "";
+    }
+    expect(goodExit).toBe(0);
     expect(goodOut).toContain("RESULT: VERIFIED");
 
     // (b) Alter ONE byte inside an event's inputs (JSON stays parseable):
@@ -251,7 +271,7 @@ describe("the evidence bundle", () => {
       exitCode = e.status ?? 1;
       failedOut = e.stdout ?? "";
     }
-    expect(exitCode).toBe(1);
+    expect(exitCode).not.toBe(0);
     expect(failedOut).toContain("RESULT: FAILED");
     // The file-hash check flags the altered file…
     expect(failedOut).toContain("events.jsonl: hash mismatch");

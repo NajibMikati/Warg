@@ -8,19 +8,34 @@
  *              where it executes.
  *   SDK      — wrap your own code; warg gates deep in-process actions.
  *
- * Tab grammar follows the Events page segmented control. The Gateway tab is
- * the existing quickstart unchanged; MCP registers streamable HTTP servers
- * behind /api/mcp/<slug>; SDK shows the track() snippet.
+ * Each tab body is a numbered stepper (the Resend onboarding pattern): a
+ * vertical spine of steps, each with a title and a copyable value or snippet.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Warning, X, Plus } from "@phosphor-icons/react";
+import Link from "next/link";
+import { ArrowRight, Warning, X, Plus } from "@phosphor-icons/react";
 import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section, Row, Divider, Switch } from "../ui";
+import {
+  PageHeader,
+  StateRow,
+  StatusChip,
+  StatusDot,
+  QuietButton,
+  CodeBlock,
+  Switch,
+} from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
-import { ConnectQuickstart } from "./connect-quickstart";
+import {
+  ApiKeyField,
+  ProviderKeyField,
+  WaitingIndicator,
+  snippetFor,
+  PROVIDER_LOGO,
+  type Provider,
+} from "./connect-quickstart";
 import { cn } from "@/lib/utils";
 
 type Door = "gateway" | "mcp" | "sdk";
@@ -33,15 +48,20 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
     ["sdk", "SDK"],
   ];
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex h-[26px] w-fit items-center rounded-md border border-border bg-card p-0.5">
+    <>
+      <PageHeader
+        title="Connect"
+        description="Three doors, one evidence chain. Pick the one that matches your agent."
+      />
+      <div className="mt-6 flex h-[26px] w-fit items-center rounded-md border border-border bg-card p-0.5">
         {opts.map(([v, label]) => (
           <button
             key={v}
             type="button"
             onClick={() => setDoor(v)}
+            aria-pressed={door === v}
             className={cn(
-              "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150",
+              "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
               door === v
                 ? "bg-accent/[0.1] font-medium text-accent"
                 : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
@@ -52,14 +72,133 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
         ))}
       </div>
 
-      {door === "gateway" && <ConnectQuickstart origin={origin} account={account} />}
-      {door === "mcp" && <McpTab origin={origin} account={account} />}
-      {door === "sdk" && <SdkTab origin={origin} account={account} />}
+      <div className="mt-6">
+        {door === "gateway" && <GatewayTab origin={origin} account={account} />}
+        {door === "mcp" && <McpTab origin={origin} account={account} />}
+        {door === "sdk" && <SdkTab origin={origin} account={account} />}
+      </div>
+    </>
+  );
+}
+
+/* ── Stepper primitives (Resend pattern) ───────────────────────────────────*/
+
+function Stepper({ children }: { children: React.ReactNode }) {
+  return <ol className="mt-2">{children}</ol>;
+}
+
+function Step({
+  n,
+  title,
+  description,
+  last,
+  children,
+}: {
+  n: number;
+  title: string;
+  description?: React.ReactNode;
+  last?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[28px,1fr] gap-x-3">
+      <div className="relative flex justify-center">
+        <span className="z-10 grid h-[22px] w-[22px] place-items-center rounded-full border border-border bg-card font-mono text-[11px] tabular-nums text-secondary">
+          {n}
+        </span>
+        {!last && <span className="absolute bottom-0 top-[22px] w-px bg-border" />}
+      </div>
+      <div className="min-w-0 pb-6">
+        <div className="text-[13px] font-medium text-foreground">{title}</div>
+        {description && <p className="mt-0.5 text-[12.5px] text-muted">{description}</p>}
+        {children && <div className="mt-2">{children}</div>}
+      </div>
+    </li>
+  );
+}
+
+function ArriveLink() {
+  return (
+    <Link
+      href="/console/monitor/events"
+      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
+    >
+      Open Monitor → Events <ArrowRight size={13} />
+    </Link>
+  );
+}
+
+function CaptionedField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11.5px] text-faint">{label}</span>
+      <CopyField value={value} />
     </div>
   );
 }
 
-/* ════════════════════════════ MCP tab ════════════════════════════════════ */
+/* ════════════════════════════ Gateway tab ═════════════════════════════════ */
+
+function GatewayTab({ origin, account }: { origin: string; account: string }) {
+  const { rawKey, prefix, loading, roll } = useQuickstartKey(account);
+  const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
+  const openaiBase = `${origin}/api/gateway/v1`;
+  const anthropicBase = `${origin}/api/gateway`;
+  const [tab, setTab] = useState<Provider>("openai");
+
+  return (
+    <Stepper>
+      <Step n={1} title="Get your key" description="Pre-filled with your real workspace key. One key serves any number of agents.">
+        <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
+      </Step>
+      <Step n={2} title="Point your base URL" description="Change the base URL on your existing client, then store your provider key.">
+        <div className="flex flex-col gap-3">
+          <CaptionedField label="OpenAI base URL" value={openaiBase} />
+          <CaptionedField label="Anthropic base URL" value={anthropicBase} />
+          <ProviderKeyField account={account} />
+        </div>
+      </Step>
+      <Step n={3} title="Send a request">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1">
+            {(["openai", "anthropic", "n8n"] as Provider[]).map((p) => {
+              const Logo = PROVIDER_LOGO[p];
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setTab(p)}
+                  aria-pressed={tab === p}
+                  className={cn(
+                    "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium capitalize outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                    tab === p
+                      ? "bg-accent/10 text-accent"
+                      : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                  )}
+                >
+                  {Logo && <Logo size={13} className="shrink-0" />}
+                  {p === "n8n" ? "n8n" : p}
+                </button>
+              );
+            })}
+          </div>
+          <CodeBlock
+            label={tab === "n8n" ? "n8n credential" : "python"}
+            code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })}
+          />
+        </div>
+      </Step>
+      <Step n={4} title="Watch it arrive" description="The first gateway call lights up here, then lands in the evidence feed." last>
+        <div className="flex flex-col gap-2.5">
+          <WaitingIndicator account={account} />
+          <ArriveLink />
+        </div>
+      </Step>
+    </Stepper>
+  );
+}
+
+/* ════════════════════════════ MCP tab ═════════════════════════════════════ */
 
 interface McpServer {
   id: string;
@@ -87,58 +226,81 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
   }, [account]);
   useEffect(load, [load]);
 
+  const first = servers && servers.length > 0 ? servers[0]! : null;
+  const slug = first?.slug ?? "your-server";
+
+  const claude = `{
+  "mcpServers": {
+    "${slug}": {
+      "url": "${origin}/api/mcp/${slug}",
+      "headers": {
+        "Authorization": "Bearer ${keyValue}",
+        "x-warg-agent-id": "my-agent"
+      }
+    }
+  }
+}`;
+
   return (
     <>
-      <Section
-        title="MCP servers"
-        description="Register a streamable HTTP MCP server and point your client at warg instead. Every tools/call is policy-checked before it executes, recorded as hash-chained evidence, and reversible through the executor layer."
-      >
-        {servers === null ? (
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-2/3" />
-          </div>
-        ) : servers.length === 0 ? (
-          <p className="text-[12.5px] text-muted">
-            No servers registered yet. Add one and warg becomes its front door: same policies,
-            same evidence chain, same console.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {servers.map((s, i) => (
-              <div key={s.id} className="flex flex-col gap-3">
-                {i > 0 && <Divider />}
-                <ServerRow
-                  server={s}
-                  endpoint={`${origin}/api/mcp/${s.slug}`}
-                  onConfigure={() => setEditing(s)}
-                />
+      <Stepper>
+        <Step
+          n={1}
+          title="Register a server"
+          description="Point warg at a streamable HTTP MCP server. Every tools/call is policy-checked, recorded, and reversible."
+        >
+          <div className="flex flex-col gap-2.5">
+            {servers === null ? (
+              <Skeleton className="h-[52px] w-full rounded-lg" />
+            ) : servers.length > 0 ? (
+              <div className="overflow-hidden rounded-lg border border-border bg-card">
+                <div className="divide-y divide-border">
+                  {servers.map((s) => (
+                    <StateRow
+                      key={s.id}
+                      leading={<StatusDot tone={s.enabled ? "verified" : "muted"} />}
+                      name={s.slug}
+                      meta={`${hostOf(s.upstream_url)}${s.auth_hint ? ` · auth …${s.auth_hint}` : ""}`}
+                      trailing={
+                        <>
+                          <StatusChip tone={s.enabled ? "verified" : "neutral"} dot>
+                            {s.enabled ? "Enabled" : "Disabled"}
+                          </StatusChip>
+                          <QuietButton onClick={() => setEditing(s)}>Configure</QuietButton>
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
               </div>
-            ))}
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setEditing("new")}
+              className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <Plus size={13} weight="bold" /> Add server
+            </button>
           </div>
-        )}
-        <Divider />
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+        </Step>
+        <Step
+          n={2}
+          title="Point your client"
+          description="Drop the warg endpoint into your MCP client config with your workspace key."
         >
-          <Plus size={13} weight="bold" /> Add server
-        </button>
-      </Section>
-
-      {servers && servers.length > 0 && (
-        <Section
-          title="Client configuration"
-          description="Point any MCP client (Claude Desktop, Cursor, custom) at the warg endpoint with your workspace key."
+          <CodeBlock label="claude_desktop_config.json" code={claude} />
+        </Step>
+        <Step
+          n={3}
+          title="Call a tool"
+          description="Any tools/call your client makes now flows through warg: gated, recorded, reversible."
         >
-          <ClientConfig
-            origin={origin}
-            slug={servers[0]!.slug}
-            keyValue={keyValue}
-          />
-        </Section>
-      )}
+          <CopyField value={`${origin}/api/mcp/${slug}`} />
+        </Step>
+        <Step n={4} title="Watch it arrive" last>
+          <ArriveLink />
+        </Step>
+      </Stepper>
 
       {editing !== null && (
         <ServerDrawer
@@ -155,99 +317,12 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
   );
 }
 
-function ServerRow({
-  server,
-  endpoint,
-  onConfigure,
-}: {
-  server: McpServer;
-  endpoint: string;
-  onConfigure: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="text-[13px] font-medium text-foreground">{server.name}</span>
-          <code className="font-mono text-[11px] text-faint">{server.slug}</code>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
-              server.enabled ? "bg-verified/10 text-verified" : "bg-pending/10 text-pending",
-            )}
-          >
-            <span className="h-1 w-1 rounded-full bg-current" />
-            {server.enabled ? "Enabled" : "Disabled"}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onConfigure}
-          className="inline-flex h-8 shrink-0 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          Configure
-        </button>
-      </div>
-      <p className="truncate font-mono text-[11px] text-muted">
-        upstream {hostOf(server.upstream_url)}
-        {server.auth_hint ? ` · auth …${server.auth_hint}` : ""}
-        {server.record_full_traffic ? " · full traffic" : ""}
-      </p>
-      <CopyField value={endpoint} />
-    </div>
-  );
-}
-
 function hostOf(url: string): string {
   try {
     return new URL(url).host;
   } catch {
     return url;
   }
-}
-
-/* ── Client config snippets ────────────────────────────────────────────────*/
-
-function ClientConfig({
-  origin,
-  slug,
-  keyValue,
-}: {
-  origin: string;
-  slug: string;
-  keyValue: string;
-}) {
-  const claude = `{
-  "mcpServers": {
-    "${slug}": {
-      "url": "${origin}/api/mcp/${slug}",
-      "headers": {
-        "Authorization": "Bearer ${keyValue}",
-        "x-warg-agent-id": "my-agent"
-      }
-    }
-  }
-}`;
-  const generic = `POST ${origin}/api/mcp/${slug}
-Authorization: Bearer ${keyValue}
-x-warg-agent-id: my-agent
-Content-Type: application/json
-Accept: application/json, text/event-stream
-
-(JSON-RPC 2.0 messages; MCP streamable HTTP)`;
-  return (
-    <div className="flex flex-col gap-3">
-      <span className="text-[12px] font-medium text-foreground">claude_desktop_config.json</span>
-      <CodeBlock code={claude} />
-      <span className="text-[12px] font-medium text-foreground">Any streamable HTTP client</span>
-      <CodeBlock code={generic} />
-      <p className="text-[12px] text-muted">
-        Local stdio servers: wrap them with{" "}
-        <code className="font-mono text-foreground">npx @accountability/mcp</code> instead. Same
-        intercept lifecycle, same chain.
-      </p>
-    </div>
-  );
 }
 
 /* ── Add / configure drawer (same 480px Sheet as the rule builder) ─────────*/
@@ -329,7 +404,7 @@ function ServerDrawer({
       <SheetContent className="max-w-[480px]">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
           <SheetTitle asChild>
-            <h2 className="text-[14px] font-semibold text-foreground">
+            <h2 className="text-[14px] font-medium text-foreground">
               {existing ? `Configure ${existing.name}` : "Add MCP server"}
             </h2>
           </SheetTitle>
@@ -407,21 +482,23 @@ function ServerDrawer({
               className={cn(inputCls, "w-28 font-mono tabular-nums")}
             />
           </Field>
-          <Row label="Record full traffic">
+          <label className="flex items-center justify-between gap-4">
+            <span className="text-[13px] font-medium text-secondary">Record full traffic</span>
             <Switch
               checked={fullTraffic}
               onChange={() => setFullTraffic((v) => !v)}
               label="Record protocol traffic"
             />
-          </Row>
+          </label>
           <p className="-mt-2 text-[11.5px] text-faint">
             Off by default: evidence is actions, not plumbing. On records initialize and
             tools/list as low-noise mcp_protocol events.
           </p>
           {existing && (
-            <Row label="Enabled">
+            <label className="flex items-center justify-between gap-4">
+              <span className="text-[13px] font-medium text-secondary">Enabled</span>
               <Switch checked={enabled} onChange={() => setEnabled((v) => !v)} label="Server enabled" />
-            </Row>
+            </label>
           )}
 
           {err && (
@@ -437,7 +514,7 @@ function ServerDrawer({
               type="button"
               onClick={() => void remove()}
               disabled={removing || busy}
-              className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 disabled:opacity-50"
+              className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               {removing ? "Removing…" : "Remove"}
             </button>
@@ -449,7 +526,7 @@ function ServerDrawer({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground disabled:opacity-50"
+              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               Cancel
             </button>
@@ -489,7 +566,7 @@ function Field({
 const inputCls =
   "h-9 w-full rounded-md border border-border bg-inset px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
-/* ════════════════════════════ SDK tab ════════════════════════════════════ */
+/* ════════════════════════════ SDK tab ═════════════════════════════════════ */
 
 function SdkTab({ origin, account }: { origin: string; account: string }) {
   const { rawKey, prefix, loading } = useQuickstartKey(account);
@@ -508,56 +585,35 @@ const issueRefund = t.wrap(refund, {
   tool_name: "issue_refund",
   awaitApproval: true,   // retry once when a human approves
 });`;
-  return (
-    <Section
-      title="SDK"
-      description="Wrap custom tools or code (DB writes, shell, internal actions) so warg captures and intercepts them in process. Deepest capture, same evidence chain."
-    >
-      <Row label="Ingest endpoint">
-        <CopyField value={`${origin}/api/events`} />
-      </Row>
-      <Divider />
-      <p className="text-[12px] text-muted">
-        {loading
-          ? "Provisioning your workspace key…"
-          : "Pre-filled with your real workspace key. One key serves any number of agents."}
-      </p>
-      <CodeBlock code={snippet} />
-      <a
-        href="/docs/sdk"
-        className="inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
-      >
-        SDK quickstart →
-      </a>
-    </Section>
-  );
-}
 
-/* ── Code block with copy ──────────────────────────────────────────────────*/
-
-function CodeBlock({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
   return (
-    <div className="relative overflow-hidden rounded-md border border-border bg-background">
-      <pre className="overflow-x-auto p-3 pr-12 font-mono text-[11.5px] leading-relaxed text-foreground">
-        {code}
-      </pre>
-      <button
-        type="button"
-        aria-label="Copy"
-        onClick={() => {
-          navigator.clipboard?.writeText(code).then(
-            () => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1200);
-            },
-            () => {},
-          );
-        }}
-        className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+    <Stepper>
+      <Step n={1} title="Install" description="Add the SDK to your agent project.">
+        <CodeBlock label="terminal" code="npm i @accountability/core" />
+      </Step>
+      <Step
+        n={2}
+        title="Wrap your tools"
+        description={
+          loading
+            ? "Provisioning your workspace key…"
+            : "Pre-filled with your real workspace key. Deepest capture, same evidence chain."
+        }
       >
-        {copied ? <Check size={13} weight="bold" className="text-verified" /> : <Copy size={13} />}
-      </button>
-    </div>
+        <div className="flex flex-col gap-3">
+          <CaptionedField label="Ingest endpoint" value={`${origin}/api/events`} />
+          <CodeBlock label="agent.ts" code={snippet} />
+          <Link
+            href="/docs/sdk"
+            className="inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+          >
+            SDK quickstart <ArrowRight size={12} />
+          </Link>
+        </div>
+      </Step>
+      <Step n={3} title="Watch it arrive" last>
+        <ArriveLink />
+      </Step>
+    </Stepper>
   );
 }

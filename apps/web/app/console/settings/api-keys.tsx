@@ -8,8 +8,18 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash, Check, Copy, ArrowsClockwise, Key, Warning } from "@phosphor-icons/react";
-import { Section } from "./ui";
+import { Plus, Trash, ArrowsClockwise } from "@phosphor-icons/react";
+import {
+  PageHeader,
+  Section,
+  Row,
+  CardFooter,
+  StateRow,
+  StatusDot,
+  QuietButton,
+  EmptyState,
+  CodeBlock,
+} from "./ui";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +46,6 @@ export function ApiKeysSection() {
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [revealed, setRevealed] = useState<{ raw: string; label: string } | null>(null);
-  const [copied, setCopied] = useState(false);
   const healingFor = useRef<string | null>(null);
 
   useEffect(() => {
@@ -138,18 +147,44 @@ export function ApiKeysSection() {
   const activeKeys = keys.filter((k) => !k.revoked);
 
   return (
-    <Section
-      title="API keys"
-      description="Keys authenticate your agents and attribute every action to this account."
-    >
-      {/* Account + create */}
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-muted">Account</span>
+    <>
+      <PageHeader
+        title="API keys"
+        description="Keys authenticate your agents and attribute every action to this account."
+      />
+
+      {revealed && (
+        <Section
+          title="New key"
+          description={`Copy this now — it won’t be shown again. Keys are stored hashed; only the prefix is kept.`}
+          mode="bare"
+        >
+          <CodeBlock label={revealed.label} code={revealed.raw} />
+        </Section>
+      )}
+
+      <Section
+        title="Create a key"
+        description="One key serves any number of agents. Roll to rotate, revoke to invalidate."
+        footer={
+          <CardFooter helper="A new key is revealed once on creation.">
+            <button
+              type="button"
+              onClick={onCreate}
+              disabled={busy}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            >
+              <Plus size={14} weight="bold" /> New key
+            </button>
+          </CardFooter>
+        }
+      >
+        <Row label="Account">
           <select
             value={account}
             onChange={(e) => setAccount(e.target.value)}
-            className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            aria-label="Account"
+            className="h-9 rounded-md border border-border bg-inset px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           >
             {accounts.length === 0 && <option value={account}>{account}</option>}
             {accounts.map((a) => (
@@ -158,105 +193,61 @@ export function ApiKeysSection() {
               </option>
             ))}
           </select>
-        </div>
-        <div className="flex flex-1 flex-col gap-1.5">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-muted">Label (optional)</span>
+        </Row>
+        <Row label="Label">
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Production agents"
-            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-muted focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            aria-label="Key label"
+            className="h-9 w-full max-w-xs rounded-md border border-border bg-inset px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
-        </div>
-        <button
-          onClick={onCreate}
-          disabled={busy}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-        >
-          <Plus size={16} weight="bold" /> New key
-        </button>
-      </div>
+        </Row>
+      </Section>
 
-      {/* One-time reveal */}
-      {revealed && (
-        <div className="rounded-md border border-accent/30 bg-accent/[0.06] p-3">
-          <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-accent">
-            <Warning size={16} />
-            Copy “{revealed.label}” now. It won&apos;t be shown again.
-          </div>
-          <div className="flex items-center gap-2 rounded-md border border-border bg-background p-1 pl-2.5">
-            <code className="flex-1 truncate font-mono text-[12px]">{revealed.raw}</code>
-            <button
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(revealed.raw);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1400);
-                } catch {}
-              }}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-foreground/5 px-2 text-[12px] font-medium outline-none transition-colors hover:bg-foreground/10"
-            >
-              {copied ? <Check size={14} weight="bold" /> : <Copy size={14} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Key list */}
-      <div className="flex flex-col">
+      <Section title="Active keys" mode="list">
         {loading && activeKeys.length === 0 ? (
-          <div className="py-3 text-[13px] text-muted">Loading…</div>
+          <EmptyState>
+            <p className="text-[12.5px] text-muted">Provisioning your key…</p>
+          </EmptyState>
         ) : activeKeys.length === 0 ? (
-          <div className="flex items-center gap-2 py-3 text-[13px] text-muted">
-            <Key size={16} /> Provisioning your key…
-          </div>
+          <EmptyState>
+            <p className="text-[12.5px] text-muted">No active keys. Create one above.</p>
+          </EmptyState>
         ) : (
           activeKeys.map((k) => (
-            <div
+            <StateRow
               key={k.id}
-              className="flex items-center justify-between gap-3 border-t border-border py-2.5 first:border-t-0"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <code className="font-mono text-[12.5px]">{k.key_prefix}••••••••••••</code>
-                  {k.label && <span className="truncate text-[12.5px] text-muted">{k.label}</span>}
-                </div>
-                <div className="mt-0.5 text-[11.5px] text-muted">
-                  {k.last_used_at
-                    ? `Last used ${new Date(k.last_used_at).toLocaleString()}`
-                    : "Never used"}
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  onClick={() => roll(k)}
-                  disabled={busy}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-                >
-                  <ArrowsClockwise size={14} /> Roll
-                </button>
-                <button
-                  onClick={() => revoke(k.id)}
-                  disabled={busy}
-                  aria-label="Revoke key"
-                  className={cn(
-                    "grid h-8 w-8 place-items-center rounded-md text-muted outline-none transition-colors duration-150",
-                    "hover:bg-tampered/10 hover:text-tampered disabled:opacity-50",
-                  )}
-                >
-                  <Trash size={16} />
-                </button>
-              </div>
-            </div>
+              leading={<StatusDot tone="verified" />}
+              name={`${k.key_prefix}••••••••••••`}
+              meta={
+                k.last_used_at
+                  ? `${k.label ? `${k.label} · ` : ""}last used ${new Date(k.last_used_at).toLocaleString()}`
+                  : `${k.label ? `${k.label} · ` : ""}never used`
+              }
+              trailing={
+                <>
+                  <QuietButton onClick={() => roll(k)} disabled={busy}>
+                    <ArrowsClockwise size={13} className="mr-1.5" /> Roll
+                  </QuietButton>
+                  <button
+                    type="button"
+                    onClick={() => revoke(k.id)}
+                    disabled={busy}
+                    aria-label="Revoke key"
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150",
+                      "hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
+                    )}
+                  >
+                    <Trash size={15} />
+                  </button>
+                </>
+              }
+            />
           ))
         )}
-      </div>
-
-      <p className="text-[11.5px] text-muted">
-        Keys are stored hashed. Only the prefix is shown. Lost a key? Roll it to mint a
-        new one.
-      </p>
-    </Section>
+      </Section>
+    </>
   );
 }

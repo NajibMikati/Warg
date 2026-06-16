@@ -14,10 +14,17 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowSquareOut, SealCheck } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Section, Row, Divider } from "../ui";
-import { CopyField } from "../copy";
+import {
+  Section,
+  Row,
+  CardFooter,
+  StateRow,
+  StatusDot,
+  StatusChip,
+  EmptyState,
+  CodeBlock,
+} from "../ui";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { cn } from "@/lib/utils";
 
 interface Checkpoint {
   id: string;
@@ -76,100 +83,83 @@ export function IntegritySection() {
   };
 
   return (
-    <Section
-      title="Integrity"
-      description="The deployment signs decision receipts, checkpoints, and export manifests with this Ed25519 key. Verify them without trusting warg."
-    >
-      <Row label="Public key">
-        <div className="w-full max-w-[340px]">
-          {publicKey ? (
-            <CopyField value={publicKey.public_key} />
-          ) : (
-            <Skeleton className="h-9 w-full" />
-          )}
+    <>
+      <Section
+        title="Signing key"
+        description="The deployment signs decision receipts, checkpoints, and export manifests with this Ed25519 key. Verify them without trusting warg."
+        mode="bare"
+      >
+        {publicKey ? (
+          <CodeBlock label={`ed25519 · ${publicKey.key_id}`} code={publicKey.public_key} />
+        ) : (
+          <Skeleton className="h-[88px] w-full rounded-md" />
+        )}
+        <div className="rounded-lg border border-border bg-card p-4">
+          <Row label="Key id">
+            <span className="truncate font-mono text-[12px] text-secondary">
+              {publicKey?.key_id ?? "—"}
+            </span>
+          </Row>
         </div>
-      </Row>
-      {publicKey && (
-        <Row label="Key id">
-          <code className="font-mono text-[12px] text-muted">{publicKey.key_id}</code>
-        </Row>
-      )}
+      </Section>
 
-      <Divider />
-
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-foreground">Checkpoints</p>
-          <p className="mt-0.5 text-[12px] text-muted">
-            A signed Merkle root over every session&apos;s chain head, every 6 hours.
-            {anchorConfigured
-              ? " Anchored externally via WARG_ANCHOR_URL."
-              : " No external anchor configured: checkpoints prove internal consistency, not independence."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void checkpointNow()}
-          disabled={busy}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-        >
-          <SealCheck size={13} weight="bold" />
-          {busy ? "Checkpointing…" : "Checkpoint now"}
-        </button>
-      </div>
-
-      {err && <p className="text-[12px] text-tampered">{err}</p>}
-
-      {checkpoints === null ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-7 w-full" />
-          <Skeleton className="h-7 w-2/3" />
-        </div>
-      ) : checkpoints.length === 0 ? (
-        <p className="text-[12.5px] text-muted">
-          No checkpoints yet. Create one now or wait for the 6-hour schedule.
-        </p>
-      ) : (
-        <div className="flex flex-col">
-          {checkpoints.map((cp, i) => (
-            <div key={cp.id}>
-              {i > 0 && <Divider />}
-              <div className="flex items-center justify-between gap-3 py-1.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-faint">
-                    {fmtTime(cp.created_at)}
-                  </span>
-                  <code className="truncate font-mono text-[11.5px] text-secondary">
-                    {cp.root_hash.slice(0, 16)}…
-                  </code>
-                  <span className="shrink-0 font-mono text-[11px] text-faint">
-                    {cp.session_count} sessions · {cp.event_count} events
-                  </span>
-                </div>
-                <span
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[11px]",
-                    cp.published
-                      ? "bg-verified/10 text-verified"
-                      : "bg-foreground/[0.06] text-muted",
-                  )}
-                >
-                  <span className="h-1 w-1 rounded-full bg-current" />
-                  {cp.published ? "anchored" : (cp.publish_status ?? "pending")}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <Section
+        title="Checkpoints"
+        description={
+          anchorConfigured
+            ? "A signed Merkle root over every session’s chain head, every 6 hours. Anchored externally via WARG_ANCHOR_URL."
+            : "A signed Merkle root over every session’s chain head, every 6 hours. No external anchor is configured, so checkpoints prove internal consistency, not independence."
+        }
+        mode="list"
+        footer={
+          <CardFooter helper={err ? undefined : "Or wait for the 6-hour schedule."}>
+            {err && <p className="text-[12px] text-tampered">{err}</p>}
+            <button
+              type="button"
+              onClick={() => void checkpointNow()}
+              disabled={busy}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            >
+              <SealCheck size={13} weight="bold" />
+              {busy ? "Checkpointing…" : "Checkpoint now"}
+            </button>
+          </CardFooter>
+        }
+      >
+        {checkpoints === null ? (
+          <EmptyState>
+            <Skeleton className="h-7 w-2/3" />
+          </EmptyState>
+        ) : checkpoints.length === 0 ? (
+          <EmptyState>
+            <p className="text-[12.5px] text-muted">
+              No checkpoints yet. Create one now or wait for the 6-hour schedule.
+            </p>
+          </EmptyState>
+        ) : (
+          checkpoints.map((cp) => (
+            <StateRow
+              key={cp.id}
+              leading={<StatusDot tone={cp.published ? "verified" : "muted"} />}
+              name={`${cp.root_hash.slice(0, 16)}…`}
+              meta={`${fmtTime(cp.created_at)} · ${cp.session_count} sessions · ${cp.event_count} events`}
+              trailing={
+                <StatusChip tone={cp.published ? "verified" : "neutral"}>
+                  {cp.published ? "anchored" : (cp.publish_status ?? "internal")}
+                </StatusChip>
+              }
+            />
+          ))
+        )}
+      </Section>
 
       <Link
         href="/docs/evidence-export"
-        className="inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+        className="mt-4 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
       >
         The evidence pack and how to verify it <ArrowSquareOut size={12} />
       </Link>
-    </Section>
+    </>
   );
 }
 
