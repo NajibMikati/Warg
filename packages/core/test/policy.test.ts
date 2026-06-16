@@ -127,3 +127,42 @@ describe("reversibility_class policy condition (A2)", () => {
     expect(e.evaluate("search", {}, { reversibilityClass: "idempotent" }).decision).toBe("allow");
   });
 });
+
+/** Inputs that throw when the rule reads its field — simulates a rule that errors. */
+function throwingInputs(field: string): Record<string, unknown> {
+  return new Proxy(
+    {},
+    {
+      get(_t, prop) {
+        if (prop === field) throw new Error("boom: field read failed");
+        return undefined;
+      },
+      has() {
+        return true;
+      },
+    },
+  );
+}
+
+describe("per-rule fail-closed (on_error)", () => {
+  const throwingRule: Policy = {
+    action_type: "issue_refund",
+    field: "amount_usd",
+    operator: ">",
+    threshold: 0,
+    mode: "block",
+  };
+
+  it("fails OPEN by default when a rule's evaluation throws (skips the rule)", () => {
+    const e = new PolicyEngine({ rules: [throwingRule] });
+    expect(e.evaluate("issue_refund", throwingInputs("amount_usd")).decision).toBe("allow");
+  });
+
+  it("fails CLOSED (blocks) when the throwing rule opts into on_error: closed", () => {
+    const e = new PolicyEngine({ rules: [{ ...throwingRule, on_error: "closed" }] });
+    const d = e.evaluate("issue_refund", throwingInputs("amount_usd"));
+    expect(d.decision).toBe("block");
+    expect(d.failClosed).toBe(true);
+    expect(d.reason).toContain("fail-closed");
+  });
+});

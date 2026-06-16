@@ -17,9 +17,12 @@
 import {
   PolicyEngine,
   computeHash,
+  redactParts,
+  DEFAULT_REDACTION_CONFIG,
   type AgentEvent,
   type DecisionTrace,
   type Policy,
+  type RedactionConfig,
   type SealedEvent,
 } from "@accountability/core";
 import { getStore, appendToSession } from "./store";
@@ -42,6 +45,10 @@ export interface GatewayDecision {
   call?: ToolCall;
   rule?: Policy;
   observed?: number;
+  /** Set when this block was forced by an opt-in fail-closed scope. */
+  failClosed?: true;
+  /** Human reason, present for fail-closed blocks. */
+  reason?: string;
 }
 
 /**
@@ -55,6 +62,8 @@ export function decide(
   agentId: string,
   /** Per-call reversibility class, so a rule can match `class == irreversible`. */
   classOf?: (call: ToolCall) => string | undefined,
+  /** The acting agent's failure mode for an ENGINE-level error. Default "open". */
+  failMode: "open" | "closed" = "open",
 ): GatewayDecision {
   try {
     const engine = new PolicyEngine({ rules });
@@ -66,6 +75,20 @@ export function decide(
         agentId,
         reversibilityClass: classOf?.(call),
       });
+      // A fail-closed RULE blocked because its own evaluation threw.
+      if (d.failClosed) {
+        return { decision: "block", call, rule: d.rule, failClosed: true, reason: d.reason };
+      }
+      // The ENGINE itself errored: fail open by default, block only if this
+      // agent opted into fail-closed. The invariant holds for everyone else.
+      if (d.error && failMode === "closed") {
+        return {
+          decision: "block",
+          call,
+          failClosed: true,
+          reason: "policy engine error, fail-closed enforced",
+        };
+      }
       if (d.decision === "block") {
         return { decision: "block", call, rule: d.rule, observed: d.observed };
       }
@@ -75,8 +98,12 @@ export function decide(
     }
     return pending ?? { decision: "allow" };
   } catch (err) {
-    // FAIL OPEN — never deny the agent because our policy code threw.
-    console.error("[warg:door] policy evaluation threw — failing open", err);
+    // The decide path itself threw (not a single rule). Honour the agent's
+    // failure mode: fail closed blocks, the default fails open.
+    console.error("[warg:door] policy evaluation threw", err);
+    if (failMode === "closed") {
+      return { decision: "block", call: calls[0], failClosed: true, reason: "policy engine error, fail-closed enforced" };
+    }
     return { decision: "allow" };
   }
 }
@@ -86,10 +113,14 @@ export function decide(
 interface TierEntry {
   tier: Tier;
   suspended: boolean;
+  /** Per-agent behaviour when the policy ENGINE errors. Default "open". */
+  failMode: "open" | "closed";
 }
 interface TierContext {
   tiers: Map<string, TierEntry>;
   rules: Map<string, ReversibilityRule>;
+  /** Account redaction config (defaults merged in), cached with the tier map. */
+  redaction: RedactionConfig;
   at: number;
 }
 const TIER_TTL_MS = 30_000;
@@ -110,7 +141,16 @@ async function loadTierMap(accountId: string): Promise<Map<string, TierEntry>> {
     const o = (e.outcome ?? {}) as Record<string, unknown>;
     const target = String(o.target ?? "");
     if (!target) continue;
-    map.set(target, { tier: (o.tier as Tier) ?? DEFAULT_TIER, suspended: Boolean(o.suspended) });
+    const prev = map.get(target);
+    // fail_mode is sticky across assignments that do not restate it, so changing
+    // a tier never silently resets a deliberately-set fail-closed posture.
+    const failMode =
+      o.fail_mode === "closed" ? "closed" : o.fail_mode === "open" ? "open" : prev?.failMode ?? "open";
+    map.set(target, {
+      tier: (o.tier as Tier) ?? DEFAULT_TIER,
+      suspended: Boolean(o.suspended),
+      failMode,
+    });
   }
   return map;
 }
@@ -119,8 +159,15 @@ async function loadTierMap(accountId: string): Promise<Map<string, TierEntry>> {
 async function tierContext(accountId: string): Promise<TierContext> {
   const hit = tierCache.get(accountId);
   if (hit && Date.now() - hit.at < TIER_TTL_MS) return hit;
-  const [tiers, rules] = await Promise.all([loadTierMap(accountId), loadRules(accountId)]);
-  const ctx = { tiers, rules, at: Date.now() };
+  const [tiers, rules, redactionRaw] = await Promise.all([
+    loadTierMap(accountId),
+    loadRules(accountId),
+    getStore()
+      .getRedactionConfig(accountId)
+      .catch(() => null),
+  ]);
+  const redaction: RedactionConfig = redactionRaw ?? DEFAULT_REDACTION_CONFIG;
+  const ctx = { tiers, rules, redaction, at: Date.now() };
   tierCache.set(accountId, ctx);
   return ctx;
 }
@@ -195,11 +242,15 @@ export async function resolveDecision(
 ): Promise<ResolvedDecision> {
   try {
     const ctx = await tierContext(accountSlug);
+    const failMode = agentId === GOV_AGENT ? "open" : ctx.tiers.get(agentId)?.failMode ?? "open";
     const classOf = (call: ToolCall): string =>
       classifyAction(call.name, call.name, call.inputs, ctx.rules);
 
-    const policyDecision = decide(enforceRules, calls, agentId, classOf);
-    const finalDecision = await applyTier(accountSlug, agentId, calls, policyDecision);
+    const policyDecision = decide(enforceRules, calls, agentId, classOf, failMode);
+    // A fail-closed block is already most-restrictive; skip tier layering.
+    const finalDecision = policyDecision.failClosed
+      ? policyDecision
+      : await applyTier(accountSlug, agentId, calls, policyDecision);
 
     const governingCall = finalDecision.call ?? policyDecision.call ?? calls[0];
     const governingClass = governingCall ? classOf(governingCall) : "irreversible";
@@ -234,11 +285,27 @@ export async function resolveDecision(
       policy: policyTrace,
       tier: tierTrace,
       final: finalDecision.decision,
+      ...(finalDecision.failClosed ? { fail_closed: true } : {}),
     };
     return { decision: finalDecision, trace, governingClass };
   } catch (err) {
-    // FAIL OPEN — a broken policy path forwards the action and says so.
-    console.error("[warg:door] resolveDecision threw — failing open", err);
+    // The resolve path itself threw. Fail open by default (the invariant); a
+    // per-agent fail-closed posture blocks instead and records it honestly.
+    console.error("[warg:door] resolveDecision threw", err);
+    let failMode: "open" | "closed" = "open";
+    try {
+      const ctx = await tierContext(accountSlug);
+      failMode = agentId === GOV_AGENT ? "open" : ctx.tiers.get(agentId)?.failMode ?? "open";
+    } catch {
+      /* cannot read config → safest is the fail-open invariant */
+    }
+    if (failMode === "closed") {
+      return {
+        decision: { decision: "block", call: calls[0], failClosed: true, reason: "policy engine error, fail-closed enforced" },
+        trace: { classified: "irreversible", policy: "no match", tier: "not enforced", final: "block", fail_closed: true },
+        governingClass: "irreversible",
+      };
+    }
     return {
       decision: { decision: "allow" },
       trace: { classified: "irreversible", policy: "no match", tier: "not enforced", final: "allow", fail_open: true },
@@ -283,15 +350,27 @@ export async function recordEvent(p: RecordParams): Promise<void> {
     // class in extraMeta wins. Best-effort — never blocks recording.
     const extra = p.extraMeta ?? {};
     let revClass = extra.reversibility_class;
-    if (typeof revClass !== "string") {
-      try {
-        // Reuse the 30s-cached reversibility rules (same cache the tier path
-        // uses), so stamping adds no extra DB round-trip on the hot path.
-        const { rules } = await tierContext(p.accountSlug);
+    // Redact BEFORE hashing: the raw value never enters the draft, the hash, or
+    // the database. There is no unredacted copy — warg cannot reveal what it
+    // never stored. The forwarded provider/tool payload is untouched; this only
+    // changes what warg RECORDS. Reuse the 30s-cached config (and rules) so the
+    // hot path takes no extra DB round-trip.
+    let inputs = p.inputs;
+    let outcome = p.outcome;
+    let reasoning = p.reasoning ?? null;
+    let redactions: { path: string; type: string }[] = [];
+    try {
+      const { rules, redaction } = await tierContext(p.accountSlug);
+      if (typeof revClass !== "string") {
         revClass = classifyAction(p.action_type, p.tool_name, p.inputs, rules);
-      } catch {
-        /* leave unset → consumers fall back to compute-on-read */
       }
+      const r = redactParts({ inputs, outcome, reasoning }, redaction);
+      inputs = r.inputs;
+      outcome = r.outcome;
+      reasoning = r.reasoning;
+      redactions = r.redactions;
+    } catch {
+      /* config unreachable → record verbatim (never block the host agent) */
     }
     // Atomic append: serializes against concurrent writers to the same
     // session and re-chains on conflict, so the chain can never fork.
@@ -306,15 +385,16 @@ export async function recordEvent(p: RecordParams): Promise<void> {
           session_id: p.sessionId,
           action_type: p.action_type,
           tool_name: p.tool_name,
-          inputs: p.inputs,
-          reasoning: p.reasoning ?? null,
+          inputs,
+          reasoning,
           authority: p.authority,
-          outcome: p.outcome,
+          outcome,
           status: p.status,
           metadata: {
             account_id: p.accountSlug,
             gateway: p.door,
             ...(typeof revClass === "string" ? { reversibility_class: revClass } : {}),
+            ...(redactions.length > 0 ? { redactions } : {}),
             ...extra,
           },
           prev_hash: prevHash,

@@ -84,14 +84,9 @@ describe("resolveDecision — unified trace", () => {
   });
 
   it("produces an IDENTICAL trace from the gateway and MCP paths (same call)", async () => {
-    const args = [
-      "acct-life",
-      "agent-a",
-      [{ name: "issue_refund", inputs: { amount_usd: 4200 } }],
-      [irreversibleRule],
-    ] as const;
-    const gateway = await resolveDecision(...args);
-    const mcp = await resolveDecision(...args);
+    const calls = [{ name: "issue_refund", inputs: { amount_usd: 4200 } }];
+    const gateway = await resolveDecision("acct-life", "agent-a", calls, [irreversibleRule]);
+    const mcp = await resolveDecision("acct-life", "agent-a", calls, [irreversibleRule]);
     expect(mcp.trace).toEqual(gateway.trace);
     // A compensable refund is NOT irreversible → the class rule does not fire.
     expect(gateway.trace.classified).toBe("compensable");

@@ -64,7 +64,7 @@ function orderByChain(events: AgentEvent[]): AgentEvent[] {
 
 /** Latest tier assignment per target agent, with history, from trust events. */
 async function loadAssignments(accountId: string): Promise<
-  Map<string, { tier: Tier; since: string; by: string; suspended: boolean; history: TrustChange[] }>
+  Map<string, { tier: Tier; since: string; by: string; suspended: boolean; fail_mode: "open" | "closed"; history: TrustChange[] }>
 > {
   const store = getStore();
   const { events } = await store.query({
@@ -77,7 +77,7 @@ async function loadAssignments(accountId: string): Promise<
   const chron = [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   const map = new Map<
     string,
-    { tier: Tier; since: string; by: string; suspended: boolean; history: TrustChange[] }
+    { tier: Tier; since: string; by: string; suspended: boolean; fail_mode: "open" | "closed"; history: TrustChange[] }
   >();
   for (const e of chron) {
     const o = (e.outcome ?? {}) as Record<string, unknown>;
@@ -93,11 +93,15 @@ async function loadAssignments(accountId: string): Promise<
       suspended: Boolean(o.suspended),
     };
     const prev = map.get(target);
+    // fail_mode is sticky: an assignment that does not restate it keeps the prior.
+    const failMode: "open" | "closed" =
+      o.fail_mode === "closed" ? "closed" : o.fail_mode === "open" ? "open" : prev?.fail_mode ?? "open";
     map.set(target, {
       tier,
       since: change.at,
       by: change.by,
       suspended: change.suspended,
+      fail_mode: failMode,
       history: [...(prev?.history ?? []), change],
     });
   }
@@ -198,6 +202,7 @@ export async function GET(request: Request): Promise<NextResponse> {
           tier,
           assigned: Boolean(asg),
           suspended,
+          fail_mode: asg?.fail_mode ?? "open",
           since: asg?.since ?? null,
           time_in_tier_days: asg ? Math.max(0, Math.round((now - new Date(asg.since).getTime()) / DAY)) : null,
           incidents: recentIncidents,
@@ -222,6 +227,8 @@ const Body = z.object({
   agent_id: z.string().min(1),
   tier: z.enum(["observed", "supervised", "trusted", "principal"]).optional(),
   action: z.enum(["suspend", "reinstate"]).optional(),
+  // Per-agent failure mode for an ENGINE-level policy error. Opt-in fail-closed.
+  fail_mode: z.enum(["open", "closed"]).optional(),
   previous: z.enum(["observed", "supervised", "trusted", "principal"]).optional(),
   reason: z.string().optional(),
   by: z.string().optional(),
@@ -241,8 +248,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "invalid_body", issues: parsed.error.issues }, { status: 400 });
   }
   const b = parsed.data;
-  if (!b.tier && !b.action) {
-    return NextResponse.json({ error: "invalid_body", message: "tier or action required" }, { status: 400 });
+  if (!b.tier && !b.action && !b.fail_mode) {
+    return NextResponse.json({ error: "invalid_body", message: "tier, action, or fail_mode required" }, { status: 400 });
   }
   const store = getStore();
   try {
@@ -256,7 +263,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         ? "Suspended by an operator."
         : b.action === "reinstate"
           ? "Reinstated by an operator."
-          : `Set to ${tier}.`);
+          : b.fail_mode
+            ? `Failure mode set to fail ${b.fail_mode}.`
+            : `Set to ${tier}.`);
 
     // The trust ledger is a single shared session; atomic append keeps it linear
     // even when several tier changes land at once.
@@ -281,6 +290,8 @@ export async function POST(request: Request): Promise<NextResponse> {
             suspended,
             reason,
             by: b.by ?? "console",
+            // Carry the failure mode so loadTierMap can read it; absent = inherit.
+            ...(b.fail_mode ? { fail_mode: b.fail_mode } : {}),
           },
           status: "completed",
           metadata: { account_id: b.account_id, trust: true, target: b.agent_id },

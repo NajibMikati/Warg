@@ -161,6 +161,12 @@ export interface Policy {
   all?: PolicyCondition[];
   /** String comparand for a reserved-field primary condition (e.g. class). */
   value?: string;
+  /**
+   * What to do if THIS rule's evaluation throws. Default "open" preserves the
+   * fail-open invariant (the action forwards). "closed" blocks instead, for a
+   * high-risk rule a regulated buyer wants enforced even when warg errors.
+   */
+  on_error?: "open" | "closed";
 }
 
 /** Resolve a rule's effective outcome (new `outcome` wins over legacy `mode`). */
@@ -259,6 +265,8 @@ export interface DecisionTrace {
   final: PolicyOutcome;
   /** Set when the policy path threw and we forwarded (fail-open). */
   fail_open?: true;
+  /** Set when the policy path threw and an opt-in fail-closed scope blocked. */
+  fail_closed?: true;
   /** Set when an approve-then-retry grant let an otherwise-held call through. */
   grant?: true;
 }
@@ -271,6 +279,19 @@ export interface PolicyDecision {
   rule?: Policy;
   /** The observed numeric value that triggered the rule. */
   observed?: number;
+  /**
+   * Set when the policy ENGINE itself errored and we fell open (allow). The
+   * caller can upgrade this to a block if the responsible agent opted into
+   * per-agent fail-closed.
+   */
+  error?: true;
+  /**
+   * Set when a fail-closed RULE blocked because its own evaluation threw (the
+   * per-rule on_error: "closed" path). The block is already decided here.
+   */
+  failClosed?: true;
+  /** A human reason, used for fail-closed decisions. */
+  reason?: string;
 }
 
 const ALLOW: PolicyDecision = { decision: "allow" };
@@ -457,7 +478,25 @@ export class PolicyEngine {
     try {
       // Rules are pre-sorted by priority (top-down): first match wins.
       for (const rule of this.rules) {
-        if (!ruleMatches(rule, toolName, inputs, ctx)) continue;
+        let matched: boolean;
+        try {
+          matched = ruleMatches(rule, toolName, inputs, ctx);
+        } catch (ruleErr) {
+          // A SINGLE rule's evaluation threw. Per-rule fail-closed blocks here;
+          // the default (open) skips this rule and keeps evaluating.
+          if (rule.on_error === "closed") {
+            this.log("rule threw — fail-closed enforced (block)", ruleErr);
+            return {
+              decision: "block",
+              rule,
+              failClosed: true,
+              reason: "policy error, fail-closed enforced",
+            };
+          }
+          this.log("rule threw — failing open (skip rule)", ruleErr);
+          continue;
+        }
+        if (!matched) continue;
         const outcome = resolveOutcome(rule);
         // alert / log are OBSERVATIONAL — they never change the gateway verdict.
         if (outcome === "alert" || outcome === "log") continue;
@@ -475,9 +514,11 @@ export class PolicyEngine {
       }
       return ALLOW;
     } catch (err) {
-      // FAIL OPEN: a broken policy must never deny the agent.
+      // FAIL OPEN by default: a broken policy must never deny the agent. We flag
+      // `error` so a caller with a per-agent fail-closed policy can upgrade this
+      // to a block; absent that opt-in the action forwards.
       this.log("evaluate threw — failing open (allow)", err);
-      return ALLOW;
+      return { decision: "allow", error: true };
     }
   }
 

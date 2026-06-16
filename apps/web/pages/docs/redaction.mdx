@@ -1,0 +1,81 @@
+import { Callout } from "nextra/components";
+
+# Redaction
+
+Arbitrary tool arguments flow through Warg's doors and would otherwise be
+hash-chained into storage verbatim, forever. Redaction replaces sensitive values
+with typed placeholders **before** an event is canonicalized and hashed, so the
+chain covers the redacted form and the raw value never reaches the database.
+
+<Callout type="info">
+  **Warg redacts its evidence, not your traffic.** Redaction affects only what
+  Warg **records**. The provider or tool payload your agent actually sends and
+  receives is never modified. This distinction is the whole design.
+</Callout>
+
+## The storage guarantee
+
+The redacted event is the **only** stored form. There is no unredacted copy
+anywhere — not a shadow table, not a log, not a cache. Warg cannot reveal what it
+never stored. That absence is the compliance guarantee.
+
+Because redaction runs before hashing, the per-session hash chain verifies over
+the redacted bytes. Nothing about canonicalization, the append path, or the
+integrity verifier changes.
+
+## What it catches
+
+Redaction has two layers, configured per account in **Settings → Security →
+Redaction**.
+
+### Built-in detectors
+
+Conservative by design — a false positive that blanks a refund amount is worse
+than a missed email, so the noisier detectors default **off**.
+
+| Detector | Catches | Default |
+| --- | --- | --- |
+| Credit card | 13–19 digit card numbers, **Luhn-checked** | on |
+| US SSN | `###-##-####` formatted SSNs | on |
+| API keys & tokens | `sk_`, `rk_`, `xoxb-`, `ghp_`, `AKIA`, `Bearer` tokens | on |
+| Email | `name@domain.tld` | off |
+| Phone | North American phone numbers | off |
+
+The Luhn check is what keeps a 16-digit order id from being mistaken for a card.
+
+### Custom rules
+
+A custom rule matches by **key-path glob** OR **regex** (either match redacts):
+
+- **Target path** — a dotted glob over `inputs`, `outcome`, and `reasoning`, e.g.
+  `inputs.card` or `inputs.*.token`. `*` matches one path segment, `**` any depth.
+  When the path matches, the whole value there is replaced.
+- **Pattern** — an optional regex matched against string values anywhere.
+
+The rule drawer has a **test against a sample** field that shows exactly what a
+rule would redact before you save it. Nothing typed there is stored.
+
+## How values are replaced
+
+Matched values become a typed placeholder that preserves shape without leaking:
+`[redacted:card]`, `[redacted:ssn]`, `[redacted:custom:<name>]`. There is no
+partial masking (no "last 4") by default — masking leaks entropy.
+
+Every redaction is recorded in `metadata.redactions` as `[{ path, type }]` —
+**paths only, never values** — so the [Evidence panel](/docs/concepts) can show
+"N fields redacted" honestly and the audit trail proves redaction occurred. In the
+panel, redacted values render as their placeholder in the normal mono style.
+
+## SDK redaction
+
+SDK events are sealed in your process before they reach Warg, so redaction runs
+**client-side in the recorder**, with the same built-in defaults. Pass
+`redaction` to `track()` to customize it, or `redaction: false` to record
+verbatim:
+
+```ts
+const t = track(agent, {
+  agentId, sessionId, authority, endpoint,
+  redaction: { detectors: { email: true }, custom: [{ name: "token", target: "inputs.*.token" }] },
+});
+```

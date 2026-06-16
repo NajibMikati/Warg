@@ -71,6 +71,8 @@ interface Draft {
   conditions: DraftCondition[];
   /** Reserved class conditions carried through edits (not numerically editable). */
   classConds: Condition[];
+  /** Behaviour if THIS rule's evaluation throws. Default fail-open. */
+  onError: "open" | "closed";
 }
 
 const OUTCOME_DESC: Record<Outcome, string> = {
@@ -83,7 +85,7 @@ const OUTCOME_DESC: Record<Outcome, string> = {
 
 function toDraft(rule: GuardRule | null): Draft {
   if (!rule) {
-    return { label: "", action_type: "", agent_id: "", outcome: "block", conditions: [], classConds: [] };
+    return { label: "", action_type: "", agent_id: "", outcome: "block", conditions: [], classConds: [], onError: "open" };
   }
   const conditions: DraftCondition[] = [];
   const classConds: Condition[] = [];
@@ -100,6 +102,7 @@ function toDraft(rule: GuardRule | null): Draft {
     outcome: rule.outcome,
     conditions,
     classConds,
+    onError: rule.on_error === "closed" ? "closed" : "open",
   };
 }
 
@@ -180,6 +183,7 @@ export function RuleDrawer({
       // silently drops them.
       all: [...(rest as Condition[]), ...draft.classConds],
       label: draft.label.trim() || undefined,
+      on_error: draft.onError,
     };
     if (isEdit && rule) body.id = rule.id;
     try {
@@ -393,6 +397,23 @@ export function RuleDrawer({
               );
             })}
           </div>
+
+          {/* On evaluation error — per-rule fail-closed opt-in. */}
+          <SectionLabel>On evaluation error</SectionLabel>
+          <select
+            value={draft.onError}
+            onChange={(e) => set("onError", e.target.value as "open" | "closed")}
+            aria-label="Behaviour if this rule's evaluation errors"
+            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[12.5px] text-foreground outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          >
+            <option value="open">Allow through (default)</option>
+            <option value="closed">Block</option>
+          </select>
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            {draft.onError === "closed"
+              ? "Fail closed blocks the action if warg cannot evaluate this rule. Safer for high-risk rules, but it can interrupt the agent during a warg outage."
+              : "Fail open lets the action through if this rule errors. This is the default and never interrupts the agent."}
+          </p>
 
           {error && <p className="mt-3 text-[12px] text-tampered">{error}</p>}
         </div>

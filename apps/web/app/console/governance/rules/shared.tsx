@@ -38,6 +38,8 @@ export interface GuardRule {
   label: string | null;
   /** String comparand for a reserved-field primary condition. */
   value?: string;
+  /** Per-rule failure mode: "closed" blocks if this rule's eval throws. */
+  on_error?: "open" | "closed";
 }
 
 /** Pretty math glyphs for the operators (the "fonts for numbers" detail). */

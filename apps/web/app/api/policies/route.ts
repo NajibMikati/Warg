@@ -42,6 +42,8 @@ const PolicyBody = z.object({
   all: z.array(Condition).optional(),
   priority: z.number().int().optional(),
   label: z.string().optional(),
+  // Per-rule fail-closed opt-in: "closed" blocks if THIS rule's eval throws.
+  on_error: z.enum(["open", "closed"]).optional(),
 });
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -108,6 +110,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       all: d.all,
       priority: d.priority,
       label: d.label,
+      on_error: d.on_error,
     });
     return NextResponse.json({ ok: true, policy }, { status: 201 });
   } catch (err) {
@@ -131,6 +134,7 @@ const PolicyPatch = z.object({
   all: z.array(Condition).optional(),
   priority: z.number().int().optional(),
   label: z.string().optional(),
+  on_error: z.enum(["open", "closed"]).optional(),
 });
 
 export async function PATCH(request: Request): Promise<NextResponse> {

@@ -532,3 +532,25 @@ as $$
    where e.account_id = p_account
    order by e.session_id, e.timestamp desc;
 $$;
+
+-- ───────────────────────────────────────────────────────────────────────────
+--  Redaction config + per-rule fail-closed (Phase 6)
+--
+--  Redaction runs in the recording helper BEFORE hashing, so only redacted
+--  evidence is ever stored. This table holds configuration, never values.
+--  policies.on_error is the per-rule failure mode (NULL/'open' = fail-open
+--  invariant; 'closed' blocks if that rule's evaluation throws). Per-agent
+--  fail_mode rides on the trust_assignment event outcome (no schema change).
+-- ───────────────────────────────────────────────────────────────────────────
+
+create table if not exists public.redaction_config (
+  account_id  text        primary key,
+  config      jsonb       not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.redaction_config enable row level security;
+
+alter table public.policies
+  add column if not exists on_error text
+  check (on_error is null or on_error in ('open', 'closed'));

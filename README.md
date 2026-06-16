@@ -44,8 +44,8 @@ recorded as evidence on the same chain.
 
 | Verb | What it does | Where |
 | --- | --- | --- |
-| **Record** | Every action becomes a canonical, hash-chained event: what the agent did, its reasoning, the authority it acted under, the inputs, and the outcome. | `packages/core` integrity chain; `/api/events` |
-| **Intercept** | A first-match policy engine evaluates each action *before* it runs and can block it or hold it for approval. Rules can match a numeric input or the action's reversibility class (e.g. require approval for anything irreversible). Fails open unless a rule opts into fail-closed. | `lib/gateway`, MCP proxy, `lib/governance` |
+| **Record** | Every action becomes a canonical, hash-chained event: what the agent did, its reasoning, the authority it acted under, the inputs, and the outcome. Sensitive values (cards, SSNs, secrets, custom rules) are redacted *before* hashing, so only the redacted form is ever stored; forwarded traffic is never altered. | `packages/core` integrity chain + redaction; `/api/events` |
+| **Intercept** | A first-match policy engine evaluates each action *before* it runs and can block it or hold it for approval. Rules can match a numeric input or the action's reversibility class (e.g. require approval for anything irreversible). Fails open by default; a rule (`on_error`) or an agent (failure mode) can opt into fail-closed. | `lib/gateway`, MCP proxy, `lib/governance` |
 | **Govern** | Held actions land in an approvals queue. Decide in the console or from Slack with one click — same decision event, same evidence. | `/api/approvals`, `/api/slack/interactions` |
 | **Reverse** | Undo an action along its causal cone. The inverse runs through the first matching executor (SDK handler → webhook → MCP tool → Stripe), or is recorded-only and labeled as such. | `lib/reversibility`, `lib/executors` |
 | **Prove** | Sign decisions and compensations with an Ed25519 receipt, anchor the whole account with periodic Merkle checkpoints, and export a bundle anyone can verify offline. | `lib/signing`, `lib/checkpoint`, `/api/export` |

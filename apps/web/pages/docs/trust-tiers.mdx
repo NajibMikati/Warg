@@ -59,8 +59,31 @@ verified record:
   tier baseline and an explicit rule both apply.
 </Callout>
 
+## Per-agent failure mode
+
+Warg's policy engine **fails open**: if the engine itself errors while evaluating
+an agent's action, the action is forwarded, never denied because Warg broke. This
+is an invariant — Warg must not DoS an agent because Warg is unavailable.
+
+Regulated, high-risk agents can opt the other way. Each agent has a **Failure
+mode** select on the trust tiers page:
+
+- **Fail open** (default) — forward the action if Warg cannot evaluate it.
+- **Fail closed** — block the action if the engine errors for this agent, recorded
+  with `metadata.decision.fail_closed = true`.
+
+<Callout type="warning">
+  Fail closed blocks the action if Warg cannot evaluate it. This is safer for
+  high-risk agents but can interrupt them during a Warg outage. The default stays
+  fail open for every agent until you change it.
+</Callout>
+
+This is the engine-level counterpart to a single rule's
+[`on_error`](/docs/policies) option, which governs one rule throwing.
+
 ## How changes are recorded
 
 A tier change is not a hidden flag. Each one is written as a hash-chained
 `trust_assignment` event, so the autonomy an agent holds is itself part of the
-verifiable record. **Governance → Activity** still shows what fired and when.
+verifiable record. **Governance → Activity** still shows what fired and when. The
+failure mode rides on the same event.

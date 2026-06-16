@@ -30,6 +30,11 @@ import {
 } from "./schema.js";
 import type { Transport } from "./transport.js";
 import { classifyAction, type PolicyDecision, type PolicyEngine } from "./policy.js";
+import {
+  redactParts,
+  DEFAULT_REDACTION_CONFIG,
+  type RedactionConfig,
+} from "./redaction.js";
 
 export interface RecorderContext {
   agent_id: string;
@@ -49,6 +54,14 @@ export interface RecorderOptions extends RecorderContext {
   transport: Transport;
   /** Optional policy engine for synchronous, fail-open interception. */
   policyEngine?: PolicyEngine;
+  /**
+   * Redaction config applied to the event's inputs/outcome/reasoning BEFORE the
+   * event is sealed (so the raw value never enters the hash or leaves the
+   * process). SDK events are sealed client-side, so redaction must happen here;
+   * the server cannot alter an already-hashed event. Defaults to the built-in
+   * config (card/ssn/secret on). Pass `false` to disable.
+   */
+  redaction?: RedactionConfig | false;
   /** Override id generation (tests). Defaults to crypto.randomUUID(). */
   idFactory?: () => string;
   /** Override timestamp generation (tests). Defaults to new Date().toISOString(). */
@@ -60,6 +73,7 @@ export class Recorder {
   private readonly transport: Transport;
   private readonly accountId: string;
   private readonly policyEngine?: PolicyEngine;
+  private readonly redaction: RedactionConfig | null;
   private readonly idFactory: () => string;
   private readonly now: () => string;
 
@@ -86,6 +100,10 @@ export class Recorder {
     this.transport = options.transport;
     this.accountId = options.account_id ?? "default";
     this.policyEngine = options.policyEngine;
+    this.redaction =
+      options.redaction === false
+        ? null
+        : options.redaction ?? DEFAULT_REDACTION_CONFIG;
     this.idFactory = options.idFactory ?? (() => crypto.randomUUID());
     this.now = options.now ?? (() => new Date().toISOString());
   }
@@ -143,6 +161,19 @@ export class Recorder {
           ? callerMeta.reversibility_class
           : classifyAction(parsedInput.action_type, parsedInput.tool_name ?? null, parsedInput.inputs);
 
+      // Redact BEFORE sealing: the raw value never enters the hash or the
+      // transport. SDK events are sealed in-process, so this is the only place
+      // redaction can run for the SDK door. Record paths (never values) so the
+      // Evidence panel can show "N fields redacted".
+      const rawInputs = toJsonObject(parsedInput.inputs ?? {});
+      const rawOutcome = toJsonObject(parsedInput.outcome ?? {});
+      const redacted = this.redaction
+        ? redactParts(
+            { inputs: rawInputs, outcome: rawOutcome, reasoning: parsedInput.reasoning ?? null },
+            this.redaction,
+          )
+        : { inputs: rawInputs, outcome: rawOutcome, reasoning: parsedInput.reasoning ?? null, redactions: [] };
+
       const draft = EventSchema.parse({
         id: this.idFactory(),
         timestamp: this.now(),
@@ -151,16 +182,17 @@ export class Recorder {
         action_type: parsedInput.action_type,
         tool_name: parsedInput.tool_name ?? null,
         // Sanitize JSON fields so canonical hashing is always safe + reproducible.
-        inputs: toJsonObject(parsedInput.inputs ?? {}),
-        reasoning: parsedInput.reasoning ?? null,
+        inputs: redacted.inputs,
+        reasoning: redacted.reasoning,
         authority: authorityOverride ?? this.ctx.authority,
-        outcome: toJsonObject(parsedInput.outcome ?? {}),
+        outcome: redacted.outcome,
         status: parsedInput.status ?? "completed",
         // Stamp tenancy into metadata (kept out of the canonical top-level fields
         // so the schema + hash stay stable). Storage projects it into a column.
         metadata: {
           account_id: this.accountId,
           reversibility_class: stampedClass,
+          ...(redacted.redactions.length > 0 ? { redactions: redacted.redactions } : {}),
           ...callerMeta,
         },
         prev_hash: this.prevHash,

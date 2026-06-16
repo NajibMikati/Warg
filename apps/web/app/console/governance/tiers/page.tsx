@@ -34,9 +34,13 @@ interface AgentTrust {
   tampered: number;
   suggestion: { to: Tier; reason: string } | null;
   breaker: { action: "suspend" | "demote"; to?: Tier; reason: string } | null;
+  fail_mode: "open" | "closed";
   total: number;
   last_active: string;
 }
+
+/** Shared so the header, skeleton, and rows never drift out of alignment. */
+const GRID = "grid-cols-[minmax(150px,1.3fr)_130px_78px_minmax(170px,1fr)_122px_132px]";
 
 const TIER_TONE: Record<Tier, string> = {
   observed: "border-pending/30 bg-pending/10 text-pending",
@@ -148,21 +152,23 @@ export default function TiersPage() {
             Agents
           </h2>
           <div className="overflow-hidden rounded-lg border border-border">
-            <div className="grid grid-cols-[minmax(160px,1.4fr)_140px_110px_minmax(220px,1fr)_150px] border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-muted">
+            <div className={cn("grid border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-muted", GRID)}>
               <div className="px-4 py-2.5">Agent</div>
               <div className="px-4 py-2.5">Tier</div>
               <div className="px-4 py-2.5">In tier</div>
               <div className="px-4 py-2.5">Status</div>
+              <div className="px-4 py-2.5">Failure mode</div>
               <div className="px-4 py-2.5 text-right">Actions</div>
             </div>
 
             {loading ? (
               Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="grid grid-cols-[minmax(160px,1.4fr)_140px_110px_minmax(220px,1fr)_150px] items-center border-b border-border last:border-b-0">
+                <div key={i} className={cn("grid items-center border-b border-border last:border-b-0", GRID)}>
                   <div className="px-4 py-3"><Skeleton className="h-3 w-28" /></div>
                   <div className="px-4 py-3"><Skeleton className="h-4 w-20" /></div>
                   <div className="px-4 py-3"><Skeleton className="h-3 w-10" /></div>
                   <div className="px-4 py-3"><Skeleton className="h-3 w-40" /></div>
+                  <div className="px-4 py-3"><Skeleton className="h-7 w-20" /></div>
                   <div className="flex justify-end px-4 py-3"><Skeleton className="h-7 w-24" /></div>
                 </div>
               ))
@@ -204,7 +210,7 @@ function AgentRow({
   const up = TIER_ORDER[rank + 1];
   const down = TIER_ORDER[rank - 1];
   return (
-    <div className="grid grid-cols-[minmax(160px,1.4fr)_140px_110px_minmax(220px,1fr)_150px] items-center border-b border-border last:border-b-0">
+    <div className={cn("grid items-center border-b border-border last:border-b-0", GRID)}>
       <div className="min-w-0 px-4 py-3">
         <Link
           href={`/console/monitor/agents/${encodeURIComponent(a.agent_id)}`}
@@ -245,6 +251,27 @@ function AgentRow({
             {a.incidents > 0 ? `${a.incidents} recent incident${a.incidents === 1 ? "" : "s"}` : "Clean"}
           </span>
         )}
+      </div>
+
+      <div className="px-4 py-3">
+        <select
+          value={a.fail_mode}
+          onChange={(e) => onPost({ agent_id: a.agent_id, fail_mode: e.target.value })}
+          disabled={busy}
+          aria-label={`Failure mode for ${a.agent_id}`}
+          title={
+            a.fail_mode === "closed"
+              ? "Fail closed blocks the action if warg cannot evaluate it. Safer for high-risk agents but can interrupt them during a warg outage."
+              : "Fail open lets the action through if warg cannot evaluate it. This is the default."
+          }
+          className={cn(
+            "h-7 w-full rounded-md border bg-card px-1.5 text-[11.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
+            a.fail_mode === "closed" ? "border-blocked/40 text-blocked" : "border-border text-muted",
+          )}
+        >
+          <option value="open">Fail open</option>
+          <option value="closed">Fail closed</option>
+        </select>
       </div>
 
       <div className="flex items-center justify-end gap-1 px-3 py-3">

@@ -302,3 +302,49 @@ optional with a compute-on-read / render-fallback path for pre-existing events.
 Untouched by design: canonicalization/hashing, `append_batch`, the integrity
 verifier, the executor layer's execution logic, the doors' forwarding/streaming,
 marketing files. All 40 core + 70 web tests green.
+
+# Phase 6 — Redaction + fail-closed
+
+Strip PII from recorded evidence before it is hashed (cards, SSNs, secrets,
+custom rules), and add an opt-in per-rule / per-agent fail-closed posture without
+disturbing the fail-open invariant. Both additive; neither changes hashing or the
+append path. 49 core + 74 web tests green.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `packages/core/src/redaction.ts` | Pure, framework-neutral redaction engine: Luhn-gated card / SSN / secret-prefix / email / phone detectors (email + phone default off), custom key-path-glob or regex rules, recursive non-mutating walk returning a redacted copy + `{path,type}` records (never values). |
+| `packages/core/test/redaction.test.ts` | Detector + Luhn-gate + custom-rule + purity/honesty tests. |
+| `apps/web/app/api/redaction/route.ts` | GET/PUT the per-account RedactionConfig (defaults merged in); PUT shared-secret protected like the policy/trust writers. |
+| `apps/web/app/console/settings/security/redaction-section.tsx` | Settings → Security Redaction section: built-in detector StateRows with toggles, custom-rule list, 480px Sheet editor with a live "test against sample" preview. |
+| `apps/web/test/redaction-failclosed.test.ts` | recordEvent stores only placeholders + path-only `metadata.redactions` and still verifies; forwarded object untouched; per-rule and per-agent fail-closed via resolveDecision/decide. |
+| `supabase/migrations/20260625000000_redaction_and_failclosed.sql` | `redaction_config` table + additive `policies.on_error` column (per-agent fail_mode rides on the trust event, no schema change). |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `packages/core/src/index.ts` | Export the redaction module. |
+| `packages/core/src/policy.ts` | `Policy.on_error`; per-rule fail-closed inside `evaluate` (a throwing rule blocks when `closed`, else skips); engine-level error returns `{decision:"allow", error:true}` so a caller can upgrade; `PolicyDecision.error/failClosed/reason`; `DecisionTrace.fail_closed`. |
+| `packages/core/src/recorder.ts` | Redact inputs/outcome/reasoning BEFORE sealing (SDK events seal client-side); stamp `metadata.redactions`; `redaction` option (defaults on, `false` disables). |
+| `packages/core/src/track.ts` | Thread the `redaction` option through to the recorder. |
+| `apps/web/lib/gateway-shared.ts` | recordEvent redacts before hashing (cached account config, no extra round-trip) and stamps `metadata.redactions`; `decide`/`resolveDecision` take a per-agent failMode, honour per-rule `on_error` and engine-error fail-closed, and set `trace.fail_closed`; tier cache also loads redaction config + per-agent fail_mode. |
+| `apps/web/lib/store.ts` | `getRedactionConfig`/`saveRedactionConfig` (Supabase + dev file store); thread `policies.on_error` through the row mapping, writing it only when `closed` so unmigrated DBs keep working. |
+| `apps/web/app/api/policies/route.ts` | Accept `on_error` on POST/PATCH. |
+| `apps/web/app/api/governance/trust/route.ts` | Accept and persist per-agent `fail_mode` on the trust event (sticky across tier changes); expose it in GET. |
+| `apps/web/app/console/governance/rules/rule-drawer.tsx` | "On evaluation error" select (Allow through / Block) with the honest tradeoff copy. |
+| `apps/web/app/console/governance/rules/shared.tsx` | `GuardRule.on_error`. |
+| `apps/web/app/console/governance/tiers/page.tsx` | Per-agent "Failure mode" column (Fail open / Fail closed) with the outage-warning copy. |
+| `apps/web/app/console/evidence-panel.tsx` | "N fields redacted" note (expandable to paths + types) above the payloads; placeholders render inline in the existing mono style. |
+| `apps/web/app/console/settings/security/page.tsx` | Mount the Redaction section. |
+| `supabase/schema.sql` | Canonical copy of the redaction_config table + policies.on_error column. |
+| `apps/web/pages/docs/redaction.mdx` (new) + `_meta.ts` | Redaction doc: evidence-only guarantee, detectors, custom rules, SDK note; sidebar entry. |
+| `apps/web/pages/docs/policies.mdx` | Per-rule `on_error` section. |
+| `apps/web/pages/docs/trust-tiers.mdx` | Per-agent failure mode + the fail-open invariant. |
+| `README.md` | Capability table: Record row notes redaction-before-hashing; Intercept row notes per-rule/per-agent fail-closed. |
+
+Untouched by design: canonicalization/hashing, `append_batch`, the integrity
+verifier, the executor execution logic, the doors' forwarding. Fail-open remains
+the default at every scope; redaction never alters forwarded traffic and stores no
+unredacted copy.

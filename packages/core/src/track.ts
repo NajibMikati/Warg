@@ -25,6 +25,7 @@ import { createGenericTracker, type GenericTracker } from "./adapters/generic.js
 import { Recorder } from "./recorder.js";
 import { Transport, type TransportOptions } from "./transport.js";
 import { PolicyEngine, type Policy } from "./policy.js";
+import { type RedactionConfig } from "./redaction.js";
 import { CompensationPoller, type CompensationHandler } from "./compensation.js";
 import {
   waitForDecision as waitForDecisionRequest,
@@ -102,6 +103,14 @@ export interface TrackOptions {
   transport?: Transport;
   /** Extra transport tuning (ignored if `transport` is provided). */
   transportOptions?: Partial<TransportOptions>;
+
+  /**
+   * Redaction applied to recorded evidence BEFORE it is sealed (the raw value
+   * never enters the hash or the transport). Defaults to the built-in config
+   * (card/ssn/secret on). Pass `false` to record verbatim. Never affects the
+   * provider/tool traffic your agent sends or receives.
+   */
+  redaction?: RedactionConfig | false;
 }
 
 export interface Tracked<Instrumented> {
@@ -184,6 +193,7 @@ export function track<Instrumented = unknown>(
     account_id: accountId,
     transport,
     policyEngine,
+    redaction: options.redaction,
   });
 
   const adapter = resolveAdapter(agent, options.framework);

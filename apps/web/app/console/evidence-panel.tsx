@@ -29,6 +29,7 @@ import {
   CaretRight,
   ListBullets,
   Path,
+  Eye,
 } from "@phosphor-icons/react";
 import {
   Sheet,
@@ -336,6 +337,8 @@ export function EvidencePanel({
   const decision = (e.metadata as { decision?: DecisionTrace })?.decision ?? null;
   const ruleId =
     decision && decision.policy !== "no match" ? decision.policy.rule_id ?? null : null;
+  const redactions =
+    (e.metadata as { redactions?: { path: string; type: string }[] })?.redactions ?? [];
   const integrity = explainIntegrity(reason, valid);
 
   return (
@@ -532,6 +535,10 @@ export function EvidencePanel({
             </Dl>
           </Block>
 
+          {/* Redaction — sensitive values were stripped BEFORE hashing; there
+              are no raw values to show. The placeholders render inline below. */}
+          {redactions.length > 0 && <RedactionNote redactions={redactions} />}
+
           {/* Payloads */}
           <JsonBlock title="Inputs" value={e.inputs} />
           <JsonBlock title="Outcome" value={e.outcome} />
@@ -707,6 +714,41 @@ function LinkLine({
       >
         {id}
       </button>
+    </div>
+  );
+}
+
+/* ── Redaction note ──────────────────────────────────────────────────────── */
+
+function RedactionNote({ redactions }: { redactions: { path: string; type: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const n = redactions.length;
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-card px-3.5 py-2.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 text-left text-[12px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+      >
+        <Eye size={13} weight="regular" className="shrink-0" />
+        <span className="tabular-nums">{n}</span> field{n === 1 ? "" : "s"} redacted before storage
+        <CaretRight
+          size={12}
+          weight="bold"
+          className={cn("ml-auto transition-transform duration-150", open && "rotate-90")}
+        />
+      </button>
+      {open && (
+        <ul className="mt-2 flex flex-col gap-1 border-t border-border pt-2">
+          {redactions.map((r, i) => (
+            <li key={`${r.path}-${i}`} className="flex items-center justify-between gap-3 text-[11.5px]">
+              <code className="truncate font-mono text-muted">{r.path}</code>
+              <span className="shrink-0 font-mono text-faint">{r.type}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

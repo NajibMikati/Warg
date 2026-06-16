@@ -21,6 +21,7 @@ import type {
   AgentEvent,
   Policy,
   PolicyOutcome,
+  RedactionConfig,
   SealedEvent,
 } from "@accountability/core";
 
@@ -367,6 +368,11 @@ export interface EventStore {
   deleteReversibilityRule(accountId: string, actionType: string): Promise<boolean>;
   /** Find events whose metadata.reverses == originalId (the compensations of it). */
   eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]>;
+
+  /** The account's redaction config, or null when never set (use defaults). */
+  getRedactionConfig(accountId: string): Promise<RedactionConfig | null>;
+  /** Create or replace the account's redaction config. */
+  saveRedactionConfig(accountId: string, config: RedactionConfig): Promise<void>;
 
   /** List all accounts (tenants). */
   listAccounts(): Promise<Account[]>;
@@ -1009,6 +1015,26 @@ export class SupabaseStore implements EventStore {
       .eq("action_type", actionType);
     if (error) throw new Error(`deleteReversibilityRule failed: ${error.message}`);
     return (count ?? 0) > 0;
+  }
+
+  async getRedactionConfig(accountId: string): Promise<RedactionConfig | null> {
+    const { data, error } = await this.client
+      .from("redaction_config")
+      .select("config")
+      .eq("account_id", accountId)
+      .maybeSingle();
+    if (error) throw new Error(`getRedactionConfig failed: ${error.message}`);
+    return (data?.config as RedactionConfig | undefined) ?? null;
+  }
+
+  async saveRedactionConfig(accountId: string, config: RedactionConfig): Promise<void> {
+    const { error } = await this.client
+      .from("redaction_config")
+      .upsert(
+        { account_id: accountId, config, updated_at: new Date().toISOString() },
+        { onConflict: "account_id" },
+      );
+    if (error) throw new Error(`saveRedactionConfig failed: ${error.message}`);
   }
 
   async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {
@@ -1760,6 +1786,9 @@ function policyToRow(p: Policy): Record<string, unknown> {
     conditions: p.all ?? [],
     priority: p.priority ?? 0,
     label: p.label ?? null,
+    // Only write the column when opting into fail-closed, so deployments that
+    // have not yet applied the on_error migration keep working for normal rules.
+    ...(p.on_error === "closed" ? { on_error: "closed" } : {}),
   };
 }
 
@@ -1783,6 +1812,7 @@ function policyPatchToRow(
   if (patch.all !== undefined) row.conditions = patch.all ?? [];
   if (patch.priority !== undefined) row.priority = patch.priority;
   if (patch.label !== undefined) row.label = patch.label;
+  if (patch.on_error !== undefined) row.on_error = patch.on_error;
   return row;
 }
 
@@ -1805,6 +1835,7 @@ function rowToPolicy(row: Record<string, unknown>): StoredPolicy {
     all: Array.isArray(conditions) && conditions.length > 0 ? (conditions as Policy["all"]) : undefined,
     priority: Number(row.priority ?? 0),
     label: (row.label as string | null) ?? null,
+    on_error: row.on_error === "closed" ? "closed" : undefined,
   };
 }
 
@@ -2077,6 +2108,7 @@ export class LocalFileStore implements EventStore {
       all: policy.all && policy.all.length > 0 ? policy.all : undefined,
       priority: policy.priority ?? maxPriority + 1,
       label: policy.label ?? null,
+      on_error: policy.on_error === "closed" ? "closed" : undefined,
     };
     policies.push(stored);
     await this.writePolicies(policies);
@@ -2257,6 +2289,33 @@ export class LocalFileStore implements EventStore {
     if (next.length === rows.length) return false;
     await this.writeRevRules(next);
     return true;
+  }
+
+  // ── redaction config (dev fallback) ─────────────────────────────────────────
+  private get redactionFile(): string {
+    return path.join(process.cwd(), ".local-store", "redaction_config.json");
+  }
+  async getRedactionConfig(accountId: string): Promise<RedactionConfig | null> {
+    try {
+      const all = JSON.parse(await fs.readFile(this.redactionFile, "utf8")) as Record<
+        string,
+        RedactionConfig
+      >;
+      return all[accountId] ?? null;
+    } catch {
+      return null;
+    }
+  }
+  async saveRedactionConfig(accountId: string, config: RedactionConfig): Promise<void> {
+    let all: Record<string, RedactionConfig> = {};
+    try {
+      all = JSON.parse(await fs.readFile(this.redactionFile, "utf8")) as Record<string, RedactionConfig>;
+    } catch {
+      /* first write */
+    }
+    all[accountId] = config;
+    await fs.mkdir(path.dirname(this.redactionFile), { recursive: true });
+    await fs.writeFile(this.redactionFile, JSON.stringify(all, null, 2), "utf8");
   }
 
   async eventsReversing(accountId: string, originalId: string): Promise<AgentEvent[]> {

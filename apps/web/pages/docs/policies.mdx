@@ -162,6 +162,37 @@ threshold can express: "anything an agent cannot take back needs a human first."
 If an event predates classification and carries no class, a `reversibility_class`
 condition simply does not match — existing rules and events are unaffected.
 
+## On evaluation error (`on_error`)
+
+Warg fails **open** by default: if a rule's evaluation throws, the rule is skipped
+and the action is forwarded, never denied because Warg broke. A high-risk rule can
+opt into **fail-closed** with `on_error: "closed"`, which blocks the action if that
+rule's evaluation throws instead of letting it through:
+
+```json
+{
+  "action_type": "settle_payment",
+  "field": "reversibility_class",
+  "operator": "==",
+  "value": "irreversible",
+  "outcome": "require_approval",
+  "on_error": "closed"
+}
+```
+
+In **Governance → Rules**, this is the **On evaluation error** select (Allow through
+[default] / Block) at the bottom of the rule drawer.
+
+<Callout type="warning">
+  Fail closed blocks the action if Warg cannot evaluate it. This is safer for
+  high-risk rules but can interrupt the agent during a Warg outage. Per-agent
+  failure mode is set on the [trust tiers](/docs/trust-tiers) page.
+</Callout>
+
+When a fail-closed scope blocks, the [decision trace](/docs/reversibility) carries
+`fail_closed: true` and the reason "policy error, fail-closed enforced", so the
+audit trail shows exactly why the action was held.
+
 ## Current limits
 
 - A single rule compares one **numeric field** to a threshold, or the reserved
