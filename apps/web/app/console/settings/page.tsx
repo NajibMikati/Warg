@@ -68,7 +68,7 @@ export default function GeneralPage() {
           </Row>
           <Divider />
           <Row label="Environment">
-            <StatusChip tone={prod ? "verified" : "accent"} dot>
+            <StatusChip tone={prod ? "verified" : "accent"}>
               {prod ? "Production" : "Development"}
             </StatusChip>
           </Row>

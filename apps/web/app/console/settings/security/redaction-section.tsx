@@ -30,7 +30,6 @@ import {
   ScaffoldSection,
   SettingsCard,
   StateRow,
-  StatusDot,
   StatusChip,
   Switch,
   QuietButton,
@@ -98,7 +97,6 @@ export function RedactionSection() {
               <StateRow
                 key={d}
                 mono={false}
-                leading={<StatusDot tone={on ? "verified" : "muted"} />}
                 name={info.label}
                 meta={info.catches}
                 trailing={

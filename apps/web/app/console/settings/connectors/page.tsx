@@ -25,7 +25,6 @@ import {
   Row,
   Switch,
   StateRow,
-  StatusDot,
   StatusChip,
   CodeBlock,
 } from "../ui";
@@ -246,7 +245,7 @@ function ConnectorCard({
       <div className="flex items-start justify-between gap-2">
         {mark ?? <BrandMark name={name} />}
         {status === "connected" ? (
-          <StatusChip tone="verified" dot>
+          <StatusChip tone="verified">
             Connected
           </StatusChip>
         ) : status === "soon" ? (
@@ -298,7 +297,6 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
                 {runtimes.map((r) => (
                   <StateRow
                     key={r.agent_id}
-                    leading={<StatusDot tone="verified" />}
                     name={r.agent_id}
                     meta={`${r.action_types.length} action ${r.action_types.length === 1 ? "type" : "types"} · seen ${relTime(r.last_seen)}`}
                   />

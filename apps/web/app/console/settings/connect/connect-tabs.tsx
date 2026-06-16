@@ -23,7 +23,6 @@ import {
   ScaffoldSection,
   StateRow,
   StatusChip,
-  StatusDot,
   QuietButton,
   CodeBlock,
   Switch,
@@ -145,46 +144,49 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
   const [pick, setPick] = useState<IntegrationId>("openai");
 
   const chosen = INTEGRATION_BY_ID[pick];
-  const providerBase = chosen.protocol === "anthropic" ? anthropicBase : openaiBase;
-  const providerBaseLabel =
-    chosen.protocol === "anthropic" ? "Anthropic-compatible base URL" : "OpenAI-compatible base URL";
 
   return (
     <Stepper>
-      <Step n={1} title="Get your key" description="Pre-filled with your real workspace key. One key serves any number of agents.">
-        <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
+      <Step
+        n={1}
+        title="Choose your provider"
+        description="Pick the provider or framework you call today. Everything here speaks the OpenAI or Anthropic protocol, so connecting is a base-URL swap — no rewrites."
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {INTEGRATIONS.map((it) => {
+            const selected = pick === it.id;
+            return (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() => setPick(it.id)}
+                aria-pressed={selected}
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                  selected
+                    ? "border-accent/50 bg-accent/[0.06] text-foreground"
+                    : "border-border text-muted hover:border-border-strong hover:text-foreground",
+                )}
+              >
+                <span className="shrink-0">
+                  <FrameworkMark id={it.id} size={14} />
+                </span>
+                {it.name}
+              </button>
+            );
+          })}
+        </div>
       </Step>
       <Step
         n={2}
-        title="Choose your provider"
-        description="Pick the provider or framework you call today, then point its base URL at warg and store your provider key. Everything below speaks the OpenAI or Anthropic protocol — no rewrites."
+        title="Add your keys"
+        description="Your warg key authenticates the request. Your provider key is stored encrypted so warg can call the model upstream for you."
       >
-        <div className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {INTEGRATIONS.map((it) => {
-              const selected = pick === it.id;
-              return (
-                <button
-                  key={it.id}
-                  type="button"
-                  onClick={() => setPick(it.id)}
-                  aria-pressed={selected}
-                  className={cn(
-                    "flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                    selected
-                      ? "border-accent/50 bg-accent/[0.06] text-foreground"
-                      : "border-border text-muted hover:border-border-strong hover:text-foreground",
-                  )}
-                >
-                  <span className="shrink-0">
-                    <FrameworkMark id={it.id} size={14} />
-                  </span>
-                  {it.name}
-                </button>
-              );
-            })}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11.5px] text-faint">Workspace key</span>
+            <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
           </div>
-          <CaptionedField label={providerBaseLabel} value={providerBase} />
           <ProviderKeyField account={account} />
         </div>
       </Step>
@@ -266,12 +268,11 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
                   {servers.map((s) => (
                     <StateRow
                       key={s.id}
-                      leading={<StatusDot tone={s.enabled ? "verified" : "muted"} />}
                       name={s.slug}
                       meta={`${hostOf(s.upstream_url)}${s.auth_hint ? ` · auth …${s.auth_hint}` : ""}`}
                       trailing={
                         <>
-                          <StatusChip tone={s.enabled ? "verified" : "neutral"} dot>
+                          <StatusChip tone={s.enabled ? "verified" : "neutral"}>
                             {s.enabled ? "Enabled" : "Disabled"}
                           </StatusChip>
                           <QuietButton onClick={() => setEditing(s)}>Configure</QuietButton>

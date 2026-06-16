@@ -6,7 +6,6 @@ import {
   ScaffoldSection,
   SettingsCard,
   StateRow,
-  StatusDot,
   StatusChip,
 } from "../ui";
 import { RedactionSection } from "./redaction-section";
@@ -30,7 +29,6 @@ export default function SecurityPage() {
         <SettingsCard mode="list">
           <StateRow
             mono={false}
-            leading={<StatusDot tone={secretRequired ? "verified" : "muted"} />}
             name="API key on writes"
             meta={
               secretRequired
@@ -38,14 +36,13 @@ export default function SecurityPage() {
                 : "Recommended. Add a workspace key to require authentication on every write."
             }
             trailing={
-              <StatusChip tone={secretRequired ? "verified" : "neutral"} dot>
+              <StatusChip tone={secretRequired ? "verified" : "neutral"}>
                 {secretRequired ? "Enforced" : "Recommended"}
               </StatusChip>
             }
           />
           <StateRow
             mono={false}
-            leading={<StatusDot tone="verified" />}
             name="Tamper-evident chain"
             meta="Every recorded action is sealed into a hash chain. This holds whatever these settings are."
             trailing={

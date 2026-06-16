@@ -17,7 +17,6 @@ import {
   Row,
   CardFooter,
   StateRow,
-  StatusDot,
   QuietButton,
   EmptyState,
   CodeBlock,
@@ -223,7 +222,6 @@ export function ApiKeysSection() {
           activeKeys.map((k) => (
             <StateRow
               key={k.id}
-              leading={<StatusDot tone="verified" />}
               name={`${k.key_prefix}••••••••••••`}
               meta={
                 k.last_used_at

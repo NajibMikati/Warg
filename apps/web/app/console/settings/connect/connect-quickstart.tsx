@@ -144,15 +144,9 @@ export function WaitingIndicator({
   }, [account, detect]);
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 shadow-card">
-      <span
-        className={cn(
-          "h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ease-out",
-          connected ? "bg-verified" : "bg-faint",
-        )}
-        aria-hidden
-      />
-      <span className={cn("text-[12.5px]", connected ? "text-foreground" : "text-secondary")}>
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-card">
+      {connected && <Check size={14} weight="bold" className="shrink-0 text-verified" />}
+      <span className={cn("text-[12.5px]", connected ? "text-foreground" : "text-muted")}>
         {connected ? liveLabel : idleLabel}
       </span>
       <Link
