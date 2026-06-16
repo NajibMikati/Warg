@@ -507,7 +507,7 @@ const SETTINGS_GROUPS: {
 
 function SettingsNav({ pathname }: { pathname: string }) {
   const isActive = (href: string, exact?: boolean) =>
-    exact ? pathname === href : pathname.startsWith(href);
+    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   return (
     <nav className="flex flex-col gap-px">
       {SETTINGS_GROUPS.map((g) => (

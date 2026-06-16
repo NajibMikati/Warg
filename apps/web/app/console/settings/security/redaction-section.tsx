@@ -258,7 +258,7 @@ function RuleSheet({
             />
           </Field>
           {preview && (
-            <div className="mt-2 rounded-md border border-border bg-muted/40 px-3 py-2.5">
+            <div className="mt-2 rounded-md border border-border bg-background px-3 py-2.5">
               <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-faint">Result</div>
               <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-secondary">
                 {preview.redacted}

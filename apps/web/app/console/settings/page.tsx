@@ -63,7 +63,7 @@ export default function GeneralPage() {
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && save()}
               aria-label="Workspace name"
-              className="h-9 w-full max-w-xs rounded-md border border-border bg-inset px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
             />
           </Row>
           <Divider />
@@ -165,7 +165,7 @@ function DeleteWorkspaceDialog({
             placeholder={name}
             aria-label="Type the workspace name to confirm"
             autoFocus
-            className="h-9 w-full rounded-md border border-border bg-inset px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
           <div className="mt-1 flex justify-end gap-2">
             <DialogClose asChild>

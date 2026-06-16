@@ -225,31 +225,34 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
   return <div className="px-3.5 py-5">{children}</div>;
 }
 
-/* ── CodeBlock — labelled, copyable; replaces every ad-hoc <pre> ───────────*/
+/* ── CodeBlock — a clean white card (no grey fill): hairline border + soft
+ * elevation, a quiet header with the label and a copy button. ───────────────*/
 export function CodeBlock({ label, code }: { label?: string; code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-muted/40">
-      <div className="flex h-9 items-center justify-between border-b border-border px-3">
-        <span className="font-mono text-[11px] text-faint">{label}</span>
-        <button
-          type="button"
-          aria-label="Copy"
-          onClick={() => {
-            navigator.clipboard?.writeText(code).then(
-              () => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1200);
-              },
-              () => {},
-            );
-          }}
-          className="grid h-6 w-6 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          {copied ? <Check size={13} weight="bold" className="text-verified" /> : <Copy size={13} />}
-        </button>
-      </div>
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-foreground">
+    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
+      {label && (
+        <div className="flex h-9 items-center justify-between border-b border-border px-3">
+          <span className="font-mono text-[11px] tracking-tight text-faint">{label}</span>
+          <button
+            type="button"
+            aria-label="Copy"
+            onClick={() => {
+              navigator.clipboard?.writeText(code).then(
+                () => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1200);
+                },
+                () => {},
+              );
+            }}
+            className="grid h-6 w-6 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {copied ? <Check size={13} weight="bold" className="text-verified" /> : <Copy size={13} />}
+          </button>
+        </div>
+      )}
+      <pre className="overflow-x-auto bg-card px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-foreground">
         {code}
       </pre>
     </div>

@@ -35,22 +35,12 @@ import {
   ProviderKeyField,
   WaitingIndicator,
   snippetFor,
-  PROVIDER_LOGO,
-  type Provider,
+  INTEGRATIONS,
+  INTEGRATION_BY_ID,
+  type IntegrationId,
 } from "./connect-quickstart";
-import { BRAND } from "../brand-marks";
-import { FRAMEWORK_BRANDS, FrameworkMark } from "@/components/marketing/brand-marks";
+import { FrameworkMark } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
-
-const PROVIDER_BRAND: Record<Provider, string> = {
-  openai: BRAND.OpenAI!.color,
-  anthropic: BRAND.Anthropic!.color,
-};
-
-const PROVIDER_LABEL: Record<Provider, string> = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-};
 
 type Door = "gateway" | "mcp" | "sdk";
 
@@ -95,32 +85,8 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
           {door === "mcp" && <McpTab origin={origin} account={account} />}
           {door === "sdk" && <SdkTab origin={origin} account={account} />}
         </div>
-
-        <WorksWith />
       </ScaffoldSection>
     </ScaffoldContainer>
-  );
-}
-
-/* Compatibility strip: the same agent frameworks the landing page advertises.
- * They are clients that route through the doors above, not configurable
- * integrations, so this is presentational, mirroring the marketing marks. */
-function WorksWith() {
-  return (
-    <div className="mt-8 border-t border-border pt-5">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-faint">Works with your stack</p>
-      <p className="mt-1 text-[12.5px] text-muted">
-        Any of these route through warg unchanged. Point them at a door above; no rewrites.
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-muted">
-        {FRAMEWORK_BRANDS.map((b) => (
-          <span key={b.id} className="inline-flex items-center gap-1.5" title={b.name}>
-            <FrameworkMark id={b.id} size={16} />
-            <span className="text-[12.5px] text-secondary">{b.name}</span>
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -187,10 +153,12 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
   const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
   const openaiBase = `${origin}/api/gateway/v1`;
   const anthropicBase = `${origin}/api/gateway`;
-  const [tab, setTab] = useState<Provider>("openai");
+  const [pick, setPick] = useState<IntegrationId>("openai");
 
-  const providerBase = tab === "anthropic" ? anthropicBase : openaiBase;
-  const providerBaseLabel = tab === "anthropic" ? "Anthropic base URL" : "OpenAI base URL";
+  const chosen = INTEGRATION_BY_ID[pick];
+  const providerBase = chosen.protocol === "anthropic" ? anthropicBase : openaiBase;
+  const providerBaseLabel =
+    chosen.protocol === "anthropic" ? "Anthropic-compatible base URL" : "OpenAI-compatible base URL";
 
   return (
     <Stepper>
@@ -200,32 +168,29 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <Step
         n={2}
         title="Choose your provider"
-        description="Pick the provider you call today, then point its base URL at warg and store your provider key."
+        description="Pick the provider or framework you call today, then point its base URL at warg and store your provider key. Everything below speaks the OpenAI or Anthropic protocol — no rewrites."
       >
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            {(["openai", "anthropic"] as Provider[]).map((p) => {
-              const Logo = PROVIDER_LOGO[p];
-              const selected = tab === p;
+            {INTEGRATIONS.map((it) => {
+              const selected = pick === it.id;
               return (
                 <button
-                  key={p}
+                  key={it.id}
                   type="button"
-                  onClick={() => setTab(p)}
+                  onClick={() => setPick(it.id)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex h-8 items-center gap-2 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                     selected
                       ? "border-accent/50 bg-accent/[0.06] text-foreground"
                       : "border-border text-muted hover:border-border-strong hover:text-foreground",
                   )}
                 >
-                  <Logo
-                    size={14}
-                    color={p === "openai" ? "currentColor" : PROVIDER_BRAND[p]}
-                    className="shrink-0"
-                  />
-                  {PROVIDER_LABEL[p]}
+                  <span className="shrink-0">
+                    <FrameworkMark id={it.id} size={14} />
+                  </span>
+                  {it.name}
                 </button>
               );
             })}
@@ -234,8 +199,8 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
           <ProviderKeyField account={account} />
         </div>
       </Step>
-      <Step n={3} title="Send a request">
-        <CodeBlock label="python" code={snippetFor(tab, { openaiBase, anthropicBase, keyValue })} />
+      <Step n={3} title="Send a request" description={`Drop-in setup for ${chosen.name}. The base URL is the only change.`}>
+        <CodeBlock label={chosen.lang} code={snippetFor(pick, { openaiBase, anthropicBase, keyValue })} />
       </Step>
       <Step n={4} title="Watch it arrive" description="The first gateway call lights up here, then lands in the evidence feed." last>
         <div className="flex flex-col gap-2.5">
@@ -613,7 +578,7 @@ function Field({
 }
 
 const inputCls =
-  "h-9 w-full rounded-md border border-border bg-inset px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+  "h-9 w-full rounded-md border border-border bg-background px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
 /* ════════════════════════════ SDK tab ═════════════════════════════════════ */
 

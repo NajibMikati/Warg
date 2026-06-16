@@ -41,7 +41,7 @@ export function ApiKeyField({
   const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
 
   return (
-    <div className="flex items-center gap-1 rounded-md border border-border bg-inset p-1 pl-2.5">
+    <div className="flex items-center gap-1 rounded-md border border-border bg-background p-1 pl-2.5">
       <code className="flex-1 truncate font-mono text-[12px]">{shown}</code>
       <IconBtn
         title={revealed ? "Hide" : "Reveal"}
@@ -127,7 +127,7 @@ export function WaitingIndicator({ account }: { account: string }) {
   }, [account]);
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-inset px-3 py-2.5">
+    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 shadow-card">
       <span
         className={cn(
           "h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ease-out",
@@ -198,7 +198,7 @@ export function ProviderKeyField({ account }: { account: string }) {
           value={provider}
           onChange={(e) => setProvider(e.target.value as "openai" | "anthropic")}
           aria-label="Provider"
-          className="h-9 rounded-md border border-border bg-inset px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
         >
           <option value="openai">OpenAI</option>
           <option value="anthropic">Anthropic</option>
@@ -209,7 +209,7 @@ export function ProviderKeyField({ account }: { account: string }) {
           onChange={(e) => setValue(e.target.value)}
           placeholder={provider === "openai" ? "sk-…" : "sk-ant-…"}
           aria-label="Provider API key"
-          className="h-9 flex-1 rounded-md border border-border bg-inset px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="h-9 flex-1 rounded-md border border-border bg-background px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
         />
         <button
           type="button"
@@ -245,16 +245,63 @@ export function ProviderKeyField({ account }: { account: string }) {
   );
 }
 
+/* ── Integrations ──────────────────────────────────────────────────────────
+ * warg's gateway is OpenAI- and Anthropic-compatible. Every framework below is
+ * a client that talks one of those two protocols, so "connecting" it is just
+ * pointing its base URL at warg — no rewrites. We treat providers and the
+ * frameworks that wrap them as one pick list (the Helicone/Portkey pattern) and
+ * generate the exact setup for whichever you choose. */
+export type IntegrationId =
+  | "openai"
+  | "anthropic"
+  | "langchain"
+  | "langgraph"
+  | "llamaindex"
+  | "crewai"
+  | "autogen"
+  | "pydantic"
+  | "vercel"
+  | "mastra";
+
+export type Integration = {
+  id: IntegrationId;
+  name: string;
+  /** Which gateway protocol it speaks → which base URL it points at. */
+  protocol: Provider;
+  /** Snippet language label shown on the code block. */
+  lang: string;
+};
+
+export const INTEGRATIONS: Integration[] = [
+  { id: "openai", name: "OpenAI", protocol: "openai", lang: "python" },
+  { id: "anthropic", name: "Anthropic", protocol: "anthropic", lang: "python" },
+  { id: "langchain", name: "LangChain", protocol: "openai", lang: "python" },
+  { id: "langgraph", name: "LangGraph", protocol: "openai", lang: "python" },
+  { id: "llamaindex", name: "LlamaIndex", protocol: "openai", lang: "python" },
+  { id: "crewai", name: "CrewAI", protocol: "openai", lang: "python" },
+  { id: "autogen", name: "AutoGen", protocol: "openai", lang: "python" },
+  { id: "pydantic", name: "Pydantic AI", protocol: "openai", lang: "python" },
+  { id: "vercel", name: "Vercel AI SDK", protocol: "openai", lang: "typescript" },
+  { id: "mastra", name: "Mastra", protocol: "openai", lang: "typescript" },
+];
+
+export const INTEGRATION_BY_ID: Record<IntegrationId, Integration> = Object.fromEntries(
+  INTEGRATIONS.map((i) => [i.id, i]),
+) as Record<IntegrationId, Integration>;
+
 export function snippetFor(
-  provider: Provider,
+  id: IntegrationId,
   ctx: { openaiBase: string; anthropicBase: string; keyValue: string },
 ): string {
-  if (provider === "openai") {
-    return `from openai import OpenAI
+  const k = ctx.keyValue;
+  const base = INTEGRATION_BY_ID[id].protocol === "anthropic" ? ctx.anthropicBase : ctx.openaiBase;
+  switch (id) {
+    case "openai":
+      return `from openai import OpenAI
 
 client = OpenAI(
-    base_url="${ctx.openaiBase}",   # ← the only change
-    api_key="${ctx.keyValue}",      # your Warg key
+    base_url="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
 )
 
 client.chat.completions.create(
@@ -265,12 +312,12 @@ client.chat.completions.create(
         "x-warg-session-id": "sess-001",
     },
 )`;
-  }
-  return `import anthropic
+    case "anthropic":
+      return `import anthropic
 
 client = anthropic.Anthropic(
-    base_url="${ctx.anthropicBase}",  # ← the only change
-    api_key="${ctx.keyValue}",        # your Warg key
+    base_url="${base}",  # ← the only change
+    api_key="${k}",        # your Warg key
 )
 
 client.messages.create(
@@ -279,4 +326,94 @@ client.messages.create(
     messages=[{"role": "user", "content": "hello"}],
     extra_headers={"x-warg-agent-id": "support-bot"},
 )`;
+    case "langchain":
+      return `from langchain_openai import ChatOpenAI
+
+llm = ChatOpenAI(
+    model="gpt-4o-mini",
+    base_url="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
+)
+
+llm.invoke("hello")`;
+    case "langgraph":
+      return `from langchain_openai import ChatOpenAI
+
+# Point the model at warg once; every node in your graph is now gated.
+llm = ChatOpenAI(
+    model="gpt-4o-mini",
+    base_url="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
+)`;
+    case "llamaindex":
+      return `from llama_index.llms.openai import OpenAI
+
+llm = OpenAI(
+    model="gpt-4o-mini",
+    api_base="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
+)
+
+llm.complete("hello")`;
+    case "crewai":
+      return `from crewai import LLM
+
+llm = LLM(
+    model="openai/gpt-4o-mini",
+    base_url="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
+)`;
+    case "autogen":
+      return `from autogen_ext.models.openai import OpenAIChatCompletionClient
+
+client = OpenAIChatCompletionClient(
+    model="gpt-4o-mini",
+    base_url="${base}",   # ← the only change
+    api_key="${k}",      # your Warg key
+)`;
+    case "pydantic":
+      return `from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+
+model = OpenAIChatModel(
+    "gpt-4o-mini",
+    provider=OpenAIProvider(
+        base_url="${base}",   # ← the only change
+        api_key="${k}",      # your Warg key
+    ),
+)
+agent = Agent(model)`;
+    case "vercel":
+      return `import { createOpenAI } from "@ai-sdk/openai";
+import { generateText } from "ai";
+
+const warg = createOpenAI({
+  baseURL: "${base}",   // ← the only change
+  apiKey: "${k}",       // your Warg key
+  headers: { "x-warg-agent-id": "support-bot" },
+});
+
+await generateText({
+  model: warg("gpt-4o-mini"),
+  prompt: "hello",
+});`;
+    case "mastra":
+      return `import { Agent } from "@mastra/core/agent";
+import { createOpenAI } from "@ai-sdk/openai";
+
+const warg = createOpenAI({
+  baseURL: "${base}",   // ← the only change
+  apiKey: "${k}",       // your Warg key
+  headers: { "x-warg-agent-id": "support-bot" },
+});
+
+export const supportBot = new Agent({
+  name: "support-bot",
+  model: warg("gpt-4o-mini"),
+});`;
+  }
 }

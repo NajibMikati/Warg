@@ -187,7 +187,7 @@ export function ApiKeysSection() {
             value={account}
             onChange={(e) => setAccount(e.target.value)}
             aria-label="Account"
-            className="h-9 rounded-md border border-border bg-inset px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           >
             {accounts.length === 0 && <option value={account}>{account}</option>}
             {accounts.map((a) => (
@@ -203,7 +203,7 @@ export function ApiKeysSection() {
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Production agents"
             aria-label="Key label"
-            className="h-9 w-full max-w-xs rounded-md border border-border bg-inset px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
         </Row>
         </SettingsCard>
