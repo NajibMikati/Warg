@@ -479,7 +479,14 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         </button>
       </div>
 
-      {exporting && <ExportSheet agents={facetAgents} onClose={() => setExporting(false)} />}
+      {exporting && (
+        <ExportSheet
+          agents={facetAgents}
+          context="events"
+          defaultAgents={agents}
+          onClose={() => setExporting(false)}
+        />
+      )}
 
       {/* Filter controls row */}
       {showToolbarFilters && (

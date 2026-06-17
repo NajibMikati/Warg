@@ -61,7 +61,7 @@ export function RevRulesDrawer({
       <SheetContent>
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
-            <SheetTitle className="text-[14px] font-semibold text-foreground">Classification rules</SheetTitle>
+            <SheetTitle className="text-[14px] font-semibold text-foreground">Reversibility classification</SheetTitle>
             <p className="mt-0.5 text-[12px] text-muted">
               Classify each action with the I/R/K/X taxonomy. Edits override the defaults.
             </p>
@@ -79,7 +79,7 @@ export function RevRulesDrawer({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {loading && rules.length === 0 ? (
             <div className="flex items-center gap-2 py-6 text-[13px] text-muted">
-              <CircleNotch size={14} className="animate-spin" /> Loading rules…
+              <CircleNotch size={14} className="animate-spin" /> Loading classifications…
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">
@@ -241,7 +241,7 @@ function AddRule({
         onClick={() => setOpen(true)}
         className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border bg-card text-[12.5px] font-medium text-foreground outline-none transition-colors hover:bg-foreground/[0.04]"
       >
-        <Plus size={14} weight="bold" /> Add rule
+        <Plus size={14} weight="bold" /> Add action type
       </button>
     );
   }
@@ -273,7 +273,7 @@ function AddRule({
           className="h-8 w-full rounded-md border border-border bg-background px-2.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent"
         />
       )}
-      {dup && <p className="text-[11.5px] text-tampered">A rule for this action already exists.</p>}
+      {dup && <p className="text-[11.5px] text-tampered">A classification for this action already exists.</p>}
       <div className="flex items-center gap-2">
         <button
           type="button"

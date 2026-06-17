@@ -3,7 +3,7 @@
 /*
  * REDACTION — strip secrets from recorded EVIDENCE before it is hashed.
  *
- * Two layers: conservative built-in detectors (toggleable) and custom rules
+ * Two layers: conservative built-in detectors (toggleable) and custom patterns
  * (key-path glob OR regex). Redaction runs in the recording helper before the
  * event is canonicalized and hashed, so only the redacted form is ever stored.
  * It changes what warg RECORDS, never the traffic the agent sends or receives.
@@ -110,7 +110,7 @@ export function RedactionSection() {
       </ScaffoldSection>
 
       <ScaffoldSection
-        title="Custom rules"
+        title="Custom patterns"
         description="Redact by key path (e.g. inputs.card or inputs.*.token) or by a regex over string values. Either match redacts."
       >
         <SettingsCard
@@ -119,9 +119,9 @@ export function RedactionSection() {
             <CardFooter helper="Match a key path or a value pattern.">
               <QuietButton
                 onClick={() => setEditing({ index: -1, rule: { name: "" } })}
-                aria-label="Add custom redaction rule"
+                aria-label="Add custom redaction pattern"
               >
-                <Plus size={13} weight="bold" className="mr-1" /> Add rule
+                <Plus size={13} weight="bold" className="mr-1" /> Add pattern
               </QuietButton>
             </CardFooter>
           }
@@ -133,7 +133,7 @@ export function RedactionSection() {
         ) : config.custom.length === 0 ? (
           <EmptyState>
             <p className="text-[12.5px] text-muted">
-              No custom rules. The built-in detectors above still apply.
+              No custom patterns. The built-in detectors above still apply.
             </p>
           </EmptyState>
         ) : (
@@ -210,7 +210,7 @@ function RuleSheet({
       <SheetContent className="max-w-[480px]">
         <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
           <SheetTitle className="text-[14px] font-medium text-foreground">
-            {rule?.name ? "Edit redaction rule" : "Add redaction rule"}
+            {rule?.name ? "Edit redaction pattern" : "Add redaction pattern"}
           </SheetTitle>
           <SheetClose
             aria-label="Close"
@@ -246,7 +246,7 @@ function RuleSheet({
             />
           </Field>
 
-          <Field label="Test against a sample" hint="See what this rule would redact. Nothing is stored.">
+          <Field label="Test against a sample" hint="See what this pattern would redact. Nothing is stored.">
             <textarea
               value={sample}
               onChange={(e) => setSample(e.target.value)}
@@ -287,7 +287,7 @@ function RuleSheet({
             }
             className="inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
           >
-            Save rule
+            Save pattern
           </button>
         </CardFooter>
       </SheetContent>

@@ -1,10 +1,14 @@
 "use client";
 
 /*
- * EXPORT SHEET — generate the Article 12 evidence bundle from the Events
- * toolbar. Agent multi-select + date range, Generate, then a download link
- * (mono filename). The zip is built server-side by POST /api/export; full
- * sessions, recomputed verification, signed manifest, verify.mjs inside.
+ * EXPORT SHEET — generate the Article 12 evidence bundle. The zip is built
+ * server-side by POST /api/export; full sessions, recomputed verification,
+ * signed manifest, verify.mjs inside.
+ *
+ * One home, two entry points that read as the same artifact:
+ *   · Integrity (context="evidence") — the canonical evidence pack.
+ *   · Activity  (context="events")   — the SAME pack, pre-scoped to the agents
+ *     you are currently filtering, so it reads as "export this view".
  */
 
 import { useState } from "react";
@@ -19,11 +23,16 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export function ExportSheet({
   agents,
   onClose,
+  context = "evidence",
+  defaultAgents = [],
 }: {
   agents: string[];
   onClose: () => void;
+  context?: "evidence" | "events";
+  defaultAgents?: string[];
 }) {
-  const [selected, setSelected] = useState<string[]>([]);
+  const scoped = context === "events" && defaultAgents.length > 0;
+  const [selected, setSelected] = useState<string[]>(defaultAgents);
   const [from, setFrom] = useState(() => day(new Date(Date.now() - 30 * 86_400_000)));
   const [to, setTo] = useState(() => day(new Date()));
   const [generating, setGenerating] = useState(false);
@@ -92,6 +101,12 @@ export function ExportSheet({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          {scoped && (
+            <p className="mb-3 rounded-md border border-accent/30 bg-accent/[0.06] px-3 py-2 text-[12px] leading-relaxed text-accent">
+              Pre-scoped to the agents in your current Activity filter. Adjust the range or agents
+              below before generating.
+            </p>
+          )}
           <p className="text-[12.5px] leading-relaxed text-muted">
             One zip with every matching session in chain order, recomputed verification, the
             decision and reversal logs, a signed manifest, and a zero-dependency verify.mjs.

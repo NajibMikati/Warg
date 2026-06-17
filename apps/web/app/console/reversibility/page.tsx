@@ -8,7 +8,7 @@
  *      original action and the compensating call, status, links to both events).
  *   2. Action space by class: which actions can be undone and the reversible
  *      share.
- *   3. Classification rules stay editable here (inline "Edit rules" drawer).
+ *   3. Action classification stays editable here (inline "Edit classification" drawer).
  *
  * The undo action lives where it is triggered: the evidence panel's Undo and the
  * run timeline's Reverse run. This page makes the capability legible.
@@ -116,7 +116,7 @@ export default function ReversibilityPage() {
           onClick={() => setEditing(true)}
           className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] font-medium text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
         >
-          <SlidersHorizontal size={14} /> Edit rules
+          <SlidersHorizontal size={14} /> Edit classification
         </button>
         <button
           onClick={load}
@@ -153,7 +153,7 @@ export default function ReversibilityPage() {
           </h2>
           {!loading && rules.length === 0 ? (
             <div className="rounded-lg border border-border bg-card px-4 py-10 text-center text-[13px] text-muted">
-              No action types classified yet. Use <span className="font-medium text-foreground">Edit rules</span> to
+              No action types classified yet. Use <span className="font-medium text-foreground">Edit classification</span> to
               classify the actions your agents take.
             </div>
           ) : (
