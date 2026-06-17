@@ -38,32 +38,11 @@ type Feature = {
   consolePath: string;
 };
 
-// Monitor has its own dedicated, fully built page at /product/monitor (it is the
-// benchmark the other product pages are migrating to). It is intentionally NOT
-// in this catch-all, so the static route wins and there is no path collision.
-const FEATURES: Record<string, Feature> = {
-  governance: {
-    title: "Governance",
-    tagline: "Policies, trust tiers, and human approvals.",
-    blurb:
-      "Judge actions before they run. Write plain-language guardrails, assign trust tiers, and route risky calls to a human — warg decides, your agents stay in flow.",
-    consolePath: "/console/governance/rules",
-  },
-  reversibility: {
-    title: "Reversibility",
-    tagline: "Map and undo what an agent has done.",
-    blurb:
-      "warg builds the causal graph of a session, classifies every action, and runs the exact inverse to undo what shouldn't have happened — in reverse causal order.",
-    consolePath: "/console/reversibility",
-  },
-  integrity: {
-    title: "Integrity",
-    tagline: "Per-session hash chain. Proof nothing was altered.",
-    blurb:
-      "Each event links to the previous one by hash, so the record is verifiable end to end. If a byte changes, the chain breaks and the tamper is obvious.",
-    consolePath: "/console",
-  },
-};
+// Every pillar now has its own dedicated, fully built product page (Monitor,
+// Governance, Reversibility, Integrity — the Attio-structured benchmark). They
+// are static routes that win over this catch-all, which is kept only as a
+// fallback for any future/unknown product slug.
+const FEATURES: Record<string, Feature> = {};
 
 export function generateStaticParams() {
   return Object.keys(FEATURES).map((slug) => ({ slug }));
