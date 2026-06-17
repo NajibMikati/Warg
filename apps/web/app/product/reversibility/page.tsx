@@ -1,20 +1,20 @@
 "use client";
 
-import { ArrowUUpLeft, SquaresFour, ArrowArcLeft, TreeStructure, ArrowsClockwise, Stack, HandPalm, Eye, Check, X } from "@phosphor-icons/react";
+import { ArrowUUpLeft, SquaresFour, ArrowArcLeft, ArrowsClockwise, Stack, HandPalm, Eye, Check, X } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow } from "@/components/marketing/product/sections";
+import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
 import { PrincipleGrid } from "@/components/marketing/product/principles";
-import { UndoConeShowcase } from "@/components/marketing/product/showcase-undo-cone";
 import { RevClassesShowcase } from "@/components/marketing/product/showcase-rev-classes";
 import { ReversalsShowcase } from "@/components/marketing/product/showcase-reversals";
 import { CausalShowcase } from "@/components/marketing/product/showcase-causal";
 
 /*
- * REVERSIBILITY — undo that acts on real systems. Same benchmark scaffold as
- * Monitor: left-leaning hero (the undo cone, floating), alternating feature
- * rows, a closing principle trio. Every visual is a faithful, self-animating
- * slice of the real Reversibility console, non-interactive.
+ * REVERSIBILITY — undo that acts on real systems. Distinct structure from the
+ * other pillars: the causal graph leads as the hero, the classification surface
+ * runs full-width as a band, then reversals stream in a flipped row. Every
+ * visual is the REAL Reversibility console code (causal-graph.tsx, rev-bits.tsx)
+ * fed mock data, non-interactive.
  */
 export default function ReversibilityProductPage() {
   return (
@@ -26,28 +26,25 @@ export default function ReversibilityProductPage() {
           eyebrowIcon={ArrowUUpLeft}
           title={
             <>
-              Undo what an agent did.
+              Reverse in
               <br />
-              <span className="text-muted">For real.</span>
+              <span className="text-muted">causal order.</span>
             </>
           }
-          subtitle="Reversibility computes the causal cone of an action and reverses it in order, stopping at any pivot. Each inverse runs through the first matching executor against real systems, or is recorded honestly when none can act."
-          visual={<UndoConeShowcase lift />}
+          subtitle="Reversibility builds the causal cone of an action from the entities it touched and reverses it in order, stopping at any pivot. Each inverse runs through the first matching executor against real systems, or is recorded honestly when none can act."
+          visual={<CausalShowcase lift />}
         />
 
-        <FeatureRow
+        <FeatureBand
           eyebrow="Classification"
           eyebrowIcon={SquaresFour}
+          alt
           title={
             <>
               Every action, <span className="text-muted">classified.</span>
             </>
           }
-          body="Before anything can be undone, warg classifies each action with the I/R/K/X taxonomy: idempotent, reversible, compensable, pivot, or irreversible. That classification is what makes undo causal-consistent instead of a blind retry."
-          bullets={[
-            { title: "Knows what's safe", desc: "Idempotent and reversible undo cleanly; compensable runs a forward inverse." },
-            { title: "Knows what isn't", desc: "Pivots and irreversible actions are flagged honestly, never silently 'undone'." },
-          ]}
+          body="Before anything can be undone, warg classifies each action with the I/R/K/X taxonomy and tracks the reversible share and which inverses an executor can actually run."
           visual={<RevClassesShowcase />}
         />
 
@@ -55,7 +52,6 @@ export default function ReversibilityProductPage() {
           eyebrow="Reversals"
           eyebrowIcon={ArrowArcLeft}
           flip
-          alt
           title={
             <>
               Undo that acts on <span className="text-muted">real systems.</span>
@@ -67,22 +63,6 @@ export default function ReversibilityProductPage() {
             { title: "Always on the chain", desc: "Linked to the original via reverses / reversed_by, with its own receipt." },
           ]}
           visual={<ReversalsShowcase />}
-        />
-
-        <FeatureRow
-          eyebrow="Causal cone"
-          eyebrowIcon={TreeStructure}
-          title={
-            <>
-              Reverse in <span className="text-muted">causal order.</span>
-            </>
-          }
-          body="warg builds the causal graph of a session from the entities each action touched. Undo walks the cone of an action in reverse, so dependents come undone before what they depend on, and it stops the moment it hits a pivot."
-          bullets={[
-            { title: "Dependencies, mapped", desc: "Edges are shared entities, so the graph reflects what actually caused what." },
-            { title: "Stops at the pivot", desc: "Anything past a point of no return is left intact and labeled, not forced." },
-          ]}
-          visual={<CausalShowcase />}
         />
 
         <PrincipleGrid
@@ -116,7 +96,13 @@ export default function ReversibilityProductPage() {
           ]}
         />
 
-        <Section7_Footer />
+        <Section7_Footer
+          cta={{
+            title: "Undo what an agent did.",
+            accent: "Wire up reversibility.",
+            subtitle: "Classify your actions, connect an executor, and reverse in causal order, for real.",
+          }}
+        />
       </main>
     </div>
   );

@@ -3,7 +3,7 @@
 import { ShieldCheck, Tray, Medal, ListChecks, Scales, ShieldPlus, FlowArrow, ArrowRight } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow } from "@/components/marketing/product/sections";
+import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
 import { PrincipleGrid } from "@/components/marketing/product/principles";
 import { RulesShowcase } from "@/components/marketing/product/showcase-rules";
 import { TiersShowcase } from "@/components/marketing/product/showcase-tiers";
@@ -11,10 +11,10 @@ import { RuleActivityShowcase } from "@/components/marketing/product/showcase-ru
 import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
 
 /*
- * GOVERNANCE — the guardrail pillar. Same Attio-structured scaffold as Monitor
- * (the benchmark): left-leaning hero with a floating product, alternating
- * feature rows, a closing principle trio. Every visual is a faithful,
- * self-animating slice of the real Governance console, non-interactive.
+ * GOVERNANCE — the guardrail pillar. Distinct rhythm: the rules list leads as
+ * the hero, the rule-activity log runs full-width as a band right after it, then
+ * trust tiers and approvals alternate. Every visual is the REAL Governance
+ * console code (rule-row, firing-row, tier-row, approval-card) fed mock data.
  */
 export default function GovernanceProductPage() {
   return (
@@ -35,27 +35,22 @@ export default function GovernanceProductPage() {
           visual={<RulesShowcase lift />}
         />
 
-        <FeatureRow
-          eyebrow="Approvals"
-          eyebrowIcon={Tray}
+        <FeatureBand
+          eyebrow="Rule activity"
+          eyebrowIcon={ListChecks}
+          alt
           title={
             <>
-              Hold the risky ones <span className="text-muted">for a human.</span>
+              Watch the rules <span className="text-muted">catch real traffic.</span>
             </>
           }
-          body="When a rule's outcome is require approval, the action is held as a pending event and surfaced here. Approve or deny in one click, in the console or from Slack. Approval never re-runs the action; it arms a one-shot retry the agent consumes exactly once."
-          bullets={[
-            { title: "One decision path", desc: "Console and Slack route through the same writer, so the decision, the approver, and the evidence always match." },
-            { title: "Approve-then-retry", desc: "A grant fingerprinted to the exact call. The agent's next identical retry executes exactly once." },
-          ]}
-          visual={<ApprovalsShowcase />}
+          body="Every firing is replayed over real evidence and linked to the exact event that triggered it: the matched condition, the observed value, and a click straight through to the action in Monitor."
+          visual={<RuleActivityShowcase />}
         />
 
         <FeatureRow
           eyebrow="Trust tiers"
           eyebrowIcon={Medal}
-          flip
-          alt
           title={
             <>
               Autonomy that's <span className="text-muted">earned, not assigned.</span>
@@ -70,19 +65,20 @@ export default function GovernanceProductPage() {
         />
 
         <FeatureRow
-          eyebrow="Rule activity"
-          eyebrowIcon={ListChecks}
+          eyebrow="Approvals"
+          eyebrowIcon={Tray}
+          flip
           title={
             <>
-              Watch the rules <span className="text-muted">catch real traffic.</span>
+              Hold the risky ones <span className="text-muted">for a human.</span>
             </>
           }
-          body="Every firing is replayed over real evidence and linked to the exact event that triggered it. Filter by verdict, see the matched condition and the observed value, and click straight through to the action in Monitor."
+          body="When a rule's outcome is require approval, the action is held as a pending event and surfaced here. Approve or deny in one click, in the console or from Slack. Approval never re-runs the action; it arms a one-shot retry the agent consumes exactly once."
           bullets={[
-            { title: "Replayed, not logged", desc: "Firings come from running real events through the same matcher the gateway uses." },
-            { title: "Linked to evidence", desc: "Every row deep-links to the triggering event and its full hash-chained record." },
+            { title: "One decision path", desc: "Console and Slack route through the same writer, so the decision, the approver, and the evidence always match." },
+            { title: "Approve-then-retry", desc: "A grant fingerprinted to the exact call. The agent's next identical retry executes exactly once." },
           ]}
-          visual={<RuleActivityShowcase />}
+          visual={<ApprovalsShowcase />}
         />
 
         <PrincipleGrid
@@ -116,7 +112,13 @@ export default function GovernanceProductPage() {
           ]}
         />
 
-        <Section7_Footer />
+        <Section7_Footer
+          cta={{
+            title: "Decide what your agents may do.",
+            accent: "Set the guardrails.",
+            subtitle: "Write a rule in plain language and the engine enforces it at the gateway, the MCP proxy, and the SDK.",
+          }}
+        />
       </main>
     </div>
   );

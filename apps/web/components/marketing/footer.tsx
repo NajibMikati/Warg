@@ -68,8 +68,25 @@ const COLUMNS: FooterColumn[] = [
   },
 ];
 
-export function Section7_Footer() {
+/**
+ * Per-page closing CTA copy. Attio keeps one global footer but tailors the
+ * closing line per product surface; we do the same so the four pillar pages
+ * don't all end on the identical sentence. Omit `cta` for the default landing
+ * copy.
+ */
+export interface ClosingCta {
+  title: string;
+  accent: string;
+  subtitle: string;
+}
+
+export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
   const reduce = useReducedMotion();
+  const c: ClosingCta = cta ?? {
+    title: "Put your agents on the record.",
+    accent: "Start in minutes.",
+    subtitle: "Record, intercept, and reverse every action your agents take. No code changes.",
+  };
 
   return (
     <>
@@ -86,12 +103,12 @@ export function Section7_Footer() {
             className="tracking-[-0.02em]"
             style={{ fontWeight: 400, fontSize: "clamp(1.875rem, 3.4vw, 2.75rem)", lineHeight: 1.1 }}
           >
-            <span className="text-foreground">Put your agents on the record.</span>
+            <span className="text-foreground">{c.title}</span>
             <br />
-            <span className="text-accent">Start in minutes.</span>
+            <span className="text-accent">{c.accent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[17px]">
-            Record, intercept, and reverse every action your agents take. No code changes.
+            {c.subtitle}
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link

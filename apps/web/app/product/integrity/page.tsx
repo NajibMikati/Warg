@@ -3,7 +3,7 @@
 import { SealCheck, LinkSimple, TreeStructure, FileZip, ShieldCheck, Certificate, Terminal, Check } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow } from "@/components/marketing/product/sections";
+import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
 import { PrincipleGrid } from "@/components/marketing/product/principles";
 import { ChainVerifyShowcase } from "@/components/marketing/product/showcase-chain-verify";
 import { HashBlockShowcase } from "@/components/marketing/product/showcase-hashblock";
@@ -51,10 +51,9 @@ export default function IntegrityProductPage() {
           visual={<HashBlockShowcase />}
         />
 
-        <FeatureRow
+        <FeatureBand
           eyebrow="Checkpoints"
           eyebrowIcon={TreeStructure}
-          flip
           alt
           title={
             <>
@@ -62,11 +61,11 @@ export default function IntegrityProductPage() {
             </>
           }
           body="Every six hours warg signs a Merkle root over every session's chain head with its Ed25519 key. Point WARG_ANCHOR_URL at any append-only location and the anchor becomes independent of warg entirely."
-          bullets={[
-            { title: "One signed root", desc: "A single Merkle root commits every session at once; tampering breaks the proof." },
-            { title: "Independent anchor", desc: "Anchored checkpoints prove independence, not just internal consistency." },
-          ]}
-          visual={<CheckpointsShowcase />}
+          visual={
+            <div className="mx-auto max-w-3xl">
+              <CheckpointsShowcase />
+            </div>
+          }
         />
 
         <FeatureRow
@@ -116,7 +115,13 @@ export default function IntegrityProductPage() {
           ]}
         />
 
-        <Section7_Footer />
+        <Section7_Footer
+          cta={{
+            title: "Proof that survives the audit.",
+            accent: "Verify it yourself.",
+            subtitle: "Hand a regulator the evidence pack and they can re-check every hash, signature, and chain offline. No trust in warg required.",
+          }}
+        />
       </main>
     </div>
   );

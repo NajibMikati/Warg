@@ -13,35 +13,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowsClockwise,
-  CaretRight,
-  ShieldCheck,
-  ShieldWarning,
-  Robot,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, ShieldWarning, Robot } from "@phosphor-icons/react";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
-import { fmtTime } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
-
-interface AgentRow {
-  agent_id: string;
-  total: number;
-  completed: number;
-  failed: number;
-  blocked: number;
-  pending: number;
-  sessions: number;
-  last_active: string;
-  integrity: { state: "verified" | "tampered" | "checking"; checked: number; tampered: number };
-}
+import { AGENTS_GRID as GRID, AgentsHeader, AgentCells, type AgentRow } from "./agent-table";
 
 const POLL_MS = 8000;
-const GRID =
-  "grid grid-cols-[48px_minmax(160px,1.2fr)_180px_90px_minmax(220px,1fr)_150px_40px]";
-const COLS = ["agent_id", "last_active", "events", "status", "verified", ""];
 
 export function AgentsList() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
@@ -102,19 +81,7 @@ export function AgentsList() {
       {/* Table */}
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="min-w-[920px]">
-          <div className={cn(GRID, "h-9 bg-surface")}>
-            <div className="border-b border-r border-border" />
-            {COLS.map((c, i) => (
-              <div
-                key={c || `c${i}`}
-                className="flex items-center border-b border-r border-border px-3 last:border-r-0"
-              >
-                <span className="truncate font-mono text-[12px] font-medium text-foreground">
-                  {c}
-                </span>
-              </div>
-            ))}
-          </div>
+          <AgentsHeader />
 
           {loading && agents.length === 0 ? (
             <SkeletonRows grid={GRID} cols={6} rows={8} rowClassName="h-10" />
@@ -131,32 +98,7 @@ export function AgentsList() {
                   "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                 )}
               >
-                <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
-                  {i + 1}
-                </div>
-                <div className="flex items-center gap-2 overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12.5px] text-foreground">{a.agent_id}</span>
-                  <span className="shrink-0 text-[11px] text-faint">
-                    {a.sessions} run{a.sessions === 1 ? "" : "s"}
-                  </span>
-                </div>
-                <div className="flex items-center overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12px] text-faint">
-                    {fmtTime(a.last_active)}
-                  </span>
-                </div>
-                <div className="flex items-center border-b border-r border-border px-3 text-[12.5px] tabular-nums">
-                  {a.total}
-                </div>
-                <div className="flex items-center gap-2.5 overflow-hidden border-b border-r border-border px-3">
-                  <StatusCounts a={a} />
-                </div>
-                <div className="flex items-center border-b border-r border-border px-3">
-                  <IntegrityRollup integrity={a.integrity} />
-                </div>
-                <div className="flex items-center justify-center border-b border-border">
-                  <CaretRight size={16} className="text-muted" />
-                </div>
+                <AgentCells a={a} index={i + 1} />
               </Link>
             ))
           )}
@@ -178,56 +120,6 @@ export function AgentsList() {
         )}
       </div>
     </div>
-  );
-}
-
-/* Per-status counts as small dotted chips; zero-count statuses are omitted. */
-function StatusCounts({ a }: { a: AgentRow }) {
-  const items: { key: string; n: number; dot: string }[] = [
-    { key: "completed", n: a.completed, dot: "bg-verified" },
-    { key: "failed", n: a.failed, dot: "bg-failed" },
-    { key: "blocked", n: a.blocked, dot: "bg-blocked" },
-    { key: "pending", n: a.pending, dot: "bg-pending" },
-  ].filter((x) => x.n > 0);
-
-  if (items.length === 0) return <span className="text-[12px] text-faint">none</span>;
-
-  return (
-    <span className="flex items-center gap-2.5 truncate">
-      {items.map((x) => (
-        <span key={x.key} className="inline-flex items-center gap-1 text-[12px] text-muted">
-          <span className={cn("h-1.5 w-1.5 rounded-full", x.dot)} />
-          <span className="tabular-nums text-foreground">{x.n}</span>
-          <span className="hidden lg:inline">{x.key}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/* High-contrast verified roll-up. Full contrast, never faded. */
-function IntegrityRollup({ integrity }: { integrity: AgentRow["integrity"] }) {
-  if (integrity.state === "checking") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted">
-        <span className="h-1.5 w-1.5 rounded-full bg-pending" />
-        checking…
-      </span>
-    );
-  }
-  if (integrity.state === "tampered") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-tampered/40 bg-tampered/10 px-1.5 py-0.5 text-[11px] font-semibold text-tampered">
-        <ShieldWarning size={14} weight="fill" />
-        {integrity.tampered} tampered
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-verified/30 bg-verified/10 px-1.5 py-0.5 text-[11px] font-semibold text-verified">
-        <ShieldCheck size={14} weight="fill" />
-        All verified
-    </span>
   );
 }
 

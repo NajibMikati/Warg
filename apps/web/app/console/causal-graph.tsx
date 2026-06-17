@@ -13,7 +13,7 @@ import { ReversibilityBadge, type Reversibility } from "@/components/badges";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
-interface GNode {
+export interface GNode {
   event_id: string;
   index: number;
   action_type: string;
@@ -22,12 +22,12 @@ interface GNode {
   is_compensation: boolean;
   entities: string[];
 }
-interface GEdge {
+export interface GEdge {
   from: string;
   to: string;
   via: string;
 }
-interface Graph {
+export interface Graph {
   nodes: GNode[];
   edges: GEdge[];
   pivot_index: number;
@@ -38,11 +38,17 @@ const GUTTER = 26;
 const LANE_W = 11;
 const MAX_LANES = 4;
 
-export function CausalGraphView({ sessionId }: { sessionId: string }) {
-  const [graph, setGraph] = useState<Graph | null>(null);
-  const [loading, setLoading] = useState(true);
+/**
+ * Render a session's causal graph. The console passes `sessionId` and the graph
+ * is fetched; the marketing product page passes a static `graph` directly (same
+ * rendering, no backend). Exactly one of the two is supplied.
+ */
+export function CausalGraphView({ sessionId, graph: staticGraph }: { sessionId?: string; graph?: Graph }) {
+  const [fetched, setFetched] = useState<Graph | null>(null);
+  const [loading, setLoading] = useState(!staticGraph);
 
   useEffect(() => {
+    if (staticGraph || !sessionId) return;
     let alive = true;
     setLoading(true);
     fetch(
@@ -50,13 +56,15 @@ export function CausalGraphView({ sessionId }: { sessionId: string }) {
       { cache: "no-store" },
     )
       .then((r) => r.json())
-      .then((d) => alive && setGraph(d?.nodes ? (d as Graph) : null))
+      .then((d) => alive && setFetched(d?.nodes ? (d as Graph) : null))
       .catch(() => {})
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [sessionId]);
+  }, [sessionId, staticGraph]);
+
+  const graph = staticGraph ?? fetched;
 
   // Forward (non-compensation) nodes carry the run's causal structure.
   const nodes = useMemo(() => (graph ? graph.nodes.filter((n) => !n.is_compensation) : []), [graph]);

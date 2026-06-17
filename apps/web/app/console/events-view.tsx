@@ -40,14 +40,12 @@ import {
   Tag,
   CircleDashed,
 } from "@phosphor-icons/react";
-import { StatusBadge, IntegrityBadge, type Status } from "@/components/badges";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { MultiSelect, type Option } from "@/components/multi-select";
 import { EvidencePanel } from "./evidence-panel";
 import { ExportSheet } from "./export-sheet";
 import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
-import { fmtTime, summarize } from "@/lib/event-format";
-import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
+import { EVENTS_GRID as GRID, EVENTS_COLUMNS as COLUMNS, EventsHeader, EventCells } from "./events-table";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -62,19 +60,6 @@ interface VerifyResult {
 const POLL_MS = 5000;
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
-
-// Grid template: row-number gutter + data columns.
-const GRID =
-  "grid grid-cols-[48px_170px_150px_150px_minmax(240px,1fr)_130px_120px_130px]";
-const COLUMNS: { key: string; type: string }[] = [
-  { key: "timestamp", type: "timestamptz" },
-  { key: "agent_id", type: "text" },
-  { key: "action_type", type: "text" },
-  { key: "summary", type: "text" },
-  { key: "cost", type: "usd" },
-  { key: "status", type: "text" },
-  { key: "verified", type: "computed" },
-];
 
 const STATUS_OPTIONS: Option[] = [
   { value: "completed", label: "Completed" },
@@ -331,45 +316,6 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     return { verified, tampered, checked };
   }, [events, integrityOf]);
 
-  const cell = (e: AgentEvent, key: string) => {
-    switch (key) {
-      case "timestamp":
-        return <span className="font-mono text-[12px] text-faint">{fmtTime(e.timestamp)}</span>;
-      case "agent_id":
-        return <span className="truncate font-mono text-[12px] text-secondary">{e.agent_id}</span>;
-      case "action_type":
-        // The capture path (gateway / mcp / sdk) is internal plumbing; it lives
-        // in the Evidence panel detail, not the default row.
-        return <span className="truncate font-mono text-[12px] text-secondary">{e.action_type}</span>;
-      case "summary":
-        return (
-          <span title={summarize(e)} className="truncate text-[13px] text-muted">
-            {summarize(e)}
-          </span>
-        );
-      case "cost": {
-        const c = eventCost(e);
-        if (!c) return <span className="font-mono text-[12px] text-faint">—</span>;
-        return (
-          <span className="flex items-baseline gap-1.5 truncate" title={`${c.totalTokens} tokens`}>
-            <span className="font-mono text-[12px] tabular-nums text-foreground">
-              {fmtUsd(c.costUsd)}
-            </span>
-            <span className="font-mono text-[11px] tabular-nums text-faint">
-              {fmtTokens(c.totalTokens)}
-            </span>
-          </span>
-        );
-      }
-      case "status":
-        return <StatusBadge status={e.status} />;
-      case "verified":
-        return <IntegrityBadge valid={integrityOf(e)} />;
-      default:
-        return null;
-    }
-  };
-
   // Active-filter bookkeeping.
   const filterChips = useMemo(() => {
     const chips: { key: string; label: string; clear: () => void }[] = [];
@@ -581,20 +527,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         /* Events grid */
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="min-w-[1040px]">
-            <div className={cn(GRID, "h-9 bg-surface")}>
-              <div className="border-b border-r border-border" />
-              {COLUMNS.map((c) => (
-                <div
-                  key={c.key}
-                  className="flex items-center gap-1.5 border-b border-r border-border px-3 last:border-r-0"
-                >
-                  <span className="truncate font-mono text-[12px] font-medium text-foreground">
-                    {c.key}
-                  </span>
-                  <span className="truncate text-[11px] lowercase text-faint">{c.type}</span>
-                </div>
-              ))}
-            </div>
+            <EventsHeader />
 
             {loading && events.length === 0 ? (
               <SkeletonRows grid={GRID} cols={COLUMNS.length} rows={10} />
@@ -613,17 +546,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
                       : "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
                   )}
                 >
-                  <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
-                    {offset + i + 1}
-                  </div>
-                  {COLUMNS.map((c) => (
-                    <div
-                      key={c.key}
-                      className="flex items-center overflow-hidden border-b border-r border-border px-3 last:border-r-0"
-                    >
-                      {cell(e, c.key)}
-                    </div>
-                  ))}
+                  <EventCells e={e} integrity={integrityOf(e)} index={offset + i + 1} />
                 </div>
               ))
             )}

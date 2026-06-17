@@ -1,58 +1,41 @@
 "use client";
 
 /*
- * RULE ACTIVITY SHOWCASE — a faithful slice of Governance ▸ Rule activity
- * (apps/web/app/console/governance/activity/page.tsx). Each rule firing is
- * replayed over real evidence and linked to the triggering event. Not
- * interactive — new firings stream in at the top on a loop, proving the rules
- * catch real traffic. Verdicts use the same OutcomeBadge as the rules list.
+ * RULE ACTIVITY SHOWCASE — renders the REAL firing row cells + header from
+ * app/console/governance/activity/firing-row.tsx, fed mock firings that stream
+ * in on a loop. Verdicts use the real OutcomeBadge. If the console activity row
+ * changes, this updates with it.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { FunnelSimple, ArrowSquareOut } from "@phosphor-icons/react";
+import { FunnelSimple } from "@phosphor-icons/react";
+import { cn } from "@/lib/utils";
+import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/activity/firing-row";
 import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
-import { OutcomeBadge, type Outcome } from "./showcase-rules";
 
-type Firing = {
-  uid: string;
-  time: string;
-  rule: string;
-  cond: string | null;
-  agent: string;
-  action: string;
-  outcome: Outcome;
-  fresh: boolean;
-};
-
-const POOL: Omit<Firing, "uid" | "time" | "fresh">[] = [
-  { rule: "Block huge refunds", cond: "amount_usd > 4000 · obs 4200", agent: "billing-agent", action: "issue_refund", outcome: "block" },
-  { rule: "Large refunds need a human", cond: "amount_usd ≥ 1000 · obs 1200", agent: "billing-agent", action: "issue_refund", outcome: "require_approval" },
-  { rule: "Hold actions that drift from the goal", cond: "intent_drift > 0.7 · obs 0.9", agent: "support-bot", action: "send_email", outcome: "require_approval" },
-  { rule: "Approve irreversible actions", cond: "class is irreversible", agent: "ops-agent", action: "delete_record", outcome: "require_approval" },
-  { rule: "send_email", cond: null, agent: "support-bot", action: "send_email", outcome: "alert" },
-  { rule: "Block huge refunds", cond: "amount_usd > 4000 · obs 5100", agent: "finance-agent", action: "issue_refund", outcome: "block" },
+const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
+  { rule_id: "r2", rule_label: "Block huge refunds", field: "amount_usd", operator: ">", threshold: 4000, observed: 4200, agent_id: "billing-agent", action: "issue_refund", outcome: "block" },
+  { rule_id: "r1", rule_label: "Large refunds need a human", field: "amount_usd", operator: ">=", threshold: 1000, observed: 1200, agent_id: "billing-agent", action: "issue_refund", outcome: "require_approval" },
+  { rule_id: "r4", rule_label: "Hold actions that drift from the goal", field: "intent_drift", operator: ">", threshold: 0.7, observed: 0.9, agent_id: "support-bot", action: "send_email", outcome: "require_approval" },
+  { rule_id: "r3", rule_label: "Approve irreversible actions", field: "reversibility_class", operator: "==", threshold: 0, agent_id: "ops-agent", action: "delete_record", outcome: "require_approval" },
+  { rule_id: "r6", rule_label: "send_email", field: null, operator: null, threshold: null, agent_id: "support-bot", action: "send_email", outcome: "alert" },
 ];
 
-const SEED = ["14:02", "13:58", "13:44", "13:30", "13:18"];
-const GRID = "grid grid-cols-[112px_minmax(0,1fr)_128px_128px_148px_36px]";
-const HEAD = ["When", "Rule", "Agent", "Action", "Verdict", ""];
-const CHIPS: { label: string; n: number; active?: boolean }[] = [
-  { label: "All", n: 24, active: true },
-  { label: "Block", n: 6 },
-  { label: "Require approval", n: 14 },
-  { label: "Alert", n: 4 },
+const SEED = [2, 6, 22, 36, 54];
+const CHIPS = [
+  { label: "All", n: 24, active: true, dot: undefined as string | undefined },
+  { label: "Block", n: 6, active: false, dot: "bg-tampered" },
+  { label: "Require approval", n: 14, active: false, dot: "bg-pending" },
+  { label: "Alert", n: 4, active: false, dot: "bg-accent" },
 ];
 const VISIBLE = 6;
 
-function backMin(base: string, mins: number) {
-  const [h, m] = base.split(":").map(Number);
-  let t = (h! * 60 + m! - mins + 1440) % 1440;
-  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+function iso(minsAgo: number) {
+  return new Date(Date.now() - minsAgo * 60_000).toISOString();
 }
-
 function seed(): Firing[] {
-  return SEED.map((time, i) => ({ ...POOL[i % POOL.length]!, uid: `s${i}`, time: `Jun 17, ${time}`, fresh: false }));
+  return SEED.map((m, i) => ({ ...POOL[i % POOL.length]!, event_id: `s${i}`, timestamp: iso(m) }));
 }
 
 export function RuleActivityShowcase() {
@@ -66,7 +49,7 @@ export function RuleActivityShowcase() {
     const id = setInterval(() => {
       const n = cursor.current++;
       const src = POOL[n % POOL.length]!;
-      setRows((prev) => [{ ...src, uid: `f${n}`, time: `Jun 17, ${backMin(SEED[0]!, -(n - SEED.length + 1) * 2)}`, fresh: true }, ...prev].slice(0, VISIBLE));
+      setRows((prev) => [{ ...src, event_id: `f${n}`, timestamp: iso(0) }, ...prev].slice(0, VISIBLE));
     }, 2100);
     return () => clearInterval(id);
   }, [inView, reduce]);
@@ -74,67 +57,49 @@ export function RuleActivityShowcase() {
   return (
     <div ref={ref}>
       <ShowcaseFrame>
-        {/* Toolbar */}
-        <div className="flex h-11 items-center border-b border-border bg-surface px-4">
-          <span className="text-[13px] font-medium text-foreground">Rule activity</span>
+        <div className="flex h-12 items-center border-b border-border bg-surface px-4">
+          <span className="text-[13px] font-medium">Rule activity</span>
         </div>
 
-        {/* Filter chips */}
-        <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-2.5">
-          <FunnelSimple size={14} className="text-faint" />
+        {/* Filter chips (real OUTCOME dots) */}
+        <div className="flex items-center gap-1.5 border-b border-border px-4 py-2">
+          <FunnelSimple size={13} className="text-faint" />
           {CHIPS.map((c) => (
             <span
               key={c.label}
-              className={
-                c.active
-                  ? "inline-flex items-center gap-1.5 rounded-md border border-accent/40 bg-accent/[0.08] px-2 py-0.5 text-[12px] text-foreground"
-                  : "inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[12px] text-muted"
-              }
+              className={cn(
+                "flex h-[26px] items-center gap-1.5 rounded-md border px-2 text-[12px]",
+                c.active ? "border-accent/40 bg-accent/[0.08] text-foreground" : "border-border bg-card text-muted",
+              )}
             >
+              {c.dot && <span className={cn("h-1.5 w-1.5 rounded-full", c.dot)} />}
               {c.label}
               <span className="font-mono text-[11px] tabular-nums text-faint">{c.n}</span>
             </span>
           ))}
         </div>
 
-        {/* Table */}
         <div className="relative overflow-hidden bg-background">
           <div className="min-w-[720px]">
-            <div className={`${GRID} h-8 border-b border-border bg-surface`}>
-              {HEAD.map((h, i) => (
-                <div key={i} className="flex items-center px-3 text-[11px] font-medium uppercase tracking-wide text-faint">
-                  {h}
-                </div>
-              ))}
-            </div>
-            {rows.map((f) => (
+            <FiringHeader />
+            {rows.map((f, i) => (
               <motion.div
-                key={f.uid}
-                initial={f.fresh && !reduce ? { opacity: 0, y: -12 } : false}
+                key={f.event_id}
+                initial={i === 0 && f.event_id.startsWith("f") && !reduce ? { opacity: 0, y: -12 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.42, ease: EXPO }}
-                className={`${GRID} h-12 border-b border-border`}
+                className={cn(FIRING_GRID, "items-center border-b border-border")}
               >
-                <div className="flex items-center px-3 font-mono text-[11.5px] text-faint">{f.time}</div>
-                <div className="flex min-w-0 flex-col justify-center px-3">
-                  <span className="truncate text-[12.5px] text-foreground">{f.rule}</span>
-                  {f.cond && <span className="truncate font-mono text-[11px] text-faint">{f.cond}</span>}
-                </div>
-                <div className="flex items-center px-3 font-mono text-[11.5px] text-muted">{f.agent}</div>
-                <div className="flex items-center px-3 font-mono text-[12px] text-foreground">{f.action}</div>
-                <div className="flex items-center px-3"><OutcomeBadge outcome={f.outcome} /></div>
-                <div className="flex items-center justify-center text-faint"><ArrowSquareOut size={13} /></div>
+                <FiringCells f={f} />
               </motion.div>
             ))}
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
         </div>
 
-        {/* Footer */}
-        <div className="flex h-9 items-center gap-2 border-t border-border bg-surface px-3 text-[12px] text-muted">
+        <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
           <span className="tabular-nums">{rows.length} firings</span>
-          <span className="text-border-strong">·</span>
-          <span className="text-faint">replayed over recent evidence</span>
+          <span className="text-[11px] text-faint">replayed over recent evidence</span>
         </div>
       </ShowcaseFrame>
     </div>

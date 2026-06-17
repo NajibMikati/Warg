@@ -18,16 +18,7 @@ import { ArrowSquareOut, ArrowsClockwise, DownloadSimple, SealCheck } from "@pho
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { ExportSheet } from "../export-sheet";
-
-interface Checkpoint {
-  id: string;
-  created_at: string;
-  root_hash: string;
-  session_count: number;
-  event_count: number;
-  published: boolean;
-  publish_status: string | null;
-}
+import { CheckpointRow, CodeBlock, type Checkpoint } from "./integrity-bits";
 
 export default function IntegrityPage() {
   const [publicKey, setPublicKey] = useState<{ key_id: string; public_key: string } | null>(null);
@@ -151,28 +142,7 @@ export default function IntegrityPage() {
             ) : (
               <div className="divide-y divide-border">
                 {checkpoints.map((cp) => (
-                  <div key={cp.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <span
-                      className={
-                        cp.published ? "h-2 w-2 shrink-0 rounded-full bg-verified" : "h-2 w-2 shrink-0 rounded-full bg-muted/50"
-                      }
-                    />
-                    <span className="font-mono text-[12px] tabular-nums text-foreground">
-                      {cp.root_hash.slice(0, 16)}…
-                    </span>
-                    <span className="truncate text-[12px] tabular-nums text-muted">
-                      {fmtTime(cp.created_at)} · {cp.session_count} sessions · {cp.event_count} events
-                    </span>
-                    <span
-                      className={
-                        cp.published
-                          ? "ml-auto shrink-0 rounded-full border border-verified/30 bg-verified/10 px-2 py-0.5 text-[11px] font-medium text-verified"
-                          : "ml-auto shrink-0 rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted"
-                      }
-                    >
-                      {cp.published ? "anchored" : (cp.publish_status ?? "internal")}
-                    </span>
-                  </div>
+                  <CheckpointRow key={cp.id} cp={cp} />
                 ))}
               </div>
             )}
@@ -190,40 +160,4 @@ export default function IntegrityPage() {
       {exporting && <ExportSheet agents={agents} onClose={() => setExporting(false)} />}
     </div>
   );
-}
-
-/* Local labelled, copyable code block (matches the settings grammar). */
-function CodeBlock({ label, code }: { label: string; code: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="overflow-hidden rounded-md border border-border bg-muted/40">
-      <div className="flex h-9 items-center justify-between border-b border-border px-3">
-        <span className="font-mono text-[11px] text-faint">{label}</span>
-        <button
-          type="button"
-          aria-label="Copy public key"
-          onClick={() => {
-            navigator.clipboard?.writeText(code).then(
-              () => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1200);
-              },
-              () => {},
-            );
-          }}
-          className="rounded px-1.5 py-0.5 text-[11px] text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-foreground">
-        {code}
-      </pre>
-    </div>
-  );
-}
-
-function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
 }

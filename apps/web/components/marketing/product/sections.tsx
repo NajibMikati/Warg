@@ -174,6 +174,49 @@ export function FeatureRow({
   );
 }
 
+/* ── Feature band (full-width visual under a centered heading) ───────────────*/
+
+/**
+ * A wide alternative to FeatureRow: the copy is centered above a single
+ * full-width visual instead of beside it. Used to break the alternating
+ * two-column rhythm so pages don't all read identically.
+ */
+export function FeatureBand({
+  eyebrow,
+  eyebrowIcon,
+  title,
+  body,
+  visual,
+  alt = false,
+}: {
+  eyebrow: string;
+  eyebrowIcon?: PhosphorIcon;
+  title: React.ReactNode;
+  body: React.ReactNode;
+  visual: React.ReactNode;
+  alt?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
+      <motion.div
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-120px" }}
+        transition={{ duration: 0.55, ease: EXPO }}
+        className="mx-auto max-w-6xl"
+      >
+        <div className="mx-auto max-w-2xl text-center">
+          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+          <SectionHeading className="mt-4">{title}</SectionHeading>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
+        </div>
+        <div className="mt-12">{visual}</div>
+      </motion.div>
+    </section>
+  );
+}
+
 /* ── Standalone sub-feature grid (Attio-style trio of small text cards) ──────*/
 
 export function SubFeatureGrid({

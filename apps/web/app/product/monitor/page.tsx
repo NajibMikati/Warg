@@ -90,7 +90,13 @@ export default function MonitorProductPage() {
 
         <EvidenceSection />
 
-        <Section7_Footer />
+        <Section7_Footer
+          cta={{
+            title: "See what your agents are doing.",
+            accent: "Live, from the first event.",
+            subtitle: "Drop in the gateway and every action streams into a tamper-evident feed. No code changes, no agent slowdown.",
+          }}
+        />
       </main>
     </div>
   );
