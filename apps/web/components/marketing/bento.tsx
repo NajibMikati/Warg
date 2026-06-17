@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Landing SECTION 2 — capability bento.
+ * Landing SECTION 2 - capability bento.
  *
  * FOUR separated cards on a 12-col grid (each its own bordered surface, never a
  * single joined frame):
@@ -20,7 +20,7 @@
  *                     in their own columns).
  *   · Integrity     → a verify sweep runs down the Merkle checkpoints; the header
  *                     counts up to "Chain verified".
- *   · Reversibility → the action is undone — strike-through, inverse runs, the
+ *   · Reversibility → the action is undone - strike-through, inverse runs, the
  *                     button resolves to "Reversed cleanly".
  *   · Governance    → the action is evaluated, held, then approved.
  *
@@ -47,7 +47,7 @@ import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 
-/* Routes — identical to the Product mega-dropdown items. */
+/* Routes - identical to the Product mega-dropdown items. */
 const PRODUCT_HREF: Record<string, string> = Object.fromEntries(
   PRODUCT_MENU.columns.flatMap((c) => c.links.map((l) => [l.label, l.href])),
 );
@@ -55,9 +55,9 @@ const PRODUCT_HREF: Record<string, string> = Object.fromEntries(
 /* ── Hooks ─────────────────────────────────────────────────────────────────── */
 
 /*
- * useSequence — plays a sequence ONCE while `active`, then holds the final phase;
+ * useSequence - plays a sequence ONCE while `active`, then holds the final phase;
  * resets to 0 on mouse-out. delays[i] = how long phase i is held before
- * advancing (the last entry is unused — that phase holds). Reduced-motion jumps
+ * advancing (the last entry is unused - that phase holds). Reduced-motion jumps
  * straight to the end so the resolved state is shown.
  */
 function useSequence(active: boolean, delays: number[], reduce: boolean) {
@@ -91,7 +91,7 @@ function useSequence(active: boolean, delays: number[], reduce: boolean) {
   return phase;
 }
 
-/* Touch devices can't hover — auto-play the demos when the card is in view. */
+/* Touch devices can't hover - auto-play the demos when the card is in view. */
 function useCoarsePointer() {
   const [coarse, setCoarse] = useState(false);
   useEffect(() => {
@@ -142,14 +142,14 @@ const EVENTS: Event[] = [
 ];
 
 const CHECKPOINTS = [
-  { id: "ckpt_318", root: "sha256:9f4c…2a17", valid: true },
-  { id: "ckpt_317", root: "sha256:7b20…9de1", valid: true },
-  { id: "ckpt_316", root: "sha256:41ab…0c62", valid: true },
+  { id: "ckpt_318", root: "sha256:9f4c…2a17", sessions: 24, events: 312, valid: true },
+  { id: "ckpt_317", root: "sha256:7b20…9de1", sessions: 19, events: 287, valid: true },
+  { id: "ckpt_316", root: "sha256:41ab…0c62", sessions: 31, events: 402, valid: true },
 ];
 
 /* ── Shared bits ───────────────────────────────────────────────────────────── */
 
-/* A clean console surface that bleeds to the card's bottom edge — no chrome. */
+/* A clean console surface that bleeds to the card's bottom edge - no chrome. */
 function Screen({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative mt-4 -mx-[22px] min-h-0 flex-1">
@@ -158,7 +158,7 @@ function Screen({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* A small toned chip (Reversed / Trusted tier) — bordered, washed, dot-led. */
+/* A small toned chip (Reversed / Trusted tier) - bordered, washed, dot-led. */
 function TonedChip({ tone, children }: { tone: "accent" | "verified" | "pending"; children: React.ReactNode }) {
   const ring = {
     accent: "border-accent/30 bg-accent/10 text-accent",
@@ -185,7 +185,7 @@ function MockButton({ tone, children }: { tone: "primary" | "success" | "danger"
   return <span className={cn(BTN, cls)}>{children}</span>;
 }
 
-/* ── 1. MONITOR — activity feed streams new events ─────────────────────────── */
+/* ── 1. MONITOR - activity feed streams new events ─────────────────────────── */
 
 const COLS = "54px 96px minmax(0,1fr) 92px 96px";
 const clockFrom = (base: string, back: number) => {
@@ -255,7 +255,7 @@ function MonitorBody({ active, reduce }: { active: boolean; reduce: boolean }) {
   );
 }
 
-/* ── 2. INTEGRITY — verify sweep down the Merkle checkpoints ────────────────── */
+/* ── 2. INTEGRITY - verify sweep down the Merkle checkpoints ────────────────── */
 
 const INT_DELAYS = [420, 340, 340, 340, 0];
 
@@ -263,7 +263,7 @@ function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean })
   const p = useSequence(active, INT_DELAYS, reduce);
   const confirmed = (i: number) => (!active ? true : p >= i + 1);
   const verifying = (i: number) => active && !reduce && p === i + 1;
-  const progress = !active ? "every 6h" : p >= 4 || reduce ? "Chain verified" : `Verifying ${Math.min(p, 3)}/3`;
+  const progress = !active ? "every 6 hours" : p >= 4 || reduce ? "Chain verified" : `Verifying ${Math.min(p, 3)}/3`;
 
   return (
     <Screen>
@@ -287,7 +287,6 @@ function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean })
                 active && !reduce ? "text-verified" : "text-faint",
               )}
             >
-              {active && !reduce && p < 4 && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-verified" />}
               {progress}
             </span>
           </div>
@@ -300,11 +299,13 @@ function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean })
                 verifying(i) ? "bg-verified/[0.07]" : "bg-transparent",
               )}
             >
-              <span className="w-[90px] flex-none font-mono text-[12.5px] text-secondary">{c.id}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{c.root}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-secondary">{c.root}</span>
+              <span className="flex-none font-mono text-[11px] tabular-nums text-faint">
+                {c.sessions} sessions · {c.events} events
+              </span>
               <span
                 className="flex-none transition-[opacity,transform] duration-300"
-                style={{ opacity: confirmed(i) ? 1 : 0.28, transform: verifying(i) ? "scale(1.12)" : "scale(1)" }}
+                style={{ opacity: confirmed(i) ? 1 : 0.28, transform: verifying(i) ? "scale(1.08)" : "scale(1)" }}
               >
                 <IntegrityBadge valid={c.valid} />
               </span>
@@ -316,7 +317,7 @@ function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean })
   );
 }
 
-/* ── 3. REVERSIBILITY — evidence panel; the undo plays on hover ─────────────── */
+/* ── 3. REVERSIBILITY - evidence panel; the undo plays on hover ─────────────── */
 
 const REV_DELAYS = [900, 460, 0];
 
@@ -375,15 +376,15 @@ function ReversibilityBody({ active, reduce }: { active: boolean; reduce: boolea
         </div>
 
         <div className="flex flex-none items-center gap-2 border-t border-border bg-surface px-[18px] py-2.5">
-          <span className="text-[11.5px] text-muted">Undo along the causal cone</span>
-          <span className="ml-auto inline-flex">
+          <span className="min-w-0 truncate text-[11.5px] text-muted">Undo in reverse causal order</span>
+          <span className="ml-auto inline-flex shrink-0">
             {reversed ? (
               <span className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-verified/40 bg-verified/10 px-3 text-[13px] font-medium text-verified">
-                <Check size={14} weight="bold" /> Reversed cleanly
+                <Check size={14} weight="bold" /> Reversed
               </span>
             ) : (
               <span className="rounded-lg transition-shadow duration-200" style={{ boxShadow: arming ? "0 0 0 3px rgb(var(--accent) / 0.18)" : "none" }}>
-                <MockButton tone="primary">Reverse action</MockButton>
+                <MockButton tone="primary">Compensate this action</MockButton>
               </span>
             )}
           </span>
@@ -393,7 +394,7 @@ function ReversibilityBody({ active, reduce }: { active: boolean; reduce: boolea
   );
 }
 
-/* ── 4. GOVERNANCE — the action is evaluated, held, approved ────────────────── */
+/* ── 4. GOVERNANCE - the action is evaluated, held, approved ────────────────── */
 
 const GOV_DELAYS = [720, 760, 0];
 const GOV = {
@@ -414,9 +415,8 @@ function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }
         <div className="min-h-0 flex-1 overflow-hidden px-[18px] pt-3.5">
           <div className="flex items-center gap-2">
             <code className="font-mono text-[12px] text-secondary">{GOV.agent}</code>
-            <span className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-              Trusted tier
+            <span className="ml-auto inline-flex items-center rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
+              Trusted
             </span>
           </div>
 
@@ -428,11 +428,11 @@ function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }
           <div
             className="mt-3 flex items-center gap-2.5 rounded-lg border px-[11px] py-[9px] transition-colors duration-300"
             style={{
-              borderColor: evaluating ? "rgb(199 122 27 / 0.55)" : "rgb(var(--blocked) / 0.3)",
-              backgroundColor: evaluating ? "rgb(199 122 27 / 0.14)" : "rgb(var(--blocked) / 0.08)",
+              borderColor: evaluating ? "rgb(var(--pending) / 0.55)" : "rgb(var(--pending) / 0.3)",
+              backgroundColor: evaluating ? "rgb(var(--pending) / 0.16)" : "rgb(var(--pending) / 0.08)",
             }}
           >
-            <ShieldWarning size={14} className="flex-none text-blocked" />
+            <ShieldWarning size={14} className="flex-none text-pending" />
             <code className="min-w-0 flex-1 font-mono text-[12px] text-foreground">
               {GOV.rule.field} {GOV.rule.operator} {GOV.rule.threshold.toLocaleString()}
             </code>
@@ -456,8 +456,8 @@ function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }
             </motion.span>
           ) : (
             <>
-              <span className={cn("text-[11.5px] transition-colors duration-300", held ? "text-blocked" : "text-muted")}>
-                {held ? "Held — awaiting your decision" : "Evaluated against trust-tier policy"}
+              <span className={cn("text-[11.5px] transition-colors duration-300", held ? "text-pending" : "text-muted")}>
+                {held ? "Held, awaiting your decision" : "Evaluated against trust-tier policy"}
               </span>
               <span className="ml-auto inline-flex gap-2">
                 <MockButton tone="danger">Deny</MockButton>
