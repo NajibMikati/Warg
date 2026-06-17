@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * INTEGRITY — a first-class Recover destination. The deployment's signing
+ * INTEGRITY — its own top-level pillar. The deployment's signing
  * identity and checkpoint history, plus the named home for evidence export.
  *
  * The public key verifies decision/compensation receipts, checkpoints, and

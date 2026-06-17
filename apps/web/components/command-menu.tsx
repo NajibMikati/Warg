@@ -21,7 +21,8 @@ import {
   Coins,
   Stack,
   ChartLineUp,
-  ArrowUUpLeft,
+  ArrowCounterClockwise,
+  SealCheck,
   GearSix,
   Plugs,
   PlugsConnected,
@@ -47,9 +48,14 @@ type Ctx = {
 
 const GROUPS: { heading: string; items: Item[] }[] = [
   {
-    heading: "Observe",
+    heading: "Overview",
     items: [
       { label: "Overview", icon: House, keywords: "home dashboard health", perform: (c) => c.go("/console") },
+    ],
+  },
+  {
+    heading: "Monitor",
+    items: [
       { label: "Activity", icon: Pulse, keywords: "monitor events feed log", perform: (c) => c.go("/console/monitor") },
       { label: "Approvals", icon: Tray, keywords: "review queue pending approve", perform: (c) => c.go("/console/monitor/approvals") },
       { label: "Agents", icon: Robot, keywords: "bots", perform: (c) => c.go("/console/monitor/agents") },
@@ -57,7 +63,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     ],
   },
   {
-    heading: "Govern",
+    heading: "Governance",
     items: [
       { label: "Rules", icon: ListChecks, keywords: "policies rules intercept block guardrail", perform: (c) => c.go("/console/governance/rules") },
       { label: "Trust tiers", icon: Stack, keywords: "tiers trust agent risk", perform: (c) => c.go("/console/governance/tiers") },
@@ -65,10 +71,15 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     ],
   },
   {
-    heading: "Recover",
+    heading: "Reversibility",
     items: [
-      { label: "Reversibility", icon: ArrowUUpLeft, keywords: "undo reverse compensation rollback", perform: (c) => c.go("/console/reversibility") },
-      { label: "Integrity", icon: ShieldCheck, keywords: "checkpoints signing key export evidence verify", perform: (c) => c.go("/console/integrity") },
+      { label: "Reversals", icon: ArrowCounterClockwise, keywords: "reversibility undo reverse compensation rollback", perform: (c) => c.go("/console/reversibility") },
+    ],
+  },
+  {
+    heading: "Integrity",
+    items: [
+      { label: "Checkpoints", icon: SealCheck, keywords: "integrity checkpoints signing key export evidence verify merkle", perform: (c) => c.go("/console/integrity") },
     ],
   },
   {

@@ -4,9 +4,11 @@
  * Console shell — Supabase Studio's navigation grammar, Warg's content.
  *
  *   RAIL (far left)  A single always-labeled, grouped nav. Overview on top,
- *                    then OBSERVE / GOVERN / RECOVER task groups, with Settings
- *                    and Docs pinned at the foot. No icon-only resting state:
- *                    every destination shows its text label at all times.
+ *                    then the four product pillars as parent groups — MONITOR /
+ *                    GOVERNANCE / REVERSIBILITY / INTEGRITY (the same four the
+ *                    landing bento and Product menu use) — with Settings and Docs
+ *                    pinned at the foot. No icon-only resting state: every
+ *                    destination shows its text label at all times.
  *   PANEL (Level 2)  Only Settings keeps a sub-nav panel (its pages are not in
  *                    the rail). It collapses with ⌘. to hand width back.
  *   IN-PAGE TABS     Level-3 tabs (e.g. Events: All events / By run) live inside
@@ -27,11 +29,11 @@ import {
   Coins,
   Tray,
   Robot,
-  ShieldCheck,
+  SealCheck,
   Scales,
   Stack,
   ChartLineUp,
-  ArrowUUpLeft,
+  ArrowCounterClockwise,
   CaretLineLeft,
   CaretLineRight,
   Sun,
@@ -167,8 +169,10 @@ function TopBarTheme() {
 }
 
 /* ── Rail: the grouped primary nav ───────────────────────────────────
- * Overview, then the three task groups (Observe / Govern / Recover), with
- * Settings + Docs pinned at the foot. The Appearance setting picks one of:
+ * Overview, then the four product pillars as parent groups (Monitor /
+ * Governance / Reversibility / Integrity), with Settings + Docs pinned at the
+ * foot. These four match the landing bento and the Product menu exactly, so a
+ * pillar reads the same everywhere. The Appearance setting picks one of:
  *   expanded  — labels always shown, takes layout width (default).
  *   hover     — icon-only at rest; expands to a floating labeled panel on hover.
  *   collapsed — icon-only, no hover expand (tooltips name each item).
@@ -203,7 +207,7 @@ function Rail({ pathname }: { pathname: string }) {
             expanded={expanded}
           />
 
-          <RailGroup label="Observe" expanded={expanded} />
+          <RailGroup label="Monitor" expanded={expanded} />
           <RailItem
             icon={Pulse}
             label="Activity"
@@ -227,7 +231,7 @@ function Rail({ pathname }: { pathname: string }) {
             expanded={expanded}
           />
 
-          <RailGroup label="Govern" expanded={expanded} />
+          <RailGroup label="Governance" expanded={expanded} />
           <RailItem
             icon={Scales}
             label="Rules"
@@ -250,17 +254,19 @@ function Rail({ pathname }: { pathname: string }) {
             expanded={expanded}
           />
 
-          <RailGroup label="Recover" expanded={expanded} />
+          <RailGroup label="Reversibility" expanded={expanded} />
           <RailItem
-            icon={ArrowUUpLeft}
-            label="Reversibility"
+            icon={ArrowCounterClockwise}
+            label="Reversals"
             href="/console/reversibility"
             active={starts("/console/reversibility")}
             expanded={expanded}
           />
+
+          <RailGroup label="Integrity" expanded={expanded} />
           <RailItem
-            icon={ShieldCheck}
-            label="Integrity"
+            icon={SealCheck}
+            label="Checkpoints"
             href="/console/integrity"
             active={starts("/console/integrity")}
             expanded={expanded}
