@@ -1,0 +1,202 @@
+"use client";
+
+/*
+ * PRODUCT PAGE SECTIONS — the reusable Attio-structured scaffold.
+ *
+ * ProductHero (centered eyebrow → headline → subhead → CTAs, then a wide product
+ * visual) and FeatureRow (alternating copy/visual) are the two blocks every
+ * /product/* page composes. Monitor is the benchmark; Reversibility, Integrity
+ * and Governance drop their own showcases into the SAME blocks.
+ *
+ * Reveal motion is one calm fade-up per block, gated on scroll-in (once), with a
+ * reduced-motion fallback to opacity only — no per-element stagger inside copy.
+ */
+
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import { Check, type Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { DASHBOARD_URL } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { EXPO, Eyebrow, SectionHeading } from "./primitives";
+
+/* ── Hero ──────────────────────────────────────────────────────────────────*/
+
+export function ProductHero({
+  eyebrow,
+  eyebrowIcon,
+  title,
+  subtitle,
+  visual,
+  primary = { label: "Start building", href: `${DASHBOARD_URL}/console` },
+  secondary = { label: "Read the docs", href: "/docs" },
+}: {
+  eyebrow: string;
+  eyebrowIcon?: PhosphorIcon;
+  title: React.ReactNode;
+  subtitle: React.ReactNode;
+  visual: React.ReactNode;
+  primary?: { label: string; href: string };
+  secondary?: { label: string; href: string };
+}) {
+  // Entrance is CSS (.warg-hero-item) rather than JS: it runs off the main
+  // thread, never gets stuck behind a busy thread on load, and matches the
+  // landing hero. Each item rises with an 80ms stagger; reduced-motion fades.
+  const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
+
+  return (
+    <section className="px-5 pt-32 sm:pt-40 lg:pt-44">
+      <div className="mx-auto max-w-3xl text-center">
+        <div className="warg-hero-item" style={delay(0)}>
+          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+        </div>
+        <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
+          {title}
+        </SectionHeading>
+        <p
+          className="warg-hero-item mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[18px]"
+          style={delay(160)}
+        >
+          {subtitle}
+        </p>
+        <div
+          className="warg-hero-item mt-8 flex flex-wrap items-center justify-center gap-3"
+          style={delay(240)}
+        >
+          <Link
+            href={primary.href}
+            className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {primary.label}
+          </Link>
+          <Link
+            href={secondary.href}
+            className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-5 text-[14px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {secondary.label}
+          </Link>
+        </div>
+      </div>
+
+      <div className="warg-hero-item mx-auto mt-14 max-w-[1080px] sm:mt-16" style={delay(320)}>
+        {visual}
+      </div>
+    </section>
+  );
+}
+
+/* ── Feature row ───────────────────────────────────────────────────────────*/
+
+export interface FeatureBullet {
+  title: string;
+  desc: string;
+}
+
+export function FeatureRow({
+  eyebrow,
+  eyebrowIcon,
+  title,
+  body,
+  bullets,
+  visual,
+  flip = false,
+  alt = false,
+}: {
+  eyebrow: string;
+  eyebrowIcon?: PhosphorIcon;
+  title: React.ReactNode;
+  body: React.ReactNode;
+  bullets?: FeatureBullet[];
+  visual: React.ReactNode;
+  /** Put the visual on the left (text right). Alternate down the page. */
+  flip?: boolean;
+  /** Tinted section background for vertical rhythm (alternate true/false). */
+  alt?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
+      <motion.div
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-120px" }}
+        transition={{ duration: 0.55, ease: EXPO }}
+        className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-16"
+      >
+        <div className={cn(flip && "lg:order-2")}>
+          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+          <SectionHeading className="mt-4">{title}</SectionHeading>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
+
+          {bullets && bullets.length > 0 && (
+            <ul className="mt-7 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+              {bullets.map((b) => (
+                <li key={b.title} className="flex flex-col gap-1">
+                  <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-foreground">
+                    <Check size={14} weight="bold" className="text-accent" />
+                    {b.title}
+                  </span>
+                  <span className="pl-[22px] text-[13.5px] leading-relaxed text-muted">{b.desc}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className={cn("min-w-0", flip && "lg:order-1")}>{visual}</div>
+      </motion.div>
+    </section>
+  );
+}
+
+/* ── Standalone sub-feature grid (Attio-style trio of small text cards) ──────*/
+
+export function SubFeatureGrid({
+  eyebrow,
+  eyebrowIcon,
+  title,
+  items,
+}: {
+  eyebrow: string;
+  eyebrowIcon?: PhosphorIcon;
+  title: React.ReactNode;
+  items: { icon: PhosphorIcon; title: string; desc: string }[];
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <section className="px-5 py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl">
+        <div className="max-w-2xl">
+          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+          <SectionHeading className="mt-4">{title}</SectionHeading>
+        </div>
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, margin: "-100px" }}
+          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}
+          className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {items.map((it) => {
+            const Icon = it.icon;
+            return (
+              <motion.div
+                key={it.title}
+                variants={{
+                  hidden: reduce ? { opacity: 0 } : { opacity: 0, y: 12 },
+                  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EXPO } },
+                }}
+                className="rounded-xl border border-border bg-card p-5"
+              >
+                <span className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-inset text-accent">
+                  <Icon size={18} />
+                </span>
+                <h3 className="mt-4 text-[15px] font-medium tracking-[-0.01em] text-foreground">{it.title}</h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">{it.desc}</p>
+              </motion.div>
+            );
+          })}
+        </motion.div>
+      </div>
+    </section>
+  );
+}

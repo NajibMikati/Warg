@@ -38,14 +38,10 @@ type Feature = {
   consolePath: string;
 };
 
+// Monitor has its own dedicated, fully built page at /product/monitor (it is the
+// benchmark the other product pages are migrating to). It is intentionally NOT
+// in this catch-all, so the static route wins and there is no path collision.
 const FEATURES: Record<string, Feature> = {
-  monitor: {
-    title: "Monitor",
-    tagline: "A live, tamper-evident feed of every action.",
-    blurb:
-      "Every agent action is recorded the moment it happens — timestamp, agent, tool call, and outcome — as hash-chained evidence you can trust and replay.",
-    consolePath: "/console/monitor",
-  },
   governance: {
     title: "Governance",
     tagline: "Policies, trust tiers, and human approvals.",
