@@ -111,10 +111,42 @@ const WIRES = [
 ];
 
 /* One pulse, sequential. The lifecycle advances one beat at a time and loops:
- *   0 enter (agents→hub) · 1–4 each stage · 5–7 each tool · 8 record. */
+ *   0 enter (agents→hub) · 1–4 each stage · 5–7 each tool · 8 record.
+ *
+ * The pulse travels at ONE constant speed everywhere — long spokes take longer
+ * than short ones, instead of every segment finishing in the same time (which
+ * made the dot zip and crawl unevenly). Each beat = travel time + a fixed hold
+ * so the node it reaches has a beat to stay lit before the pulse moves on. */
 const STAGE_X = [76, 192, 308, 424];
 const TOOL_Y = [142, 200, 258];
-const PHASE_MS = [900, 980, 980, 980, 980, 840, 840, 840, 1180];
+
+/* The route the single pulse takes on each beat (source → destination). */
+const PULSE_PATHS = [
+  "M 156 220 L 198 220",
+  `M 250 196 L 250 100 L ${STAGE_X[0]} 100 L ${STAGE_X[0]} 58`,
+  `M 250 196 L 250 100 L ${STAGE_X[1]} 100 L ${STAGE_X[1]} 58`,
+  `M 250 196 L 250 100 L ${STAGE_X[2]} 100 L ${STAGE_X[2]} 58`,
+  `M 250 196 L 250 100 L ${STAGE_X[3]} 100 L ${STAGE_X[3]} 58`,
+  `M 302 220 L 325 220 L 325 ${TOOL_Y[0]} L 346 ${TOOL_Y[0]}`,
+  `M 302 220 L 325 220 L 325 ${TOOL_Y[1]} L 346 ${TOOL_Y[1]}`,
+  `M 302 220 L 325 220 L 325 ${TOOL_Y[2]} L 346 ${TOOL_Y[2]}`,
+  "M 250 244 L 250 360",
+];
+
+/* Geometric length of a polyline `d` (M then L commands) in user units. */
+function polylineLength(d: string): number {
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  let len = 0;
+  for (let i = 2; i + 1 < n.length; i += 2) len += Math.hypot(n[i]! - n[i - 2]!, n[i + 1]! - n[i - 1]!);
+  return len;
+}
+
+const PULSE_SPEED = 0.26; // user-units per ms — constant across every segment
+const PULSE_HOLD = 360; // ms the reached node stays lit before the next beat
+const PULSE_NIB = 16; // visible length of the travelling dash
+const PULSE_LEN = PULSE_PATHS.map(polylineLength);
+const PULSE_TRAVEL = PULSE_LEN.map((l) => Math.round(l / PULSE_SPEED));
+const BEAT_MS = PULSE_TRAVEL.map((t) => t + PULSE_HOLD);
 
 function usePhase(reduce: boolean) {
   const [p, setP] = useState(reduce ? -1 : 0);
@@ -128,10 +160,10 @@ function usePhase(reduce: boolean) {
     setP(0);
     const go = () => {
       t = setTimeout(() => {
-        i = (i + 1) % PHASE_MS.length;
+        i = (i + 1) % BEAT_MS.length;
         setP(i);
         go();
-      }, PHASE_MS[i]);
+      }, BEAT_MS[i]);
     };
     go();
     return () => clearTimeout(t);
@@ -158,16 +190,9 @@ function Diagram({ reduce }: { reduce: boolean }) {
   const ledgerActive = phase === 8;
   const hubHot = phase >= 1 && phase <= 7;
 
-  const pulseD =
-    phase === 0
-      ? "M 156 220 L 198 220"
-      : phase >= 1 && phase <= 4
-        ? `M 250 196 L 250 100 L ${STAGE_X[phase - 1]} 100 L ${STAGE_X[phase - 1]} 58`
-        : phase >= 5 && phase <= 7
-          ? `M 302 220 L 325 220 L 325 ${TOOL_Y[phase - 5]} L 346 ${TOOL_Y[phase - 5]}`
-          : phase === 8
-            ? "M 250 244 L 250 360"
-            : null;
+  const pulseD = phase >= 0 ? PULSE_PATHS[phase] : null;
+  const pulseLen = phase >= 0 ? PULSE_LEN[phase]! : 0;
+  const pulseTravel = phase >= 0 ? PULSE_TRAVEL[phase]! : 0;
 
   return (
     <div style={{ position: "relative", width: 500, height: 420, margin: "0 auto" }}>
@@ -181,15 +206,17 @@ function Diagram({ reduce }: { reduce: boolean }) {
           <motion.path
             key={phase}
             d={pulseD}
-            pathLength={100}
             fill="none"
             stroke={C.accent}
             strokeWidth={2.5}
             strokeLinecap="round"
-            strokeDasharray="14 86"
-            initial={{ strokeDashoffset: 100 }}
-            animate={{ strokeDashoffset: 0 }}
-            transition={{ duration: PHASE_MS[phase]! / 1000, ease: "linear", repeat: Infinity }}
+            strokeDasharray={`${PULSE_NIB} ${pulseLen}`}
+            initial={{ strokeDashoffset: pulseLen, opacity: 0 }}
+            animate={{ strokeDashoffset: 0, opacity: [0, 1, 1, 0] }}
+            transition={{
+              strokeDashoffset: { duration: pulseTravel / 1000, ease: "linear" },
+              opacity: { duration: pulseTravel / 1000, ease: "linear", times: [0, 0.1, 0.82, 1] },
+            }}
           />
         )}
       </svg>
