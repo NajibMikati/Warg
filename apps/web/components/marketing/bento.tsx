@@ -3,25 +3,29 @@
 /*
  * Landing SECTION 2 — capability bento.
  *
- * FOUR separated cards on a 12-col grid (each its own bordered surface):
+ * FOUR separated cards on a 12-col grid (each its own bordered surface, never a
+ * single joined frame):
  *   Row 1:  Monitor (span 7)        | Integrity (span 5)
  *   Row 2:  Reversibility (span 5)  | Governance (span 7)
  * Below 860px it collapses to one column.
  *
- * Each body is a faithful slice of a real console page (built from the same
- * badge primitives and grammar the console itself uses):
- *   · Monitor       → the Events grid (timestamp / agent_id / summary / status /
- *                     verified), streaming new rows over a Live · public.events bar.
- *   · Integrity     → the Checkpoints list (signed Merkle roots, anchored vs
- *                     internal); a verify sweep re-confirms each on hover.
- *   · Reversibility → the Evidence-panel undo: the −/+ inverse diff and the real
- *                     "Compensate this action · via Stripe" control.
- *   · Governance    → the Approvals card: the matched rule, then Deny / Approve.
+ * Each card body is a faithful slice of a real console page (no browser chrome),
+ * built from the same badge primitives the console uses. The header is a calm
+ * monochrome icon + title + one line; the only accent is the nav arrow that
+ * slides in on hover. The whole card is a link to its Product-nav route.
  *
- * Motion follows Emil's framework: ease-out entrances on a strong custom curve,
- * short color/state transitions, transform/opacity where possible, stagger 80ms.
- * Each body plays its sequence ONCE on hover, holds the resolved state, and
- * resets on mouse-out. prefers-reduced-motion jumps straight to resolved.
+ * On hover/focus the body comes alive ONCE, then holds the resolved state, and
+ * resets on mouse-out (useSequence). Touch devices auto-play in view.
+ *   · Monitor       → activity feed streams new events (integrity + status align
+ *                     in their own columns).
+ *   · Integrity     → a verify sweep runs down the Merkle checkpoints; the header
+ *                     counts up to "Chain verified".
+ *   · Reversibility → the action is undone — strike-through, inverse runs, the
+ *                     button resolves to "Reversed cleanly".
+ *   · Governance    → the action is evaluated, held, then approved.
+ *
+ * Motion: transform/opacity + color transitions only; no shadows on the frame.
+ * prefers-reduced-motion jumps straight to the resolved state (arrow still shows).
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -30,19 +34,17 @@ import {
   Pulse,
   SealCheck,
   ShieldCheck,
+  ShieldWarning,
   ArrowCounterClockwise,
   ArrowUpRight,
-  ArrowUUpLeft,
-  Robot,
+  ArrowArcLeft,
   Check,
-  X,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
-import { IntegrityBadge, StatusBadge, ReversibilityBadge, type Status } from "@/components/badges";
+import { IntegrityBadge, StatusBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { PRODUCT_MENU } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-/* Strong ease-out (Emil): more punch than the built-in curves. */
 const EXPO = [0.16, 1, 0.3, 1] as const;
 
 /* Routes — identical to the Product mega-dropdown items. */
@@ -54,8 +56,9 @@ const PRODUCT_HREF: Record<string, string> = Object.fromEntries(
 
 /*
  * useSequence — plays a sequence ONCE while `active`, then holds the final phase;
- * resets to 0 on mouse-out. delays[i] = how long phase i holds before advancing
- * (the last entry is unused). Reduced-motion jumps straight to the resolved end.
+ * resets to 0 on mouse-out. delays[i] = how long phase i is held before
+ * advancing (the last entry is unused — that phase holds). Reduced-motion jumps
+ * straight to the end so the resolved state is shown.
  */
 function useSequence(active: boolean, delays: number[], reduce: boolean) {
   const last = delays.length - 1;
@@ -113,6 +116,37 @@ function useIsNarrow(bp = 860) {
   return narrow;
 }
 
+/* ── Demo data (static, illustrative) ──────────────────────────────────────── */
+
+type Event = {
+  id: string;
+  time: string;
+  agent: string;
+  desc: string;
+  valid: boolean;
+  status: Status;
+  rev?: Reversibility;
+  action?: string;
+  amount?: string;
+};
+
+const EVENTS: Event[] = [
+  { id: "evt_8a47", time: "14:03:11", agent: "billing-agent", desc: "stripe.refund · order #4471", valid: true, status: "completed", rev: "compensable", action: "stripe.refund(order #4471)", amount: "$4,200" },
+  { id: "evt_8a46", time: "14:03:04", agent: "support-bot", desc: "email.send · receipt", valid: true, status: "completed" },
+  { id: "evt_8a45", time: "14:02:58", agent: "ops-agent", desc: "db.update · ord_77c1", valid: true, status: "completed" },
+  { id: "evt_8a44", time: "14:02:41", agent: "data-sync", desc: "db.insert · invoices", valid: true, status: "completed" },
+  { id: "evt_8a43", time: "14:02:29", agent: "billing-agent", desc: "stripe.charge · $12,400", valid: false, status: "blocked" },
+  { id: "evt_8a42", time: "14:02:11", agent: "crawler", desc: "http.get · plaid.com", valid: true, status: "completed" },
+  { id: "evt_8a41", time: "14:01:52", agent: "support-bot", desc: "ticket.update · t_2291", valid: true, status: "completed" },
+  { id: "evt_8a40", time: "14:01:33", agent: "ops-agent", desc: "db.delete · rec_8f2a", valid: true, status: "pending" },
+];
+
+const CHECKPOINTS = [
+  { id: "ckpt_318", root: "sha256:9f4c…2a17", valid: true },
+  { id: "ckpt_317", root: "sha256:7b20…9de1", valid: true },
+  { id: "ckpt_316", root: "sha256:41ab…0c62", valid: true },
+];
+
 /* ── Shared bits ───────────────────────────────────────────────────────────── */
 
 /* A clean console surface that bleeds to the card's bottom edge — no chrome. */
@@ -124,45 +158,43 @@ function Screen({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* Non-interactive mock controls (the card itself is the link). */
-function MockButton({ tone, icon, children }: { tone: "verified" | "danger"; icon?: React.ReactNode; children: React.ReactNode }) {
-  const cls =
-    tone === "verified"
-      ? "bg-verified text-white"
-      : "border border-border text-muted";
+/* A small toned chip (Reversed / Trusted tier) — bordered, washed, dot-led. */
+function TonedChip({ tone, children }: { tone: "accent" | "verified" | "pending"; children: React.ReactNode }) {
+  const ring = {
+    accent: "border-accent/30 bg-accent/10 text-accent",
+    verified: "border-verified/30 bg-verified/10 text-verified",
+    pending: "border-pending/30 bg-pending/10 text-pending",
+  }[tone];
+  const dot = { accent: "bg-accent", verified: "bg-verified", pending: "bg-pending" }[tone];
   return (
-    <span className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium", cls)}>
-      {icon}
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium leading-none", ring)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
       {children}
     </span>
   );
 }
 
-/* ── 1. MONITOR — the Events grid streaming live ───────────────────────────── */
-
-type Event = { id: string; time: string; agent: string; summary: string; status: Status; valid: boolean };
-
-const EVENTS: Event[] = [
-  { id: "e1", time: "14:03:11", agent: "billing-agent", summary: "Refunded $4,200 on order #4471", status: "completed", valid: true },
-  { id: "e2", time: "14:03:04", agent: "support-bot", summary: "Sent receipt to customer@acme.com", status: "completed", valid: true },
-  { id: "e3", time: "14:02:58", agent: "ops-agent", summary: "Updated order ord_77c1", status: "completed", valid: true },
-  { id: "e4", time: "14:02:41", agent: "data-sync", summary: "Inserted 3 invoice records", status: "completed", valid: true },
-  { id: "e5", time: "14:02:29", agent: "billing-agent", summary: "Charge $12,400 held for approval", status: "pending", valid: true },
-  { id: "e6", time: "14:02:11", agent: "crawler", summary: "Fetched pricing from plaid.com", status: "completed", valid: true },
-  { id: "e7", time: "14:01:52", agent: "support-bot", summary: "Closed ticket t_2291", status: "completed", valid: true },
-  { id: "e8", time: "14:01:33", agent: "ops-agent", summary: "Deleted record rec_8f2a", status: "blocked", valid: true },
-];
-
-const MON_COLS = "62px 88px minmax(0,1fr) 92px 86px";
-const MON_KEYS = ["timestamp", "agent_id", "summary", "status", "verified"];
-
-const pad = (n: number) => String(n).padStart(2, "0");
-function clockBack(from: string, secs: number) {
-  const [h, m, s] = from.split(":").map(Number);
-  let t = h! * 3600 + m! * 60 + s! - secs;
-  t = ((t % 86400) + 86400) % 86400;
-  return `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`;
+/* Non-interactive mock buttons (the card itself is the link). */
+const BTN = "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium outline-none transition-colors duration-150";
+function MockButton({ tone, children }: { tone: "primary" | "success" | "danger"; children: React.ReactNode }) {
+  const cls = {
+    primary: "bg-accent text-white hover:bg-accent-hover",
+    success: "bg-verified text-white hover:bg-verified/90",
+    danger: "border border-border text-muted hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered",
+  }[tone];
+  return <span className={cn(BTN, cls)}>{children}</span>;
 }
+
+/* ── 1. MONITOR — activity feed streams new events ─────────────────────────── */
+
+const COLS = "54px 96px minmax(0,1fr) 92px 96px";
+const clockFrom = (base: string, back: number) => {
+  const [h, m, s] = base.split(":").map(Number);
+  let t = h! * 3600 + m! * 60 + s! - back;
+  t = ((t % 86400) + 86400) % 86400;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(Math.floor(t / 3600))}:${p(Math.floor(t / 60) % 60)}:${p(t % 60)}`;
+};
 
 function MonitorBody({ active, reduce }: { active: boolean; reduce: boolean }) {
   const base = EVENTS.slice(0, 6);
@@ -177,14 +209,14 @@ function MonitorBody({ active, reduce }: { active: boolean; reduce: boolean }) {
     let iv: ReturnType<typeof setInterval>;
     const push = () => {
       const src = EVENTS[i.current % EVENTS.length]!;
-      const fresh: Event = { ...src, id: `s-${i.current}`, time: clockBack("14:03:11", (8 + (i.current % 6) * 3) * (i.current + 1)) };
+      const fresh: Event = { ...src, id: `s-${i.current}`, time: clockFrom("14:03:11", (8 + (i.current % 6) * 3) * (i.current + 1)) };
       i.current += 1;
       setRows((prev) => [fresh, ...prev].slice(0, 6));
     };
     const t = setTimeout(() => {
       push();
-      iv = setInterval(push, 1500);
-    }, 320);
+      iv = setInterval(push, 1450);
+    }, 300);
     return () => {
       clearTimeout(t);
       clearInterval(iv);
@@ -194,105 +226,87 @@ function MonitorBody({ active, reduce }: { active: boolean; reduce: boolean }) {
 
   return (
     <Screen>
-      <div className="flex h-full flex-col">
-        {/* Studio-style column header */}
-        <div className="grid h-8 shrink-0 items-center gap-3 border-b border-border bg-surface px-[18px]" style={{ gridTemplateColumns: MON_COLS }}>
-          {MON_KEYS.map((k) => (
-            <span key={k} className="truncate font-mono text-[11px] font-medium text-faint">
-              {k}
-            </span>
-          ))}
-        </div>
-
-        <div className="min-h-0 flex-1">
-          {rows.map((e) => {
-            const fresh = e.id.startsWith("s-");
-            return (
-              <motion.div
-                key={e.id}
-                initial={fresh && !reduce ? { opacity: 0, y: -12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.32, ease: EXPO }}
-                className="grid h-10 items-center gap-3 border-b border-border px-[18px]"
-                style={{ gridTemplateColumns: MON_COLS }}
-              >
-                <span className="font-mono text-[11px] tabular-nums text-faint">{e.time}</span>
-                <span className="truncate font-mono text-[11px] text-secondary">{e.agent}</span>
-                <span className="min-w-0 truncate text-[12.5px] text-muted">{e.summary}</span>
-                <span className="flex justify-start">
-                  <StatusBadge status={e.status} />
-                </span>
-                <span className="flex justify-start">
-                  <IntegrityBadge valid={e.valid} />
-                </span>
-              </motion.div>
-            );
-          })}
-        </div>
-
-        {/* Live · public.events status bar (matches the real footer) */}
-        <div className="flex h-8 shrink-0 items-center gap-2 border-t border-border bg-surface px-[18px] text-[11.5px] text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-verified" />
-            Live
-          </span>
-          <span className="text-border-strong">·</span>
-          <span className="font-mono text-[11px] text-faint">public.events</span>
-        </div>
+      <div>
+        {rows.map((e) => {
+          const fresh = e.id.startsWith("s-");
+          return (
+            <motion.div
+              key={e.id}
+              initial={fresh && !reduce ? { opacity: 0, y: -12 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EXPO }}
+              className="grid h-11 items-center gap-3 border-b border-border px-[18px]"
+              style={{ gridTemplateColumns: COLS }}
+            >
+              <span className="font-mono text-[11px] tabular-nums text-faint">{e.time}</span>
+              <span className="truncate font-mono text-[11px] text-secondary">{e.agent}</span>
+              <span className="min-w-0 truncate text-[12.5px] text-muted">{e.desc}</span>
+              <span className="flex justify-start">
+                <IntegrityBadge valid={e.valid} />
+              </span>
+              <span className="flex justify-start">
+                <StatusBadge status={e.status} />
+              </span>
+            </motion.div>
+          );
+        })}
       </div>
     </Screen>
   );
 }
 
-/* ── 2. INTEGRITY — Checkpoints; a verify sweep re-confirms each ────────────── */
+/* ── 2. INTEGRITY — verify sweep down the Merkle checkpoints ────────────────── */
 
-const CHECKPOINTS = [
-  { root: "9f4c2a17b3e08d51", time: "Jun 17 14:00", sessions: 128, events: "4,471", anchored: true },
-  { root: "7b20e91fc6a83d44", time: "Jun 17 08:00", sessions: 124, events: "4,310", anchored: true },
-  { root: "41ab08f5a6c2190e", time: "Jun 17 02:00", sessions: 119, events: "4,192", anchored: false },
-];
-const INT_DELAYS = [380, 320, 320, 320, 0];
+const INT_DELAYS = [420, 340, 340, 340, 0];
 
 function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, INT_DELAYS, reduce);
+  const confirmed = (i: number) => (!active ? true : p >= i + 1);
   const verifying = (i: number) => active && !reduce && p === i + 1;
   const progress = !active ? "every 6h" : p >= 4 || reduce ? "Chain verified" : `Verifying ${Math.min(p, 3)}/3`;
-  const sweeping = active && !reduce && p < 4;
 
   return (
     <Screen>
       <div className="flex h-full flex-col">
-        <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-surface px-[18px]">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">Checkpoints</span>
-          <span className={cn("inline-flex items-center gap-1.5 text-[11.5px] transition-colors duration-200", active && !reduce ? "text-verified" : "text-faint")}>
-            {sweeping && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-verified" />}
-            {progress}
-          </span>
+        <div className="flex-none border-b border-border px-[18px] py-[13px]">
+          <div className="flex items-center gap-2.5">
+            <IntegrityBadge valid={false} />
+            <span className="text-[13px] text-secondary">1 of 4,471 events failed verification</span>
+          </div>
+          <p className="mt-2 text-[12.5px] leading-normal text-muted">
+            Event <span className="font-mono text-foreground">evt_8a43</span> and everything after it shows a broken chain.
+          </p>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border bg-surface px-[18px] py-[9px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-faint">Merkle checkpoints</span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 text-[11.5px] transition-colors duration-300",
+                active && !reduce ? "text-verified" : "text-faint",
+              )}
+            >
+              {active && !reduce && p < 4 && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-verified" />}
+              {progress}
+            </span>
+          </div>
+
           {CHECKPOINTS.map((c, i) => (
             <div
-              key={c.root}
+              key={c.id}
               className={cn(
-                "flex h-[52px] items-center gap-3 border-b border-border px-[18px] transition-colors duration-200",
+                "flex h-10 items-center gap-3 border-b border-border px-[18px] transition-colors duration-300",
                 verifying(i) ? "bg-verified/[0.07]" : "bg-transparent",
               )}
             >
-              <span className={cn("h-2 w-2 shrink-0 rounded-full", c.anchored ? "bg-verified" : "bg-muted/50")} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[12px] tabular-nums text-foreground">{c.root}…</div>
-                <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted">
-                  {c.time} · {c.sessions} sessions · {c.events} events
-                </div>
-              </div>
+              <span className="w-[90px] flex-none font-mono text-[12.5px] text-secondary">{c.id}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{c.root}</span>
               <span
-                className={cn(
-                  "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                  c.anchored ? "border-verified/30 bg-verified/10 text-verified" : "border-border bg-foreground/[0.04] text-muted",
-                )}
+                className="flex-none transition-[opacity,transform] duration-300"
+                style={{ opacity: confirmed(i) ? 1 : 0.28, transform: verifying(i) ? "scale(1.12)" : "scale(1)" }}
               >
-                {c.anchored ? "anchored" : "internal"}
+                <IntegrityBadge valid={c.valid} />
               </span>
             </div>
           ))}
@@ -302,11 +316,21 @@ function IntegrityBody({ active, reduce }: { active: boolean; reduce: boolean })
   );
 }
 
-/* ── 3. REVERSIBILITY — the Evidence-panel undo (−/+ inverse diff) ──────────── */
+/* ── 3. REVERSIBILITY — evidence panel; the undo plays on hover ─────────────── */
 
 const REV_DELAYS = [900, 460, 0];
 
+function Field({ label, mono, children }: { label: string; mono?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="mb-3">
+      <div className="mb-[3px] text-[11px] font-medium uppercase tracking-[0.04em] text-faint">{label}</div>
+      <div className={cn("leading-relaxed text-secondary", mono ? "break-all font-mono text-[12.5px]" : "text-[13px]")}>{children}</div>
+    </div>
+  );
+}
+
 function ReversibilityBody({ active, reduce }: { active: boolean; reduce: boolean }) {
+  const e = EVENTS.find((x) => x.id === "evt_8a47")!;
   const p = useSequence(active, REV_DELAYS, reduce);
   const arming = active && !reduce && p === 1;
   const reversed = active && p >= 2;
@@ -315,51 +339,52 @@ function ReversibilityBody({ active, reduce }: { active: boolean; reduce: boolea
     <Screen>
       <div className="flex h-full flex-col">
         <div className="min-h-0 flex-1 overflow-hidden px-[18px] pt-3.5">
-          {/* identity row, like the evidence panel header */}
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[12.5px] font-medium text-foreground">stripe.refund</code>
-            <StatusBadge status="completed" />
-            <ReversibilityBadge kind="compensable" />
-          </div>
-          <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-muted">
-            <Robot size={13} className="shrink-0" />
-            <span className="font-mono">billing-agent</span>
-            <span className="text-border-strong">·</span>
-            <span className="font-mono tabular-nums">14:03:11</span>
+          <div className="mb-3.5 flex flex-wrap items-center gap-2">
+            <IntegrityBadge valid={e.valid} />
+            {reversed ? <TonedChip tone="accent">Reversed</TonedChip> : <StatusBadge status={e.status} />}
+            <ReversibilityBadge kind={e.rev ?? null} />
           </div>
 
-          {/* the inverse, as the panel's −/+ diff */}
-          <div className="mt-3.5 overflow-hidden rounded-lg border border-border bg-background font-mono text-[12px]">
-            <div className="flex items-start gap-2 border-b border-border px-3 py-2 text-tampered">
-              <span className="select-none">−</span>
-              <span className="min-w-0 break-all">stripe.refund(order_id=&quot;#4471&quot;, amount=4200)</span>
-            </div>
-            <div
-              className="flex items-start gap-2 px-3 py-2 text-verified transition-opacity duration-300"
-              style={{ opacity: reversed ? 1 : 0.45 }}
-            >
-              <span className="select-none">+</span>
-              <span className="min-w-0 break-all">stripe.refund.reverse(charge=&quot;ch_3PqX…&quot;)</span>
-            </div>
-          </div>
+          <Field label="Action" mono>
+            <span className="relative inline-block">
+              <span className={cn("transition-colors duration-300", reversed ? "text-faint" : "text-secondary")}>{e.action}</span>
+              <span
+                className="absolute left-0 top-1/2 h-px w-full origin-left bg-faint/70 transition-transform duration-[360ms]"
+                style={{ transform: reversed ? "scaleX(1)" : "scaleX(0)", transitionTimingFunction: "cubic-bezier(0.16,1,0.3,1)" }}
+              />
+            </span>
+          </Field>
+
+          <Field label="Inverse" mono>
+            <span className="inline-flex items-center gap-[7px]">
+              <ArrowArcLeft size={13} weight="bold" className={cn("transition-colors duration-300", reversed ? "text-accent" : "text-faint")} />
+              <span className={cn("transition-colors duration-300", reversed ? "text-accent" : "text-muted")}>stripe.refund.reverse</span>
+              <span
+                className="text-[10px] font-medium uppercase tracking-[0.04em] text-accent transition-[opacity,transform] duration-[260ms]"
+                style={{ opacity: reversed ? 1 : 0, transform: reversed ? "translateX(0)" : "translateX(-3px)" }}
+              >
+                ran
+              </span>
+            </span>
+          </Field>
+
+          <Field label="Agent" mono>
+            {e.agent}
+            {e.amount ? `  ·  ${e.amount}` : ""}
+          </Field>
         </div>
 
-        <div className="flex h-[51px] shrink-0 items-center gap-2 border-t border-border bg-surface px-[18px]">
-          <span className="text-[11.5px] text-muted">Runs a compensating action</span>
-          <span className="ml-auto inline-flex items-center gap-2">
+        <div className="flex flex-none items-center gap-2 border-t border-border bg-surface px-[18px] py-2.5">
+          <span className="text-[11.5px] text-muted">Undo along the causal cone</span>
+          <span className="ml-auto inline-flex">
             {reversed ? (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-verified/40 bg-verified/10 px-3 text-[13px] font-medium text-verified">
+              <span className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-verified/40 bg-verified/10 px-3 text-[13px] font-medium text-verified">
                 <Check size={14} weight="bold" /> Reversed cleanly
               </span>
             ) : (
-              <>
-                <span className="font-mono text-[11px] text-muted">via Stripe</span>
-                <span className="rounded-md transition-shadow duration-200" style={{ boxShadow: arming ? "0 0 0 3px rgb(var(--accent) / 0.18)" : "none" }}>
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12.5px] font-medium text-foreground">
-                    <ArrowUUpLeft size={14} weight="bold" /> Compensate this action
-                  </span>
-                </span>
-              </>
+              <span className="rounded-lg transition-shadow duration-200" style={{ boxShadow: arming ? "0 0 0 3px rgb(var(--accent) / 0.18)" : "none" }}>
+                <MockButton tone="primary">Reverse action</MockButton>
+              </span>
             )}
           </span>
         </div>
@@ -368,10 +393,14 @@ function ReversibilityBody({ active, reduce }: { active: boolean; reduce: boolea
   );
 }
 
-/* ── 4. GOVERNANCE — the Approvals card (matched rule, then Deny / Approve) ─── */
+/* ── 4. GOVERNANCE — the action is evaluated, held, approved ────────────────── */
 
 const GOV_DELAYS = [720, 760, 0];
-const GOV = { action: "email.send_bulk", agent: "support-bot", field: "recipients", operator: ">", threshold: "1,000", observed: "2,140" };
+const GOV = {
+  action: "email.send_bulk",
+  agent: "support-bot",
+  rule: { field: "recipients", operator: ">", threshold: 1000, observed: 2140 },
+};
 
 function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }) {
   const p = useSequence(active, GOV_DELAYS, reduce);
@@ -383,33 +412,39 @@ function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }
     <Screen>
       <div className="flex h-full flex-col">
         <div className="min-h-0 flex-1 overflow-hidden px-[18px] pt-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[12.5px] text-foreground">{GOV.action}</code>
-            <span className="font-mono text-[12px] text-muted">{GOV.agent}</span>
-            <span className="ml-auto font-mono text-[12px] text-muted">{GOV.observed} recipients</span>
+          <div className="flex items-center gap-2">
+            <code className="font-mono text-[12px] text-secondary">{GOV.agent}</code>
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+              Trusted tier
+            </span>
           </div>
 
-          {/* matched rule — the real Approvals box */}
+          <div className="mt-[13px] flex items-baseline gap-2">
+            <code className="font-mono text-[13px] font-medium text-foreground">{GOV.action}</code>
+            <code className="font-mono text-[12px] text-muted">{GOV.rule.observed.toLocaleString()} recipients</code>
+          </div>
+
           <div
-            className="mt-3 flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-2 transition-colors duration-200"
+            className="mt-3 flex items-center gap-2.5 rounded-lg border px-[11px] py-[9px] transition-colors duration-300"
             style={{
-              borderColor: evaluating ? "rgb(var(--blocked) / 0.55)" : "rgb(var(--blocked) / 0.3)",
-              backgroundColor: evaluating ? "rgb(var(--blocked) / 0.14)" : "rgb(var(--blocked) / 0.08)",
+              borderColor: evaluating ? "rgb(199 122 27 / 0.55)" : "rgb(var(--blocked) / 0.3)",
+              backgroundColor: evaluating ? "rgb(199 122 27 / 0.14)" : "rgb(var(--blocked) / 0.08)",
             }}
           >
-            <span className="text-[11px] font-medium uppercase tracking-wide text-blocked">Matched rule</span>
-            <code className="font-mono text-[12px] text-foreground">
-              {GOV.field} {GOV.operator} {GOV.threshold}
+            <ShieldWarning size={14} className="flex-none text-blocked" />
+            <code className="min-w-0 flex-1 font-mono text-[12px] text-foreground">
+              {GOV.rule.field} {GOV.rule.operator} {GOV.rule.threshold.toLocaleString()}
             </code>
-            <span className="text-[12px] text-muted">observed {GOV.observed}</span>
+            <span className="flex-none text-[11.5px] text-muted">observed {GOV.rule.observed.toLocaleString()}</span>
           </div>
 
           <p className="mt-3 text-[12.5px] leading-relaxed text-secondary">
-            Bulk send to {GOV.observed} recipients is over the {GOV.threshold} threshold. Held for a human decision before it runs.
+            Over the 1,000-recipient threshold. Held for a human decision before it runs.
           </p>
         </div>
 
-        <div className="flex h-[51px] shrink-0 items-center gap-2 border-t border-border bg-surface px-[18px]">
+        <div className="flex min-h-[51px] flex-none items-center gap-2 border-t border-border bg-surface px-[18px] py-2.5">
           {approved ? (
             <motion.span
               initial={reduce ? false : { opacity: 0, y: 6 }}
@@ -421,13 +456,13 @@ function GovernanceBody({ active, reduce }: { active: boolean; reduce: boolean }
             </motion.span>
           ) : (
             <>
-              <span className={cn("text-[11.5px] transition-colors duration-200", held ? "text-blocked" : "text-muted")}>
-                {held ? "Held · awaiting your decision" : "Evaluated against trust-tier policy"}
+              <span className={cn("text-[11.5px] transition-colors duration-300", held ? "text-blocked" : "text-muted")}>
+                {held ? "Held — awaiting your decision" : "Evaluated against trust-tier policy"}
               </span>
               <span className="ml-auto inline-flex gap-2">
-                <MockButton tone="danger" icon={<X size={15} weight="bold" />}>Deny</MockButton>
-                <span className="rounded-md transition-shadow duration-200" style={{ boxShadow: held ? "0 0 0 3px rgb(var(--verified) / 0.18)" : "none" }}>
-                  <MockButton tone="verified" icon={<Check size={15} weight="bold" />}>Approve</MockButton>
+                <MockButton tone="danger">Deny</MockButton>
+                <span className="rounded-lg transition-shadow duration-200" style={{ boxShadow: held ? "0 0 0 3px rgb(var(--verified) / 0.18)" : "none" }}>
+                  <MockButton tone="success">Approve</MockButton>
                 </span>
               </span>
             </>
