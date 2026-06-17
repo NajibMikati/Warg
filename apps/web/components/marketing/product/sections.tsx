@@ -3,10 +3,11 @@
 /*
  * PRODUCT PAGE SECTIONS — the reusable Attio-structured scaffold.
  *
- * ProductHero (centered eyebrow → headline → subhead → CTAs, then a wide product
- * visual) and FeatureRow (alternating copy/visual) are the two blocks every
- * /product/* page composes. Monitor is the benchmark; Reversibility, Integrity
- * and Governance drop their own showcases into the SAME blocks.
+ * ProductHero (left-leaning eyebrow → headline → subhead → CTAs, with the product
+ * visual floating to the right and bleeding off the edge) and FeatureRow
+ * (alternating copy/visual) are the two blocks every /product/* page composes.
+ * Monitor is the benchmark; Reversibility, Integrity and Governance drop their
+ * own showcases into the SAME blocks.
  *
  * Reveal motion is one calm fade-up per block, gated on scroll-in (once), with a
  * reduced-motion fallback to opacity only — no per-element stagger inside copy.
@@ -44,41 +45,58 @@ export function ProductHero({
   const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
 
   return (
-    <section className="px-5 pt-32 sm:pt-40 lg:pt-44">
-      <div className="mx-auto max-w-3xl text-center">
-        <div className="warg-hero-item" style={delay(0)}>
-          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
-        </div>
-        <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
-          {title}
-        </SectionHeading>
-        <p
-          className="warg-hero-item mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[18px]"
-          style={delay(160)}
-        >
-          {subtitle}
-        </p>
-        <div
-          className="warg-hero-item mt-8 flex flex-wrap items-center justify-center gap-3"
-          style={delay(240)}
-        >
-          <Link
-            href={primary.href}
-            className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            {primary.label}
-          </Link>
-          <Link
-            href={secondary.href}
-            className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-5 text-[14px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            {secondary.label}
-          </Link>
-        </div>
-      </div>
+    <section className="relative overflow-hidden px-5 pb-16 pt-32 sm:pt-40 lg:pb-24 lg:pt-44">
+      {/* Soft wash behind the floating product, top-right. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(60% 55% at 82% 8%, rgb(var(--accent) / 0.07), transparent 70%)",
+        }}
+      />
 
-      <div className="warg-hero-item mx-auto mt-14 max-w-[1080px] sm:mt-16" style={delay(320)}>
-        {visual}
+      <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)] lg:gap-8">
+        {/* Left: copy, left-aligned */}
+        <div className="lg:py-8">
+          <div className="warg-hero-item" style={delay(0)}>
+            <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+          </div>
+          <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
+            {title}
+          </SectionHeading>
+          <p
+            className="warg-hero-item mt-5 max-w-md text-[16px] leading-relaxed text-muted sm:text-[18px]"
+            style={delay(160)}
+          >
+            {subtitle}
+          </p>
+          <div
+            className="warg-hero-item mt-8 flex flex-wrap items-center gap-3"
+            style={delay(240)}
+          >
+            <Link
+              href={primary.href}
+              className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {primary.label}
+            </Link>
+            <Link
+              href={secondary.href}
+              className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-5 text-[14px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {secondary.label}
+            </Link>
+          </div>
+        </div>
+
+        {/* Right: the product, floating and bleeding off the right edge. */}
+        <div
+          className="warg-hero-item relative lg:-mr-16 xl:-mr-28 2xl:-mr-40"
+          style={delay(340)}
+        >
+          {visual}
+        </div>
       </div>
     </section>
   );

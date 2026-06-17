@@ -1,17 +1,10 @@
 "use client";
 
-import {
-  Pulse,
-  ShieldCheck,
-  Robot,
-  Coins,
-  SealCheck,
-  EyeSlash,
-  Lightning,
-} from "@phosphor-icons/react";
+import { Pulse, ShieldCheck, Robot, Coins } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow, SubFeatureGrid } from "@/components/marketing/product/sections";
+import { ProductHero, FeatureRow } from "@/components/marketing/product/sections";
+import { EvidenceSection } from "@/components/marketing/product/evidence";
 import { ActivityShowcase } from "@/components/marketing/product/showcase-activity";
 import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
 import { AgentsShowcase } from "@/components/marketing/product/showcase-agents";
@@ -95,20 +88,7 @@ export default function MonitorProductPage() {
           visual={<CostsShowcase />}
         />
 
-        <SubFeatureGrid
-          eyebrow="Under the feed"
-          eyebrowIcon={SealCheck}
-          title={
-            <>
-              Evidence first, <span className="text-muted">by construction.</span>
-            </>
-          }
-          items={[
-            { icon: SealCheck, title: "Hash-chained", desc: "Each event's SHA-256 binds the one before it, so any edit, reorder, or deletion breaks the chain and is obvious." },
-            { icon: EyeSlash, title: "Redacted at capture", desc: "Cards, secrets, and custom patterns are redacted before hashing. Only the redacted form is ever stored." },
-            { icon: Lightning, title: "Fail-safe capture", desc: "Recording is async and never throws into your agent's path. Capture can never slow or break a run." },
-          ]}
-        />
+        <EvidenceSection />
 
         <Section7_Footer />
       </main>

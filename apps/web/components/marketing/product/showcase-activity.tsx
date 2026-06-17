@@ -24,10 +24,11 @@ import { fmtUsd, fmtTokens } from "@/lib/cost";
 import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
 
 /* Studio-grid columns: gutter · time · agent · action · summary · cost · status
- * · verified. Fluid so the frame fills its column; clips with a right fade on
- * narrow screens (it is a static visual, so cropping reads as "more data"). */
+ * · verified. Mostly fixed (like the real console) so headers never truncate;
+ * summary flexes. Clips with a right fade on narrow screens (it is a static
+ * visual, so cropping reads as "more data"). */
 const GRID =
-  "grid grid-cols-[40px_84px_minmax(104px,132px)_minmax(104px,132px)_minmax(0,1fr)_minmax(84px,108px)_94px_116px]";
+  "grid grid-cols-[40px_148px_132px_132px_minmax(0,1fr)_124px_96px_120px]";
 
 const HEAD: [string, string][] = [
   ["timestamp", "timestamptz"],
@@ -146,7 +147,7 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
 
         {/* Grid body */}
         <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[680px]">
+          <div className="min-w-[900px]">
             {/* Column header */}
             <div className={`${GRID} h-9 bg-surface`}>
               <div className="border-b border-r border-border" />
@@ -204,8 +205,8 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
               </motion.div>
             ))}
           </div>
-          {/* Narrow-screen crop hint. */}
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent lg:hidden" />
+          {/* Right-edge crop hint — the feed bleeds off, reading as "more data". */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent" />
         </div>
 
         {/* Footer status bar */}
