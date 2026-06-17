@@ -184,7 +184,7 @@ pnpm --filter @accountability/examples exec tsx tamper.ts <session_id>
 - **Trust tiers** grade each agent's autonomy from its own verified history and
   apply a baseline (most restrictive wins against explicit rules).
 - **Approvals** hold an action as a `pending` event and surface it in
-  Observe → Approvals. Approve or deny in the console, or from **Slack** with one
+  Monitor → Approvals. Approve or deny in the console, or from **Slack** with one
   click — both route through one shared decision writer, so the decision event,
   the approver identity, and the evidence are identical regardless of surface.
 - **Approve-then-retry grants** — approval never re-executes an action (warg
@@ -238,8 +238,8 @@ unzip warg-evidence-*.zip -d evidence && cd evidence && node verify.mjs
 ```
 
 The deployment's public key is served at `/api/integrity/public-key` and shown
-on **Recover → Integrity** (`/console/integrity`) for out-of-band comparison,
-alongside the checkpoint history and the **Export evidence** entry point. See
+on **Integrity** (`/console/integrity`) for out-of-band comparison, alongside the
+checkpoint history and the canonical **Export evidence** entry point. See
 `/docs/evidence-export`.
 
 ---

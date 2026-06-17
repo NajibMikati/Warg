@@ -68,7 +68,7 @@ plumbing.
 ### Intercept `tools/call`
 
 The tool name becomes `tool_name` and `action_type` verbatim, so reversibility
-classification rules can target it. Arguments become `inputs`.
+classification can target it. Arguments become `inputs`.
 `metadata.gateway` is `"mcp"` and `metadata.mcp_server` is the slug. The
 synchronous policy check runs **before** forwarding: the identical engine,
 first match wins, trust-tier baseline layered most-restrictive-wins. The check
