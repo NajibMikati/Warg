@@ -7,9 +7,10 @@ that break your rules before they run, **routes** the risky ones to a human,
 history to an auditor who does not have to trust warg.
 
 One canonical event schema. One per-session hash chain. One policy engine. One
-approvals queue. One reversibility model. One console. Agents connect through
-three doors; warg acts on the world through executors; everything it does is
-recorded as evidence on the same chain.
+approvals queue. One reversibility model. One console, organized into **four
+areas — Monitor, Governance, Reversibility, and Integrity**. Agents connect
+through three doors; warg acts on the world through executors; everything it does
+is recorded as evidence on the same chain.
 
 ```
   Your agents (OpenAI · Anthropic · LangChain/Graph · Vercel AI · MCP · custom)
@@ -29,9 +30,9 @@ recorded as evidence on the same chain.
             ┌───────────────────┼────────────────────┐
             ▼                   ▼                     ▼
         REVERSE             PROVE                  CONSOLE
-   (causal-cone undo,   (Ed25519 receipts,    (live feed, integrity
-    executor layer)      Merkle checkpoints,   badges, approvals,
-                         export bundle)         reversibility, costs)
+   (causal-cone undo,   (Ed25519 receipts,    (the four areas:
+    executor layer)      Merkle checkpoints,   Monitor · Governance
+                         export bundle)        · Reversibility · Integrity)
 ```
 
 > Voice note: warg is monochrome, status-first, and honest. The UI and docs
@@ -40,15 +41,21 @@ recorded as evidence on the same chain.
 
 ---
 
-## The plane in five verbs
+## The product in four pillars
 
-| Verb | What it does | Where |
+The console — and the way to reason about warg — is **four areas**. Each owns one
+stage of an action's life and is a top-level place in the UI:
+
+| Pillar | What it is | Built from |
 | --- | --- | --- |
-| **Record** | Every action becomes a canonical, hash-chained event: what the agent did, its reasoning, the authority it acted under, the inputs, and the outcome. Sensitive values (cards, SSNs, secrets, custom rules) are redacted *before* hashing, so only the redacted form is ever stored; forwarded traffic is never altered. | `packages/core` integrity chain + redaction; `/api/events` |
-| **Intercept** | A first-match policy engine evaluates each action *before* it runs and can block it or hold it for approval. Rules can match a numeric input, the action's reversibility class (e.g. require approval for anything irreversible), or its **intent drift** from the session goal (an optional, off-by-default LLM judge that scores how far an action strays from what the run set out to do). Fails open by default; a rule (`on_error`) or an agent (failure mode) can opt into fail-closed. | `lib/gateway`, MCP proxy, `lib/governance`, `lib/intent-drift` |
-| **Govern** | Held actions land in an approvals queue. Decide in the console or from Slack with one click — same decision event, same evidence. | `/api/approvals`, `/api/slack/interactions` |
-| **Reverse** | Undo an action along its causal cone. The inverse runs through the first matching executor (SDK handler → webhook → MCP tool → Stripe), or is recorded-only and labeled as such. | `lib/reversibility`, `lib/executors` |
-| **Prove** | Sign decisions and compensations with an Ed25519 receipt, anchor the whole account with periodic Merkle checkpoints, and export a bundle anyone can verify offline. | `lib/signing`, `lib/checkpoint`, `/api/export` |
+| **Monitor** (`/console/monitor`) | The live, tamper-evident feed of every action, plus the approvals queue, agents, and costs. Sensitive values (cards, SSNs, secrets, custom patterns) are redacted *before* hashing, so only the redacted form is ever stored; forwarded traffic is never altered. | `packages/core` integrity chain + redaction · `/api/events` |
+| **Governance** (`/console/governance`) | The guardrails that judge actions *before* they run: a first-match policy engine (match a numeric input, the action's reversibility class, or its optional **intent drift** from the session goal), trust tiers, and the rule-activity log. Held actions land in the approvals queue; decide in the console or from Slack. Fails open by default; a rule (`on_error`) or an agent (failure mode) can opt into fail-closed. | `lib/gateway`, MCP proxy · `lib/governance` · `lib/intent-drift` · `/api/approvals` |
+| **Reversibility** (`/console/reversibility`) | Undo that acts on real systems. Every action is classified (idempotent / reversible / compensable / pivot / irreversible); undo runs the inverse along its causal cone through the first matching executor (SDK handler → webhook → MCP tool → Stripe), or is recorded-only and labeled as such. | `lib/reversibility` · `lib/executors` |
+| **Integrity** (`/console/integrity`) | Proof nothing was altered. An Ed25519 receipt on every decision and compensation, periodic Merkle checkpoints, and the one-click evidence pack anyone can verify offline. | `lib/signing` · `lib/checkpoint` · `/api/export` |
+
+Under the hood a single action flows **record → intercept → hold for approval →
+reverse if needed → prove**. The four pillars are simply where you see and
+control each part of that flow.
 
 ---
 
@@ -147,9 +154,10 @@ Python SDK.
 
 ---
 
-## Integrity — provably correct, never trusted
+## The hash chain — provably correct, never trusted
 
-Events form a per-session hash chain:
+This is the mechanism under **Monitor**'s integrity badges and **Integrity**'s
+checkpoints. Events form a per-session hash chain:
 
 ```
 e0.hash = SHA-256( canonical(e0) , prev = null   )
@@ -174,7 +182,7 @@ pnpm --filter @accountability/examples exec tsx tamper.ts <session_id>
 
 ---
 
-## Intercept & govern
+## Governance — judge actions before they run
 
 - **Policies** are first-match-wins by ascending priority, evaluated
   synchronously before an action is forwarded. Outcomes: `block`,
@@ -194,7 +202,7 @@ pnpm --filter @accountability/examples exec tsx tamper.ts <session_id>
 
 ---
 
-## Reverse — undo that acts on real systems
+## Reversibility — undo that acts on real systems
 
 Undo computes the **causal cone** of an action and reverses it in order, stopping
 at any pivot (point of no return). Each inverse runs through the first matching
@@ -212,10 +220,10 @@ policy-checked event linked to the original via `reverses` / `reversed_by`.
 
 ---
 
-## Prove — the Article 12 evidence pack
+## Integrity — the Article 12 evidence pack
 
-One click produces a bundle a regulator or auditor can verify **without trusting
-warg**:
+The **Integrity** pillar turns the chain into portable proof. One click produces
+a bundle a regulator or auditor can verify **without trusting warg**:
 
 - **Ed25519 receipts** — every approval decision and compensation carries
   `metadata.receipt = { key_id, sig }`, signed over the canonical payload. The

@@ -24,15 +24,27 @@ export default {
     title: "Core concepts",
   },
   concepts: "How Warg works",
-  reversibility: "Reversibility",
-  "-- guides": {
+  "-- monitor": {
     type: "separator",
-    title: "Govern",
+    title: "Monitor",
+  },
+  redaction: "Redaction",
+  "-- governance": {
+    type: "separator",
+    title: "Governance",
   },
   policies: "Policies & interception",
   "trust-tiers": "Trust tiers",
   approvals: "Approvals",
-  redaction: "Redaction",
+  "-- reversibility": {
+    type: "separator",
+    title: "Reversibility",
+  },
+  reversibility: "Reversibility",
+  "-- integrity": {
+    type: "separator",
+    title: "Integrity",
+  },
   "evidence-export": "Evidence export",
   "-- reference": {
     type: "separator",
