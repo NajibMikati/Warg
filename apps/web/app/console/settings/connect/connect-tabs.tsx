@@ -34,10 +34,11 @@ import {
   ProviderKeyField,
   WaitingIndicator,
   snippetFor,
-  INTEGRATIONS,
-  INTEGRATION_BY_ID,
-  type Integration,
-  type IntegrationId,
+  PROVIDERS,
+  CLIENTS,
+  CLIENT_BY_ID,
+  type ProviderId,
+  type ClientId,
 } from "./connect-quickstart";
 import { FrameworkMark } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
@@ -135,22 +136,58 @@ function CaptionedField({ label, value }: { label: string; value: string }) {
   );
 }
 
-/* ── IntegrationPicker — searchable, grouped combobox ──────────────────────
- * A flat chip grid stops scaling past a handful of options; with 100+ providers
- * the right control (Helicone/Vercel/Linear pattern) is a searchable select that
- * groups providers from frameworks and filters as you type. Selecting one drives
- * the base URL and the generated snippet below. */
-function IntegrationPicker({
+/* ── Provider × Client controls ────────────────────────────────────────────
+ * Two independent axes, not one merged list:
+ *   • Provider (OpenAI / Anthropic) — the only real providers warg speaks to.
+ *     A segmented toggle (exactly two). Sets the base URL + which key warg uses.
+ *   • Client (Direct SDK / LangChain / …) — how you call it. A searchable list
+ *     that scales; it only reshapes the snippet.
+ * The snippet is generated from the pair, so framework + Anthropic is correct
+ * (a single merged list always assumed OpenAI). */
+function ProviderToggle({
   value,
   onChange,
 }: {
-  value: IntegrationId;
-  onChange: (id: IntegrationId) => void;
+  value: ProviderId;
+  onChange: (id: ProviderId) => void;
+}) {
+  return (
+    <div className="flex h-9 w-fit items-center rounded-md border border-border bg-card p-0.5">
+      {PROVIDERS.map((p) => {
+        const sel = p.id === value;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onChange(p.id)}
+            aria-pressed={sel}
+            className={cn(
+              "flex h-full items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+              sel
+                ? "bg-accent/[0.1] font-medium text-accent"
+                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            <FrameworkMark id={p.id} size={15} />
+            {p.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ClientPicker({
+  value,
+  onChange,
+}: {
+  value: ClientId;
+  onChange: (id: ClientId) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
-  const chosen = INTEGRATION_BY_ID[value];
+  const chosen = CLIENT_BY_ID[value];
 
   useEffect(() => {
     if (!open) return;
@@ -169,17 +206,7 @@ function IntegrationPicker({
   }, [open]);
 
   const q = query.trim().toLowerCase();
-  const groups: { label: string; items: Integration[] }[] = (
-    [
-      { label: "Providers", group: "provider" as const },
-      { label: "Frameworks", group: "framework" as const },
-    ]
-  )
-    .map((g) => ({
-      label: g.label,
-      items: INTEGRATIONS.filter((i) => i.group === g.group && i.name.toLowerCase().includes(q)),
-    }))
-    .filter((g) => g.items.length > 0);
+  const items = CLIENTS.filter((c) => c.name.toLowerCase().includes(q));
 
   return (
     <div ref={ref} className="relative w-full max-w-sm">
@@ -190,7 +217,7 @@ function IntegrationPicker({
         aria-expanded={open}
         className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] outline-none transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
       >
-        <FrameworkMark id={chosen.id} size={15} />
+        {chosen.brand && <FrameworkMark id={chosen.brand} size={15} />}
         <span className="font-medium text-foreground">{chosen.name}</span>
         <CaretUpDown size={14} className="ml-auto shrink-0 text-faint" />
       </button>
@@ -202,46 +229,45 @@ function IntegrationPicker({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search providers and frameworks…"
-              aria-label="Search integrations"
+              placeholder="Search frameworks…"
+              aria-label="Search clients"
               className="h-9 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
             />
           </div>
           <div className="max-h-64 overflow-y-auto p-1">
-            {groups.length === 0 ? (
+            {items.length === 0 ? (
               <div className="px-2.5 py-6 text-center text-[12.5px] text-muted">No matches</div>
             ) : (
-              groups.map((g) => (
-                <div key={g.label} className="pb-1">
-                  <div className="px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
-                    {g.label}
-                  </div>
-                  {g.items.map((it) => {
-                    const sel = it.id === value;
-                    return (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() => {
-                          onChange(it.id);
-                          setOpen(false);
-                          setQuery("");
-                        }}
-                        className={cn(
-                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none transition-colors duration-150",
-                          sel
-                            ? "bg-accent/[0.08] text-foreground"
-                            : "text-secondary hover:bg-foreground/[0.04] hover:text-foreground",
-                        )}
-                      >
-                        <FrameworkMark id={it.id} size={15} />
-                        <span className="flex-1 text-left">{it.name}</span>
-                        {sel && <Check size={14} weight="bold" className="shrink-0 text-accent" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
+              items.map((it) => {
+                const sel = it.id === value;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(it.id);
+                      setOpen(false);
+                      setQuery("");
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none transition-colors duration-150",
+                      sel
+                        ? "bg-accent/[0.08] text-foreground"
+                        : "text-secondary hover:bg-foreground/[0.04] hover:text-foreground",
+                    )}
+                  >
+                    {it.brand ? (
+                      <FrameworkMark id={it.brand} size={15} />
+                    ) : (
+                      <span className="grid h-[15px] w-[15px] place-items-center font-mono text-[11px] text-faint">
+                        {"</>"}
+                      </span>
+                    )}
+                    <span className="flex-1 text-left">{it.name}</span>
+                    {sel && <Check size={14} weight="bold" className="shrink-0 text-accent" />}
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
@@ -257,18 +283,29 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
   const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
   const openaiBase = `${origin}/api/gateway/v1`;
   const anthropicBase = `${origin}/api/gateway`;
-  const [pick, setPick] = useState<IntegrationId>("openai");
+  const [provider, setProvider] = useState<ProviderId>("openai");
+  const [client, setClient] = useState<ClientId>("direct");
 
-  const chosen = INTEGRATION_BY_ID[pick];
+  const chosenClient = CLIENT_BY_ID[client];
+  const providerName = provider === "openai" ? "OpenAI" : "Anthropic";
 
   return (
     <Stepper>
       <Step
         n={1}
-        title="Choose your provider"
-        description="Pick the provider or framework you call today — we generate the exact drop-in setup below. Everything speaks the OpenAI or Anthropic protocol, so connecting is a base-URL swap, no rewrites."
+        title="Choose your setup"
+        description="Two choices: which provider you call, and how you call it. The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap — no rewrites."
       >
-        <IntegrationPicker value={pick} onChange={setPick} />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11.5px] text-faint">Provider</span>
+            <ProviderToggle value={provider} onChange={setProvider} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11.5px] text-faint">How you call it</span>
+            <ClientPicker value={client} onChange={setClient} />
+          </div>
+        </div>
       </Step>
       <Step
         n={2}
@@ -280,17 +317,20 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
             <span className="text-[11.5px] text-faint">Workspace key</span>
             <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
           </div>
-          <ProviderKeyField account={account} />
+          <ProviderKeyField account={account} provider={provider} />
         </div>
       </Step>
       <Step
         n={3}
         title="Send your first request"
-        description={`Drop-in setup for ${chosen.name} — the base URL is the only change.`}
+        description={`Drop-in setup for ${chosenClient.name} on ${providerName} — the base URL is the only change.`}
         last
       >
         <div className="flex flex-col gap-2.5">
-          <CodeBlock label={chosen.lang} code={snippetFor(pick, { openaiBase, anthropicBase, keyValue })} />
+          <CodeBlock
+            label={chosenClient.lang}
+            code={snippetFor(provider, client, { openaiBase, anthropicBase, keyValue })}
+          />
           <WaitingIndicator account={account} detect={detectGateway} />
         </div>
       </Step>

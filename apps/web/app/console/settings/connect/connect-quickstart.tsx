@@ -13,7 +13,7 @@ import { Check, Copy, ArrowsClockwise, Lock, Eye, EyeSlash, ArrowRight } from "@
 import { SiAnthropic } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
-import { FrameworkMark } from "@/components/marketing/brand-marks";
+import { FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 
 type WargEvent = { metadata?: { gateway?: string } | null };
 
@@ -161,8 +161,17 @@ export function WaitingIndicator({
 }
 
 /* ── Provider key (encrypted on save, shown masked) ────────────────────────*/
-export function ProviderKeyField({ account }: { account: string }) {
-  const [provider, setProvider] = useState<"openai" | "anthropic">("openai");
+export function ProviderKeyField({
+  account,
+  provider: controlledProvider,
+}: {
+  account: string;
+  /** When set, the field follows this provider and hides its own selector. */
+  provider?: Provider;
+}) {
+  const [internalProvider, setInternalProvider] = useState<Provider>("openai");
+  const provider = controlledProvider ?? internalProvider;
+  const setProvider = setInternalProvider;
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [configured, setConfigured] = useState<{ provider: string; updated_at: string }[]>([]);
@@ -204,18 +213,21 @@ export function ProviderKeyField({ account }: { account: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[12.5px] text-muted">
-        Your OpenAI/Anthropic key. Encrypted at rest (AES-256-GCM) and never shown again.
+        Your {provider === "openai" ? "OpenAI" : "Anthropic"} key. Encrypted at rest
+        (AES-256-GCM) and never shown again.
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <select
-          value={provider}
-          onChange={(e) => setProvider(e.target.value as "openai" | "anthropic")}
-          aria-label="Provider"
-          className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
-        >
-          <option value="openai">OpenAI</option>
-          <option value="anthropic">Anthropic</option>
-        </select>
+        {!controlledProvider && (
+          <select
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as Provider)}
+            aria-label="Provider"
+            className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          >
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
+          </select>
+        )}
         <input
           type="password"
           value={value}
@@ -234,7 +246,7 @@ export function ProviderKeyField({ account }: { account: string }) {
         </button>
       </div>
       <div className="flex flex-col gap-1">
-        {(["openai", "anthropic"] as const).map((p) => {
+        {(controlledProvider ? [controlledProvider] : (["openai", "anthropic"] as const)).map((p) => {
           const s = savedFor(p);
           return (
             <div key={p} className="flex items-center justify-between text-[12.5px]">
@@ -251,7 +263,7 @@ export function ProviderKeyField({ account }: { account: string }) {
                   </span>
                 </span>
               ) : (
-                <span className="text-muted">not set</span>
+                <span className="text-muted">Not set</span>
               )}
             </div>
           );
@@ -261,15 +273,16 @@ export function ProviderKeyField({ account }: { account: string }) {
   );
 }
 
-/* ── Integrations ──────────────────────────────────────────────────────────
- * warg's gateway is OpenAI- and Anthropic-compatible. Every framework below is
- * a client that talks one of those two protocols, so "connecting" it is just
- * pointing its base URL at warg — no rewrites. We treat providers and the
- * frameworks that wrap them as one pick list (the Helicone/Portkey pattern) and
- * generate the exact setup for whichever you choose. */
-export type IntegrationId =
-  | "openai"
-  | "anthropic"
+/* ── Provider × Client ─────────────────────────────────────────────────────
+ * warg's gateway speaks two protocols: OpenAI and Anthropic. Those are the only
+ * real PROVIDERS — they decide the base URL and which key warg uses upstream.
+ * A framework (LangChain, LlamaIndex, …) is not a provider; it's a CLIENT that
+ * wraps one. So setup is two independent choices: which provider, and how you
+ * call it. We generate the exact snippet for that pair — including framework +
+ * Anthropic, which a single merged list got wrong. */
+export type ProviderId = Provider; // "openai" | "anthropic"
+export type ClientId =
+  | "direct"
   | "langchain"
   | "langgraph"
   | "llamaindex"
@@ -279,43 +292,49 @@ export type IntegrationId =
   | "vercel"
   | "mastra";
 
-export type Integration = {
-  id: IntegrationId;
-  name: string;
-  /** Which gateway protocol it speaks → which base URL it points at. */
-  protocol: Provider;
-  /** Snippet language label shown on the code block. */
-  lang: string;
-  /** Native model provider vs. a framework that wraps one. */
-  group: "provider" | "framework";
-};
-
-export const INTEGRATIONS: Integration[] = [
-  { id: "openai", name: "OpenAI", protocol: "openai", lang: "python", group: "provider" },
-  { id: "anthropic", name: "Anthropic", protocol: "anthropic", lang: "python", group: "provider" },
-  { id: "langchain", name: "LangChain", protocol: "openai", lang: "python", group: "framework" },
-  { id: "langgraph", name: "LangGraph", protocol: "openai", lang: "python", group: "framework" },
-  { id: "llamaindex", name: "LlamaIndex", protocol: "openai", lang: "python", group: "framework" },
-  { id: "crewai", name: "CrewAI", protocol: "openai", lang: "python", group: "framework" },
-  { id: "autogen", name: "AutoGen", protocol: "openai", lang: "python", group: "framework" },
-  { id: "pydantic", name: "Pydantic AI", protocol: "openai", lang: "python", group: "framework" },
-  { id: "vercel", name: "Vercel AI SDK", protocol: "openai", lang: "typescript", group: "framework" },
-  { id: "mastra", name: "Mastra", protocol: "openai", lang: "typescript", group: "framework" },
+export const PROVIDERS: { id: ProviderId; name: string }[] = [
+  { id: "openai", name: "OpenAI" },
+  { id: "anthropic", name: "Anthropic" },
 ];
 
-export const INTEGRATION_BY_ID: Record<IntegrationId, Integration> = Object.fromEntries(
-  INTEGRATIONS.map((i) => [i.id, i]),
-) as Record<IntegrationId, Integration>;
+export type ClientDef = {
+  id: ClientId;
+  name: string;
+  lang: string;
+  /** Brand mark id for the picker; null for the plain provider SDK. */
+  brand: FrameworkId | null;
+};
+
+export const CLIENTS: ClientDef[] = [
+  { id: "direct", name: "Direct SDK", lang: "python", brand: null },
+  { id: "langchain", name: "LangChain", lang: "python", brand: "langchain" },
+  { id: "langgraph", name: "LangGraph", lang: "python", brand: "langgraph" },
+  { id: "llamaindex", name: "LlamaIndex", lang: "python", brand: "llamaindex" },
+  { id: "crewai", name: "CrewAI", lang: "python", brand: "crewai" },
+  { id: "autogen", name: "AutoGen", lang: "python", brand: "autogen" },
+  { id: "pydantic", name: "Pydantic AI", lang: "python", brand: "pydantic" },
+  { id: "vercel", name: "Vercel AI SDK", lang: "typescript", brand: "vercel" },
+  { id: "mastra", name: "Mastra", lang: "typescript", brand: "mastra" },
+];
+
+export const CLIENT_BY_ID: Record<ClientId, ClientDef> = Object.fromEntries(
+  CLIENTS.map((c) => [c.id, c]),
+) as Record<ClientId, ClientDef>;
 
 export function snippetFor(
-  id: IntegrationId,
+  provider: ProviderId,
+  client: ClientId,
   ctx: { openaiBase: string; anthropicBase: string; keyValue: string },
 ): string {
   const k = ctx.keyValue;
-  const base = INTEGRATION_BY_ID[id].protocol === "anthropic" ? ctx.anthropicBase : ctx.openaiBase;
-  switch (id) {
-    case "openai":
-      return `from openai import OpenAI
+  const oa = provider === "openai";
+  const base = oa ? ctx.openaiBase : ctx.anthropicBase;
+  const model = oa ? "gpt-4o-mini" : "claude-3-5-sonnet-latest";
+
+  switch (client) {
+    case "direct":
+      return oa
+        ? `from openai import OpenAI
 
 client = OpenAI(
     base_url="${base}",   # ← the only change
@@ -323,15 +342,14 @@ client = OpenAI(
 )
 
 client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="${model}",
     messages=[{"role": "user", "content": "hello"}],
     extra_headers={                  # identify agents (any number per key)
         "x-warg-agent-id": "support-bot",
         "x-warg-session-id": "sess-001",
     },
-)`;
-    case "anthropic":
-      return `import anthropic
+)`
+        : `import anthropic
 
 client = anthropic.Anthropic(
     base_url="${base}",  # ← the only change
@@ -339,39 +357,71 @@ client = anthropic.Anthropic(
 )
 
 client.messages.create(
-    model="claude-3-5-sonnet-latest",
+    model="${model}",
     max_tokens=512,
     messages=[{"role": "user", "content": "hello"}],
     extra_headers={"x-warg-agent-id": "support-bot"},
 )`;
     case "langchain":
-      return `from langchain_openai import ChatOpenAI
+      return oa
+        ? `from langchain_openai import ChatOpenAI
 
 llm = ChatOpenAI(
-    model="gpt-4o-mini",
+    model="${model}",
     base_url="${base}",   # ← the only change
     api_key="${k}",      # your Warg key
     default_headers={"x-warg-agent-id": "support-bot"},
 )
 
+llm.invoke("hello")`
+        : `from langchain_anthropic import ChatAnthropic
+
+llm = ChatAnthropic(
+    model="${model}",
+    base_url="${base}",  # ← the only change
+    api_key="${k}",        # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
+)
+
 llm.invoke("hello")`;
     case "langgraph":
-      return `from langchain_openai import ChatOpenAI
+      return oa
+        ? `from langchain_openai import ChatOpenAI
 
 # Point the model at warg once; every node in your graph is now gated.
 llm = ChatOpenAI(
-    model="gpt-4o-mini",
+    model="${model}",
     base_url="${base}",   # ← the only change
     api_key="${k}",      # your Warg key
     default_headers={"x-warg-agent-id": "support-bot"},
+)`
+        : `from langchain_anthropic import ChatAnthropic
+
+# Point the model at warg once; every node in your graph is now gated.
+llm = ChatAnthropic(
+    model="${model}",
+    base_url="${base}",  # ← the only change
+    api_key="${k}",        # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
 )`;
     case "llamaindex":
-      return `from llama_index.llms.openai import OpenAI
+      return oa
+        ? `from llama_index.llms.openai import OpenAI
 
 llm = OpenAI(
-    model="gpt-4o-mini",
+    model="${model}",
     api_base="${base}",   # ← the only change
     api_key="${k}",      # your Warg key
+    default_headers={"x-warg-agent-id": "support-bot"},
+)
+
+llm.complete("hello")`
+        : `from llama_index.llms.anthropic import Anthropic
+
+llm = Anthropic(
+    model="${model}",
+    base_url="${base}",  # ← the only change
+    api_key="${k}",        # your Warg key
     default_headers={"x-warg-agent-id": "support-bot"},
 )
 
@@ -380,33 +430,55 @@ llm.complete("hello")`;
       return `from crewai import LLM
 
 llm = LLM(
-    model="openai/gpt-4o-mini",
+    model="${oa ? "openai" : "anthropic"}/${model}",
     base_url="${base}",   # ← the only change
     api_key="${k}",      # your Warg key
 )`;
     case "autogen":
-      return `from autogen_ext.models.openai import OpenAIChatCompletionClient
+      return oa
+        ? `from autogen_ext.models.openai import OpenAIChatCompletionClient
 
 client = OpenAIChatCompletionClient(
-    model="gpt-4o-mini",
+    model="${model}",
     base_url="${base}",   # ← the only change
     api_key="${k}",      # your Warg key
+)`
+        : `from autogen_ext.models.anthropic import AnthropicChatCompletionClient
+
+client = AnthropicChatCompletionClient(
+    model="${model}",
+    base_url="${base}",  # ← the only change
+    api_key="${k}",        # your Warg key
 )`;
     case "pydantic":
-      return `from pydantic_ai import Agent
+      return oa
+        ? `from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
 model = OpenAIChatModel(
-    "gpt-4o-mini",
+    "${model}",
     provider=OpenAIProvider(
         base_url="${base}",   # ← the only change
         api_key="${k}",      # your Warg key
     ),
 )
+agent = Agent(model)`
+        : `from pydantic_ai import Agent
+from pydantic_ai.models.anthropic import AnthropicModel
+from pydantic_ai.providers.anthropic import AnthropicProvider
+
+model = AnthropicModel(
+    "${model}",
+    provider=AnthropicProvider(
+        base_url="${base}",  # ← the only change
+        api_key="${k}",        # your Warg key
+    ),
+)
 agent = Agent(model)`;
     case "vercel":
-      return `import { createOpenAI } from "@ai-sdk/openai";
+      return oa
+        ? `import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
 
 const warg = createOpenAI({
@@ -416,11 +488,25 @@ const warg = createOpenAI({
 });
 
 await generateText({
-  model: warg("gpt-4o-mini"),
+  model: warg("${model}"),
+  prompt: "hello",
+});`
+        : `import { createAnthropic } from "@ai-sdk/anthropic";
+import { generateText } from "ai";
+
+const warg = createAnthropic({
+  baseURL: "${base}",  // ← the only change
+  apiKey: "${k}",       // your Warg key
+  headers: { "x-warg-agent-id": "support-bot" },
+});
+
+await generateText({
+  model: warg("${model}"),
   prompt: "hello",
 });`;
     case "mastra":
-      return `import { Agent } from "@mastra/core/agent";
+      return oa
+        ? `import { Agent } from "@mastra/core/agent";
 import { createOpenAI } from "@ai-sdk/openai";
 
 const warg = createOpenAI({
@@ -431,7 +517,20 @@ const warg = createOpenAI({
 
 export const supportBot = new Agent({
   name: "support-bot",
-  model: warg("gpt-4o-mini"),
+  model: warg("${model}"),
+});`
+        : `import { Agent } from "@mastra/core/agent";
+import { createAnthropic } from "@ai-sdk/anthropic";
+
+const warg = createAnthropic({
+  baseURL: "${base}",  // ← the only change
+  apiKey: "${k}",       // your Warg key
+  headers: { "x-warg-agent-id": "support-bot" },
+});
+
+export const supportBot = new Agent({
+  name: "support-bot",
+  model: warg("${model}"),
 });`;
   }
 }
