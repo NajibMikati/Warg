@@ -1,862 +1,478 @@
 "use client";
 
 /*
- * Landing SECTION 5 — "how it works": the surface vs. the machinery.
+ * Landing SECTION 5 — "Simple on the surface. Accountable underneath."
  *
- * Two halves split by a hairline divider. LEFT is the machinery — a Stripe-style
- * center-node architecture map with warg as the emphasized dark center node,
- * agents/models clustering in via the gateway, the four stages radiating across
- * the top, and the world warg acts on radiating right (plus an evidence ledger
- * below). Bright indigo pulses travel the dotted connectors (Stripe technique:
- * pathLength dash + animated pathOffset), staggered and seamless. RIGHT is the
- * surface — the real gateway snippet where exactly ONE line changes (base_url),
- * highlighted while the rest dims.
+ * LEFT: a hub-and-spoke architecture diagram on a fixed 500×420 canvas that
+ * scales down to fit its column (never up). Agents & models (a 3×3 of real brand
+ * marks) connect through the //warg hub; the four stages sit across the top;
+ * the world warg acts on (Provider/Tools, Databases, Payments) sits to the
+ * right; the hash-chained Event log drops below. ONE pulse travels the graph
+ * sequentially — enter (agents→hub), each stage in turn, out to each tool, then
+ * a fresh record into the log — and loops. Exactly one pulse is ever on screen;
+ * the node it reaches lights up.
  *
- * Motion (Emil): logo tiles crossfade together on a shared 5s beat (opacity only);
- * pulses travel dotted connectors (linear, varied delays/speeds); destination
- * labels crossfade (opacity only). Transform/opacity/stroke only.
- * Reduced-motion: static logos, fixed labels, no pulses or crossfades.
+ * RIGHT: the one-line integration. OpenAI / Anthropic / curl tabs over a real
+ * gateway snippet. Both columns are equal height.
+ *
+ * Motion: transform/opacity/stroke + color transitions only. Reduced-motion
+ * removes the pulse and shows the resolved, static diagram.
  */
 
 import { useEffect, useRef, useState } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useReducedMotion,
-  type Variants,
-} from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, Copy } from "@phosphor-icons/react";
-import { VECTOR_BRANDS, FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
+import { SiGooglegemini, SiMistralai, SiOllama } from "@icons-pack/react-simple-icons";
+import { FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
+const MONO = "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)";
 const GATEWAY = "https://gateway.trywarg.com";
 
-/* ─────────────────────────────────────────────────────────────────────────
- * LEFT — Stripe-style center-node architecture map (one responsive SVG).
- *
- * warg is the emphasized (dark) center node. A bordered cluster of real agent/
- * model brand marks sits on the left and connects in via the gateway; warg's
- * four stages radiate across the top; the world it acts on (Provider, Databases,
- * Payments) radiates right; the evidence ledger drops out the bottom. Dotted
- * grid background + dotted elbow connectors, with bright indigo pulses traveling
- * the connectors (animated pathOffset on a pathLength dash) — staggered, seamless.
- * ──────────────────────────────────────────────────────────────────────── */
-
-const STAGE_NODES = [
-  { label: "Record", caption: "Tamper-evident log" },
-  { label: "Intercept", caption: "Block before run" },
-  { label: "Govern", caption: "Policies & tiers" },
-  { label: "Reverse", caption: "Causal undo" },
-] as const;
-const DASH = 0.16;
-/* One shared heartbeat: a single signal sweeps the whole system, then rests,
- * then repeats. Logos swap and stages ripple on the SAME period so every moving
- * thing feels like one coordinated event rather than several loops out of sync. */
-const FLOW_PERIOD = 5; // seconds — full storytelling loop (matches LOGO_CYCLE_MS)
-const PULSE_TRAVEL = 1.0; // seconds — how long a pulse takes to cross one segment
-const LOGO_CYCLE_MS = FLOW_PERIOD * 1000;
-const CHIP_H = 36;
-const CHIP_PAD = 28;
-const CAPTION_GAP = 12;
-/* Blur-bridged crossfade — overlaps old/new so a swap reads as one morph, never
- * a blank flash (Emil: blur masks imperfect transitions). */
-const SWAP_EASE = [0.4, 0, 0.2, 1] as const;
-
-/* Warg-relevant destinations — not third-party brand names. */
-const PROVIDER_LABELS = ["Provider / Tools", "LLM APIs", "SaaS tools"] as const;
-const DATABASE_LABELS = ["Databases", "Postgres", "Webhooks"] as const;
-const PROVIDER_CAPTION = "LLMs & APIs";
-const DATABASE_CAPTION = "Your data stores";
-const PAYMENTS_CAPTION = "Charges & refunds";
-const EVIDENCE_CAPTION = "Hash-chain proof";
-const CLUSTER_CAPTION = "Any framework";
-
-/* Six tiles, each offset in the pool so every logo is visible at once. */
-const LOGO_OFFSETS = [0, 2, 4, 1, 3, 5] as const;
-
-const T = {
+/* Token shorthands for the heavily positioned SVG/box layout. */
+const C = {
   fg: "rgb(var(--foreground))",
+  secondary: "rgb(var(--secondary-foreground))",
   muted: "rgb(var(--muted-foreground))",
   faint: "rgb(var(--faint-foreground))",
   accent: "rgb(var(--accent))",
+  accentWash: "rgb(var(--accent) / 0.10)",
   border: "rgb(var(--border))",
   borderStrong: "rgb(var(--border-strong))",
   card: "rgb(var(--card))",
   surface: "rgb(var(--surface))",
+  background: "rgb(var(--background))",
+  verified: "rgb(var(--verified))",
 };
 
-const LOGO_ICON = 18;
-
-/* Fit chip width to label — prevents overflow into connectors. */
-function chipW(label: string) {
-  return Math.max(76, Math.ceil(label.length * 6.8) + CHIP_PAD);
-}
-
-function chipWMax(labels: readonly string[]) {
-  return Math.max(...labels.map(chipW));
-}
-
-/* Dotted elbow connector with a single bright pulse that travels its segment
- * once, fades in/out at the ends, then rests until the next shared heartbeat.
- * `delay` sequences each segment along one narrative (agents in, warg, out) so
- * the whole map reads as ONE signal flowing through, not independent loops. */
-function Connector({ d, delay, reduce }: { d: string; delay: number; reduce: boolean }) {
-  return (
-    <>
-      <path
-        d={d}
-        fill="none"
-        stroke={T.borderStrong}
-        strokeWidth={1.5}
-        strokeDasharray="1.5 5"
-        strokeLinecap="round"
-        opacity={0.7}
-      />
-      {!reduce && (
-        <motion.path
-          d={d}
-          fill="none"
-          stroke={T.accent}
-          strokeWidth={2}
-          strokeLinecap="round"
-          pathLength={DASH}
-          initial={{ pathOffset: 0, opacity: 0 }}
-          animate={{ pathOffset: 1, opacity: [0, 1, 1, 0] }}
-          transition={{
-            pathOffset: {
-              duration: PULSE_TRAVEL,
-              ease: "linear",
-              repeat: Infinity,
-              repeatDelay: FLOW_PERIOD - PULSE_TRAVEL,
-              delay,
-            },
-            opacity: {
-              duration: PULSE_TRAVEL,
-              ease: "linear",
-              times: [0, 0.18, 0.82, 1],
-              repeat: Infinity,
-              repeatDelay: FLOW_PERIOD - PULSE_TRAVEL,
-              delay,
-            },
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-type NodeProps = { i: number; reduce: boolean; children: React.ReactNode };
-
-/* Each node fades + scales in from its own center on scroll-into-view, staggered. */
-function NodeG({ i, reduce, children }: NodeProps) {
-  if (reduce) return <g>{children}</g>;
-  return (
-    <motion.g
-      initial={{ opacity: 0, scale: 0.96 }}
-      whileInView={{ opacity: 1, scale: 1 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.4, ease: EXPO, delay: 0.05 * i }}
-      style={{ transformBox: "fill-box", transformOrigin: "center" } as React.CSSProperties}
-    >
-      {children}
-    </motion.g>
-  );
-}
-
-function Chip({
-  cx,
-  cy,
-  w,
-  label,
-  active,
-}: {
-  cx: number;
-  cy: number;
-  w: number;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <>
-      <rect
-        x={cx - w / 2}
-        y={cy - CHIP_H / 2}
-        width={w}
-        height={CHIP_H}
-        rx={9}
-        fill={active ? T.surface : T.card}
-        stroke={active ? "rgb(var(--accent) / 0.45)" : T.border}
-        style={{ transition: "fill 0.25s ease, stroke 0.25s ease" }}
-      />
-      <foreignObject x={cx - w / 2} y={cy - CHIP_H / 2} width={w} height={CHIP_H}>
-        <div className="flex h-full w-full items-center justify-center px-2">
-          <span
-            className="whitespace-nowrap text-[12px] font-medium leading-none"
-            style={{
-              color: active ? "rgb(var(--foreground))" : "rgb(var(--muted-foreground))",
-              transition: "color 0.25s ease",
-            }}
-          >
-            {label}
-          </span>
-        </div>
-      </foreignObject>
-    </>
-  );
-}
-
-function NodeCaption({ cx, y, text }: { cx: number; y: number; text: string }) {
-  return (
-    <text
-      x={cx}
-      y={y}
-      textAnchor="middle"
-      fontSize={9}
-      fill={T.faint}
-      fontFamily="ui-sans-serif, system-ui, sans-serif"
-    >
-      {text}
-    </text>
-  );
-}
-
-/* Outer destination chips cycle labels (Stripe ERP→CRM treatment). */
-function CyclingChip({
-  cx,
-  cy,
-  w,
-  labels,
-  reduce,
-  active,
-  cycleMs,
-}: {
-  cx: number;
-  cy: number;
-  w: number;
-  labels: readonly string[];
-  reduce: boolean;
-  active: boolean;
-  cycleMs: number;
-}) {
-  const [idx, setIdx] = useState(0);
-
-  useEffect(() => {
-    if (reduce || !active) return;
-    const id = setInterval(() => setIdx((i) => (i + 1) % labels.length), cycleMs);
-    return () => clearInterval(id);
-  }, [reduce, active, labels.length, cycleMs]);
-
-  const label = labels[idx]!;
-
-  return (
-    <>
-      <rect
-        x={cx - w / 2}
-        y={cy - CHIP_H / 2}
-        width={w}
-        height={CHIP_H}
-        rx={9}
-        fill={T.card}
-        stroke={T.border}
-      />
-      <foreignObject x={cx - w / 2} y={cy - CHIP_H / 2} width={w} height={CHIP_H}>
-        <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-2">
-          <AnimatePresence initial={false}>
-            <motion.span
-              key={label}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(3px)", y: 4 }}
-              animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, filter: "blur(3px)", y: -4 }}
-              transition={{ duration: 0.4, ease: SWAP_EASE }}
-              className="absolute whitespace-nowrap text-[12px] font-medium leading-none text-foreground"
-            >
-              {label}
-            </motion.span>
-          </AnimatePresence>
-        </div>
-      </foreignObject>
-    </>
-  );
-}
-
-function LogoTile({
-  offset,
-  step,
-  reduce,
-}: {
-  offset: number;
-  step: number;
-  reduce: boolean;
-}) {
-  const brand = VECTOR_BRANDS[(offset + step) % VECTOR_BRANDS.length]!;
-  const rest = VECTOR_BRANDS[offset % VECTOR_BRANDS.length]!;
-
-  if (reduce) {
-    return (
-      <div className="grid h-full w-full place-items-center rounded-lg border border-border bg-card text-muted">
-        <FrameworkMark id={rest.id} size={LOGO_ICON} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-lg border border-border bg-card text-muted">
-      <AnimatePresence initial={false}>
-        <motion.div
-          key={brand.id}
-          initial={{ opacity: 0, filter: "blur(4px)", scale: 0.85 }}
-          animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
-          exit={{ opacity: 0, filter: "blur(4px)", scale: 0.85 }}
-          transition={{ duration: 0.5, ease: SWAP_EASE }}
-          className="absolute inset-0 grid place-items-center"
-        >
-          <FrameworkMark id={brand.id as FrameworkId} size={LOGO_ICON} />
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* All tiles advance on the same beat — calm, synchronized crossfade. */
-function LogoGrid({ reduce, active }: { reduce: boolean; active: boolean }) {
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    if (reduce || !active) return;
-    const id = setInterval(() => setStep((s) => s + 1), LOGO_CYCLE_MS);
-    return () => clearInterval(id);
-  }, [reduce, active]);
-
-  return (
-    <div className="grid h-full w-full grid-cols-2 gap-2 p-2.5" aria-hidden>
-      {LOGO_OFFSETS.map((offset, i) => (
-        <LogoTile key={i} offset={offset} step={step} reduce={reduce} />
-      ))}
-    </div>
-  );
-}
-
-function FlowDiagram({ reduce }: { reduce: boolean }) {
+/* ── Scales a fixed w×h canvas down to fit its container width (never up). ──── */
+function Fit({ w, h, children }: { w: number; h: number; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { margin: "-80px" });
-  const [stage, setStage] = useState(-1);
-
-  // Stages ripple left→right just as the inbound pulse reaches warg, then rest
-  // until the next heartbeat — synced to the same FLOW_PERIOD as the pulses.
+  const [s, setS] = useState(1);
   useEffect(() => {
-    if (reduce || !inView) {
-      setStage(-1);
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setS(Math.min(1, e!.contentRect.width / w)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [w]);
+  return (
+    <div ref={ref} style={{ width: "100%", height: h * s }}>
+      <div style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: "top left" }}>{children}</div>
+    </div>
+  );
+}
+
+/* ── Real brand marks (monochrome). ────────────────────────────────────────── */
+const EXTRA_MARKS: Record<string, (size: number) => React.ReactElement> = {
+  googlegemini: (size) => <SiGooglegemini size={size} aria-hidden />,
+  mistralai: (size) => <SiMistralai size={size} aria-hidden />,
+  ollama: (size) => <SiOllama size={size} aria-hidden />,
+};
+function Logo({ id }: { id: string }) {
+  const extra = EXTRA_MARKS[id];
+  if (extra) return extra(17);
+  return <FrameworkMark id={id as FrameworkId} size={17} />;
+}
+
+/* Filled 3×3 of agent/model + framework marks (static). */
+const AGENTS = ["openai", "anthropic", "langchain", "langgraph", "crewai", "vercel", "googlegemini", "mistralai", "ollama"];
+const STAGES = [
+  { k: "Record", sub: "Tamper-evident log" },
+  { k: "Intercept", sub: "Block before run" },
+  { k: "Govern", sub: "Policies & tiers" },
+  { k: "Reverse", sub: "Causal undo" },
+];
+const TOOLS = [
+  { k: "Provider / Tools", sub: "LLMs & APIs" },
+  { k: "Databases", sub: "Your data stores" },
+  { k: "Payments", sub: "Charges & refunds" },
+];
+const HASHES = ["7b2e91f0c6a8…", "9f30ab7c1e55…", "c41b08f5a6c2…", "d514c0a7e2b9…"];
+
+/* Every wire, oriented source→destination so the pulse flows outward from the hub. */
+const WIRES = [
+  "M 156 220 L 198 220", // agents → hub
+  "M 250 196 L 250 100", // hub → stage bus
+  "M 250 100 L 76 100", // bus → left
+  "M 250 100 L 424 100", // bus → right
+  "M 76 100 L 76 58", // → Record
+  "M 192 100 L 192 58", // → Intercept
+  "M 308 100 L 308 58", // → Govern
+  "M 424 100 L 424 58", // → Reverse
+  "M 302 220 L 325 220", // hub → tools spine
+  "M 325 220 L 325 142", // tools spine up
+  "M 325 220 L 325 258", // tools spine down
+  "M 325 142 L 346 142", // → Provider
+  "M 325 200 L 346 200", // → Databases
+  "M 325 258 L 346 258", // → Payments
+  "M 250 244 L 250 360", // hub → ledger
+];
+
+/* One pulse, sequential. The lifecycle advances one beat at a time and loops:
+ *   0 enter (agents→hub) · 1–4 each stage · 5–7 each tool · 8 record. */
+const STAGE_X = [76, 192, 308, 424];
+const TOOL_Y = [142, 200, 258];
+const PHASE_MS = [900, 980, 980, 980, 980, 840, 840, 840, 1180];
+
+function usePhase(reduce: boolean) {
+  const [p, setP] = useState(reduce ? -1 : 0);
+  useEffect(() => {
+    if (reduce) {
+      setP(-1);
       return;
     }
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const run = () => {
-      STAGE_NODES.forEach((_, i) => {
-        timers.push(setTimeout(() => setStage(i), 1000 + i * 240));
-      });
-      timers.push(setTimeout(() => setStage(-1), 1000 + STAGE_NODES.length * 240 + 260));
+    let i = 0;
+    let t: ReturnType<typeof setTimeout>;
+    setP(0);
+    const go = () => {
+      t = setTimeout(() => {
+        i = (i + 1) % PHASE_MS.length;
+        setP(i);
+        go();
+      }, PHASE_MS[i]);
     };
-    run();
-    const id = setInterval(run, FLOW_PERIOD * 1000);
-    return () => {
-      clearInterval(id);
-      timers.forEach(clearTimeout);
-    };
-  }, [reduce, inView]);
+    go();
+    return () => clearTimeout(t);
+  }, [reduce]);
+  return p;
+}
 
-  /* Layout constants — connectors attach to node EDGES, not through text. */
-  const cluster = { x: 20, y: 158, w: 104, h: 164 };
-  const clusterRight = cluster.x + cluster.w;
-  const clusterMidY = cluster.y + cluster.h / 2;
+function Diagram({ reduce }: { reduce: boolean }) {
+  const phase = usePhase(reduce);
+  const [ln, setLn] = useState(0);
+  useEffect(() => {
+    if (phase === 8) setLn((n) => n + 1);
+  }, [phase]);
 
-  const warg = { x: 262, y: 204, w: 116, h: 72 };
-  const wargCx = warg.x + warg.w / 2;
-  const wargTop = warg.y;
-  const wargBottom = warg.y + warg.h;
-  const wargRight = warg.x + warg.w;
+  const box: React.CSSProperties = {
+    position: "absolute",
+    borderRadius: 9,
+    border: `1px solid ${C.border}`,
+    background: C.card,
+    boxSizing: "border-box",
+  };
+  const stageActive = (i: number) => phase === i + 1;
+  const toolActive = (i: number) => phase === i + 5;
+  const ledgerActive = phase === 8;
+  const hubHot = phase >= 1 && phase <= 7;
 
-  const stageY = 44;
-  const stageBottom = stageY + CHIP_H / 2;
-  const stageXs = STAGE_NODES.map((s) => {
-    const w = chipW(s.label);
-    return { ...s, w, cx: 0 };
-  });
-  // distribute top stages evenly
-  const stageTotalW = stageXs.reduce((a, s) => a + s.w, 0) + 24 * (stageXs.length - 1);
-  let sx = (640 - stageTotalW) / 2;
-  stageXs.forEach((s) => {
-    s.cx = sx + s.w / 2;
-    sx += s.w + 24;
-  });
-
-  const rightX = 618; // right edge anchor — chips grow leftward
-  const providerW = chipWMax(PROVIDER_LABELS);
-  const databaseW = chipWMax(DATABASE_LABELS);
-  const paymentsW = chipW("Payments");
-  const evidenceW = chipW("Evidence ledger");
-
-  const providerCx = rightX - providerW / 2;
-  const databaseCx = rightX - databaseW / 2;
-  const paymentsCx = rightX - paymentsW / 2;
-  const providerLeft = rightX - providerW;
-  const databaseLeft = rightX - databaseW;
-  const paymentsLeft = rightX - paymentsW;
-
-  const providerY = 150;
-  const databaseY = 240;
-  const paymentsY = 330;
-  const evidenceY = 418;
-  const evidenceCx = wargCx;
-
-  const wargMidY = warg.y + warg.h / 2;
-  const railX = 432;
-  const stageSpineY = 118;
-  const stageLeft = stageXs[0]!.cx;
-  const stageRight = stageXs[stageXs.length - 1]!.cx;
+  const pulseD =
+    phase === 0
+      ? "M 156 220 L 198 220"
+      : phase >= 1 && phase <= 4
+        ? `M 250 196 L 250 100 L ${STAGE_X[phase - 1]} 100 L ${STAGE_X[phase - 1]} 58`
+        : phase >= 5 && phase <= 7
+          ? `M 302 220 L 325 220 L 325 ${TOOL_Y[phase - 5]} L 346 ${TOOL_Y[phase - 5]}`
+          : phase === 8
+            ? "M 250 244 L 250 360"
+            : null;
 
   return (
-    <div ref={ref} className="relative w-full" style={{ aspectRatio: "640 / 500" }}>
-      <svg
-        viewBox="0 0 640 500"
-        className="absolute inset-0 h-full w-full"
-        role="img"
-        aria-label="Architecture map: agents and models connect through the warg gateway, which records, intercepts, governs and can reverse every action before it reaches providers, databases, and payments, writing to an evidence ledger."
-      >
-        <defs>
-          <pattern id="warg-dots" width={16} height={16} patternUnits="userSpaceOnUse">
-            <circle cx={1} cy={1} r={0.75} fill={T.borderStrong} opacity={0.3} />
-          </pattern>
-        </defs>
-
-        <rect x={0} y={0} width={640} height={500} fill="url(#warg-dots)" />
-
-        {/* stage spine — drops to one bus, one trunk into warg (no spaghetti) */}
-        <path
-          d={`M ${stageLeft} ${stageSpineY} H ${stageRight}`}
-          fill="none"
-          stroke={T.borderStrong}
-          strokeWidth={1.5}
-          strokeDasharray="1.5 5"
-          strokeLinecap="round"
-          opacity={0.55}
-        />
-        {stageXs.map((s) => (
-          <path
-            key={`drop-${s.label}`}
-            d={`M ${s.cx} ${stageBottom} V ${stageSpineY}`}
+    <div style={{ position: "relative", width: 500, height: 420, margin: "0 auto" }}>
+      <svg width="500" height="420" style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden>
+        <g stroke={C.borderStrong} strokeWidth={1.25} strokeDasharray="3 4" fill="none">
+          {WIRES.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+        </g>
+        {!reduce && pulseD && (
+          <motion.path
+            key={phase}
+            d={pulseD}
+            pathLength={100}
             fill="none"
-            stroke={T.borderStrong}
-            strokeWidth={1.5}
-            strokeDasharray="1.5 5"
+            stroke={C.accent}
+            strokeWidth={2.5}
             strokeLinecap="round"
-            opacity={0.55}
+            strokeDasharray="14 86"
+            initial={{ strokeDashoffset: 100 }}
+            animate={{ strokeDashoffset: 0 }}
+            transition={{ duration: PHASE_MS[phase]! / 1000, ease: "linear", repeat: Infinity }}
           />
-        ))}
-        {/* the stages' verdict drops into warg, just after the ripple */}
-        <Connector d={`M ${wargCx} ${stageSpineY} V ${wargTop}`} delay={1.9} reduce={reduce} />
-
-        {/* agents in — fires first; arrives at warg as the stages begin to ripple */}
-        <Connector d={`M ${clusterRight} ${clusterMidY} H ${warg.x}`} delay={0} reduce={reduce} />
-
-        {/* destinations out — leave warg together once it has decided */}
-        <Connector
-          d={`M ${wargRight} ${warg.y + 22} H ${railX} V ${providerY} H ${providerLeft}`}
-          delay={2.3}
-          reduce={reduce}
-        />
-        <Connector
-          d={`M ${wargRight} ${wargMidY} H ${databaseLeft}`}
-          delay={2.4}
-          reduce={reduce}
-        />
-        <Connector
-          d={`M ${wargRight} ${wargBottom - 22} H ${railX} V ${paymentsY} H ${paymentsLeft}`}
-          delay={2.5}
-          reduce={reduce}
-        />
-
-        {/* and the same event is written down to the ledger */}
-        <Connector
-          d={`M ${wargCx} ${wargBottom} V ${evidenceY - CHIP_H / 2}`}
-          delay={2.4}
-          reduce={reduce}
-        />
-
-        {/* top stage chips — fixed labels + captions */}
-        {stageXs.map((s, i) => (
-          <NodeG key={s.label} i={i} reduce={reduce}>
-            <Chip cx={s.cx} cy={stageY} w={s.w} label={s.label} active={stage === i} />
-            <NodeCaption cx={s.cx} y={stageY + CHIP_H / 2 + CAPTION_GAP} text={s.caption} />
-          </NodeG>
-        ))}
-
-        {/* left cluster frame */}
-        <NodeG i={1} reduce={reduce}>
-          <rect
-            x={cluster.x}
-            y={cluster.y}
-            width={cluster.w}
-            height={cluster.h}
-            rx={14}
-            fill={T.surface}
-            stroke={T.border}
-          />
-          <text x={cluster.x + cluster.w / 2} y={cluster.y - 8} textAnchor="middle" fontSize={10.5} fill={T.muted}>
-            Agents &amp; models
-          </text>
-          <NodeCaption
-            cx={cluster.x + cluster.w / 2}
-            y={cluster.y + cluster.h + CAPTION_GAP}
-            text={CLUSTER_CAPTION}
-          />
-        </NodeG>
-
-        {/* right destinations — two cycle, one fixed */}
-        <NodeG i={2} reduce={reduce}>
-          <CyclingChip
-            cx={providerCx}
-            cy={providerY}
-            w={providerW}
-            labels={PROVIDER_LABELS}
-            reduce={reduce}
-            active={inView}
-            cycleMs={LOGO_CYCLE_MS}
-          />
-          <NodeCaption cx={providerCx} y={providerY + CHIP_H / 2 + CAPTION_GAP} text={PROVIDER_CAPTION} />
-        </NodeG>
-        <NodeG i={3} reduce={reduce}>
-          <CyclingChip
-            cx={databaseCx}
-            cy={databaseY}
-            w={databaseW}
-            labels={DATABASE_LABELS}
-            reduce={reduce}
-            active={inView}
-            cycleMs={LOGO_CYCLE_MS}
-          />
-          <NodeCaption cx={databaseCx} y={databaseY + CHIP_H / 2 + CAPTION_GAP} text={DATABASE_CAPTION} />
-        </NodeG>
-        <NodeG i={4} reduce={reduce}>
-          <Chip cx={paymentsCx} cy={paymentsY} w={paymentsW} label="Payments" />
-          <NodeCaption cx={paymentsCx} y={paymentsY + CHIP_H / 2 + CAPTION_GAP} text={PAYMENTS_CAPTION} />
-        </NodeG>
-
-        <NodeG i={5} reduce={reduce}>
-          <Chip cx={evidenceCx} cy={evidenceY} w={evidenceW} label="Evidence ledger" />
-          <NodeCaption cx={evidenceCx} y={evidenceY + CHIP_H / 2 + CAPTION_GAP} text={EVIDENCE_CAPTION} />
-        </NodeG>
-
-        {/* center warg node */}
-        <NodeG i={0} reduce={reduce}>
-          <rect x={warg.x} y={warg.y} width={warg.w} height={warg.h} rx={16} fill={T.fg} />
-          <rect
-            x={warg.x}
-            y={warg.y}
-            width={warg.w}
-            height={warg.h}
-            rx={16}
-            fill="none"
-            stroke="rgb(var(--accent) / 0.45)"
-            strokeWidth={1}
-          />
-          <text
-            x={wargCx}
-            y={warg.y + warg.h / 2 + 6}
-            textAnchor="middle"
-            fontSize={19}
-            fontWeight={500}
-            fontFamily="ui-monospace, monospace"
-          >
-            <tspan fill={T.accent}>//</tspan>
-            <tspan fill="#fff" dx={4}>
-              warg
-            </tspan>
-          </text>
-        </NodeG>
+        )}
       </svg>
 
-      {/* logo tiles — HTML overlay for crisp brand marks */}
+      {/* stages across the top */}
+      {STAGES.map((s, i) => {
+        const on = stageActive(i);
+        return (
+          <div
+            key={s.k}
+            style={{
+              ...box,
+              left: STAGE_X[i]! - 52,
+              top: 8,
+              width: 104,
+              height: 50,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 2,
+              borderColor: on ? "rgb(var(--accent) / 0.5)" : C.border,
+              background: on ? C.accentWash : C.card,
+              transition: "background-color 0.3s, border-color 0.3s",
+            }}
+          >
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.accent : C.secondary, transition: "color 0.3s" }}>{s.k}</span>
+            <span style={{ fontSize: 10, color: C.faint }}>{s.sub}</span>
+          </div>
+        );
+      })}
+
+      {/* agents (left) */}
+      <div style={{ ...box, left: 6, top: 115, width: 150, height: 190, padding: "12px 12px 10px" }}>
+        <div style={{ fontSize: 11, fontWeight: 500, letterSpacing: "0.03em", textTransform: "uppercase", color: C.faint, marginBottom: 10, textAlign: "center" }}>
+          Agents &amp; models
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, color: C.secondary }}>
+          {AGENTS.map((id) => (
+            <div key={id} style={{ height: 34, display: "grid", placeItems: "center", borderRadius: 7, border: `1px solid ${C.border}`, background: C.background }}>
+              <Logo id={id} />
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 10.5, color: C.faint, marginTop: 10, textAlign: "center" }}>Any framework</div>
+      </div>
+
+      {/* hub */}
       <div
-        className="pointer-events-none absolute"
         style={{
-          left: `${(cluster.x / 640) * 100}%`,
-          top: `${(cluster.y / 500) * 100}%`,
-          width: `${(cluster.w / 640) * 100}%`,
-          height: `${(cluster.h / 500) * 100}%`,
+          position: "absolute",
+          left: 198,
+          top: 196,
+          width: 104,
+          height: 48,
+          borderRadius: 11,
+          background: C.fg,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 2,
+          fontFamily: MONO,
+          fontSize: 17,
+          fontWeight: 600,
+          boxShadow: hubHot ? "0 0 0 4px rgb(var(--accent) / 0.22)" : "0 0 0 4px rgb(var(--accent) / 0.08)",
+          transition: "box-shadow 0.3s ease",
         }}
       >
-        <LogoGrid reduce={reduce} active={inView} />
+        <span style={{ color: C.accent }}>//</span>
+        <span style={{ color: "#fff" }}>warg</span>
+      </div>
+
+      {/* tools (right) */}
+      {TOOLS.map((t, i) => {
+        const on = toolActive(i);
+        return (
+          <div
+            key={t.k}
+            style={{
+              ...box,
+              left: 346,
+              top: 120 + i * 58,
+              width: 148,
+              height: 44,
+              padding: "0 12px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              gap: 2,
+              borderColor: on ? "rgb(var(--accent) / 0.5)" : C.border,
+              background: on ? C.accentWash : C.card,
+              transition: "background-color 0.3s, border-color 0.3s",
+            }}
+          >
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.accent : C.secondary, transition: "color 0.3s" }}>{t.k}</span>
+            <span style={{ fontSize: 10, color: C.faint }}>{t.sub}</span>
+          </div>
+        );
+      })}
+
+      {/* event log (bottom) */}
+      <div
+        style={{
+          ...box,
+          left: 168,
+          top: 358,
+          width: 164,
+          height: 54,
+          padding: "0 14px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          gap: 3,
+          borderColor: ledgerActive ? "rgb(var(--verified) / 0.5)" : C.border,
+          transition: "border-color 0.3s",
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 500, color: C.secondary }}>
+          <span style={{ width: 6, height: 6, borderRadius: 9999, background: C.verified }} />
+          Event log
+        </span>
+        <motion.code
+          key={ln}
+          initial={!reduce && ln > 0 ? { opacity: 0, y: -6 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: EXPO }}
+          style={{ fontSize: 10.5, fontFamily: MONO, color: C.faint, paddingLeft: 12 }}
+        >
+          + {HASHES[ln % HASHES.length]}
+        </motion.code>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
- * RIGHT — the code panel (one line changes)
- * ──────────────────────────────────────────────────────────────────────── */
+/* ── Code panel ────────────────────────────────────────────────────────────── */
 
-type Tab = "openai" | "anthropic" | "curl";
-type Line = { code: string; magic?: boolean; note?: string };
+const SNIPPETS: Record<string, string> = {
+  OpenAI: `from openai import OpenAI
 
-const TAB_LABEL: Record<Tab, string> = { openai: "OpenAI", anthropic: "Anthropic", curl: "curl" };
+client = OpenAI(
+    base_url="${GATEWAY}/v1",  # the only change
+    api_key="warg_sk_live_…",                    # your warg key
+)
 
-const SNIPPETS: Record<Tab, Line[]> = {
-  openai: [
-    { code: "from openai import OpenAI" },
-    { code: "" },
-    { code: "client = OpenAI(" },
-    { code: `    base_url="${GATEWAY}/v1",`, magic: true, note: "the only change" },
-    { code: `    api_key="warg_sk_live_…",  # your warg key` },
-    { code: ")" },
-    { code: "" },
-    { code: "client.chat.completions.create(" },
-    { code: `    model="gpt-4o-mini",` },
-    { code: `    messages=[{"role": "user", "content": "hi"}],` },
-    { code: `    extra_headers={"x-warg-agent-id": "support-bot"},` },
-    { code: ")" },
-  ],
-  anthropic: [
-    { code: "import anthropic" },
-    { code: "" },
-    { code: "client = anthropic.Anthropic(" },
-    { code: `    base_url="${GATEWAY}",`, magic: true, note: "the only change" },
-    { code: `    api_key="warg_sk_live_…",  # your warg key` },
-    { code: ")" },
-    { code: "" },
-    { code: "client.messages.create(" },
-    { code: `    model="claude-3-5-sonnet-latest",` },
-    { code: "    max_tokens=512," },
-    { code: `    messages=[{"role": "user", "content": "hi"}],` },
-    { code: `    extra_headers={"x-warg-agent-id": "support-bot"},` },
-    { code: ")" },
-  ],
-  curl: [
-    { code: `curl ${GATEWAY}/v1/chat/completions \\`, magic: true, note: "the only change" },
-    { code: `  -H "authorization: Bearer warg_sk_live_…" \\` },
-    { code: `  -H "x-warg-agent-id: support-bot" \\` },
-    { code: `  -H "content-type: application/json" \\` },
-    { code: `  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}'` },
-  ],
+client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "hi"}],
+    extra_headers={"x-warg-agent-id": "support-bot"},
+)`,
+  Anthropic: `from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="${GATEWAY}/anthropic",  # the only change
+    api_key="warg_sk_live_…",                          # your warg key
+)
+
+client.messages.create(
+    model="claude-sonnet-4",
+    max_tokens=256,
+    messages=[{"role": "user", "content": "hi"}],
+    extra_headers={"x-warg-agent-id": "support-bot"},
+)`,
+  curl: `curl ${GATEWAY}/v1/chat/completions \\
+  -H "Authorization: Bearer warg_sk_live_…" \\
+  -H "x-warg-agent-id: support-bot" \\
+  -d '{
+    "model": "gpt-4o-mini",
+    "messages": [{"role": "user", "content": "hi"}]
+  }'`,
 };
 
-/* Lock the code window to the tallest tab so curl never shrinks the panel. */
-const CODE_LINE_H = 20;
-const CODE_PAD_Y = 32;
-const CODE_MAX_LINES = Math.max(...Object.values(SNIPPETS).map((s) => s.length));
-const CODE_MIN_H = CODE_MAX_LINES * CODE_LINE_H + CODE_PAD_Y;
-
-const KEYWORDS = /\b(from|import|await|const|let|var|return|curl)\b/g;
-
-/* Restrained syntax highlight on warg's palette: indigo keywords, green strings,
-   muted comments. Returns spans; only ever splits plain text. */
-function hl(code: string, key: string) {
-  let main = code;
-  let comment = "";
-  const hash = code.indexOf("#");
-  // only treat as a comment if the # is not inside a quoted string
-  if (hash >= 0 && !/["'][^"']*$/.test(code.slice(0, hash))) {
-    main = code.slice(0, hash);
-    comment = code.slice(hash);
-  }
-  const out: React.ReactNode[] = [];
-  const re = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let k = 0;
-  const pushPlain = (text: string) => {
-    let kl = 0;
-    let li = 0;
-    let km: RegExpExecArray | null;
-    KEYWORDS.lastIndex = 0;
-    while ((km = KEYWORDS.exec(text))) {
-      if (km.index > li) out.push(<span key={`${key}-p${k}-${kl++}`}>{text.slice(li, km.index)}</span>);
-      out.push(
-        <span key={`${key}-k${k}-${kl++}`} className="text-accent">
-          {km[0]}
-        </span>,
-      );
-      li = km.index + km[0].length;
-    }
-    if (li < text.length) out.push(<span key={`${key}-p${k}-${kl++}`}>{text.slice(li)}</span>);
-  };
-  while ((m = re.exec(main))) {
-    if (m.index > last) pushPlain(main.slice(last, m.index));
-    out.push(
-      <span key={`${key}-s${k++}`} className="text-verified">
-        {m[0]}
-      </span>,
-    );
-    last = m.index + m[0].length;
-  }
-  if (last < main.length) pushPlain(main.slice(last));
-  if (comment) {
-    out.push(
-      <span key={`${key}-c`} className="text-faint">
-        {comment}
-      </span>,
-    );
-  }
-  return out;
-}
-
-function DiagramPanel({ reduce }: { reduce: boolean }) {
-  return (
-    <div className="w-full">
-      <h3 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
-        Every call runs through warg.
-      </h3>
-      <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Agents connect in via the gateway. Every action is recorded, intercepted, governed, and
-        reversible before it ever reaches your tools.
-      </p>
-      <div className="mt-5 overflow-hidden rounded-xl border border-border bg-card">
-        <FlowDiagram reduce={reduce} />
-      </div>
-    </div>
-  );
-}
-
-function CodePanel({ reduce }: { reduce: boolean }) {
-  const [tab, setTab] = useState<Tab>("openai");
+function CodePanel() {
+  const [tab, setTab] = useState<keyof typeof SNIPPETS>("OpenAI");
   const [copied, setCopied] = useState(false);
-  const lines = SNIPPETS[tab];
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(lines.map((l) => l.code).join("\n"));
+      await navigator.clipboard.writeText(SNIPPETS[tab]!);
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
     } catch {}
   };
 
   return (
-    <div className="w-full">
-      <h3 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
-        One line in. Full accountability.
-      </h3>
-      <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Point your agent&apos;s base URL at warg. Your code, your provider, and your responses stay
-        exactly the same.
-      </p>
-
-      <div className="mt-5 overflow-hidden rounded-xl border border-border bg-card">
-        {/* tab bar + copy */}
-        <div className="flex items-center gap-1 border-b border-border bg-surface px-2 py-1.5">
-          {(Object.keys(TAB_LABEL) as Tab[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              aria-pressed={tab === id}
-              className={cn(
-                "h-7 rounded-md px-2.5 text-[12.5px] font-medium outline-none transition-[background-color,transform] duration-200 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-accent/50",
-                tab === id ? "bg-accent/10 text-accent" : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-              )}
-            >
-              {TAB_LABEL[id]}
-            </button>
-          ))}
+    <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex h-10 flex-none items-center border-b border-border bg-surface px-2">
+        {Object.keys(SNIPPETS).map((k) => (
           <button
+            key={k}
             type="button"
-            onClick={copy}
-            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-foreground/[0.05] hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+            onClick={() => setTab(k)}
+            aria-pressed={tab === k}
+            className={cn(
+              "h-10 border-b-2 px-3 text-[13px] outline-none transition-colors focus-visible:text-foreground",
+              tab === k ? "border-accent font-medium text-foreground" : "border-transparent font-normal text-muted hover:text-foreground",
+            )}
           >
-            {copied ? <Check size={13} weight="bold" /> : <Copy size={13} />}
-            {copied ? "Copied" : "Copy"}
+            {k}
           </button>
-        </div>
-
-        {/* code — fixed height (tallest tab); content crossfades inside */}
-        <div className="relative overflow-x-auto" style={{ minHeight: CODE_MIN_H }}>
-          <AnimatePresence initial={false} mode="wait">
-            <motion.div
-              key={tab}
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.25, ease: EXPO }}
-              className="absolute inset-0 overflow-x-auto p-4"
-            >
-              <pre className="min-w-max font-mono text-[12px] leading-[20px]">
-                <code>
-                  {lines.map((l, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "transition-opacity",
-                        l.magic
-                          ? "-ml-2 rounded-sm border-l-2 border-accent bg-accent/[0.06] pl-2 opacity-100"
-                          : "border-l-2 border-transparent pl-2 opacity-50",
-                      )}
-                    >
-                      {l.code === "" ? "\u00A0" : hl(l.code, `${tab}-${i}`)}
-                      {l.note && <span className="pl-3 text-accent"># {l.note}</span>}
-                    </div>
-                  ))}
-                </code>
-              </pre>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        ))}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={copy}
+          className="mr-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-faint outline-none transition-colors hover:text-foreground focus-visible:text-foreground"
+        >
+          {copied ? <Check size={13} weight="bold" /> : <Copy size={13} />}
+          {copied ? "Copied" : "Copy"}
+        </button>
       </div>
-
-      <p className="mt-3 text-[12px] text-faint">
-        Works with the OpenAI &amp; Anthropic SDKs, curl, and any HTTP client.
-      </p>
+      <pre
+        className="m-0 flex-1 overflow-x-auto bg-card px-5 py-[18px] text-secondary"
+        style={{ font: `400 12.5px/1.7 ${MONO}`, tabSize: 2 }}
+      >
+        {SNIPPETS[tab]}
+      </pre>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
- * SECTION
- * ──────────────────────────────────────────────────────────────────────── */
+/* ── Column + Section ──────────────────────────────────────────────────────── */
+
+function Column({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+  return (
+    <div className="flex h-full flex-col">
+      <h3 className="mb-1.5 text-[19px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
+      <p className="mb-5 min-h-[44px] text-[14px] leading-relaxed text-muted">{sub}</p>
+      {children}
+    </div>
+  );
+}
+
+function useIsNarrow(bp = 820) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${bp}px)`);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, [bp]);
+  return narrow;
+}
 
 export function HowItWorks() {
   const reduce = useReducedMotion();
-
-  const container: Variants = {
-    hidden: {},
-    show: { transition: { staggerChildren: 0.1, delayChildren: 0.04 } },
-  };
-  const item: Variants = reduce
-    ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.4 } } }
-    : { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EXPO } } };
+  const narrow = useIsNarrow();
 
   return (
-    <section className="px-5 py-14 sm:py-20">
-      <motion.div
-        variants={container}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "-100px" }}
-        className="mx-auto max-w-6xl"
-      >
-        <motion.header variants={item} className="mx-auto mb-10 max-w-2xl text-center sm:mb-12">
-          <h2
-            className="tracking-[-0.02em]"
-            style={{ fontWeight: 400, fontSize: "clamp(1.75rem, 3.2vw, 2.5rem)", lineHeight: 1.12 }}
-          >
-            <span className="text-foreground">Simple on the surface.</span>{" "}
-            <span className="text-muted">Accountable underneath.</span>
-          </h2>
-        </motion.header>
+    <section className="bg-background px-6 py-14 sm:py-20">
+      <div className="mx-auto max-w-6xl">
+        <h2
+          className="mb-12 text-center tracking-[-0.02em] text-foreground"
+          style={{ fontWeight: 400, fontSize: "clamp(1.75rem, 3.4vw, 2.6rem)", lineHeight: 1.12 }}
+        >
+          Simple on the surface. <span className="text-muted">Accountable underneath.</span>
+        </h2>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 xl:items-start">
-          {/* LEFT — machinery */}
-          <motion.div
-            variants={item}
-            className="border-b border-border pb-10 xl:border-b-0 xl:border-r xl:pb-0 xl:pr-12"
+        <div
+          className="grid items-stretch"
+          style={{ gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: narrow ? 36 : 28 }}
+        >
+          <Column
+            title="Every call runs through warg."
+            sub="Agents connect through the gateway. Every action is recorded, intercepted, governed, and reversible before it ever reaches your tools."
           >
-            <DiagramPanel reduce={!!reduce} />
-          </motion.div>
+            <div className="flex flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface p-3.5 sm:p-5">
+              <Fit w={500} h={420}>
+                <Diagram reduce={!!reduce} />
+              </Fit>
+            </div>
+          </Column>
 
-          {/* RIGHT — surface */}
-          <motion.div variants={item} className="pt-10 xl:pl-12 xl:pt-0">
-            <CodePanel reduce={!!reduce} />
-          </motion.div>
+          <Column
+            title="One line in. Full accountability."
+            sub="Point your agent's base URL at warg. Your code, your provider, and your responses stay exactly the same."
+          >
+            <CodePanel />
+            <p className="mt-4 text-[13px] text-faint">Works with the OpenAI and Anthropic SDKs, curl, and any HTTP client.</p>
+          </Column>
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }
