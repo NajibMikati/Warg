@@ -2,20 +2,22 @@
 
 /*
  * AGENTS SHOWCASE — a faithful slice of Monitor ▸ Agents
- * (apps/web/app/console/monitor/agents/agents-list.tsx). The same dense grid
- * (agent_id · last active · events · per-status counts · recomputed verified).
- * On screen it comes alive: event counts count up and each agent's integrity
- * rollup resolves checking → All verified, staggered down the list. Not
- * interactive.
+ * (apps/web/app/console/monitor/agents/agents-list.tsx). agent_id · last active ·
+ * events · status mix · recomputed verified. On screen it comes alive: event
+ * counts count up, the status mix bar fills, and each agent's integrity rollup
+ * resolves checking → All verified, staggered down the list. Not interactive.
+ *
+ * The status column is a compact segmented mix bar (not four number chips) so the
+ * table fits its frame at any width — no hard clipping of the verified column.
  */
 
-import { CaretRight, ShieldCheck } from "@phosphor-icons/react";
+import { ShieldCheck } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { ShowcaseFrame, useCountUp, useInViewOnce, useReduce } from "./primitives";
 
 const GRID =
-  "grid grid-cols-[40px_minmax(128px,1.3fr)_minmax(104px,150px)_62px_minmax(150px,1fr)_128px_34px]";
-const COLS = ["agent_id", "last_active", "events", "status", "verified", ""];
+  "grid grid-cols-[36px_minmax(120px,1.4fr)_104px_76px_minmax(108px,1fr)_118px]";
+const COLS = ["agent_id", "last_active", "events", "status", "verified"];
 
 type Agent = {
   agent_id: string;
@@ -39,7 +41,7 @@ const AGENTS: Agent[] = [
 export function AgentsShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  // One shared 0→1 progress drives every count-up and the staggered verify.
+  // One shared 0→1 progress drives every count-up, the mix bars, and verify.
   const progress = useCountUp(1, inView, reduce, 1300);
 
   return (
@@ -55,7 +57,7 @@ export function AgentsShowcase() {
 
         {/* Table */}
         <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[620px]">
+          <div className="min-w-[564px]">
             <div className={`${GRID} h-9 bg-surface`}>
               <div className="border-b border-r border-border" />
               {COLS.map((c, i) => (
@@ -84,23 +86,21 @@ export function AgentsShowcase() {
                   <div className="flex items-center overflow-hidden border-b border-r border-border px-3">
                     <span className="truncate font-mono text-[12px] text-faint">{a.last_active}</span>
                   </div>
-                  <div className="flex items-center border-b border-r border-border px-3 text-[12.5px] tabular-nums">
+                  <div className="flex items-center border-b border-r border-border px-3 font-mono text-[12px] tabular-nums text-secondary">
                     {grow(a.total).toLocaleString()}
                   </div>
-                  <div className="flex items-center gap-2.5 overflow-hidden border-b border-r border-border px-3">
-                    <StatusCounts a={a} grow={grow} />
-                  </div>
                   <div className="flex items-center border-b border-r border-border px-3">
-                    <IntegrityRollup verified={verified} />
+                    <StatusMix a={a} progress={progress} />
                   </div>
-                  <div className="flex items-center justify-center border-b border-border">
-                    <CaretRight size={16} className="text-muted" />
+                  <div className="flex items-center border-b border-border px-3">
+                    <IntegrityRollup verified={verified} />
                   </div>
                 </div>
               );
             })}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent lg:hidden" />
+          {/* Right-edge crop hint (safety on very narrow viewports). */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
         </div>
 
         {/* Footer */}
@@ -116,23 +116,31 @@ export function AgentsShowcase() {
   );
 }
 
-function StatusCounts({ a, grow }: { a: Agent; grow: (n: number) => number }) {
-  const items = [
-    { key: "completed", n: grow(a.completed), dot: "bg-verified" },
-    { key: "failed", n: grow(a.failed), dot: "bg-failed" },
-    { key: "blocked", n: grow(a.blocked), dot: "bg-blocked" },
-    { key: "pending", n: grow(a.pending), dot: "bg-pending" },
-  ].filter((x, idx) => [a.completed, a.failed, a.blocked, a.pending][idx]! > 0);
+/* Slim segmented bar (completed / blocked / failed / pending) + a faint
+ * completed count. Proportions are fixed; the bar fades up with progress. */
+function StatusMix({ a, progress }: { a: Agent; progress: number }) {
+  const total = a.total || 1;
+  const segs = [
+    { key: "completed", n: a.completed, c: "bg-verified" },
+    { key: "blocked", n: a.blocked, c: "bg-blocked" },
+    { key: "failed", n: a.failed, c: "bg-failed" },
+    { key: "pending", n: a.pending, c: "bg-pending" },
+  ].filter((s) => s.n > 0);
 
   return (
-    <span className="flex items-center gap-2.5 truncate">
-      {items.map((x) => (
-        <span key={x.key} className="inline-flex items-center gap-1 text-[12px] text-muted">
-          <span className={cn("h-1.5 w-1.5 rounded-full", x.dot)} />
-          <span className="tabular-nums text-foreground">{x.n}</span>
-          <span className="hidden lg:inline">{x.key}</span>
-        </span>
-      ))}
+    <span className="flex w-full items-center gap-2">
+      <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+        {segs.map((s) => (
+          <span
+            key={s.key}
+            className={cn("h-full", s.c)}
+            style={{ width: `${(s.n / total) * 100}%`, opacity: progress }}
+          />
+        ))}
+      </span>
+      <span className="shrink-0 font-mono text-[11px] tabular-nums text-faint">
+        {Math.round((a.completed / total) * progress * 100)}%
+      </span>
     </span>
   );
 }

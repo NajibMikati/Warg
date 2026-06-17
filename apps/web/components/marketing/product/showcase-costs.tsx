@@ -110,7 +110,7 @@ function Stat({ label, value, sub }: { label: string; value: React.ReactNode; su
   return (
     <div className="flex flex-col gap-2 bg-card px-4 py-3.5">
       <span className="text-[12px] text-muted">{label}</span>
-      <span className="text-[26px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
+      <span className="text-[22px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
         {value}
       </span>
       <span className="min-h-[15px] text-[11px] text-faint">{sub}</span>

@@ -131,6 +131,9 @@ export function FeatureRow({
   alt?: boolean;
 }) {
   const reduce = useReducedMotion();
+  // The visual gets a touch more room than the copy (Attio-style), so the dense
+  // table/card surfaces sit comfortably without clipping. Tracks flip with the
+  // layout so the visual is always the wider (56%) column.
   return (
     <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
       <motion.div
@@ -138,7 +141,12 @@ export function FeatureRow({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-120px" }}
         transition={{ duration: 0.55, ease: EXPO }}
-        className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-16"
+        className={cn(
+          "mx-auto grid max-w-6xl items-center gap-10 lg:gap-14",
+          flip
+            ? "lg:grid-cols-[minmax(0,56%)_minmax(0,44%)]"
+            : "lg:grid-cols-[minmax(0,44%)_minmax(0,56%)]",
+        )}
       >
         <div className={cn(flip && "lg:order-2")}>
           <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
