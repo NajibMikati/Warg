@@ -41,10 +41,10 @@ const POOL: Spec[] = [
 
 const VISIBLE = 8;
 
-function makeEvent(spec: Spec, n: number, secsAgo: number): AgentEvent {
+function makeEvent(spec: Spec, n: number, tsMs: number): AgentEvent {
   return {
     id: `ev_${n}`,
-    timestamp: new Date(SHOWCASE_NOW - secsAgo * 1000).toISOString(),
+    timestamp: new Date(tsMs).toISOString(),
     agent_id: spec.agent,
     session_id: `sess_${spec.agent}`,
     action_type: spec.action_type,
@@ -63,8 +63,11 @@ function makeEvent(spec: Spec, n: number, secsAgo: number): AgentEvent {
 type Row = { e: AgentEvent; fresh: boolean; valid: boolean | null };
 
 function seedRows(): Row[] {
+  // Seed timestamps are anchored to the fixed SHOWCASE_NOW so the server and the
+  // first client render match (no hydration drift). Streamed rows below use the
+  // real clock, so they stagger naturally once the demo is running.
   return Array.from({ length: VISIBLE }, (_, i) => ({
-    e: makeEvent(POOL[i % POOL.length]!, i, 7 + i * 11),
+    e: makeEvent(POOL[i % POOL.length]!, i, SHOWCASE_NOW - (7 + i * 11) * 1000),
     fresh: false,
     valid: true,
   }));
@@ -81,7 +84,7 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
     let resolveTimer: ReturnType<typeof setTimeout>;
     const push = () => {
       const n = cursor.current++;
-      const e = makeEvent(POOL[n % POOL.length]!, n, 0);
+      const e = makeEvent(POOL[n % POOL.length]!, n, Date.now());
       setRows((prev) => [{ e, fresh: true, valid: null }, ...prev].slice(0, VISIBLE));
       resolveTimer = setTimeout(() => {
         setRows((prev) => prev.map((r) => (r.e.id === e.id ? { ...r, valid: true } : r)));

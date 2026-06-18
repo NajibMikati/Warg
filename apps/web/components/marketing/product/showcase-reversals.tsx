@@ -41,7 +41,7 @@ export function ReversalsShowcase() {
     const id = setInterval(() => {
       const n = cursor.current++;
       const src = POOL[n % POOL.length]!;
-      setRows((prev) => [{ ...src, id: `r${n}`, timestamp: iso(0) }, ...prev].slice(0, VISIBLE));
+      setRows((prev) => [{ ...src, id: `r${n}`, timestamp: new Date().toISOString() }, ...prev].slice(0, VISIBLE));
     }, 2300);
     return () => clearInterval(id);
   }, [inView, reduce]);

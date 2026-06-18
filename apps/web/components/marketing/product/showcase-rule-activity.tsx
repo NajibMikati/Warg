@@ -49,7 +49,7 @@ export function RuleActivityShowcase() {
     const id = setInterval(() => {
       const n = cursor.current++;
       const src = POOL[n % POOL.length]!;
-      setRows((prev) => [{ ...src, event_id: `f${n}`, timestamp: iso(0) }, ...prev].slice(0, VISIBLE));
+      setRows((prev) => [{ ...src, event_id: `f${n}`, timestamp: new Date().toISOString() }, ...prev].slice(0, VISIBLE));
     }, 2100);
     return () => clearInterval(id);
   }, [inView, reduce]);
