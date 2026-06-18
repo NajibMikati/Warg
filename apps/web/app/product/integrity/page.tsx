@@ -51,6 +51,23 @@ export default function IntegrityProductPage() {
           visual={<HashBlockShowcase />}
         />
 
+        <FeatureRow
+          eyebrow="Evidence pack"
+          eyebrowIcon={FileZip}
+          flip
+          title={
+            <>
+              Verify it <span className="text-muted">without trusting warg.</span>
+            </>
+          }
+          body="One click produces a zip: full sessions in chain order, recomputed verification, decision and reversal logs, a signed manifest, and verify.mjs, a zero-dependency Node script that re-checks every file hash, the manifest signature, and every chain offline."
+          bullets={[
+            { title: "Portable proof", desc: "Hand it to a regulator or auditor; it verifies on any machine, no warg needed." },
+            { title: "Names the tamper", desc: "If a file or event was altered, verify.mjs prints the exact one and fails." },
+          ]}
+          visual={<EvidenceVerifyShowcase />}
+        />
+
         <FeatureBand
           eyebrow="Checkpoints"
           eyebrowIcon={TreeStructure}
@@ -66,22 +83,6 @@ export default function IntegrityProductPage() {
               <CheckpointsShowcase />
             </div>
           }
-        />
-
-        <FeatureRow
-          eyebrow="Evidence pack"
-          eyebrowIcon={FileZip}
-          title={
-            <>
-              Verify it <span className="text-muted">without trusting warg.</span>
-            </>
-          }
-          body="One click produces a zip: full sessions in chain order, recomputed verification, decision and reversal logs, a signed manifest, and verify.mjs, a zero-dependency Node script that re-checks every file hash, the manifest signature, and every chain offline."
-          bullets={[
-            { title: "Portable proof", desc: "Hand it to a regulator or auditor; it verifies on any machine, no warg needed." },
-            { title: "Names the tamper", desc: "If a file or event was altered, verify.mjs prints the exact one and fails." },
-          ]}
-          visual={<EvidenceVerifyShowcase />}
         />
 
         <PrincipleGrid

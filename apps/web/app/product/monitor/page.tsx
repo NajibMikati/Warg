@@ -70,6 +70,7 @@ export default function MonitorProductPage() {
         <FeatureRow
           eyebrow="Costs"
           eyebrowIcon={Coins}
+          flip
           title={
             <>
               Know the cost <span className="text-muted">of every decision.</span>

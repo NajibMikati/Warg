@@ -36,22 +36,10 @@ export default function GovernanceProductPage() {
           visual={<RulesShowcase lift />}
         />
 
-        <FeatureBand
-          eyebrow="Rule activity"
-          eyebrowIcon={ListChecks}
-          alt
-          title={
-            <>
-              Watch the rules <span className="text-muted">catch real traffic.</span>
-            </>
-          }
-          body="Every firing is replayed over real evidence and linked to the exact event that triggered it: the matched condition, the observed value, and a click straight through to the action in Monitor."
-          visual={<RuleActivityShowcase />}
-        />
-
         <FeatureRow
           eyebrow="Trust tiers"
           eyebrowIcon={Medal}
+          flip
           title={
             <>
               Autonomy that's <span className="text-muted">earned, not assigned.</span>
@@ -63,6 +51,19 @@ export default function GovernanceProductPage() {
             { title: "Earned and revoked", desc: "Promotions come from verified history; breakers demote or suspend automatically." },
           ]}
           visual={<TiersShowcase />}
+        />
+
+        <FeatureBand
+          eyebrow="Rule activity"
+          eyebrowIcon={ListChecks}
+          alt
+          title={
+            <>
+              Watch the rules <span className="text-muted">catch real traffic.</span>
+            </>
+          }
+          body="Every firing is replayed over real evidence and linked to the exact event that triggered it: the matched condition, the observed value, and a click straight through to the action in Monitor."
+          visual={<RuleActivityShowcase />}
         />
 
         <PrincipleGrid
