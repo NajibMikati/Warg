@@ -4,7 +4,9 @@
  * HASH BLOCK SHOWCASE — renders the REAL ChainRow and HashCompare from
  * app/console/chain-bits.tsx, the evidence panel's signature "Hash chain"
  * element. Not interactive — on a loop it sits Verified, then a field is changed:
- * the node flips to Tampered and the stored vs recomputed fork appears.
+ * the node flips to Tampered and the recomputed hash forks from the stored one.
+ * The stored/recomputed comparison is always rendered (constant height) so the
+ * frame never grows or shrinks across the loop.
  */
 
 import { ShieldWarning, Check } from "@phosphor-icons/react";
@@ -43,19 +45,17 @@ export function HashBlockShowcase() {
           <div className="rounded-lg border border-border bg-background p-3.5">
             <ChainRow tag="previous" value={PREV} kind="prev" />
             <ChainRow tag="this event" value={HASH} kind={bad ? "bad" : "good"} last />
-            <div
-              className="grid transition-all duration-300"
-              style={{ gridTemplateRows: bad ? "1fr" : "0fr", opacity: bad ? 1 : 0 }}
-            >
-              <div className="overflow-hidden">
-                <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
-                  <HashCompare tag="stored" value={HASH} tone="bad" />
-                  <HashCompare tag="recomputed" value={RECOMPUTED} tone="ok" />
-                </div>
-              </div>
+            {/* Stored vs recomputed is always shown (the page's promise: recomputed,
+                never trusted), so the block stays one fixed size. Verified, the two
+                match; when a field is changed, only the recomputed value forks. */}
+            <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+              <HashCompare tag="stored" value={HASH} tone={bad ? "bad" : "ok"} />
+              <HashCompare tag="recomputed" value={bad ? RECOMPUTED : HASH} tone="ok" />
             </div>
           </div>
-          <p className="mt-2.5 text-[12px] leading-relaxed text-muted">
+          {/* Min-height holds the taller (two-line) caption so the swap never
+              resizes the frame. */}
+          <p className="mt-2.5 min-h-[2.5rem] text-[12px] leading-relaxed text-muted">
             {bad
               ? "A field was changed after it was recorded. The recomputed hash no longer matches the stored one."
               : "The stored hash matches the recomputation and links cleanly to the event before it."}
