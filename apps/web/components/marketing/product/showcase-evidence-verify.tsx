@@ -48,13 +48,11 @@ export function EvidenceVerifyShowcase() {
           </div>
           <p className="mt-2 text-[12px] text-muted">Unzip, then run <code className="font-mono text-foreground">node verify.mjs</code> to verify it independently.</p>
 
-          {/* Terminal */}
-          <div className="mt-3 overflow-hidden rounded-lg border border-border bg-[#0d0f14]">
-            <div className="flex h-7 items-center gap-1.5 border-b border-white/[0.06] px-3">
-              <span className="h-2 w-2 rounded-full bg-white/15" />
-              <span className="h-2 w-2 rounded-full bg-white/15" />
-              <span className="h-2 w-2 rounded-full bg-white/15" />
-              <span className="ml-2 font-mono text-[10px] text-white/30">verify.mjs</span>
+          {/* verify.mjs output — warg's white code box (label header + thin border),
+              never a dark terminal. */}
+          <div className="mt-3 overflow-hidden rounded-md border border-border bg-card">
+            <div className="flex h-8 items-center border-b border-border bg-surface/50 px-3">
+              <span className="font-mono text-[10.5px] text-faint">verify.mjs</span>
             </div>
             <div className="space-y-1 px-3 py-3 font-mono text-[11.5px] leading-relaxed">
               {LINES.map((l, i) => (
@@ -63,10 +61,10 @@ export function EvidenceVerifyShowcase() {
                   className={cn(
                     "flex items-center gap-1.5 transition-opacity duration-300",
                     i >= revealed && "opacity-0",
-                    l.tone === "result" ? "text-[#5ad19a]" : l.tone === "ok" ? "text-white/70" : "text-white/45",
+                    l.tone === "result" ? "text-verified" : l.tone === "ok" ? "text-secondary" : "text-faint",
                   )}
                 >
-                  {l.tone === "ok" && <Check size={12} weight="bold" className="shrink-0 text-[#5ad19a]" />}
+                  {l.tone === "ok" && <Check size={12} weight="bold" className="shrink-0 text-verified" />}
                   <span className={l.tone === "result" ? "font-semibold" : undefined}>{l.text}</span>
                 </div>
               ))}

@@ -171,9 +171,9 @@ function MerkleArtifact() {
 function VerifyArtifact() {
   return (
     <div className="flex h-full flex-col justify-center gap-2 font-mono text-[11px]">
-      <div className="overflow-hidden rounded-md border border-border bg-[#0d0f14] px-3 py-2.5">
-        <div className="text-white/45">$ node verify.mjs</div>
-        <div className="mt-1 flex items-center gap-1.5 font-semibold text-[#5ad19a]">
+      <div className="overflow-hidden rounded-md border border-border bg-card px-3 py-2.5">
+        <div className="text-faint">$ node verify.mjs</div>
+        <div className="mt-1 flex items-center gap-1.5 font-semibold text-verified">
           <Check size={12} weight="bold" /> RESULT: VERIFIED
         </div>
       </div>

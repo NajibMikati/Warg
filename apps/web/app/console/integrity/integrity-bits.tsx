@@ -19,12 +19,13 @@ export interface Checkpoint {
   publish_status: string | null;
 }
 
-/* Labelled, copyable code block (matches the settings grammar). */
+/* Labelled, copyable code block (matches the settings grammar). White surface,
+ * thin border, label + copy header — warg's only code-box treatment. */
 export function CodeBlock({ label, code }: { label: string; code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-muted/40">
-      <div className="flex h-9 items-center justify-between border-b border-border px-3">
+    <div className="overflow-hidden rounded-md border border-border bg-card">
+      <div className="flex h-9 items-center justify-between border-b border-border bg-surface/50 px-3">
         <span className="font-mono text-[11px] text-faint">{label}</span>
         <button
           type="button"

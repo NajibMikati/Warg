@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck, Tray, Medal, ListChecks, Scales, ShieldPlus, FlowArrow, ArrowRight } from "@phosphor-icons/react";
+import { ShieldCheck, Medal, ListChecks, Scales, ShieldPlus, FlowArrow, ArrowRight } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
 import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
@@ -8,13 +8,14 @@ import { PrincipleGrid } from "@/components/marketing/product/principles";
 import { RulesShowcase } from "@/components/marketing/product/showcase-rules";
 import { TiersShowcase } from "@/components/marketing/product/showcase-tiers";
 import { RuleActivityShowcase } from "@/components/marketing/product/showcase-rule-activity";
-import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
 
 /*
- * GOVERNANCE — the guardrail pillar. Distinct rhythm: the rules list leads as
- * the hero, the rule-activity log runs full-width as a band right after it, then
- * trust tiers and approvals alternate. Every visual is the REAL Governance
- * console code (rule-row, firing-row, tier-row, approval-card) fed mock data.
+ * GOVERNANCE — the guardrail pillar. Mirrors the console's Governance section
+ * exactly: Rules, Rule activity, Trust tiers (Approvals is a Monitor surface and
+ * lives only on the Monitor page). Distinct rhythm from the other pillars: the
+ * rules list leads as the hero, the rule-activity log runs full-width as a band,
+ * then trust tiers, closing on how the engine decides. Every visual is the REAL
+ * Governance console code (rule-row, firing-row, tier-row) fed mock data.
  */
 export default function GovernanceProductPage() {
   return (
@@ -62,23 +63,6 @@ export default function GovernanceProductPage() {
             { title: "Earned and revoked", desc: "Promotions come from verified history; breakers demote or suspend automatically." },
           ]}
           visual={<TiersShowcase />}
-        />
-
-        <FeatureRow
-          eyebrow="Approvals"
-          eyebrowIcon={Tray}
-          flip
-          title={
-            <>
-              Hold the risky ones <span className="text-muted">for a human.</span>
-            </>
-          }
-          body="When a rule's outcome is require approval, the action is held as a pending event and surfaced here. Approve or deny in one click, in the console or from Slack. Approval never re-runs the action; it arms a one-shot retry the agent consumes exactly once."
-          bullets={[
-            { title: "One decision path", desc: "Console and Slack route through the same writer, so the decision, the approver, and the evidence always match." },
-            { title: "Approve-then-retry", desc: "A grant fingerprinted to the exact call. The agent's next identical retry executes exactly once." },
-          ]}
-          visual={<ApprovalsShowcase />}
         />
 
         <PrincipleGrid
