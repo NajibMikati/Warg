@@ -14,7 +14,7 @@ import { Plus, ArrowsClockwise } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import type { GuardRule } from "@/app/console/governance/rules/shared";
 import { RuleRow, type RuleStats } from "@/app/console/governance/rules/rule-row";
-import { ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
 
 const noop = () => {};
 
@@ -39,11 +39,12 @@ const BASE: Record<string, RuleStats> = {
 const ACTIVE = ["r1", "r3", "r4", "r2"];
 
 function iso(minsAgo: number): string {
-  return new Date(Date.now() - minsAgo * 60_000).toISOString();
+  return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
 
 export function RulesShowcase({ lift = false }: { lift?: boolean }) {
   const reduce = useReduce();
+  const mounted = useMounted();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   const phase = useLoopedPhases(inView, [1500, 1700, 1700, 1700], reduce);
   const hotId = inView && !reduce ? ACTIVE[phase % ACTIVE.length] : null;
@@ -87,7 +88,7 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
                 key={r.id}
                 rule={r}
                 index={i}
-                stats={stats[r.id]}
+                stats={mounted ? stats[r.id] : undefined}
                 busy={false}
                 menuOpen={false}
                 highlight={hotId === r.id}

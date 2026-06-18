@@ -473,6 +473,39 @@ body {
   }
 }
 
+/* ── Product showcase stage ─────────────────────────────────────────────────
+ * The marketing product visuals sit on an ambient stage: a soft accent glow
+ * behind the frame and a slow, low-amplitude drift, so the real console
+ * surfaces read as polished, floating product shots rather than flat
+ * wireframes. Motion is calm + purposeful (Emil) and removed for reduced-motion.
+ */
+.warg-stage {
+  position: relative;
+}
+.warg-stage-glow {
+  position: absolute;
+  inset: -14% -10% -20% -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 48% at 72% 16%, rgb(var(--accent) / 0.16), transparent 70%),
+    radial-gradient(44% 52% at 20% 86%, rgb(var(--accent) / 0.09), transparent 72%);
+  filter: blur(6px);
+}
+.warg-float {
+  animation: warg-float 10s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes warg-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .warg-hero-item {
     animation: warg-hero-fade 360ms ease both;
@@ -487,6 +520,10 @@ body {
     }
   }
   .warg-marquee {
+    animation: none;
+    transform: none;
+  }
+  .warg-float {
     animation: none;
     transform: none;
   }

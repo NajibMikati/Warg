@@ -113,6 +113,24 @@ export function useReduce(): boolean {
   return !!useReducedMotion();
 }
 
+/**
+ * Fixed "now" anchor for showcase mock data. Using a constant (never Date.now())
+ * keeps the server-rendered and first client-rendered timestamps identical, so
+ * the absolute-time surfaces never trigger a hydration mismatch.
+ */
+export const SHOWCASE_NOW = Date.UTC(2026, 5, 18, 17, 3, 8);
+
+/**
+ * False on the server and on the first client render, true after mount. Used to
+ * gate surfaces that render relative ("3m ago") time deep inside a real console
+ * component, which would otherwise differ between server and client.
+ */
+export function useMounted(): boolean {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
 /* ── Layout primitives ─────────────────────────────────────────────────────*/
 
 /** Small indigo, uppercase, tracked label that sits above every heading. */
@@ -162,11 +180,12 @@ export function SectionHeading({
 
 /**
  * ShowcaseFrame — the non-interactive "device" that holds a real console
- * surface. Hairline border + rounded corners, like Attio's flat product shots
- * (no browser chrome — the surface's own toolbar reads as the app). It clips
- * overflow and disables pointer + selection, so the visual animates but can
- * never be clicked or scrolled. `lift` adds one restrained ambient shadow for
- * the hero only; feature visuals stay flat on the hairline border.
+ * surface. It reads as a real, raised app window: crisp hairline border, a
+ * faint inset top highlight, and layered ambient shadows (near + far) so the
+ * surface floats off the page like Attio's product shots rather than sitting
+ * flat as a wireframe. It clips overflow and disables pointer + selection, so
+ * the visual animates but can never be clicked or scrolled. `lift` deepens the
+ * shadow for hero visuals; every frame still gets real elevation.
  */
 export function ShowcaseFrame({
   children,
@@ -181,12 +200,47 @@ export function ShowcaseFrame({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none relative select-none overflow-hidden rounded-xl border border-border bg-card",
-        lift && "shadow-[0_28px_70px_-34px_rgba(20,22,30,0.28)]",
+        "pointer-events-none relative select-none overflow-hidden rounded-xl bg-card",
+        "ring-1 ring-black/[0.06]",
+        // Layered elevation: a tight contact shadow + a soft far shadow.
+        lift
+          ? "shadow-[0_2px_4px_-2px_rgba(20,22,30,0.10),0_18px_36px_-18px_rgba(20,22,30,0.20),0_48px_90px_-44px_rgba(20,22,30,0.32)]"
+          : "shadow-[0_2px_4px_-2px_rgba(20,22,30,0.08),0_14px_30px_-16px_rgba(20,22,30,0.16),0_36px_70px_-44px_rgba(20,22,30,0.22)]",
         className,
       )}
     >
+      {/* Inset top highlight — the catch-light that sells a real raised panel. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent"
+      />
       {children}
+    </div>
+  );
+}
+
+/**
+ * ShowcaseStage — the ambient environment a showcase floats in: a soft accent
+ * glow behind the frame and (for heroes) a calm perpetual drift. This is what
+ * turns a bare table into a product shot. `float` adds the drift; `glow` can be
+ * turned off for tight feature columns where the surrounding copy already frames
+ * it.
+ */
+export function ShowcaseStage({
+  children,
+  float = false,
+  glow = true,
+  className,
+}: {
+  children: React.ReactNode;
+  float?: boolean;
+  glow?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cn("warg-stage", className)}>
+      {glow && <span aria-hidden className="warg-stage-glow" />}
+      <div className={cn(float && "warg-float")}>{children}</div>
     </div>
   );
 }

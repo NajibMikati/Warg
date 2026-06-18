@@ -14,7 +14,7 @@ import { MagnifyingGlass, ArrowsClockwise, DownloadSimple, ShieldCheck } from "@
 import { EVENTS_GRID, EventsHeader, EventCells } from "@/app/console/events-table";
 import type { AgentEvent } from "@/app/console/types";
 import type { Status } from "@/components/badges";
-import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
 
 type Spec = {
   agent: string;
@@ -44,7 +44,7 @@ const VISIBLE = 8;
 function makeEvent(spec: Spec, n: number, secsAgo: number): AgentEvent {
   return {
     id: `ev_${n}`,
-    timestamp: new Date(Date.now() - secsAgo * 1000).toISOString(),
+    timestamp: new Date(SHOWCASE_NOW - secsAgo * 1000).toISOString(),
     agent_id: spec.agent,
     session_id: `sess_${spec.agent}`,
     action_type: spec.action_type,

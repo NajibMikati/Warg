@@ -12,7 +12,7 @@ import { motion } from "framer-motion";
 import { FunnelSimple } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/activity/firing-row";
-import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
   { rule_id: "r2", rule_label: "Block huge refunds", field: "amount_usd", operator: ">", threshold: 4000, observed: 4200, agent_id: "billing-agent", action: "issue_refund", outcome: "block" },
@@ -32,7 +32,7 @@ const CHIPS = [
 const VISIBLE = 6;
 
 function iso(minsAgo: number) {
-  return new Date(Date.now() - minsAgo * 60_000).toISOString();
+  return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
 function seed(): Firing[] {
   return SEED.map((m, i) => ({ ...POOL[i % POOL.length]!, event_id: `s${i}`, timestamp: iso(m) }));

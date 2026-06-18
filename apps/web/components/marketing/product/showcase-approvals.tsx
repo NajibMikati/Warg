@@ -10,13 +10,13 @@
 import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ApprovalCard, DecidedRow, type Approval, type Decided } from "@/app/console/monitor/approvals/approval-card";
-import { EXPO, ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
 
 const noop = () => {};
 
 const HELD: Approval = {
   id: "ev_hold_1",
-  timestamp: new Date(Date.now() - 3 * 60_000).toISOString(),
+  timestamp: new Date(SHOWCASE_NOW - 3 * 60_000).toISOString(),
   agent_id: "support-bot",
   session_id: "sess_1",
   action_type: "send_bulk_email",
@@ -33,6 +33,7 @@ const DELAYS = [2200, 800, 3000];
 
 export function ApprovalsShowcase() {
   const reduce = useReduce();
+  const mounted = useMounted();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   const phase = useLoopedPhases(inView, DELAYS, reduce);
   const approved = phase >= 2;
@@ -41,7 +42,7 @@ export function ApprovalsShowcase() {
     () => ({
       item: HELD,
       decision: "approved",
-      grant: { status: "armed", expires_at: new Date(Date.now() + 9 * 60_000).toISOString() },
+      grant: { status: "armed", expires_at: new Date(SHOWCASE_NOW + 9 * 60_000).toISOString() },
     }),
     [],
   );
@@ -67,9 +68,9 @@ export function ApprovalsShowcase() {
           call within 10 minutes, it executes once. warg never re-executes it for you.
         </div>
 
-        <div className="bg-background px-4 py-4">
+        <div className="min-h-[184px] bg-background px-4 py-4">
           <AnimatePresence initial={false} mode="wait">
-            {approved ? (
+            {!mounted ? null : approved ? (
               <motion.div
                 key="decided"
                 initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}

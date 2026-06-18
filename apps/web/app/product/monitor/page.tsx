@@ -3,7 +3,7 @@
 import { Pulse, ShieldCheck, Robot, Coins } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow } from "@/components/marketing/product/sections";
+import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
 import { EvidenceSection } from "@/components/marketing/product/evidence";
 import { ActivityShowcase } from "@/components/marketing/product/showcase-activity";
 import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
@@ -54,21 +54,16 @@ export default function MonitorProductPage() {
           visual={<ApprovalsShowcase />}
         />
 
-        <FeatureRow
+        <FeatureBand
           eyebrow="Agents"
           eyebrowIcon={Robot}
-          flip
           alt
           title={
             <>
               Every agent, <span className="text-muted">accounted for.</span>
             </>
           }
-          body="One workspace key can carry any number of agents. Each one appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain. No registration step."
-          bullets={[
-            { title: "Derived, not declared", desc: "An agent exists once it acts. Counts come from a server-side rollup." },
-            { title: "Recomputed integrity", desc: "The verified column is recomputed from the hash chain, never read from a stored flag." },
-          ]}
+          body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain. No registration step, derived not declared."
           visual={<AgentsShowcase />}
         />
 

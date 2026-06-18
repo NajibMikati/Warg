@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ReversalRow, type Reversal } from "@/app/console/reversibility/rev-bits";
-import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Reversal, "id" | "timestamp">[] = [
   { tool_name: "reverse_refund", status: "verified", agent_id: "billing-agent", inputs: { charge: "ch_8821" }, outcome: { reverses: "ev_a", reverses_action: "issue_refund" }, metadata: { execution: { mode: "executed", executor: "stripe" } } },
@@ -24,7 +24,7 @@ const SEED = [3, 12, 28, 47];
 const VISIBLE = 5;
 
 function iso(minsAgo: number) {
-  return new Date(Date.now() - minsAgo * 60_000).toISOString();
+  return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
 function seed(): Reversal[] {
   return SEED.map((m, i) => ({ ...POOL[i % POOL.length]!, id: `s${i}`, timestamp: iso(m) }));

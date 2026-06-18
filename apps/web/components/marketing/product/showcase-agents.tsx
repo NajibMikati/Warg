@@ -11,10 +11,10 @@
 import { useMemo } from "react";
 import { ShieldCheck } from "@phosphor-icons/react";
 import { AGENTS_GRID, AgentsHeader, AgentCells, type AgentRow } from "@/app/console/monitor/agents/agent-table";
-import { ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
 
 function iso(secsAgo: number) {
-  return new Date(Date.now() - secsAgo * 1000).toISOString();
+  return new Date(SHOWCASE_NOW - secsAgo * 1000).toISOString();
 }
 
 const BASE: Omit<AgentRow, "integrity">[] = [

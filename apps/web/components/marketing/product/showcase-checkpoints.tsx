@@ -13,13 +13,13 @@ import { motion } from "framer-motion";
 import { DownloadSimple, ArrowsClockwise, SealCheck } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { CheckpointRow, CodeBlock, type Checkpoint } from "@/app/console/integrity/integrity-bits";
-import { EXPO, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
 
 const PUBLIC_KEY = "9oJ2kP3mQ7rT5vW8xY1zA4bC6dE0fG2hI3jK5lM7nO8=";
 const KEY_ID = "wk_8a3f2e1b4c5d6e7f";
 
 function iso(hoursAgo: number) {
-  return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
+  return new Date(SHOWCASE_NOW - hoursAgo * 3600 * 1000).toISOString();
 }
 
 const SEED: Checkpoint[] = [
