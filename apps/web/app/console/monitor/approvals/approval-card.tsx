@@ -40,10 +40,14 @@ export function ApprovalCard({
   item,
   busy,
   onDecide,
+  decided,
 }: {
   item: Approval;
   busy: boolean;
   onDecide: (decision: "approve" | "deny") => void;
+  /** When set, the action buttons are replaced by the resolved decision in
+   *  place — the card keeps its size and context instead of collapsing. */
+  decided?: Decided;
 }) {
   return (
     <div className="rounded-lg border border-border bg-card p-4">
@@ -57,22 +61,28 @@ export function ApprovalCard({
           </div>
           <div className="mt-1 font-mono text-[11.5px] text-muted">{fmtTime(item.timestamp)}</div>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            onClick={() => onDecide("deny")}
-            disabled={busy}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-          >
-            <X size={16} weight="bold" /> Deny
-          </button>
-          <button
-            onClick={() => onDecide("approve")}
-            disabled={busy}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-verified/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-          >
-            <Check size={16} weight="bold" /> Approve
-          </button>
-        </div>
+        {decided ? (
+          <div className="flex h-8 shrink-0 items-center">
+            <DecisionPill d={decided} />
+          </div>
+        ) : (
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={() => onDecide("deny")}
+              disabled={busy}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            >
+              <X size={16} weight="bold" /> Deny
+            </button>
+            <button
+              onClick={() => onDecide("approve")}
+              disabled={busy}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-verified/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            >
+              <Check size={16} weight="bold" /> Approve
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Matched rule */}
@@ -110,8 +120,8 @@ export function ageSince(ms: number): string {
   return `${d} day${d === 1 ? "" : "s"}`;
 }
 
-/* One just-decided row: decision plus the retry-grant state. */
-export function DecidedRow({ d }: { d: Decided }) {
+/** Grant-state caption shared by the decided row and the in-place pill. */
+function grantCaption(d: Decided): string {
   const expired = d.grant?.status === "armed" && new Date(d.grant.expires_at).getTime() < Date.now();
   const grantText =
     d.decision === "denied"
@@ -123,7 +133,32 @@ export function DecidedRow({ d }: { d: Decided }) {
           : expired || d.grant.status === "expired"
             ? "retry window expired"
             : `armed for retry until ${fmtTime(d.grant.expires_at)}`;
-  const viaText = d.via === "slack" ? " · via Slack" : "";
+  return `${grantText}${d.via === "slack" ? " · via Slack" : ""}`;
+}
+
+/* The resolved decision, rendered in place of the action buttons. */
+function DecisionPill({ d }: { d: Decided }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span
+        className={
+          d.decision === "approved"
+            ? "inline-flex items-center gap-1 text-[12px] font-medium text-verified"
+            : "inline-flex items-center gap-1 text-[12px] font-medium text-tampered"
+        }
+      >
+        {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
+        {d.decision === "approved" ? "Approved" : "Denied"}
+      </span>
+      <span className="font-mono text-[11px] text-faint">{grantCaption(d)}</span>
+    </span>
+  );
+}
+
+/* One just-decided row: decision plus the retry-grant state. */
+export function DecidedRow({ d }: { d: Decided }) {
+  const grantText = grantCaption(d);
+  const viaText = "";
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">

@@ -8,9 +8,8 @@
  */
 
 import { useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ApprovalCard, DecidedRow, type Approval, type Decided } from "@/app/console/monitor/approvals/approval-card";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
+import { ApprovalCard, type Approval, type Decided } from "@/app/console/monitor/approvals/approval-card";
+import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
 
 const noop = () => {};
 
@@ -68,29 +67,10 @@ export function ApprovalsShowcase() {
           call within 10 minutes, it executes once. warg never re-executes it for you.
         </div>
 
-        <div className="min-h-[184px] bg-background px-4 py-4">
-          <AnimatePresence initial={false} mode="wait">
-            {!mounted ? null : approved ? (
-              <motion.div
-                key="decided"
-                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.3, ease: EXPO }}
-              >
-                <DecidedRow d={decided} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="pending"
-                initial={false}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.24, ease: EXPO }}
-              >
-                <ApprovalCard item={HELD} busy={false} onDecide={noop} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {/* The decision resolves in place — the card keeps its size, only the
+            action area changes, so the frame never grows or shrinks. */}
+        <div className="bg-background px-4 py-4">
+          <ApprovalCard item={HELD} busy={false} onDecide={noop} decided={mounted && approved ? decided : undefined} />
         </div>
       </ShowcaseFrame>
     </div>

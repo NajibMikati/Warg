@@ -26,6 +26,7 @@ const SEED: Checkpoint[] = [
   { id: "s0", root_hash: "9f4c8e2a17b3d5f60011", created_at: iso(0), session_count: 24, event_count: 4471, published: true, publish_status: null },
   { id: "s1", root_hash: "7b20a9de1f4c6e83aa20", created_at: iso(6), session_count: 19, event_count: 4102, published: false, publish_status: "internal" },
   { id: "s2", root_hash: "41ab0c62d8e9f1a2cc31", created_at: iso(12), session_count: 31, event_count: 3890, published: true, publish_status: null },
+  { id: "s3", root_hash: "2d9f70b13e8a4c615522", created_at: iso(18), session_count: 27, event_count: 3654, published: true, publish_status: null },
 ];
 const HASHES = ["b8e1f0a92c3d4e5f1234", "d4c7a2b1e9f083615678", "5a9e3f1c0b2d64789abc", "c2f80a4d7e1b9356def0"];
 

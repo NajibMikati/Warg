@@ -20,7 +20,7 @@ const POOL: Omit<Reversal, "id" | "timestamp">[] = [
   { tool_name: "manual_compensation_note", status: "pending", agent_id: "ops-agent", inputs: { note: "x" }, outcome: { reverses: "ev_e", reverses_action: "delete_record" }, metadata: { manual_note: true, execution: { mode: "recorded" } } },
 ];
 
-const SEED = [3, 12, 28, 47];
+const SEED = [3, 12, 28, 47, 61];
 const VISIBLE = 5;
 
 function iso(minsAgo: number) {

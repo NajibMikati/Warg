@@ -18,7 +18,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Check, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { DASHBOARD_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { EXPO, Eyebrow, SectionHeading, ShowcaseStage } from "./primitives";
+import { EXPO, Eyebrow, SectionHeading } from "./primitives";
 
 /* ── Hero ──────────────────────────────────────────────────────────────────*/
 
@@ -90,12 +90,12 @@ export function ProductHero({
           </div>
         </div>
 
-        {/* Right: the product, floating on its stage and bleeding off the edge. */}
+        {/* Right: the product, raised and bleeding off the right edge. */}
         <div
           className="warg-hero-item relative lg:-mr-16 xl:-mr-28 2xl:-mr-40"
           style={delay(340)}
         >
-          <ShowcaseStage float>{visual}</ShowcaseStage>
+          {visual}
         </div>
       </div>
     </section>
@@ -168,9 +168,7 @@ export function FeatureRow({
           )}
         </div>
 
-        <div className={cn("min-w-0", flip && "lg:order-1")}>
-          <ShowcaseStage>{visual}</ShowcaseStage>
-        </div>
+        <div className={cn("min-w-0", flip && "lg:order-1")}>{visual}</div>
       </motion.div>
     </section>
   );
@@ -213,9 +211,7 @@ export function FeatureBand({
           <SectionHeading className="mt-4">{title}</SectionHeading>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
         </div>
-        <div className="mt-12">
-          <ShowcaseStage>{visual}</ShowcaseStage>
-        </div>
+        <div className="mt-12">{visual}</div>
       </motion.div>
     </section>
   );

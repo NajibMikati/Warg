@@ -180,12 +180,11 @@ export function SectionHeading({
 
 /**
  * ShowcaseFrame — the non-interactive "device" that holds a real console
- * surface. It reads as a real, raised app window: crisp hairline border, a
- * faint inset top highlight, and layered ambient shadows (near + far) so the
- * surface floats off the page like Attio's product shots rather than sitting
- * flat as a wireframe. It clips overflow and disables pointer + selection, so
- * the visual animates but can never be clicked or scrolled. `lift` deepens the
- * shadow for hero visuals; every frame still gets real elevation.
+ * surface. Following Attio's restraint, it reads as a crisp, calm panel rather
+ * than a glowing card: a hairline border and one soft, low-contrast shadow on a
+ * white surface — no ambient glow, no movement. It clips overflow and disables
+ * pointer + selection, so the visual animates but can never be clicked or
+ * scrolled. `lift` very slightly deepens the shadow for hero visuals.
  */
 export function ShowcaseFrame({
   children,
@@ -200,47 +199,15 @@ export function ShowcaseFrame({
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none relative select-none overflow-hidden rounded-xl bg-card",
-        "ring-1 ring-black/[0.06]",
-        // Layered elevation: a tight contact shadow + a soft far shadow.
+        "pointer-events-none relative select-none overflow-hidden rounded-xl border border-border bg-card",
+        // One soft, low-contrast shadow — calm depth, not a spotlight.
         lift
-          ? "shadow-[0_2px_4px_-2px_rgba(20,22,30,0.10),0_18px_36px_-18px_rgba(20,22,30,0.20),0_48px_90px_-44px_rgba(20,22,30,0.32)]"
-          : "shadow-[0_2px_4px_-2px_rgba(20,22,30,0.08),0_14px_30px_-16px_rgba(20,22,30,0.16),0_36px_70px_-44px_rgba(20,22,30,0.22)]",
+          ? "shadow-[0_1px_2px_rgba(20,22,30,0.04),0_12px_28px_-12px_rgba(20,22,30,0.14)]"
+          : "shadow-[0_1px_2px_rgba(20,22,30,0.04),0_8px_20px_-12px_rgba(20,22,30,0.10)]",
         className,
       )}
     >
-      {/* Inset top highlight — the catch-light that sells a real raised panel. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent"
-      />
       {children}
-    </div>
-  );
-}
-
-/**
- * ShowcaseStage — the ambient environment a showcase floats in: a soft accent
- * glow behind the frame and (for heroes) a calm perpetual drift. This is what
- * turns a bare table into a product shot. `float` adds the drift; `glow` can be
- * turned off for tight feature columns where the surrounding copy already frames
- * it.
- */
-export function ShowcaseStage({
-  children,
-  float = false,
-  glow = true,
-  className,
-}: {
-  children: React.ReactNode;
-  float?: boolean;
-  glow?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={cn("warg-stage", className)}>
-      {glow && <span aria-hidden className="warg-stage-glow" />}
-      <div className={cn(float && "warg-float")}>{children}</div>
     </div>
   );
 }

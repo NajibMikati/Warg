@@ -22,7 +22,7 @@ const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
   { rule_id: "r6", rule_label: "send_email", field: null, operator: null, threshold: null, agent_id: "support-bot", action: "send_email", outcome: "alert" },
 ];
 
-const SEED = [2, 6, 22, 36, 54];
+const SEED = [2, 6, 22, 36, 54, 71];
 const CHIPS = [
   { label: "All", n: 24, active: true, dot: undefined as string | undefined },
   { label: "Block", n: 6, active: false, dot: "bg-tampered" },
