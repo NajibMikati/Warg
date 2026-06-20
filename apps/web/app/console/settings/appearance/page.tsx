@@ -54,7 +54,7 @@ export default function AppearancePage() {
                 >
                   <ThemePreview choice={c.value} />
                   <span className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                       <c.icon size={14} weight={selected ? "fill" : "regular"} />
                       {c.label}
                     </span>
@@ -89,13 +89,13 @@ export default function AppearancePage() {
                   <RailPreview mode={c.value} />
                   <span className="flex flex-col gap-0.5">
                     <span className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                         <c.icon size={14} weight={selected ? "fill" : "regular"} />
                         {c.label}
                       </span>
                       {selected && <Check size={14} weight="bold" className="text-accent" />}
                     </span>
-                    <span className="text-[11.5px] text-muted">{c.hint}</span>
+                    <span className="text-[11px] text-muted">{c.hint}</span>
                   </span>
                 </button>
               );
@@ -117,7 +117,7 @@ export default function AppearancePage() {
             />
           </Row>
           <Divider />
-          <p className="text-[12.5px] text-muted">
+          <p className="text-[13px] text-muted">
             We always honor your system Reduce Motion preference. This switch turns it on for the
             console even when your device leaves it off.
           </p>
@@ -131,10 +131,10 @@ export default function AppearancePage() {
 function RailPreview({ mode }: { mode: SidebarMode }) {
   const wide = mode === "expanded";
   return (
-    <span className="relative flex h-16 overflow-hidden rounded-md border border-border bg-[var(--card)]">
+    <span className="relative flex h-16 overflow-hidden rounded-lg border border-border bg-[var(--card)]">
       <span
         className={cn(
-          "flex flex-col gap-1 border-r border-border bg-foreground/[0.04] p-1.5 transition-all",
+          "flex flex-col gap-1 border-r border-border bg-foreground/[0.04] transition-[width] duration-150 ease-out-expo p-1.5",
           wide ? "w-2/5" : "w-1/5",
         )}
       >
@@ -161,7 +161,7 @@ function RailPreview({ mode }: { mode: SidebarMode }) {
 function ThemePreview({ choice }: { choice: ThemeChoice }) {
   if (choice === "system") {
     return (
-      <span className="relative block h-16 overflow-hidden rounded-md border border-border">
+      <span className="relative block h-16 overflow-hidden rounded-lg border border-border">
         <span className="absolute inset-0 flex">
           <span className="w-1/2 overflow-hidden">
             <Mock dark={false} />
@@ -174,7 +174,7 @@ function ThemePreview({ choice }: { choice: ThemeChoice }) {
     );
   }
   return (
-    <span className="block h-16 overflow-hidden rounded-md border border-border">
+    <span className="block h-16 overflow-hidden rounded-lg border border-border">
       <Mock dark={choice === "dark"} />
     </span>
   );

@@ -48,7 +48,7 @@ export default function SecurityPage() {
             trailing={
               <Link
                 href="/console/integrity"
-                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
               >
                 Integrity <ArrowRight size={13} />
               </Link>

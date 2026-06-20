@@ -2,7 +2,7 @@
 
 /* Shared settings primitives — the single-column Stripe/Linear model. See DESIGN.md. */
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export function PageHeader({
 }) {
   return (
     <div>
-      <h1 className="text-[19px] font-medium tracking-[-0.01em] text-foreground">{title}</h1>
+      <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">{title}</h1>
       {description && <p className="mt-1 text-pretty text-[13px] text-muted">{description}</p>}
       <hr className="mt-6 h-px border-0 bg-border" />
     </div>
@@ -45,10 +45,10 @@ export function ScaffoldSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid grid-cols-1 gap-x-12 gap-y-3 border-b border-border py-8 first:pt-2 last:border-b-0 lg:grid-cols-[1fr,2fr]">
+    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-b border-border py-10 first:pt-2 last:border-b-0 lg:grid-cols-[1fr,2fr]">
       <div>
         <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
-        <p className="mt-1 text-pretty text-[12.5px] text-muted">{description}</p>
+        <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -66,7 +66,7 @@ export function SettingsCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card shadow-card">
+    <div className="rounded-xl border border-border bg-card">
       <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
         {children}
       </div>
@@ -92,13 +92,13 @@ export function Section({
   return (
     <section className="mt-10 first:mt-8">
       <div className="mb-3">
-        <h2 className="text-[13px] font-medium text-foreground">{title}</h2>
-        {description && <p className="mt-0.5 text-pretty text-[12.5px] text-muted">{description}</p>}
+        <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
+        {description && <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>}
       </div>
       {mode === "bare" ? (
         <div className="flex flex-col gap-3">{children}</div>
       ) : (
-        <div className="rounded-lg border border-border bg-card shadow-card">
+        <div className="rounded-xl border border-border bg-card">
           <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
             {children}
           </div>
@@ -118,8 +118,8 @@ export function CardFooter({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-[52px] items-center justify-between gap-4 rounded-b-lg border-t border-border px-4">
-      {helper ? <p className="text-[12px] text-muted">{helper}</p> : <span />}
+    <div className="flex h-11 items-center justify-between gap-4 rounded-b-xl border-t border-border px-4">
+      {helper ? <p className="text-[11px] text-muted">{helper}</p> : <span />}
       {children}
     </div>
   );
@@ -140,15 +140,15 @@ export function StateRow({
   trailing?: React.ReactNode;
 }) {
   return (
-    <div className="flex h-[52px] items-center gap-3 px-3.5">
+    <div className="flex h-11 items-center gap-3 px-3.5">
       {leading != null && (
         <span className="flex shrink-0 items-center justify-center">{leading}</span>
       )}
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-[12.5px] text-foreground", mono && "font-mono tabular-nums")}>
+        <div className={cn("truncate text-[13px] text-foreground", mono && "font-mono tabular-nums")}>
           {name}
         </div>
-        {meta != null && <div className="truncate text-[12px] tabular-nums text-muted">{meta}</div>}
+        {meta != null && <div className="truncate text-[11px] tabular-nums text-muted">{meta}</div>}
       </div>
       {trailing != null && (
         <div className="flex shrink-0 items-center gap-2.5">{trailing}</div>
@@ -157,8 +157,14 @@ export function StateRow({
   );
 }
 
-/* An 8px status dot for the StateRow leading slot. */
-export function StatusDot({ tone = "muted" }: { tone?: "verified" | "muted" | "blocked" | "danger" }) {
+/* A small status dot for a leading slot. 6px by default (Stripe/Linear). */
+export function StatusDot({
+  tone = "muted",
+  size = "sm",
+}: {
+  tone?: "verified" | "muted" | "blocked" | "danger";
+  size?: "sm" | "md";
+}) {
   const color =
     tone === "verified"
       ? "bg-verified"
@@ -167,7 +173,7 @@ export function StatusDot({ tone = "muted" }: { tone?: "verified" | "muted" | "b
         : tone === "danger"
           ? "bg-tampered"
           : "bg-muted/50";
-  return <span className={cn("h-2 w-2 rounded-full", color)} />;
+  return <span className={cn("rounded-full", size === "md" ? "h-2 w-2" : "h-1.5 w-1.5", color)} />;
 }
 
 /* ── StatusChip ────────────────────────────────────────────────────────────*/
@@ -212,7 +218,7 @@ export function QuietButton({
     <button
       type={type === "submit" ? "submit" : "button"}
       onClick={onClick}
-      className="inline-flex h-7 items-center rounded-md border border-border bg-card px-2.5 text-[12px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+      className="ui-press inline-flex h-7 items-center rounded-lg border border-border bg-card px-2.5 text-[13px] text-secondary outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
       {...rest}
     >
       {children}
@@ -225,36 +231,180 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
   return <div className="px-3.5 py-5">{children}</div>;
 }
 
-/* ── CodeBlock — a clean white card (no grey fill): hairline border + soft
- * elevation, a quiet header with the label and a copy button. ───────────────*/
+/*
+ * Minimal two-tone highlight: comments, strings, and a small keyword set read in
+ * --muted; everything else in --foreground. Not a rainbow — just enough contrast
+ * to make a snippet scannable. The copied text is always the raw `code`, so the
+ * spans never affect what lands on the clipboard.
+ */
+const HL =
+  /(#[^\n]*|\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(from|import|const|let|var|return|async|await|function|def|class|new|export|default|if|else|elif|for|while|in|true|false|null|None|True|False|await)\b/g;
+
+function highlight(code: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  HL.lastIndex = 0;
+  let i = 0;
+  while ((m = HL.exec(code))) {
+    if (m.index > last) out.push(code.slice(last, m.index));
+    out.push(
+      <span key={i++} className="text-muted">
+        {m[0]}
+      </span>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return out;
+}
+
+/* ── CodeBlock — the hero. A tab header with the filename + a copy button that
+ * confirms inline; two-tone body in JetBrains Mono. Hairline border, no shadow. */
 export function CodeBlock({ label, code }: { label?: string; code: string }) {
   const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard?.writeText(code).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1000);
+      },
+      () => {},
+    );
+  };
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
-      {label && (
-        <div className="flex h-9 items-center justify-between border-b border-border px-3">
-          <span className="font-mono text-[11px] tracking-tight text-faint">{label}</span>
-          <button
-            type="button"
-            aria-label="Copy"
-            onClick={() => {
-              navigator.clipboard?.writeText(code).then(
-                () => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1200);
-                },
-                () => {},
-              );
-            }}
-            className="grid h-6 w-6 place-items-center rounded text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            {copied ? <Check size={13} weight="bold" className="text-verified" /> : <Copy size={13} />}
-          </button>
-        </div>
-      )}
-      <pre className="overflow-x-auto bg-card px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-foreground">
-        {code}
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex h-9 items-center justify-between border-b border-border pl-3 pr-1.5">
+        {label && <span className="font-mono text-[11px] text-faint">{label}</span>}
+        <button
+          type="button"
+          aria-label={copied ? "Copied" : "Copy"}
+          onClick={copy}
+          className="ui-tap ml-auto inline-flex h-6 items-center gap-1 rounded-lg px-1.5 text-[11px] text-faint outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.05] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <span className="relative grid h-3.5 w-3.5 place-items-center">
+            <Copy
+              size={13}
+              className={cn("absolute transition-opacity duration-100", copied && "opacity-0")}
+            />
+            <Check
+              size={13}
+              weight="bold"
+              className={cn(
+                "absolute text-verified transition-opacity duration-100",
+                copied ? "opacity-100" : "opacity-0",
+              )}
+            />
+          </span>
+          {copied && <span className="text-verified">Copied</span>}
+        </button>
+      </div>
+      <pre className="overflow-x-auto bg-card px-3.5 py-3 font-mono text-[13px] leading-[1.6] tabular-nums text-foreground">
+        {highlight(code)}
       </pre>
+    </div>
+  );
+}
+
+/* ── SegmentedControl — Stripe/Linear path & language selector. The active pill
+ * slides between options (transform + width, 180ms ease-out) rather than jumping.
+ * Reduced motion drops the slide (the global motion block strips the transition).
+ */
+export interface Segment<T extends string> {
+  id: T;
+  label: string;
+  icon?: React.ReactNode;
+}
+
+export function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+}: {
+  value: T;
+  onChange: (id: T) => void;
+  options: Segment<T>[];
+  ariaLabel?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = refs.current[value];
+    const c = containerRef.current;
+    if (!el || !c) return;
+    setPill({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [value, options]);
+
+  return (
+    <div
+      ref={containerRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className="relative inline-flex h-8 flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
+    >
+      {pill && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-0.5 top-0.5 rounded-md bg-accent/[0.1] transition-[transform,width] duration-[180ms] ease-out-expo"
+          style={{ transform: `translateX(${pill.left - 2}px)`, width: pill.width }}
+        />
+      )}
+      {options.map((o) => {
+        const sel = o.id === value;
+        return (
+          <button
+            key={o.id}
+            ref={(el) => {
+              refs.current[o.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={sel}
+            onClick={() => onChange(o.id)}
+            className={cn(
+              "ui-tap relative z-10 inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              sel
+                ? "font-medium text-accent"
+                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+            )}
+          >
+            {o.icon}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* The single primary action button (accent, scale-on-press). */
+export function PrimaryButton({
+  children,
+  className,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60",
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* Wraps list items so they fade + rise in, staggered, capped at 8. Decorative. */
+export function Stagger({ index, children }: { index: number; children: React.ReactNode }) {
+  return (
+    <div className="ui-row-in" style={{ ["--row-i" as string]: Math.min(index, 8) }}>
+      {children}
     </div>
   );
 }
@@ -343,7 +493,7 @@ export function ComingSoon({
       <ScaffoldSection title={title} description={description}>
         <div className="rounded-lg border border-border bg-card">
           <div className="flex flex-col items-center gap-2.5 py-10 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-faint">
+            <span className="grid h-10 w-10 place-items-center rounded-lg border border-border text-faint">
               {icon}
             </span>
             <p className="text-[13px] font-medium text-foreground">Coming soon</p>

@@ -86,9 +86,7 @@ export function RedactionSection() {
       >
         <SettingsCard mode="list">
         {config === null ? (
-          <EmptyState>
-            <Skeleton className="h-7 w-2/3" />
-          </EmptyState>
+          <RowSkeleton rows={3} trailing="w-9 rounded-full" />
         ) : (
           BUILTIN_DETECTORS.map((d) => {
             const info = DETECTOR_INFO[d];
@@ -127,12 +125,10 @@ export function RedactionSection() {
           }
         >
         {config === null ? (
-          <EmptyState>
-            <Skeleton className="h-7 w-1/2" />
-          </EmptyState>
+          <RowSkeleton rows={1} trailing="w-16 rounded-lg" />
         ) : config.custom.length === 0 ? (
           <EmptyState>
-            <p className="text-[12.5px] text-muted">
+            <p className="text-[13px] text-muted">
               No custom patterns. The built-in detectors above still apply.
             </p>
           </EmptyState>
@@ -214,7 +210,7 @@ function RuleSheet({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="grid h-7 w-7 place-items-center rounded-lg text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             ×
           </SheetClose>
@@ -256,9 +252,9 @@ function RuleSheet({
             />
           </Field>
           {preview && (
-            <div className="mt-2 rounded-md border border-border bg-background px-3 py-2.5">
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-faint">Result</div>
-              <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-secondary">
+            <div className="mt-2 rounded-lg border border-border bg-background px-3 py-2.5">
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">Result</div>
+              <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-secondary">
                 {preview.redacted}
               </pre>
               {preview.types.length > 0 && (
@@ -285,7 +281,7 @@ function RuleSheet({
                 pattern: pattern.trim() || undefined,
               })
             }
-            className="inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+            className="inline-flex h-8 items-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
           >
             Save pattern
           </button>
@@ -296,14 +292,32 @@ function RuleSheet({
 }
 
 const inputCls =
-  "mt-1.5 w-full rounded-md border border-border bg-card px-3 py-2 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30";
+  "mt-1.5 w-full rounded-lg border border-border bg-card px-3 py-2 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30";
+
+/* A loading state shaped like the detector/pattern rows (44px), so data swaps in
+ * with no layout shift. */
+function RowSkeleton({ rows, trailing }: { rows: number; trailing: string }) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex h-11 items-center gap-3 px-3.5">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="mt-1 h-2.5 w-56" />
+          </div>
+          <Skeleton className={`h-5 ${trailing}`} />
+        </div>
+      ))}
+    </>
+  );
+}
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="mb-3 block">
       <span className="text-[13px] font-medium text-secondary">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11.5px] text-muted">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-muted">{hint}</span>}
     </label>
   );
 }

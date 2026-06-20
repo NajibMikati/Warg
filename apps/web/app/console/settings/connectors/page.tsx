@@ -7,11 +7,12 @@
  * the existing 480px configuration Sheet, the rest are roadmap placeholders.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowSquareOut,
+  CaretDown,
   CircleNotch,
   Code,
   Lightning,
@@ -26,7 +27,7 @@ import {
   Row,
   Switch,
   StateRow,
-  StatusChip,
+  StatusDot,
   CodeBlock,
 } from "../ui";
 import { BrandMark } from "../brand-marks";
@@ -82,6 +83,8 @@ interface Connector {
   id: string;
   provider: string;
   key_hint: string;
+  /* Already returned by listConnectors; read-only here (no API change). */
+  updated_at?: string;
 }
 
 const SDK_SNIPPET = `const t = track(agent, { agentId, sessionId, authority, apiKey });
@@ -108,7 +111,6 @@ export default function ConnectorsPage() {
   const [endpoint, setEndpoint] = useState<Endpoint | null | undefined>(undefined);
   const [runtimes, setRuntimes] = useState<Runtime[] | null>(null);
   const [drawer, setDrawer] = useState<DrawerKind | null>(null);
-  const [manage, setManage] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "verified" | "tampered"; text: string } | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -170,10 +172,28 @@ export default function ConnectorsPage() {
   const runtimeConnected = (runtimes?.length ?? 0) > 0;
   const close = () => setDrawer(null);
 
+  /* The stored connector row backing a card (for identity + disconnect). */
+  const connectorRecord = (card: CatalogCard): Connector | null => {
+    if (card.drawer === "runtime" || card.drawer === "webhook") return null;
+    if (card.drawer === "slack") return slack;
+    if (card.connectorId) return byProvider(card.connectorId);
+    if (card.drawer) return byProvider(card.drawer);
+    return null;
+  };
+
   // One-click: full-page navigate to the connect route, which 302s straight to
   // the provider (or to the api-key paste path when OAuth is unavailable).
   const connectOAuth = (id: string) => {
     window.location.href = `/api/connectors/${id}/connect?account_id=${ACCOUNT}`;
+  };
+
+  // Disconnect (used by the inline Manage menu): clears the stored token/credential.
+  const disconnect = async (rowId: string) => {
+    try {
+      await fetch(`/api/connectors/${rowId}?account_id=${ACCOUNT}`, { method: "DELETE" });
+    } finally {
+      loadConnectors();
+    }
   };
 
   // The catalog, honest by construction: native labels come from the real
@@ -231,7 +251,7 @@ export default function ConnectorsPage() {
           <p
             aria-live="polite"
             className={cn(
-              "mb-1 flex items-start gap-1.5 text-[12px]",
+              "mb-1 flex items-start gap-1.5 text-[13px]",
               notice.tone === "verified" ? "text-verified" : "text-tampered",
             )}
           >
@@ -244,38 +264,62 @@ export default function ConnectorsPage() {
         <div className="flex flex-col gap-7">
           {groups.map((g) => (
             <ConnectorGroup key={g.label} label={g.label}>
-              {g.cards.map((card) => {
+              {g.cards.map((card, i) => {
                 const connected = card.status !== "soon" && isConnected(card);
                 const oauth = Boolean(card.oauth) && Boolean(card.connectorId);
+                const rec = connectorRecord(card);
                 let onAction: (() => void) | undefined;
                 let primaryLabel: string | undefined;
                 let secondary: { label: string; onClick: () => void } | undefined;
+                let manage: ManageMenu | undefined;
                 if (card.status === "soon") {
                   /* no action */
-                } else if (oauth) {
-                  if (connected) {
-                    primaryLabel = "Disconnect";
-                    onAction = () => setManage(card.connectorId!);
-                  } else {
-                    primaryLabel = "Connect";
-                    onAction = () => connectOAuth(card.connectorId!);
-                    if (card.drawer)
-                      secondary = { label: "Use API key", onClick: () => setDrawer(card.drawer!) };
+                } else if (connected) {
+                  // Connected: a quiet Manage menu. OAuth gets Reconnect + Disconnect;
+                  // credential/runtime connectors get Configure (their existing drawer).
+                  if (oauth) {
+                    manage = {
+                      items: [
+                        { label: "Reconnect", onClick: () => connectOAuth(card.connectorId!) },
+                        ...(rec
+                          ? [
+                              {
+                                label: "Disconnect",
+                                danger: true,
+                                confirm: true,
+                                onClick: () => void disconnect(rec.id),
+                              },
+                            ]
+                          : []),
+                      ],
+                    };
+                  } else if (card.drawer) {
+                    const open = () => setDrawer(card.drawer!);
+                    manage = { onManage: open };
                   }
+                } else if (oauth) {
+                  primaryLabel = "Connect";
+                  onAction = () => connectOAuth(card.connectorId!);
+                  if (card.drawer)
+                    secondary = { label: "Use API key", onClick: () => setDrawer(card.drawer!) };
                 } else if (card.drawer) {
                   onAction = () => setDrawer(card.drawer!);
                 }
                 return (
                   <ConnectorCard
                     key={card.name}
+                    index={i}
                     mark={markFor(card)}
                     name={card.name}
                     description={card.description}
                     labels={card.labels}
                     status={card.status === "soon" ? "soon" : connected ? "connected" : "available"}
+                    identity={connected ? connectedIdentity(card, rec, runtimes, endpoint) : undefined}
+                    connectedAt={connected ? rec?.updated_at : undefined}
                     onAction={onAction}
                     primaryLabel={primaryLabel}
                     secondary={secondary}
+                    manage={manage}
                   />
                 );
               })}
@@ -326,112 +370,31 @@ export default function ConnectorsPage() {
           }}
         />
       )}
-      {manage && (
-        <OAuthManageDrawer
-          provider={manage}
-          existing={byProvider(manage)}
-          onReconnect={() => connectOAuth(manage)}
-          onClose={() => setManage(null)}
-          onChanged={() => {
-            setManage(null);
-            loadConnectors();
-          }}
-        />
-      )}
     </ScaffoldContainer>
   );
 }
 
-/* ── OAuth manage drawer (connected via OAuth → Disconnect / Reconnect) ────── */
+/* Identity shown on a connected card: the account/scope warg now acts through. */
+function connectedIdentity(
+  card: CatalogCard,
+  rec: Connector | null,
+  runtimes: Runtime[] | null,
+  endpoint: Endpoint | null | undefined,
+): string | undefined {
+  if (card.drawer === "runtime") {
+    const n = runtimes?.length ?? 0;
+    return `${n} runtime${n === 1 ? "" : "s"} polling`;
+  }
+  if (card.drawer === "webhook") return endpoint ? hostOfUrl(endpoint.url) : undefined;
+  return rec?.key_hint || undefined;
+}
 
-function OAuthManageDrawer({
-  provider,
-  existing,
-  onReconnect,
-  onClose,
-  onChanged,
-}: {
-  provider: string;
-  existing: Connector | null;
-  onReconnect: () => void;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const connector = connectorById(provider);
-  const [removing, setRemoving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const disconnect = async () => {
-    if (!existing) return;
-    setRemoving(true);
-    setErr(null);
-    try {
-      const r = await fetch(`/api/connectors/${existing.id}?account_id=${ACCOUNT}`, {
-        method: "DELETE",
-      });
-      if (!r.ok) setErr("Could not disconnect.");
-      else onChanged();
-    } catch {
-      setErr("Could not disconnect.");
-    } finally {
-      setRemoving(false);
-    }
-  };
-
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="max-w-[480px]">
-        <DrawerHeader
-          mark={<BrandMark name={connector?.name ?? provider} size="sm" />}
-          title={`${connector?.name ?? provider} connection`}
-          onClose={onClose}
-        />
-        <div className="flex-1 overflow-y-auto px-5 py-4">
-          <div className="flex items-center gap-2">
-            <StatusChip tone="verified">Connected via OAuth</StatusChip>
-            {existing?.key_hint && (
-              <code className="font-mono text-[12px] text-muted">{existing.key_hint}</code>
-            )}
-          </div>
-          <p className="mt-3 text-[12px] leading-relaxed text-muted">
-            warg acts with your own granted token. Composio holds and refreshes it for this
-            deployment; warg reads it only when it executes an inverse. Disconnecting clears the
-            stored token and stops warg from acting through {connector?.name ?? provider}.
-          </p>
-          <button
-            type="button"
-            onClick={onReconnect}
-            className="mt-3 inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            Reconnect
-          </button>
-          {err && (
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
-              <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
-            </p>
-          )}
-        </div>
-        <DrawerFooter
-          onClose={onClose}
-          remove={
-            existing
-              ? {
-                  onRemove: () => void disconnect(),
-                  busy: removing,
-                  label: "Disconnect",
-                  busyLabel: "Disconnecting…",
-                }
-              : undefined
-          }
-          primary={
-            <button type="button" onClick={onClose} className={drawerPrimaryBtn}>
-              Done
-            </button>
-          }
-        />
-      </SheetContent>
-    </Sheet>
-  );
+function hostOfUrl(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 /* The universal MCP connector — captured + governed, no native connector needed. */
@@ -441,8 +404,8 @@ function McpUniversalCard() {
       <div className="flex min-w-0 items-start gap-3">
         <BrandMark name="MCP" icon={Lightning} color="#0EA5E9" />
         <div className="min-w-0">
-          <span className="text-[13.5px] font-medium text-foreground">{MCP_UNIVERSAL.title}</span>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">{MCP_UNIVERSAL.description}</p>
+          <span className="text-[13px] font-medium text-foreground">{MCP_UNIVERSAL.title}</span>
+          <p className="mt-1 text-[13px] leading-relaxed text-muted">{MCP_UNIVERSAL.description}</p>
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap gap-1.5">
@@ -470,55 +433,82 @@ function ConnectorGroup({ label, children }: { label: string; children: React.Re
 /* A small, honest capability chip. JetBrains-free label text, hairline border. */
 function CapabilityChip({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-border bg-foreground/[0.02] px-2 py-0.5 text-[10.5px] font-medium text-muted">
+    <span className="inline-flex items-center rounded-full border border-border bg-foreground/[0.02] px-2 py-0.5 text-[11px] font-medium text-muted">
       {label}
     </span>
   );
 }
 
+/* The Manage menu shape: either a single Configure action, or a list of items
+ * (Reconnect / Disconnect) where a `confirm` item flips to an inline confirm. */
+type ManageItem = { label: string; onClick: () => void; danger?: boolean; confirm?: boolean };
+type ManageMenu = { onManage?: () => void; items?: ManageItem[] };
+
 function ConnectorCard({
+  index,
   mark,
   name,
   description,
   labels,
   status,
+  identity,
+  connectedAt,
   onAction,
   primaryLabel,
   secondary,
+  manage,
 }: {
+  index?: number;
   mark?: React.ReactNode;
   name: string;
   description: string;
   labels?: string[];
   status: ConnectorStatus;
+  identity?: string;
+  connectedAt?: string;
   onAction?: () => void;
   primaryLabel?: string;
   secondary?: { label: string; onClick: () => void };
+  manage?: ManageMenu;
 }) {
   const soon = status === "soon";
+  const connected = status === "connected";
   return (
     <div
       className={cn(
-        "group flex flex-col rounded-xl border border-border bg-card p-4 transition-colors duration-150",
+        "ui-tap ui-row-in flex flex-col rounded-xl border border-border bg-card p-4",
         !soon && "[@media(hover:hover)and(pointer:fine)]:hover:border-border-strong",
         soon && "opacity-[0.82]",
       )}
+      style={{ ["--row-i" as string]: Math.min(index ?? 0, 8) }}
     >
       <div className="flex items-start justify-between gap-2">
         {mark ?? <BrandMark name={name} />}
-        {status === "connected" ? (
-          <StatusChip tone="verified">Connected</StatusChip>
-        ) : status === "soon" ? (
-          <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-faint">
+        {soon && (
+          <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-faint">
             Soon
           </span>
-        ) : null}
+        )}
       </div>
-      <span className="mt-3 truncate text-[13.5px] font-medium text-foreground">{name}</span>
-      <p className="mt-1 line-clamp-2 min-h-[34px] text-[12px] leading-relaxed text-muted">
-        {description}
-      </p>
-      {labels && labels.length > 0 && (
+      <span className="mt-3 truncate text-[13px] font-medium text-foreground">{name}</span>
+      {connected ? (
+        <div className="mt-1.5 flex min-h-[36px] flex-col gap-0.5">
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
+            <StatusDot tone="verified" />
+            {identity ? <span className="truncate font-mono text-secondary">{identity}</span> : "Connected"}
+          </span>
+          {connectedAt && (
+            <span className="font-mono text-[11px] tabular-nums text-muted">
+              connected {relTime(connectedAt)}
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] leading-relaxed text-muted">
+          {description}
+        </p>
+      )}
+      {!connected && labels && labels.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {labels.map((l) => (
             <CapabilityChip key={l} label={l} />
@@ -527,21 +517,143 @@ function ConnectorCard({
       )}
       {!soon && (
         <div className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onAction}
-            className="inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            {primaryLabel ?? (status === "connected" ? "Configure" : "Connect")}
-          </button>
-          {secondary && (
-            <button
-              type="button"
-              onClick={secondary.onClick}
-              className="inline-flex h-8 items-center rounded-md px-2 text-[12px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              {secondary.label}
-            </button>
+          {connected ? (
+            <ManageControl name={name} manage={manage} />
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onAction}
+                className="ui-press inline-flex h-8 items-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                {primaryLabel ?? "Connect"}
+              </button>
+              {secondary && (
+                <button
+                  type="button"
+                  onClick={secondary.onClick}
+                  className="ui-tap inline-flex h-8 items-center rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  {secondary.label}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Quiet right-aligned Manage control. A single Configure action, or a small menu
+ * with Reconnect / Disconnect where Disconnect asks an inline confirm (no modal). */
+function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) {
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<ManageItem | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+        setConfirming(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setConfirming(null);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (manage?.onManage) {
+    return (
+      <button
+        type="button"
+        onClick={manage.onManage}
+        className="ui-tap ml-auto inline-flex h-8 items-center rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        Manage
+      </button>
+    );
+  }
+  if (!manage?.items?.length) return null;
+
+  return (
+    <div ref={ref} className="relative ml-auto">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((o) => !o);
+          setConfirming(null);
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="ui-tap inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        Manage <CaretDown size={12} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-20 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-border-strong bg-card p-1"
+        >
+          {confirming ? (
+            <div className="px-2 py-1.5">
+              <p className="text-[13px] text-foreground">Disconnect {name}?</p>
+              <p className="mt-0.5 text-[11px] text-muted">warg stops acting through it.</p>
+              <div className="mt-2 flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirming(null)}
+                  className="ui-tap inline-flex h-7 items-center rounded-lg border border-border px-2 text-[13px] text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    confirming.onClick();
+                    setOpen(false);
+                    setConfirming(null);
+                  }}
+                  className="ui-press inline-flex h-7 items-center rounded-lg bg-tampered px-2 text-[13px] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-tampered/50"
+                >
+                  Disconnect
+                </button>
+              </div>
+            </div>
+          ) : (
+            manage.items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  if (it.confirm) setConfirming(it);
+                  else {
+                    it.onClick();
+                    setOpen(false);
+                  }
+                }}
+                className={cn(
+                  "ui-tap flex w-full items-center rounded-lg px-2 py-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  it.danger
+                    ? "text-tampered [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10"
+                    : "text-secondary [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
+                )}
+              >
+                {it.label}
+              </button>
+            ))
           )}
         </div>
       )}
@@ -560,7 +672,7 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
           onClose={onClose}
         />
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <p className="text-[12.5px] text-muted">
+          <p className="text-[13px] text-muted">
             In-process compensation handlers registered from your agent code. Matched first when
             warg needs to undo an action.
           </p>
@@ -580,14 +692,14 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-[12px] text-muted">
+            <p className="mt-3 text-[13px] text-muted">
               No runtime is polling right now. Register a handler and the poller starts
               automatically.
             </p>
           )}
           <Link
             href="/docs/reversibility"
-            className="mt-3 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+            className="mt-3 inline-flex w-fit items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
           >
             Executed vs recorded compensation <ArrowSquareOut size={12} />
           </Link>
@@ -665,7 +777,7 @@ function WebhookDrawer({
         />
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <label className="text-[12px] font-medium text-foreground" htmlFor="wh-url">
+          <label className="text-[13px] font-medium text-foreground" htmlFor="wh-url">
             Endpoint URL
           </label>
           <input
@@ -675,7 +787,7 @@ function WebhookDrawer({
             placeholder="https://your-app.example.com/warg/compensations"
             className={drawerInput}
           />
-          <p className="mt-1.5 text-[12px] text-muted">
+          <p className="mt-1.5 text-[13px] text-muted">
             warg POSTs the compensation context here, signed with HMAC-SHA256.
           </p>
 
@@ -693,7 +805,7 @@ function WebhookDrawer({
 
           {freshSecret && (
             <div className="mt-4">
-              <p className="mb-1.5 text-[12px] text-muted">
+              <p className="mb-1.5 text-[13px] text-muted">
                 Signing secret — shown once. Store it now; afterwards only the last 4
                 characters remain visible.
               </p>
@@ -703,12 +815,12 @@ function WebhookDrawer({
 
           {existing && (
             <div className="mt-5 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-muted">Send a sample event.</span>
+              <span className="text-[13px] text-muted">Send a sample event.</span>
               <div className="flex items-center gap-2">
                 {testStatus && (
                   <code
                     className={cn(
-                      "font-mono text-[12px] tabular-nums",
+                      "font-mono text-[13px] tabular-nums",
                       testStatus.startsWith("HTTP 2") ? "text-verified" : "text-tampered",
                     )}
                   >
@@ -729,7 +841,7 @@ function WebhookDrawer({
           )}
 
           {err && (
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+            <p className="mt-3 flex items-start gap-1.5 text-[13px] text-tampered">
               <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
             </p>
           )}
@@ -857,7 +969,7 @@ function SlackDrawer({
         />
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <label className="text-[12px] font-medium text-foreground" htmlFor="slack-token">
+          <label className="text-[13px] font-medium text-foreground" htmlFor="slack-token">
             Bot token
           </label>
           <input
@@ -868,13 +980,13 @@ function SlackDrawer({
             placeholder={existing ? "xoxb-… (paste a new token to replace)" : "xoxb-…"}
             className={drawerInput}
           />
-          <p className="mt-1.5 text-[12px] text-muted">
+          <p className="mt-1.5 text-[13px] text-muted">
             Needs the <code className="font-mono text-[11px]">chat:write</code> scope. Encrypted at
             rest and never shown again.
           </p>
 
           <label
-            className="mt-4 block text-[12px] font-medium text-foreground"
+            className="mt-4 block text-[13px] font-medium text-foreground"
             htmlFor="slack-secret"
           >
             Signing secret
@@ -889,7 +1001,7 @@ function SlackDrawer({
           />
 
           <label
-            className="mt-4 block text-[12px] font-medium text-foreground"
+            className="mt-4 block text-[13px] font-medium text-foreground"
             htmlFor="slack-channel"
           >
             Channel ID
@@ -903,8 +1015,8 @@ function SlackDrawer({
           />
 
           <div className="mt-5">
-            <p className="mb-1.5 text-[12px] font-medium text-foreground">Setup</p>
-            <ol className="list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-muted">
+            <p className="mb-1.5 text-[13px] font-medium text-foreground">Setup</p>
+            <ol className="list-decimal space-y-1 pl-4 text-[13px] leading-relaxed text-muted">
               <li>Create a Slack app and install it to your workspace.</li>
               <li>
                 Add the <code className="font-mono text-[11px]">chat:write</code> bot scope and
@@ -919,7 +1031,7 @@ function SlackDrawer({
             </ol>
             <Link
               href="/docs/approvals"
-              className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+              className="mt-2 inline-flex items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
             >
               Deciding from Slack <ArrowSquareOut size={12} />
             </Link>
@@ -927,12 +1039,12 @@ function SlackDrawer({
 
           {existing && (
             <div className="mt-4 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-muted">Send a sample approval card.</span>
+              <span className="text-[13px] text-muted">Send a sample approval card.</span>
               <div className="flex items-center gap-2">
                 {testStatus && (
                   <code
                     className={cn(
-                      "font-mono text-[12px]",
+                      "font-mono text-[13px]",
                       testStatus === "delivered" ? "text-verified" : "text-tampered",
                     )}
                   >
@@ -953,7 +1065,7 @@ function SlackDrawer({
           )}
 
           {err && (
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+            <p className="mt-3 flex items-start gap-1.5 text-[13px] text-tampered">
               <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
             </p>
           )}
@@ -1046,7 +1158,7 @@ function StripeDrawer({
         />
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <label className="text-[12px] font-medium text-foreground" htmlFor="stripe-key">
+          <label className="text-[13px] font-medium text-foreground" htmlFor="stripe-key">
             Restricted key
           </label>
           <input
@@ -1057,13 +1169,13 @@ function StripeDrawer({
             placeholder={existing ? `rk_…${existing.key_hint} (paste a new key to replace)` : "rk_live_…"}
             className={drawerInput}
           />
-          <p className="mt-2 text-[12px] leading-relaxed text-muted">
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
             Use a restricted key with write access to Refunds, Subscriptions, and Customers
             only. Encrypted at rest (AES-256-GCM) and never shown again.
           </p>
 
           {err && (
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+            <p className="mt-3 flex items-start gap-1.5 text-[13px] text-tampered">
               <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
             </p>
           )}
@@ -1186,7 +1298,7 @@ function NativeConnectorDrawer({
             const f = NATIVE_FIELDS[k] ?? { label: k, placeholder: "", secret: true };
             return (
               <div key={k} className={i === 0 ? "" : "mt-4"}>
-                <label className="text-[12px] font-medium text-foreground" htmlFor={`native-${k}`}>
+                <label className="text-[13px] font-medium text-foreground" htmlFor={`native-${k}`}>
                   {f.label}
                 </label>
                 <input
@@ -1206,23 +1318,23 @@ function NativeConnectorDrawer({
             );
           })}
 
-          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+          <p className="mt-3 text-[13px] leading-relaxed text-muted">
             Uses your own credentials. Stored encrypted at rest (AES-256-GCM) and decrypted only when
             warg executes an inverse; never shown again.
           </p>
           {provider === "postgres" && (
-            <p className="mt-2 text-[12px] leading-relaxed text-muted">
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">
               Postgres restores rows inside a transaction from captured prior state. With no captured
               prior state it refuses to act rather than guess.
             </p>
           )}
-          <p className="mt-2 text-[12px] leading-relaxed text-faint">
+          <p className="mt-2 text-[13px] leading-relaxed text-faint">
             In dev, set <code className="font-mono text-[11px]">{NATIVE_SANDBOX_ENV[provider]}</code>{" "}
             to point at a sandbox.
           </p>
 
           {err && (
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+            <p className="mt-3 flex items-start gap-1.5 text-[13px] text-tampered">
               <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
             </p>
           )}
@@ -1274,7 +1386,7 @@ function DrawerHeader({
       </div>
       <SheetClose
         aria-label="Close"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <X size={16} />
       </SheetClose>
@@ -1300,7 +1412,7 @@ function DrawerFooter({
           type="button"
           onClick={remove.onRemove}
           disabled={remove.busy}
-          className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+          className="ui-tap inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           {remove.busy ? (remove.busyLabel ?? "Removing…") : (remove.label ?? "Remove")}
         </button>
@@ -1311,7 +1423,7 @@ function DrawerFooter({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="ui-tap inline-flex h-8 items-center rounded-lg border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {closeLabel}
         </button>
@@ -1322,13 +1434,13 @@ function DrawerFooter({
 }
 
 const drawerInput =
-  "mt-1.5 h-9 w-full rounded-md border border-border bg-background px-2.5 font-mono text-[12px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+  "ui-tap mt-1.5 h-9 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
 const drawerGhostBtn =
-  "inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50";
+  "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50";
 
 const drawerPrimaryBtn =
-  "inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60";
+  "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60";
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 

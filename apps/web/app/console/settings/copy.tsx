@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 export function CopyField({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex items-center gap-2 rounded-md border border-border bg-background p-1 pl-2.5">
-      <code className="flex-1 truncate font-mono text-[12px]">{value}</code>
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-background p-1 pl-2.5">
+      <code className="flex-1 truncate font-mono text-[13px]">{value}</code>
       <Button
         variant="subtle"
         size="sm"
@@ -17,7 +17,7 @@ export function CopyField({ value }: { value: string }) {
           try {
             await navigator.clipboard.writeText(value);
             setCopied(true);
-            setTimeout(() => setCopied(false), 1400);
+            setTimeout(() => setCopied(false), 1000);
           } catch {
             /* clipboard unavailable */
           }

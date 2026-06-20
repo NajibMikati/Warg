@@ -705,3 +705,41 @@ Same as Phase 10: inverse/compensation logic, executor resolution, event schema,
 hashing, and the verifier are unchanged. `resolveCredentials` and the encrypted
 `connector_credentials` store are byte-for-byte the same; no second credential
 store, no new migration. Google deferred; Postgres and Stripe stay api_key.
+
+# Phase 12: World-class Settings + Connect surface
+
+A cosmetic + IA + micro-interaction pass to bring Settings and Connect to a
+Stripe/Linear/Resend/Vercel bar. Elevation is now the 1px hairline border only
+(no card shadows); a single, consistent type scale (11/13/14/19); 44px dense
+rows; two radii (8px controls, 10px cards/lists); one accent (#5B5BD6) reserved
+for the active selector, focus rings, primary buttons, and links. Motion is
+centralized on `--ease-out` (140ms taps, scale-on-press, 180ms sliding selector,
+160ms reveal, staggered list-enter) and respects `prefers-reduced-motion`. No
+connector logic, executor, event-chain, or auth/credential-resolution change; key
+injection reuses the key the page already holds (no new endpoint).
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/tailwind.config.ts` | Added the `xl: 10px` radius (cards/lists/code) so the surface uses exactly two radii (8px controls, 10px containers); removed the now-unused `boxShadow.card`/`card-hover` utilities. |
+| `apps/web/app/globals.css` | Deleted the unused `--shadow-card`/`--shadow-card-hover` tokens (elevation = hairline border; the drawer keeps its own scoped `shadow-xl`). Added centralized micro-interaction primitives: `.ui-tap` (140ms color transition on `--ease-out`), `.ui-press` (adds scale(0.97) on `:active`, gated to no-preference), `.ui-row-in` (staggered fade+rise list enter, 40ms steps), and `.ui-reveal` (160ms height+opacity). Skeleton pulse tuned to 1.2s linear opacity (not a moving gradient). All transform/position motion drops under `prefers-reduced-motion`. |
+| `apps/web/app/console/settings/ui.tsx` | The shared primitives, rebuilt: page title 19/600 (-0.02em); section titles 14/500; body/rows 13; meta/labels/chips 11. `StateRow` + `CardFooter` 52→44px; cards/lists `rounded-xl` with no shadow. New `CodeBlock` (filename tab header, right-aligned copy with inline "Copied" + icon cross-fade, two-tone JetBrains-Mono highlight at 13px/1.6, hairline border). New `SegmentedControl` (sliding accent pill, transform+width 180ms `--ease-out`), `PrimaryButton` (scale-on-press), and `Stagger` (capped list-enter). `StatusDot` defaults to 6px. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Path selector (Gateway · MCP · SDK) and the Provider toggle now use the sliding `SegmentedControl`. Removed the dropdown drop-shadow (hairline only); MCP list/skeleton, drawer inputs, and buttons normalized to the 8/10 radii, 13px type, `ui-tap`/`ui-press`, and hover-gated states. Added the server-only scope note under the workspace key. |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | Removed the waiting-indicator shadow; key field, provider-key field, and icon buttons normalized to 13px/8px radii, `ui-tap`/`ui-press`, hover-gated. |
+| `apps/web/app/console/settings/connectors/page.tsx` | Part D connected state: each connected card shows a 6px verified dot, the connected account identity (mono), a "connected <relative-time>" line (mono, reads the existing `updated_at`), and a quiet right-aligned **Manage** — OAuth gets a small Reconnect / Disconnect menu with inline confirm (no modal); credential connectors get Configure. Removed the OAuth manage drawer (superseded). Cards stagger in. Type/radii/shadow normalized throughout the drawers. |
+| `apps/web/app/console/settings/api-keys.tsx` | Active keys stagger in; loading renders a skeleton matched to the 44px row (zero layout shift) instead of a text line; primary button scale-on-press; revoke button hover-gated. |
+| `apps/web/app/console/settings/security/redaction-section.tsx` | Loading states render row-shaped skeletons (44px, same columns) instead of a lone bar; type/radii normalized. |
+| `apps/web/app/console/settings/security/page.tsx` | Link/type normalized to the scale. |
+| `apps/web/app/console/settings/appearance/page.tsx` | Type/radii normalized; replaced a `transition: all` on the rail mock with an explicit `transition-[width]` on `--ease-out`. |
+| `apps/web/app/console/settings/page.tsx` | Danger-zone card de-shadowed; dialog title to 14px; primary/destructive buttons scale-on-press; type/radii normalized. |
+| `apps/web/app/console/settings/copy.tsx` | Field radius/type to 8px/13px; copy confirm shortened to ~1s. |
+| `CHANGES.md` | This section. |
+
+## Notes
+
+The segmented control's active pill and its segment buttons use a 6px inner
+radius nested inside the 8px container (8px − 2px inset) — the correct Linear/
+Stripe nesting, the one intentional exception to the 8/10 rule. The drawer
+(`components/ui/sheet.tsx`) keeps its scoped `shadow-xl`, the single permitted
+drop shadow. No logic/API/credential/executor/event-chain files were touched.

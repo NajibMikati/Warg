@@ -48,10 +48,9 @@ const config: Config = {
         sm: "4px",
         md: "6px",
         lg: "8px",
-      },
-      boxShadow: {
-        card: "var(--shadow-card)",
-        "card-hover": "var(--shadow-card-hover)",
+        // Cards / lists / code blocks. Buttons, inputs, chips stay at lg (8px);
+        // pills stay full. Two radii on the settings surface: 8px and 10px.
+        xl: "10px",
       },
       transitionTimingFunction: {
         // Strong custom curves — the built-in CSS easings are too weak.

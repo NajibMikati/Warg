@@ -119,6 +119,19 @@ The key design: OAuth and paste both end as the **same** encrypted
 the execute path cannot tell a granted token from a pasted one. There is no
 second credential store.
 
+### Managing a connection
+
+Once connected, the catalog card shows the connected account identity, a verified
+status dot, and how long ago it connected. A quiet **Manage** control on the card
+opens a small menu:
+
+- **Reconnect** re-runs the one-click flow (re-grant scopes, or swap accounts).
+- **Disconnect** asks for an inline confirm, then clears the stored credential so
+  warg stops acting through that connector. Recorded evidence is never altered.
+
+API-key connectors (Stripe, Postgres, Slack) show **Manage** too; it reopens the
+configuration drawer where you can paste a new key or remove the connector.
+
 <Callout type="info">
   **Where tokens live, by connector type.** For oauth2 connectors (GitHub,
   Shopify) the OAuth tokens are held and refreshed by **Composio**, scoped per

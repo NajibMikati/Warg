@@ -20,7 +20,9 @@ import {
   QuietButton,
   EmptyState,
   CodeBlock,
+  Stagger,
 } from "./ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -174,7 +176,7 @@ export function ApiKeysSection() {
                 type="button"
                 onClick={onCreate}
                 disabled={busy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
               >
                 <Plus size={14} weight="bold" /> New key
               </button>
@@ -186,7 +188,7 @@ export function ApiKeysSection() {
             value={account}
             onChange={(e) => setAccount(e.target.value)}
             aria-label="Account"
-            className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           >
             {accounts.length === 0 && <option value={account}>{account}</option>}
             {accounts.map((a) => (
@@ -202,7 +204,7 @@ export function ApiKeysSection() {
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Production agents"
             aria-label="Key label"
-            className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
         </Row>
         </SettingsCard>
@@ -211,47 +213,65 @@ export function ApiKeysSection() {
       <ScaffoldSection title="Active keys" description="Keys with write access to this account. Roll to rotate or revoke to invalidate.">
         <SettingsCard mode="list">
         {loading && activeKeys.length === 0 ? (
-          <EmptyState>
-            <p className="text-[12.5px] text-muted">Provisioning your key…</p>
-          </EmptyState>
+          <KeyRowSkeleton />
         ) : activeKeys.length === 0 ? (
           <EmptyState>
-            <p className="text-[12.5px] text-muted">No active keys. Create one above.</p>
+            <p className="text-[13px] text-muted">No active keys. Create one above.</p>
           </EmptyState>
         ) : (
-          activeKeys.map((k) => (
-            <StateRow
-              key={k.id}
-              name={`${k.key_prefix}••••••••••••`}
-              meta={
-                k.last_used_at
-                  ? `${k.label ? `${k.label} · ` : ""}last used ${new Date(k.last_used_at).toLocaleString()}`
-                  : `${k.label ? `${k.label} · ` : ""}never used`
-              }
-              trailing={
-                <>
-                  <QuietButton onClick={() => roll(k)} disabled={busy}>
-                    <ArrowsClockwise size={13} className="mr-1.5" /> Roll
-                  </QuietButton>
-                  <button
-                    type="button"
-                    onClick={() => revoke(k.id)}
-                    disabled={busy}
-                    aria-label="Revoke key"
-                    className={cn(
-                      "grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150",
-                      "hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
-                    )}
-                  >
-                    <Trash size={15} />
-                  </button>
-                </>
-              }
-            />
+          activeKeys.map((k, i) => (
+            <Stagger key={k.id} index={i}>
+              <StateRow
+                name={`${k.key_prefix}••••••••••••`}
+                meta={
+                  k.last_used_at
+                    ? `${k.label ? `${k.label} · ` : ""}last used ${new Date(k.last_used_at).toLocaleString()}`
+                    : `${k.label ? `${k.label} · ` : ""}never used`
+                }
+                trailing={
+                  <>
+                    <QuietButton onClick={() => roll(k)} disabled={busy}>
+                      <ArrowsClockwise size={13} className="mr-1.5" /> Roll
+                    </QuietButton>
+                    <button
+                      type="button"
+                      onClick={() => revoke(k.id)}
+                      disabled={busy}
+                      aria-label="Revoke key"
+                      className={cn(
+                        "ui-tap grid h-7 w-7 place-items-center rounded-lg text-muted outline-none",
+                        "[@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 [@media(hover:hover)and(pointer:fine)]:hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
+                      )}
+                    >
+                      <Trash size={15} />
+                    </button>
+                  </>
+                }
+              />
+            </Stagger>
           ))
         )}
         </SettingsCard>
       </ScaffoldSection>
     </ScaffoldContainer>
+  );
+}
+
+/* Loading state that matches the active-key row layout exactly (same 44px height,
+ * same columns) so real data swaps in with zero layout shift. */
+function KeyRowSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 2 }).map((_, i) => (
+        <div key={i} className="flex h-11 items-center gap-3 px-3.5">
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-44" />
+            <Skeleton className="mt-1 h-2.5 w-28" />
+          </div>
+          <Skeleton className="h-7 w-16 rounded-lg" />
+          <Skeleton className="h-7 w-7 rounded-lg" />
+        </div>
+      ))}
+    </>
   );
 }

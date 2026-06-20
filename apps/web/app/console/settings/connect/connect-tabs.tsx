@@ -26,6 +26,8 @@ import {
   QuietButton,
   CodeBlock,
   Switch,
+  SegmentedControl,
+  PrimaryButton,
 } from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
@@ -47,11 +49,6 @@ type Door = "gateway" | "mcp" | "sdk";
 
 export function ConnectTabs({ origin, account }: { origin: string; account: string }) {
   const [door, setDoor] = useState<Door>("gateway");
-  const opts: [Door, string][] = [
-    ["gateway", "Gateway"],
-    ["mcp", "MCP"],
-    ["sdk", "SDK"],
-  ];
   return (
     <ScaffoldContainer>
       <PageHeader
@@ -62,24 +59,16 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
         title="Connect your agent"
         description="Inbound traffic. Route an agent through warg so every action is gated, recorded, and reversible. Pick the door that matches how your agent runs."
       >
-        <div className="flex h-[26px] w-fit items-center rounded-md border border-border bg-card p-0.5">
-          {opts.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setDoor(v)}
-              aria-pressed={door === v}
-              className={cn(
-                "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                door === v
-                  ? "bg-accent/[0.1] font-medium text-accent"
-                  : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          ariaLabel="Connection path"
+          value={door}
+          onChange={setDoor}
+          options={[
+            { id: "gateway", label: "Gateway" },
+            { id: "mcp", label: "MCP" },
+            { id: "sdk", label: "SDK" },
+          ]}
+        />
 
         <div className="mt-6">
           {door === "gateway" && <GatewayTab origin={origin} account={account} />}
@@ -120,7 +109,7 @@ function Step({
       </div>
       <div className="min-w-0 pb-6">
         <div className="text-[13px] font-medium text-foreground">{title}</div>
-        {description && <p className="mt-0.5 text-[12.5px] text-muted">{description}</p>}
+        {description && <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{description}</p>}
         {children && <div className="mt-2">{children}</div>}
       </div>
     </li>
@@ -130,7 +119,7 @@ function Step({
 function CaptionedField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[11.5px] text-faint">{label}</span>
+      <span className="text-[11px] text-faint">{label}</span>
       <CopyField value={value} />
     </div>
   );
@@ -152,28 +141,16 @@ function ProviderToggle({
   onChange: (id: ProviderId) => void;
 }) {
   return (
-    <div className="flex h-9 w-fit items-center rounded-md border border-border bg-card p-0.5">
-      {PROVIDERS.map((p) => {
-        const sel = p.id === value;
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onChange(p.id)}
-            aria-pressed={sel}
-            className={cn(
-              "flex h-full items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-              sel
-                ? "bg-accent/[0.1] font-medium text-accent"
-                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-            )}
-          >
-            <FrameworkMark id={p.id} size={15} />
-            {p.name}
-          </button>
-        );
-      })}
-    </div>
+    <SegmentedControl
+      ariaLabel="Provider"
+      value={value}
+      onChange={onChange}
+      options={PROVIDERS.map((p) => ({
+        id: p.id,
+        label: p.name,
+        icon: <FrameworkMark id={p.id} size={15} />,
+      }))}
+    />
   );
 }
 
@@ -215,14 +192,14 @@ function ClientPicker({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] outline-none transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="ui-tap flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-[13px] outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {chosen.brand && <FrameworkMark id={chosen.brand} size={15} />}
         <span className="font-medium text-foreground">{chosen.name}</span>
         <CaretUpDown size={14} className="ml-auto shrink-0 text-faint" />
       </button>
       {open && (
-        <div className="absolute left-0 right-0 z-20 mt-1.5 overflow-hidden rounded-lg border border-border bg-card shadow-card-hover">
+        <div className="absolute left-0 right-0 z-20 mt-1.5 overflow-hidden rounded-xl border border-border-strong bg-card">
           <div className="flex items-center gap-2 border-b border-border px-2.5">
             <MagnifyingGlass size={14} className="shrink-0 text-faint" />
             <input
@@ -236,7 +213,7 @@ function ClientPicker({
           </div>
           <div className="max-h-64 overflow-y-auto p-1">
             {items.length === 0 ? (
-              <div className="px-2.5 py-6 text-center text-[12.5px] text-muted">No matches</div>
+              <div className="px-2.5 py-6 text-center text-[13px] text-muted">No matches</div>
             ) : (
               items.map((it) => {
                 const sel = it.id === value;
@@ -250,10 +227,10 @@ function ClientPicker({
                       setQuery("");
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none transition-colors duration-150",
+                      "ui-tap flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none",
                       sel
                         ? "bg-accent/[0.08] text-foreground"
-                        : "text-secondary hover:bg-foreground/[0.04] hover:text-foreground",
+                        : "text-secondary [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
                     )}
                   >
                     {it.brand ? (
@@ -298,11 +275,11 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       >
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11.5px] text-faint">Provider</span>
+            <span className="text-[11px] text-faint">Provider</span>
             <ProviderToggle value={provider} onChange={setProvider} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11.5px] text-faint">How you call it</span>
+            <span className="text-[11px] text-faint">How you call it</span>
             <ClientPicker value={client} onChange={setClient} />
           </div>
         </div>
@@ -314,8 +291,11 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11.5px] text-faint">Workspace key</span>
+            <span className="text-[11px] text-faint">Workspace key</span>
             <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
+            <p className="text-[11px] text-faint">
+              Server-only. Keep it on your backend; never ship it to a browser or client app.
+            </p>
           </div>
           <ProviderKeyField account={account} provider={provider} />
         </div>
@@ -394,9 +374,14 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
         >
           <div className="flex flex-col gap-2.5">
             {servers === null ? (
-              <Skeleton className="h-[52px] w-full rounded-lg" />
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
+                <div className="flex h-11 items-center gap-3 px-3.5">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="ml-auto h-[22px] w-16 rounded-full" />
+                </div>
+              </div>
             ) : servers.length > 0 ? (
-              <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
+              <div className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="divide-y divide-border">
                   {servers.map((s) => (
                     <StateRow
@@ -419,7 +404,7 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
             <button
               type="button"
               onClick={() => setEditing("new")}
-              className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="ui-press inline-flex h-8 w-fit items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <Plus size={13} weight="bold" /> Add server
             </button>
@@ -553,7 +538,7 @@ function ServerDrawer({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X size={16} />
           </SheetClose>
@@ -633,7 +618,7 @@ function ServerDrawer({
               label="Record protocol traffic"
             />
           </label>
-          <p className="-mt-2 text-[11.5px] text-faint">
+          <p className="-mt-2 text-[11px] text-faint">
             Off by default: evidence is actions, not plumbing. On records initialize and
             tools/list as low-noise mcp_protocol events.
           </p>
@@ -645,7 +630,7 @@ function ServerDrawer({
           )}
 
           {err && (
-            <p className="flex items-start gap-1.5 text-[12px] text-tampered">
+            <p className="flex items-start gap-1.5 text-[13px] text-tampered">
               <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
             </p>
           )}
@@ -657,7 +642,7 @@ function ServerDrawer({
               type="button"
               onClick={() => void remove()}
               disabled={removing || busy}
-              className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              className="ui-tap inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               {removing ? "Removing…" : "Remove"}
             </button>
@@ -669,18 +654,16 @@ function ServerDrawer({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="inline-flex h-8 items-center rounded-md border border-border bg-card px-3.5 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              className="ui-tap inline-flex h-8 items-center rounded-lg border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               Cancel
             </button>
-            <button
-              type="button"
+            <PrimaryButton
               onClick={() => void save()}
               disabled={busy || !name.trim() || !/^https?:\/\//.test(upstream.trim())}
-              className="inline-flex h-8 items-center rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60"
             >
               {busy ? "Saving…" : "Save"}
-            </button>
+            </PrimaryButton>
           </div>
         </footer>
       </SheetContent>
@@ -699,15 +682,15 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[12px] font-medium text-foreground">{label}</label>
+      <label className="text-[13px] font-medium text-foreground">{label}</label>
       {children}
-      {hint && <p className="text-[11.5px] leading-relaxed text-faint">{hint}</p>}
+      {hint && <p className="text-[11px] leading-relaxed text-faint">{hint}</p>}
     </div>
   );
 }
 
 const inputCls =
-  "h-9 w-full rounded-md border border-border bg-background px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+  "ui-tap h-9 w-full rounded-lg border border-border bg-background px-2.5 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
 /* ════════════════════════════ SDK tab ═════════════════════════════════════ */
 
@@ -750,7 +733,7 @@ const issueRefund = t.wrap(refund, {
           <WaitingIndicator account={account} idleLabel="Listening for your first action" liveLabel="First action received" />
           <Link
             href="/docs/sdk"
-            className="inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
+            className="inline-flex w-fit items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
           >
             SDK quickstart <ArrowRight size={12} />
           </Link>

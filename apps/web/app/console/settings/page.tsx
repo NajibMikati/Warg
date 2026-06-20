@@ -50,7 +50,7 @@ export default function GeneralPage() {
                 type="button"
                 onClick={save}
                 disabled={!dirty}
-                className="inline-flex h-8 items-center rounded-md bg-accent px-3.5 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                className="ui-press inline-flex h-8 items-center rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
               >
                 Save changes
               </button>
@@ -63,7 +63,7 @@ export default function GeneralPage() {
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && save()}
               aria-label="Workspace name"
-              className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
             />
           </Row>
           <Divider />
@@ -81,11 +81,11 @@ export default function GeneralPage() {
       >
         <SettingsCard mode="list">
           <div className="flex flex-col gap-1.5 px-3.5 py-3.5">
-            <span className="text-[12px] font-medium text-secondary">Account ID</span>
+            <span className="text-[13px] font-medium text-secondary">Account ID</span>
             <CopyField value={workspace.accountId} />
           </div>
           <div className="flex flex-col gap-1.5 px-3.5 py-3.5">
-            <span className="text-[12px] font-medium text-secondary">Workspace ID</span>
+            <span className="text-[13px] font-medium text-secondary">Workspace ID</span>
             <CopyField value={workspace.id} />
           </div>
         </SettingsCard>
@@ -95,11 +95,11 @@ export default function GeneralPage() {
         title="Danger zone"
         description="Irreversible actions. Deleting a workspace detaches it from this console. Recorded evidence is retained on the backend for your audit trail and is never altered."
       >
-        <div className="rounded-lg border border-tampered/30 bg-card shadow-card">
+        <div className="rounded-xl border border-tampered/30 bg-card">
           <div className="flex items-center justify-between gap-4 p-4">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-foreground">Delete this workspace</p>
-              <p className="mt-0.5 text-pretty text-[12.5px] text-muted">
+              <p className="mt-0.5 text-pretty text-[13px] text-muted">
                 Removes {workspace.name} from the console. You can re-add it later with the same
                 account ID to see its evidence again.
               </p>
@@ -107,7 +107,7 @@ export default function GeneralPage() {
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center rounded-md border border-tampered/40 px-3 text-[12.5px] font-medium text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-tampered/40"
+              className="ui-press inline-flex h-8 shrink-0 items-center rounded-lg border border-tampered/40 px-3 text-[13px] font-medium text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-tampered/40"
             >
               Delete workspace
             </button>
@@ -148,10 +148,10 @@ function DeleteWorkspaceDialog({
       <DialogContent showClose={false} className="p-0">
         <div className="flex flex-col gap-3 p-5">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-tampered/10 text-tampered">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tampered/10 text-tampered">
               <Warning size={17} weight="fill" />
             </span>
-            <DialogTitle className="text-[15px] font-medium text-foreground">
+            <DialogTitle className="text-[14px] font-medium text-foreground">
               Delete {name}?
             </DialogTitle>
           </div>
@@ -165,13 +165,13 @@ function DeleteWorkspaceDialog({
             placeholder={name}
             aria-label="Type the workspace name to confirm"
             autoFocus
-            className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="h-9 w-full rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
           <div className="mt-1 flex justify-end gap-2">
             <DialogClose asChild>
               <button
                 type="button"
-                className="inline-flex h-8 items-center rounded-md border border-border px-3 text-[12.5px] font-medium text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] font-medium text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 Cancel
               </button>
@@ -180,7 +180,7 @@ function DeleteWorkspaceDialog({
               type="button"
               disabled={!matches}
               onClick={onConfirm}
-              className="inline-flex h-8 items-center rounded-md bg-tampered px-3 text-[12.5px] font-medium text-white outline-none transition-colors duration-150 hover:bg-tampered/90 focus-visible:ring-2 focus-visible:ring-tampered/50 disabled:opacity-40"
+              className="ui-press inline-flex h-8 items-center rounded-lg bg-tampered px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/90 focus-visible:ring-2 focus-visible:ring-tampered/50 disabled:opacity-40"
             >
               Delete workspace
             </button>

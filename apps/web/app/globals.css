@@ -44,10 +44,9 @@
   /* Skeleton placeholder fill. */
   --skeleton: 0 0 0;
 
-  /* Card elevation — a soft, close-range shadow so a white card reads as a raised
-   * surface, not a flat grey field (the Stripe/Vercel approach). */
-  --shadow-card: 0 1px 2px 0 rgba(16, 18, 29, 0.04), 0 4px 10px -2px rgba(16, 18, 29, 0.05);
-  --shadow-card-hover: 0 2px 4px -1px rgba(16, 18, 29, 0.06), 0 10px 22px -4px rgba(16, 18, 29, 0.09);
+  /* Elevation on the console is the 1px hairline border only (Stripe/Linear). The
+   * single allowed drop shadow is scoped to the slide-over drawer + command
+   * palette in their own components. */
 
   /* Motion curves. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -83,10 +82,6 @@
   --failed: 218 56 56; /* #DA3838 */
 
   --skeleton: 255 255 255;
-
-  /* On dark, elevation reads as a deeper drop shadow against the near-black canvas. */
-  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.4), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 2px 6px -1px rgba(0, 0, 0, 0.5), 0 12px 26px -4px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -153,11 +148,12 @@ body {
   background: transparent;
 }
 
-/* Skeleton — grey placeholder in the content's shape (never a spinner). */
+/* Skeleton — grey placeholder in the content's shape (never a spinner). A calm
+ * opacity pulse (not a moving gradient bar), tuned to match content swap-in. */
 .skeleton {
   background: rgb(var(--skeleton) / 0.07);
-  border-radius: 4px;
-  animation: skeleton-pulse 1.4s var(--ease-in-out) infinite;
+  border-radius: 6px;
+  animation: skeleton-pulse 1.2s linear infinite;
 }
 @keyframes skeleton-pulse {
   0%,
@@ -165,7 +161,98 @@ body {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.5;
+  }
+}
+
+/*
+ * ── Settings micro-interactions (the "expensive" feel) ──────────────────────
+ * Centralized so every settings control shares one curve and timing, and so the
+ * checks ("no transition: all", "easing tokens used") hold by construction.
+ *   .ui-tap   — color-only transition for rows, ghost buttons, list items.
+ *   .ui-press — the same, plus a scale(0.97) press on :active for buttons that
+ *               should feel physically pressed (primary, segment, card actions).
+ * Both use --ease-out at 140ms. The press transform is gated to no-preference so
+ * prefers-reduced-motion drops all position/scale motion (color/opacity remain).
+ */
+@layer components {
+  .ui-tap {
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out),
+      color 140ms var(--ease-out);
+  }
+  .ui-press {
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out),
+      color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-press:active {
+    transform: scale(0.97);
+  }
+}
+
+/*
+ * List enter — rows fade + rise on first paint, staggered (decorative only, never
+ * blocks interaction). Each row sets --row-i; the delay is capped in the component
+ * to 8 items. prefers-reduced-motion keeps the fade and drops the rise.
+ */
+.ui-row-in {
+  animation: ui-row-in 200ms var(--ease-out) both;
+  animation-delay: calc(var(--row-i, 0) * 40ms);
+}
+@keyframes ui-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/*
+ * Reveal — a masked secret expanding to its shown form. Height + opacity, never a
+ * jarring pop. Uses the grid-rows 0fr→1fr technique so it animates to content
+ * height with no magic numbers.
+ */
+.ui-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+.ui-reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.ui-reveal > * {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-row-in {
+    animation: ui-fade-in 160ms ease both;
+    animation-delay: 0ms;
+  }
+  @keyframes ui-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .ui-reveal {
+    transition: opacity 160ms ease;
   }
 }
 

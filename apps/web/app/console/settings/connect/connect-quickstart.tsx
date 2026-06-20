@@ -45,8 +45,8 @@ export function ApiKeyField({
   const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
 
   return (
-    <div className="flex items-center gap-1 rounded-md border border-border bg-background p-1 pl-2.5">
-      <code className="flex-1 truncate font-mono text-[12px]">{shown}</code>
+    <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1 pl-2.5">
+      <code className="flex-1 truncate font-mono text-[13px]">{shown}</code>
       <IconBtn
         title={revealed ? "Hide" : "Reveal"}
         onClick={() => setRevealed((v) => !v)}
@@ -93,7 +93,7 @@ function IconBtn({
       aria-label={title}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+      className="ui-tap inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
     >
       {children}
     </button>
@@ -145,14 +145,14 @@ export function WaitingIndicator({
   }, [account, detect]);
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-card">
+    <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
       {connected && <Check size={14} weight="bold" className="shrink-0 text-verified" />}
-      <span className={cn("text-[12.5px]", connected ? "text-foreground" : "text-muted")}>
+      <span className={cn("text-[13px]", connected ? "text-foreground" : "text-muted")}>
         {connected ? liveLabel : idleLabel}
       </span>
       <Link
         href="/console/monitor/events"
-        className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+        className="ml-auto inline-flex items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
       >
         View in activity <ArrowRight size={12} />
       </Link>
@@ -212,7 +212,7 @@ export function ProviderKeyField({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[12.5px] text-muted">
+      <p className="text-[13px] text-muted">
         Your {provider === "openai" ? "OpenAI" : "Anthropic"} key. Encrypted at rest
         (AES-256-GCM) and never shown again.
       </p>
@@ -222,7 +222,7 @@ export function ProviderKeyField({
             value={provider}
             onChange={(e) => setProvider(e.target.value as Provider)}
             aria-label="Provider"
-            className="h-9 rounded-md border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="ui-tap h-9 rounded-lg border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           >
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
@@ -234,13 +234,13 @@ export function ProviderKeyField({
           onChange={(e) => setValue(e.target.value)}
           placeholder={provider === "openai" ? "sk-…" : "sk-ant-…"}
           aria-label="Provider API key"
-          className="h-9 flex-1 rounded-md border border-border bg-background px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="ui-tap h-9 flex-1 rounded-lg border border-border bg-background px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
         />
         <button
           type="button"
           onClick={save}
           disabled={saving || !value.trim()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+          className="ui-press inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           <Lock size={14} /> Save
         </button>
@@ -249,7 +249,7 @@ export function ProviderKeyField({
         {(controlledProvider ? [controlledProvider] : (["openai", "anthropic"] as const)).map((p) => {
           const s = savedFor(p);
           return (
-            <div key={p} className="flex items-center justify-between text-[12.5px]">
+            <div key={p} className="flex items-center justify-between text-[13px]">
               <span className="inline-flex items-center gap-1.5 text-secondary">
                 <FrameworkMark id={p} size={14} />
                 {p === "openai" ? "OpenAI" : "Anthropic"}
