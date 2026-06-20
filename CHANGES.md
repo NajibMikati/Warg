@@ -522,3 +522,37 @@ as one flat grey field.
 | `apps/web/app/console/settings/security/page.tsx` | Rebuilt Access as a status-first list (API-key state + always-on tamper-evident chain with a link to Integrity); removed the fake disabled "managed by owner" toggle. |
 | `apps/web/app/console/settings/connect/connect-tabs.tsx` | Dropped n8n as an offered provider (not advertised on the site); added a "Works with your stack" strip reusing the landing-page framework marks; elevated the MCP server card; removed the dead lettered provider fallback. |
 | `apps/web/app/console/settings/connect/connect-quickstart.tsx` | `Provider` narrowed to openai/anthropic; removed the n8n snippet and logo entry. |
+
+# Phase 8: The Run object (Observe)
+
+The run is promoted from a render-time grouping in the browser to a first-class,
+queryable OBSERVE entity — listable, filterable, and linkable on its own URL —
+without becoming a second source of truth. A run is DERIVED from the event chain
+(never a stored row); integrity is always recomputed from the per-event verify
+verdicts, never a stored flag. The only persisted run-scoped datum is the
+already-existing `session_intent`, read here.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/run.ts` | The single canonical run read-model: `deriveRun` / `deriveRuns` (pure, no fetch) lift the session-id + agent/window-fallback grouping, status/count/cost rollups, and the verify-verdict integrity rollup out of `runs.tsx`; exports `Run`, `RunSummary`, and `toRunSummary`. |
+| `apps/web/app/api/runs/route.ts` | `GET /api/runs` — account-scoped run LIST, derived on read; newest-first, status + agent filters, `started_at` cursor pagination; summaries only (no per-event payloads). |
+| `apps/web/app/api/runs/[id]/route.ts` | `GET /api/runs/[id]` — one run: its summary + ordered events + recomputed verify verdicts; handles the synthetic `f:<agent>:<bucket>` fallback id; 404 for another account's session (no cross-account leak). |
+| `apps/web/app/console/monitor/runs/page.tsx` | Monitor ▸ Runs: the run-level list (agent, started, duration, action/approval/undo counts, cost, integrity, status), each row linking to its own run page; status filter + cursor "Load more". |
+| `apps/web/app/console/monitor/runs/[id]/page.tsx` | The per-run page: fetches `/api/runs/[id]` and reuses the existing run timeline, causal graph, and Evidence panel; shows the Goal line from intent when present. |
+| `apps/web/test/run-model.test.ts` | Tests for `deriveRun`/`deriveRuns` (grouping, fallback, status, counts/cost, intent + integrity merge, purity) and `/api/runs` (pagination/cursor, agent + status filters, account scoping, single run with verdicts, a session-less legacy run via the fallback). |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/runs.tsx` | Removed the local `Run` interface and the lifted grouping/ordering/integrity logic; now imports them from `lib/run` (re-exporting `buildRuns`/`Run` for existing callers). Field names aligned to the canonical model; `RunTimeline` gains an optional `intent` Goal line; `RunsList` gains an optional per-row deep link. |
+| `apps/web/app/console/types.ts` | Re-exports the canonical `Run` / `RunSummary` / `RunStatus` / `RunIntegrity` types from `lib/run` (single definition). |
+| `apps/web/app/console/events-view.tsx` | "By run" view uses the canonical run fields and deep-links each run to its `/console/monitor/runs/[id]` page. |
+| `apps/web/app/console/monitor/agents/[agentId]/agent-detail.tsx` | Uses the canonical run field names (no behaviour change). |
+| `apps/web/app/console/layout.tsx` | Adds the Runs rail item under Monitor (always-labeled, no bare icon). |
+| `README.md` | Monitor pillar row notes runs as a queryable entity (`/api/runs`). |
+| `apps/web/pages/docs/concepts.mdx` | Observe section documents runs as a derived, queryable, linkable entity. |
+| `docs/internal/ARCHITECTURE.md` | Marks the Run-object phase done and corrects the stale phase list. |
+| `CHANGES.md` | This section. |

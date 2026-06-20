@@ -56,8 +56,15 @@ verifiable timeline. Group a multi-step agent run by sending a stable
 `x-warg-session-id` (gateway) or `sessionId` ([SDK](/docs/sdk)). Omit it and each
 action becomes its own single-event session.
 
-The console's **By run** view reconstructs these timelines and rolls their
-per-event verdicts up into one chain status.
+A **run** is the first-class, queryable view of that session: one agent
+execution, **derived** from its events (never stored as a separate record).
+Browse runs under Monitor ▸ **Runs**, each with its own URL
+(`/console/monitor/runs/[id]`) and an API at `GET /api/runs` (list) and
+`GET /api/runs/[id]` (one run). A run rolls its events up into a status
+(active / completed / failed), the action / approval / undo counts, cost, the
+declared goal when present, and a chain-integrity verdict. Integrity is always
+**recomputed** from the stored chain, never read from a stored flag. The
+in-feed **By run** view shows the same runs and deep-links to each run's page.
 
 ## Tamper-evident hash chain
 

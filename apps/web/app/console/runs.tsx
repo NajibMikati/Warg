@@ -15,12 +15,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CaretLeft,
   CaretRight,
   ShieldCheck,
   ShieldWarning,
   ArrowUUpLeft,
+  ArrowSquareOut,
   CircleNotch,
   Warning,
   Play,
@@ -33,9 +35,20 @@ import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/she
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { fmtTime, fmtClock, fmtDuration, summarize, describeEvent } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
+import {
+  deriveRuns,
+  runIntegrity,
+  type Run,
+  type RunIntegrity,
+  type IntegrityOf,
+} from "@/lib/run";
 import { cn } from "@/lib/utils";
 import { CausalGraphView } from "./causal-graph";
 import type { AgentEvent } from "./types";
+
+/** Group a flat event feed into runs. Canonical definition lives in lib/run. */
+export const buildRuns = deriveRuns;
+export type { Run };
 
 interface RunPlanStep {
   event_id: string;
@@ -54,95 +67,6 @@ interface RunPlan {
   steps: RunPlanStep[];
 }
 
-const FALLBACK_WINDOW_MS = 5 * 60_000;
-
-export interface Run {
-  id: string;
-  key: string;
-  agentId: string;
-  events: AgentEvent[];
-  start: string;
-  end: string;
-  blocked: number;
-  failed: number;
-  bySession: boolean;
-}
-
-type IntegrityOf = (e: AgentEvent) => boolean | null;
-
-/* Same chain reconstruction as /api/verify: order by prev_hash → hash links so
- * events sharing a timestamp stay in their true sequence. Falls back to input
- * order if the links don't form one clean chain. */
-function orderByChain(events: AgentEvent[]): AgentEvent[] {
-  if (events.length < 2) return events;
-  const byPrev = new Map<string | null, AgentEvent>();
-  for (const e of events) byPrev.set(e.prev_hash ?? null, e);
-  const genesis = events.find((e) => !e.prev_hash);
-  if (!genesis) return [...events].sort(byTime);
-  const ordered: AgentEvent[] = [];
-  const seen = new Set<string>();
-  let current: AgentEvent | undefined = genesis;
-  while (current && !seen.has(current.id)) {
-    ordered.push(current);
-    seen.add(current.id);
-    current = current.hash ? byPrev.get(current.hash) : undefined;
-  }
-  return ordered.length === events.length ? ordered : [...events].sort(byTime);
-}
-
-function byTime(a: AgentEvent, b: AgentEvent): number {
-  return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
-}
-
-export function buildRuns(events: AgentEvent[]): Run[] {
-  const groups = new Map<string, AgentEvent[]>();
-  for (const e of events) {
-    const sid = e.session_id?.trim();
-    const key = sid
-      ? `s:${sid}`
-      : `f:${e.agent_id}:${Math.floor(new Date(e.timestamp).getTime() / FALLBACK_WINDOW_MS)}`;
-    const arr = groups.get(key);
-    if (arr) arr.push(e);
-    else groups.set(key, [e]);
-  }
-
-  const runs: Run[] = [];
-  for (const [key, evts] of groups) {
-    const ordered = orderByChain(evts);
-    const times = evts.map((e) => new Date(e.timestamp).getTime());
-    runs.push({
-      id: key.startsWith("s:") ? key.slice(2) : key,
-      key,
-      agentId: ordered[0]?.agent_id ?? "unknown",
-      events: ordered,
-      start: new Date(Math.min(...times)).toISOString(),
-      end: new Date(Math.max(...times)).toISOString(),
-      blocked: evts.filter((e) => e.status === "blocked").length,
-      failed: evts.filter((e) => e.status === "failed").length,
-      bySession: key.startsWith("s:"),
-    });
-  }
-  // Most recent run first.
-  runs.sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
-  return runs;
-}
-
-type RunIntegrity =
-  | { state: "verifying" }
-  | { state: "intact"; total: number }
-  | { state: "tampered"; step: number; total: number };
-
-function runIntegrity(run: Run, integrityOf: IntegrityOf): RunIntegrity {
-  let checked = 0;
-  for (let i = 0; i < run.events.length; i++) {
-    const v = integrityOf(run.events[i]);
-    if (v === false) return { state: "tampered", step: i + 1, total: run.events.length };
-    if (v === true) checked += 1;
-  }
-  if (checked === run.events.length) return { state: "intact", total: run.events.length };
-  return { state: "verifying" };
-}
-
 /* ── Runs list ───────────────────────────────────────────────────── */
 
 const RUNS_GRID =
@@ -154,11 +78,14 @@ export function RunsList({
   integrityOf,
   loading,
   onOpen,
+  hrefFor,
 }: {
   runs: Run[];
   integrityOf: IntegrityOf;
   loading: boolean;
   onOpen: (run: Run) => void;
+  /** When set, each row gets a deep link to the run's own page (its URL). */
+  hrefFor?: (run: Run) => string;
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -183,7 +110,7 @@ export function RunsList({
           <div className="px-4 py-16 text-center text-[13px] text-muted">No runs yet.</div>
         ) : (
           runs.map((run, i) => {
-            const integ = runIntegrity(run, integrityOf);
+            const integ = runIntegrity(run.events, integrityOf);
             return (
               <div
                 key={run.key}
@@ -198,8 +125,8 @@ export function RunsList({
                   {i + 1}
                 </div>
                 <div className="flex items-center gap-2 overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12.5px]">{run.agentId}</span>
-                  {!run.bySession && (
+                  <span className="truncate font-mono text-[12.5px]">{run.agent_id}</span>
+                  {!run.by_session && (
                     <span className="shrink-0 rounded bg-foreground/[0.06] px-1 py-px text-[9px] uppercase text-muted">
                       grouped
                     </span>
@@ -207,18 +134,29 @@ export function RunsList({
                 </div>
                 <div className="flex items-center overflow-hidden border-b border-r border-border px-3">
                   <span className="truncate font-mono text-[12px] text-muted">
-                    {fmtTime(run.start)}
+                    {fmtTime(run.started_at)}
                   </span>
                 </div>
                 <div className="flex items-center border-b border-r border-border px-3 text-[12.5px] tabular-nums">
                   {run.events.length}
                 </div>
                 <div className="flex items-center border-b border-r border-border px-3 font-mono text-[12px] text-muted">
-                  {fmtDuration(run.start, run.end)}
+                  {fmtDuration(run.started_at, run.ended_at)}
                 </div>
                 <div className="flex items-center gap-2 overflow-hidden border-b border-border px-3">
                   <RunRollup run={run} integ={integ} />
-                  <CaretRight size={16} className="ml-auto shrink-0 text-muted" />
+                  {hrefFor ? (
+                    <Link
+                      href={hrefFor(run)}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label="Open run page"
+                      className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                    >
+                      <ArrowSquareOut size={14} />
+                    </Link>
+                  ) : (
+                    <CaretRight size={16} className="ml-auto shrink-0 text-muted" />
+                  )}
                 </div>
               </div>
             );
@@ -258,6 +196,7 @@ export function RunTimeline({
   selectedId,
   onSelectEvent,
   onReversed,
+  intent,
 }: {
   run: Run;
   integrityOf: IntegrityOf;
@@ -265,8 +204,10 @@ export function RunTimeline({
   onSelectEvent: (id: string) => void;
   /** Called after a run reversal completes, so the parent can reload. */
   onReversed?: () => void;
+  /** The session's declared goal; renders a Goal line under the verdict when set. */
+  intent?: string | null;
 }) {
-  const integ = useMemo(() => runIntegrity(run, integrityOf), [run, integrityOf]);
+  const integ = useMemo(() => runIntegrity(run.events, integrityOf), [run, integrityOf]);
   const [reversing, setReversing] = useState(false);
   const [replaying, setReplaying] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
@@ -322,8 +263,8 @@ export function RunTimeline({
               {integ.state === "verifying" && "Verifying chain…"}
             </div>
             <div className="truncate text-[12px] opacity-80">
-              <span className="font-mono">{run.agentId}</span> · {fmtTime(run.start)} ·{" "}
-              {fmtDuration(run.start, run.end)}
+              <span className="font-mono">{run.agent_id}</span> · {fmtTime(run.started_at)} ·{" "}
+              {fmtDuration(run.started_at, run.ended_at)}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -359,6 +300,15 @@ export function RunTimeline({
             </button>
           </div>
         </div>
+
+        {intent && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5">
+            <span className="mt-px shrink-0 text-[11px] font-semibold uppercase tracking-wider text-faint">
+              Goal
+            </span>
+            <span className="text-[12.5px] leading-relaxed text-secondary">{intent}</span>
+          </div>
+        )}
 
         {showGraph && sessionId && (
           <section className="mt-4 overflow-hidden rounded-lg border border-border bg-card">

@@ -396,7 +396,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         {openRun ? (
           <>
             <RunBackButton label="Runs" onClick={() => setOpenRunKey(null)} />
-            <span className="truncate font-mono text-[12.5px]">{openRun.agentId}</span>
+            <span className="truncate font-mono text-[12.5px]">{openRun.agent_id}</span>
             <span className="text-[12px] text-muted">
               · {openRun.events.length} event{openRun.events.length === 1 ? "" : "s"}
             </span>
@@ -522,6 +522,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
           integrityOf={integrityOf}
           loading={loading}
           onOpen={(r) => setOpenRunKey(r.key)}
+          hrefFor={(r) => `/console/monitor/runs/${encodeURIComponent(r.id)}`}
         />
       ) : (
         /* Events grid */

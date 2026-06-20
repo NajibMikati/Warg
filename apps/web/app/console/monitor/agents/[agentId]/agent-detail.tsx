@@ -286,16 +286,16 @@ export function AgentDetail({ agentId }: { agentId: string }) {
                     className="flex items-center gap-3 px-4 py-2.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
                   >
                     <span className="w-[150px] shrink-0 font-mono text-[12px] tabular-nums text-faint">
-                      {fmtTime(run.start)}
+                      {fmtTime(run.started_at)}
                     </span>
                     <span className="shrink-0 font-mono text-[12px] tabular-nums text-secondary">
                       {run.events.length} event{run.events.length === 1 ? "" : "s"}
                     </span>
                     <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted">
-                      {fmtDuration(run.start, run.end)}
+                      {fmtDuration(run.started_at, run.ended_at)}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[12.5px] text-faint">
-                      {run.bySession ? run.id.slice(0, 8) : "grouped"}
+                      {run.by_session ? run.id.slice(0, 8) : "grouped"}
                     </span>
                     {run.blocked > 0 && (
                       <span className="shrink-0 text-[11.5px] font-medium text-blocked">

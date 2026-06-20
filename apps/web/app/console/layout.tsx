@@ -29,6 +29,7 @@ import {
   Coins,
   Tray,
   Robot,
+  Path,
   SealCheck,
   Scales,
   Stack,
@@ -213,6 +214,13 @@ function Rail({ pathname }: { pathname: string }) {
             label="Activity"
             href="/console/monitor"
             active={pathname === "/console/monitor" || starts("/console/monitor/events")}
+            expanded={expanded}
+          />
+          <RailItem
+            icon={Path}
+            label="Runs"
+            href="/console/monitor/runs"
+            active={starts("/console/monitor/runs")}
             expanded={expanded}
           />
           <RailApprovals active={starts("/console/monitor/approvals")} expanded={expanded} />

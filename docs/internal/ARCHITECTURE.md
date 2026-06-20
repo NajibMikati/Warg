@@ -32,15 +32,22 @@ Done:
 3. Slack approvals (decide a held action from Slack; same decision path).
 4. Article 12 evidence pack (Ed25519 receipts, checkpoints, verifiable export).
    Settings refit (single-column console settings, shared primitives).
-
-Remaining:
-5. Restructuring: lifecycle wiring + Evidence panel (THIS phase). Classify at
-   capture, expose reversibility to policy, unify the decision trace, and make
-   the Evidence panel operational (run timeline, decision-in-English, impact,
-   navigation).
+5. Restructuring: lifecycle wiring + Evidence panel. Classify at capture, expose
+   reversibility to policy, unify the decision trace, and make the Evidence panel
+   operational (run timeline, decision-in-English, impact, navigation).
 6. Redaction at ingest, per-rule and per-agent fail-closed option.
 7. Intent-drift as a policy rule condition.
-8. Run as a first-class object.
+8. Run as a first-class object. The run is promoted from a render-time grouping
+   to a queryable OBSERVE entity, DERIVED on read (never a stored row): the
+   single read-model lives in `lib/run.ts` (`deriveRun` / `deriveRuns`, pure),
+   `/api/runs` lists summaries (account-scoped, cursor-paginated) and
+   `/api/runs/[id]` returns one run + its ordered events + recomputed verify
+   verdicts. The console gains Monitor ▸ Runs (a list) and a per-run page
+   (`/console/monitor/runs/[id]`) that reuses the existing run timeline, causal
+   graph, and Evidence panel. Integrity stays derived from verify verdicts; the
+   only persisted run-scoped datum is the already-existing `session_intent`.
+
+Remaining:
 9. Python SDK and framework capture adapters.
 10. Auth and self-serve onboarding.
 
