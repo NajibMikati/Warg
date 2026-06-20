@@ -49,6 +49,8 @@ export interface CatalogCard {
   drawer?: CatalogDrawer;
   /** Native descriptor id, when this card is backed by a real connector. */
   connectorId?: string;
+  /** True when the connector supports one-click OAuth (api-key paste is the fallback). */
+  oauth?: boolean;
 }
 
 /** Build a configurable card whose labels come from a real connector descriptor. */
@@ -68,6 +70,7 @@ function native(
     labels,
     drawer,
     connectorId,
+    oauth: connector?.auth?.kind === "oauth2",
   };
 }
 

@@ -84,6 +84,14 @@ export const githubConnector: Connector = {
   apiBase: GITHUB_API,
   apiBaseEnv: "WARG_GITHUB_API_BASE",
   credentialKeys: ["token"],
+  // One-click OAuth: the granted access token populates `token`, the exact same
+  // key a pasted PAT writes. perform() and resolveCredentials never change.
+  auth: {
+    kind: "oauth2",
+    provider: "github",
+    scopes: ["repo"],
+    tokenMapping: { token: "credentials.access_token" },
+  },
   actions: [
     {
       type: "close_pull_request",

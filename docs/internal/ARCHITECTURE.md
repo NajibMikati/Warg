@@ -61,9 +61,27 @@ Done:
    everything without a native one. No schema, hashing, or verifier change —
    connectors act AFTER governance. Google is deferred (OAuth verification tax).
 
+10. Connector OAuth (one-click connect) via Nango, with an API-key fallback. The
+    connector descriptor gains an OPTIONAL `auth` block (`kind: oauth2 | api_key`,
+    Nango `provider`, `scopes`, and a `tokenMapping` onto the existing
+    credentialKeys) — additive and non-breaking; api_key connectors are unchanged.
+    `GET /api/connectors/[id]/connect` 302-redirects an oauth2 connector STRAIGHT
+    to the provider's consent screen (no interstitial); `GET .../callback` reads
+    the token from Nango server-to-server, maps it onto the connector's
+    credentialKeys, and persists it with the SAME `encryptSecret` into the SAME
+    per-account config. `resolveCredentials` is UNCHANGED: OAuth and paste both end
+    as identical encrypted credentialKeys, so the execute path cannot tell them
+    apart, and there is no second credential store. Nango (self-hosted, so the
+    customer's tokens stay in warg's own infra) handles the code exchange and
+    refresh; when it is unconfigured, oauth2 connectors fall back to the api_key
+    paste path. Tokens never appear in a URL and are never logged. This is an AUTH
+    layer only — the inverse/compensation logic, executor resolution, event chain,
+    hashing, and verifier are untouched. Google still deferred; Postgres stays
+    api_key.
+
 Remaining:
-10. Python SDK and framework capture adapters.
-11. Auth and self-serve onboarding.
+11. Python SDK and framework capture adapters.
+12. Auth and self-serve onboarding.
 
 ## Invariants (never violate, in any phase)
 1. Evidence first: every action and every compensation is recorded as a

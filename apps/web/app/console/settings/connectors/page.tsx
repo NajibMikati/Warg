@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowSquareOut,
   CircleNotch,
@@ -88,6 +89,18 @@ t.registerCompensation("charge", async (ctx) => {
   return await rechargeCustomer(ctx.compensation.inputs); // your inverse
 });`;
 
+/* Non-sensitive OAuth outcome codes → human copy (every error names a next step). */
+const OAUTH_ERROR: Record<string, string> = {
+  oauth_failed: "OAuth did not complete. Try connecting again, or use an API key.",
+  oauth_unconfigured: "OAuth is not set up on this deployment. Connect with an API key instead.",
+  encryption_unconfigured: "Set APP_ENCRYPTION_KEY to store the connection, then try again.",
+  missing_scope: "The grant did not include the access this connector needs. Reconnect and approve all scopes.",
+  unknown_connector: "That connector is not available.",
+  unknown_account: "No matching account for this connection.",
+  store_error: "Could not save the connection. Try again.",
+};
+const PASTE_DRAWERS: ReadonlySet<string> = new Set(["github", "shopify", "postgres", "stripe"]);
+
 type DrawerKind = CatalogDrawer;
 
 export default function ConnectorsPage() {
@@ -95,6 +108,10 @@ export default function ConnectorsPage() {
   const [endpoint, setEndpoint] = useState<Endpoint | null | undefined>(undefined);
   const [runtimes, setRuntimes] = useState<Runtime[] | null>(null);
   const [drawer, setDrawer] = useState<DrawerKind | null>(null);
+  const [manage, setManage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "verified" | "tampered"; text: string } | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const loadConnectors = useCallback(() => {
     fetch(`/api/connectors?account_id=${ACCOUNT}`, { cache: "no-store" })
@@ -113,6 +130,24 @@ export default function ConnectorsPage() {
     loadConnectors();
     loadEndpoint();
   }, [loadConnectors, loadEndpoint]);
+
+  // Handle the OAuth round-trip return: ?connected / ?error open the right state,
+  // ?connect=<id> opens the API-key paste fallback. The params are then cleared.
+  useEffect(() => {
+    const connected = searchParams.get("connected");
+    const error = searchParams.get("error");
+    const connect = searchParams.get("connect");
+    if (!connected && !error && !connect) return;
+    if (connected) {
+      setNotice({ tone: "verified", text: `Connected ${connected}.` });
+      loadConnectors();
+    } else if (error) {
+      setNotice({ tone: "tampered", text: OAUTH_ERROR[error] ?? "Could not connect." });
+    } else if (connect && PASTE_DRAWERS.has(connect)) {
+      setDrawer(connect as DrawerKind);
+    }
+    router.replace("/console/settings/connectors");
+  }, [searchParams, router, loadConnectors]);
 
   useEffect(() => {
     let alive = true;
@@ -134,6 +169,12 @@ export default function ConnectorsPage() {
   const stripe = byProvider("stripe");
   const runtimeConnected = (runtimes?.length ?? 0) > 0;
   const close = () => setDrawer(null);
+
+  // One-click: full-page navigate to the connect route, which 302s straight to
+  // the provider (or to the api-key paste path when OAuth is unavailable).
+  const connectOAuth = (id: string) => {
+    window.location.href = `/api/connectors/${id}/connect?account_id=${ACCOUNT}`;
+  };
 
   // The catalog, honest by construction: native labels come from the real
   // descriptors, soon cards carry only "Coming soon". Order keeps the four
@@ -186,20 +227,58 @@ export default function ConnectorsPage() {
         title="Connectors"
         description="Native connectors execute the inverse with your own credentials. Each card shows exactly what it can do; coming-soon cards do not pretend to execute."
       >
+        {notice && (
+          <p
+            aria-live="polite"
+            className={cn(
+              "mb-1 flex items-start gap-1.5 text-[12px]",
+              notice.tone === "verified" ? "text-verified" : "text-tampered",
+            )}
+          >
+            {notice.tone === "tampered" && (
+              <Warning size={13} weight="fill" className="mt-px shrink-0" />
+            )}
+            {notice.text}
+          </p>
+        )}
         <div className="flex flex-col gap-7">
           {groups.map((g) => (
             <ConnectorGroup key={g.label} label={g.label}>
-              {g.cards.map((card) => (
-                <ConnectorCard
-                  key={card.name}
-                  mark={markFor(card)}
-                  name={card.name}
-                  description={card.description}
-                  labels={card.labels}
-                  status={card.status === "soon" ? "soon" : isConnected(card) ? "connected" : "available"}
-                  onAction={card.drawer ? () => setDrawer(card.drawer!) : undefined}
-                />
-              ))}
+              {g.cards.map((card) => {
+                const connected = card.status !== "soon" && isConnected(card);
+                const oauth = Boolean(card.oauth) && Boolean(card.connectorId);
+                let onAction: (() => void) | undefined;
+                let primaryLabel: string | undefined;
+                let secondary: { label: string; onClick: () => void } | undefined;
+                if (card.status === "soon") {
+                  /* no action */
+                } else if (oauth) {
+                  if (connected) {
+                    primaryLabel = "Disconnect";
+                    onAction = () => setManage(card.connectorId!);
+                  } else {
+                    primaryLabel = "Connect";
+                    onAction = () => connectOAuth(card.connectorId!);
+                    if (card.drawer)
+                      secondary = { label: "Use API key", onClick: () => setDrawer(card.drawer!) };
+                  }
+                } else if (card.drawer) {
+                  onAction = () => setDrawer(card.drawer!);
+                }
+                return (
+                  <ConnectorCard
+                    key={card.name}
+                    mark={markFor(card)}
+                    name={card.name}
+                    description={card.description}
+                    labels={card.labels}
+                    status={card.status === "soon" ? "soon" : connected ? "connected" : "available"}
+                    onAction={onAction}
+                    primaryLabel={primaryLabel}
+                    secondary={secondary}
+                  />
+                );
+              })}
             </ConnectorGroup>
           ))}
         </div>
@@ -247,7 +326,111 @@ export default function ConnectorsPage() {
           }}
         />
       )}
+      {manage && (
+        <OAuthManageDrawer
+          provider={manage}
+          existing={byProvider(manage)}
+          onReconnect={() => connectOAuth(manage)}
+          onClose={() => setManage(null)}
+          onChanged={() => {
+            setManage(null);
+            loadConnectors();
+          }}
+        />
+      )}
     </ScaffoldContainer>
+  );
+}
+
+/* ── OAuth manage drawer (connected via OAuth → Disconnect / Reconnect) ────── */
+
+function OAuthManageDrawer({
+  provider,
+  existing,
+  onReconnect,
+  onClose,
+  onChanged,
+}: {
+  provider: string;
+  existing: Connector | null;
+  onReconnect: () => void;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const connector = connectorById(provider);
+  const [removing, setRemoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const disconnect = async () => {
+    if (!existing) return;
+    setRemoving(true);
+    setErr(null);
+    try {
+      const r = await fetch(`/api/connectors/${existing.id}?account_id=${ACCOUNT}`, {
+        method: "DELETE",
+      });
+      if (!r.ok) setErr("Could not disconnect.");
+      else onChanged();
+    } catch {
+      setErr("Could not disconnect.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <DrawerHeader
+          mark={<BrandMark name={connector?.name ?? provider} size="sm" />}
+          title={`${connector?.name ?? provider} connection`}
+          onClose={onClose}
+        />
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="flex items-center gap-2">
+            <StatusChip tone="verified">Connected via OAuth</StatusChip>
+            {existing?.key_hint && (
+              <code className="font-mono text-[12px] text-muted">{existing.key_hint}</code>
+            )}
+          </div>
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+            warg acts with your own granted token. Nango holds and refreshes it in this
+            deployment; warg reads it only when it executes an inverse. Disconnecting clears the
+            stored token and stops warg from acting through {connector?.name ?? provider}.
+          </p>
+          <button
+            type="button"
+            onClick={onReconnect}
+            className="mt-3 inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            Reconnect
+          </button>
+          {err && (
+            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+              <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+            </p>
+          )}
+        </div>
+        <DrawerFooter
+          onClose={onClose}
+          remove={
+            existing
+              ? {
+                  onRemove: () => void disconnect(),
+                  busy: removing,
+                  label: "Disconnect",
+                  busyLabel: "Disconnecting…",
+                }
+              : undefined
+          }
+          primary={
+            <button type="button" onClick={onClose} className={drawerPrimaryBtn}>
+              Done
+            </button>
+          }
+        />
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -300,6 +483,8 @@ function ConnectorCard({
   labels,
   status,
   onAction,
+  primaryLabel,
+  secondary,
 }: {
   mark?: React.ReactNode;
   name: string;
@@ -307,6 +492,8 @@ function ConnectorCard({
   labels?: string[];
   status: ConnectorStatus;
   onAction?: () => void;
+  primaryLabel?: string;
+  secondary?: { label: string; onClick: () => void };
 }) {
   const soon = status === "soon";
   return (
@@ -339,14 +526,23 @@ function ConnectorCard({
         </div>
       )}
       {!soon && (
-        <div className="mt-3 flex">
+        <div className="mt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={onAction}
             className="inline-flex h-8 items-center rounded-md border border-border-strong bg-card px-3 text-[12px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            {status === "connected" ? "Configure" : "Connect"}
+            {primaryLabel ?? (status === "connected" ? "Configure" : "Connect")}
           </button>
+          {secondary && (
+            <button
+              type="button"
+              onClick={secondary.onClick}
+              className="inline-flex h-8 items-center rounded-md px-2 text-[12px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {secondary.label}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1094,7 +1290,7 @@ function DrawerFooter({
 }: {
   onClose: () => void;
   closeLabel?: string;
-  remove?: { onRemove: () => void; busy: boolean };
+  remove?: { onRemove: () => void; busy: boolean; label?: string; busyLabel?: string };
   primary: React.ReactNode;
 }) {
   return (
@@ -1106,7 +1302,7 @@ function DrawerFooter({
           disabled={remove.busy}
           className="inline-flex h-8 items-center rounded-md px-2.5 text-[12.5px] text-tampered outline-none transition-colors duration-150 hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
-          {remove.busy ? "Removing…" : "Remove"}
+          {remove.busy ? (remove.busyLabel ?? "Removing…") : (remove.label ?? "Remove")}
         </button>
       ) : (
         <span />

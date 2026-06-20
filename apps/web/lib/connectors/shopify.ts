@@ -81,6 +81,23 @@ export const shopifyConnector: Connector = {
   capabilities: ["compensates", "captures"],
   apiBaseEnv: "WARG_SHOPIFY_API_BASE",
   credentialKeys: ["shop", "access_token"],
+  // One-click OAuth: the granted token populates `access_token`; the shop domain
+  // comes from Nango's connection_config subdomain, normalized to a full domain.
+  // Both land in the same encrypted config a pasted token + shop would write.
+  auth: {
+    kind: "oauth2",
+    provider: "shopify",
+    scopes: ["read_orders", "write_orders", "write_inventory"],
+    tokenMapping: {
+      access_token: "credentials.access_token",
+      shop: "connection_config.subdomain",
+    },
+    normalize(config) {
+      const shop = config.shop;
+      if (shop && !shop.includes(".")) config.shop = `${shop}.myshopify.com`;
+      return config;
+    },
+  },
   actions: [
     { type: "refund_order", compensable: true, destructive: true, inverse: refundOrderPlan },
     {

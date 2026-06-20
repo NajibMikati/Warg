@@ -614,3 +614,50 @@ AFTER governance and never touch the integrity contract. The SDK/webhook/MCP
 executor arms keep their behaviour and matching precedence. No new migrations —
 connector credentials reuse the existing encrypted `connector_credentials`
 store. Google connectors (OAuth verification tax) are intentionally deferred.
+
+# Phase 10: One-click OAuth connect (via Nango) + API-key fallback
+
+Connectors gain a one-click "Connect" flow: clicking it redirects straight to the
+provider's consent screen and, on return, the connector is connected — no token
+paste, no interstitial. warg uses Nango (self-hosted, so the customer's OAuth
+tokens stay in warg's own infrastructure) as the unified OAuth layer; warg keeps
+the descriptor and the credential-resolution contract. The two are orthogonal:
+descriptor = WHAT a connector reverses, Nango = HOW it authenticates. OAuth and
+paste both end as the SAME encrypted credentialKeys in the SAME per-account
+config, so `resolveCredentials` and the execute path are unchanged and cannot
+tell a granted token from a pasted one. This is an AUTH layer only — the
+inverse/compensation logic, executor resolution, event chain, hashing, and
+verifier are untouched.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/nango.ts` | The Nango OAuth wrapper (no SDK — direct REST, dependency-free): `isNangoConfigured`, `isOAuthConnector`, `connectionIdFor`, `buildConnectUrl` (the browser-facing connect URL that 302s straight to the provider), `getNangoConnection` (server-to-server token read with the secret key), and the PURE `mapConnectionToConfig` (token → the connector's credentialKeys + the descriptor's optional normalize). No token logging. |
+| `apps/web/app/api/connectors/[id]/connect/route.ts` | `GET …/connect` — for an oauth2 connector (Nango configured) 302-redirects STRAIGHT to the provider consent screen; otherwise (api_key, or Nango unconfigured) redirects to the catalog's API-key paste path (`?connect=<id>`). Reads/writes no secret. |
+| `apps/web/app/api/connectors/[id]/callback/route.ts` | `GET …/callback` — reads the token from Nango, maps it onto the connector's credentialKeys, validates via the unchanged `resolveCredentials`, encrypts with the existing `encryptSecret`, and saves into the same connector config; redirects to `?connected=<id>` (never a token in the URL) or a non-sensitive `?error=<code>`. |
+| `apps/web/test/connectors-oauth.test.ts` | 12 tests: descriptor auth parses + api_key parity; `/connect` 302s oauth2 straight to Nango (not a warg page) and returns the key path for api_key / unconfigured; `/callback` maps token→credentialKeys→encrypted config and resolveCredentials reads it identically to a paste (the "can't tell the difference" test); unconfigured fallback writes nothing; tokens never appear in a URL or log; pure mapping + shopify subdomain normalize. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/types.ts` | Added the optional, additive `ConnectorAuth` block (`kind: oauth2 \| api_key`, `provider`, `scopes`, `tokenMapping` onto existing credentialKeys, optional pure `normalize`) and `Connector.auth?`. api_key connectors are unaffected when it is omitted. |
+| `apps/web/lib/connectors/github.ts` | GitHub gains `auth: oauth2` (provider `github`, scope `repo`, `token` ← `credentials.access_token`). perform/inverse unchanged. |
+| `apps/web/lib/connectors/shopify.ts` | Shopify gains `auth: oauth2` (`access_token` ← `credentials.access_token`, `shop` ← `connection_config.subdomain`, normalized to a full `.myshopify.com` domain). perform/inverse unchanged. |
+| `apps/web/lib/connectors/catalog.ts` | `CatalogCard` gains an `oauth` flag, set from the descriptor's auth kind, so the UI can render the one-click button without importing server code. |
+| `apps/web/app/console/settings/connectors/page.tsx` | OAuth cards show a single **Connect** button that navigates to the connect route (direct redirect), a *Use API key* fallback, and a **Connected/Disconnect** state via a small manage drawer (disconnect is confirmed there, not immediate). Handles the `?connected` / `?error` / `?connect` return params with an `aria-live` notice, then cleans the URL. |
+| `.env.example` | Documented the optional `NANGO_SECRET_KEY` / `NANGO_HOST` / `NANGO_PUBLIC_KEY` and the graceful api-key fallback when they are unset. |
+| `apps/web/pages/docs/connectors.mdx` | New "Connect via OAuth (one-click)" section: the flow, the Nango setup, where tokens live, and the API-key fallback. |
+| `README.md` | Connector-platform section notes one-click OAuth connect via self-hosted Nango and the indistinguishable-from-paste credential model. |
+| `docs/internal/ARCHITECTURE.md` | Recorded the OAuth-connect phase; remaining phases renumbered. |
+| `CHANGES.md` | This section. |
+
+## Untouched by design
+
+The inverse/compensation logic, the executor registry resolution, the event
+schema, hashing, and the verifier are all unchanged — this is an auth layer that
+runs before any acting. `resolveCredentials` is byte-for-byte the same contract;
+there is no second credential store. No new migrations (OAuth writes the existing
+`connector_credentials` blob). Google connectors stay deferred; Postgres stays
+api_key (a connection string, not OAuth).

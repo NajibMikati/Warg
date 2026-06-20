@@ -93,6 +93,36 @@ export interface ConnectorAction {
   inverse(ctx: CompensationContext, priorState: PriorState): InverseOutcome;
 }
 
+/**
+ * How a connector AUTHENTICATES — orthogonal to what it reverses.
+ *
+ * `kind: "api_key"` is the original behaviour: the customer pastes the connector's
+ * declared `credentialKeys` into the encrypted per-account config. `kind: "oauth2"`
+ * adds a one-click flow on top: warg redirects to the provider (through Nango,
+ * the unified OAuth layer), and on return POPULATES the SAME `credentialKeys` from
+ * the granted token. `resolveCredentials` is unchanged — the execute path cannot
+ * tell a pasted key from an OAuth-granted one. OAuth is HOW; the descriptor is WHAT.
+ */
+export interface ConnectorAuth {
+  kind: "oauth2" | "api_key";
+  /** Nango provider config key for oauth2 (e.g. "github", "shopify"). */
+  provider?: string;
+  /** OAuth scopes requested at consent (informational + Nango config). */
+  scopes?: string[];
+  /**
+   * Maps the connector's credentialKeys ← a dotted path into the Nango connection
+   * ({ credentials, connection_config, metadata }). After OAuth, warg reads these
+   * and writes them into the same encrypted config `resolveCredentials` reads.
+   */
+  tokenMapping?: Record<string, string>;
+  /**
+   * Optional PURE normalization of the mapped config before it is encrypted
+   * (e.g. build a full shop domain from a Nango subdomain). No I/O, no token
+   * inspection beyond shaping the declared credentialKeys.
+   */
+  normalize?(config: Record<string, string>): Record<string, string>;
+}
+
 /** A transactional SQL statement (text + positional params). */
 export interface SqlStatement {
   text: string;
@@ -133,6 +163,12 @@ export interface Connector {
   category: ConnectorCategory;
   capabilities: ConnectorCapability[];
   actions: ConnectorAction[];
+  /**
+   * How the connector authenticates. Omitted ⇒ api_key (paste). When `oauth2`,
+   * the one-click connect flow populates `credentialKeys`; the api_key paste path
+   * always remains as a fallback (and the path used when Nango is unconfigured).
+   */
+  auth?: ConnectorAuth;
   /** Default production API base (often the customer's own tenant). */
   apiBase?: string;
   /** Env var that OVERRIDES apiBase in dev/test (sandbox, test DB). */
