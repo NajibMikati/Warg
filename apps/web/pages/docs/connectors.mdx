@@ -84,30 +84,33 @@ Clicking it redirects you straight to the provider's consent screen and, on
 return, the connector is connected. No token to paste, no warg page in between.
 
 warg does not hand-roll an OAuth flow per provider. It uses
-[Nango](https://www.nango.dev) as the unified OAuth layer: Nango runs the
-authorization-code exchange and refreshes tokens; warg keeps the descriptor and
-the credential-resolution contract. Authentication is **how**; the descriptor is
+[Composio](https://composio.dev) as the unified OAuth layer: Composio is
+agent-native (first-class LangChain, CrewAI, AutoGen, and LlamaIndex support, the
+same frameworks warg already tracks). It runs the authorization-code exchange and
+refreshes the customer's tokens; warg keeps the descriptor and the
+credential-resolution contract. Authentication is **how**; the descriptor is
 **what**.
 
 <Steps>
 
 ### Click Connect
 
-`GET /api/connectors/<id>/connect` builds a Nango authorization URL and
-**302-redirects the browser straight to the provider**. The connector descriptor
-supplies the Nango provider key and the scopes.
+`GET /api/connectors/<id>/connect` starts a Composio connection for your account
+and **302-redirects the browser straight to the provider** (the consent URL
+Composio returns). The connector descriptor supplies the Composio app and scopes;
+your account maps to its own Composio `user_id` so tokens never mix.
 
 ### Approve at the provider
 
-You grant access on the provider's own consent screen. Nango completes the
-authorization-code exchange and stores the token.
+You grant access on the provider's own consent screen. Composio completes the
+authorization-code exchange and holds the token.
 
 ### warg stores the grant
 
-`GET /api/connectors/<id>/callback` reads the token from Nango server-to-server,
-maps it onto the connector's existing `credentialKeys`, encrypts the blob with
-the same `APP_ENCRYPTION_KEY` a pasted key uses, and writes it into the same
-per-account config. The card flips to **Connected**.
+`GET /api/connectors/<id>/callback` reads the granted connection from Composio
+server-to-server, maps it onto the connector's existing `credentialKeys`, encrypts
+the blob with the same `APP_ENCRYPTION_KEY` a pasted key uses, and writes it into
+the same per-account config. The card flips to **Connected**.
 
 </Steps>
 
@@ -117,25 +120,30 @@ the execute path cannot tell a granted token from a pasted one. There is no
 second credential store.
 
 <Callout type="info">
-  **Where tokens live.** Self-host Nango so the customer's OAuth tokens stay in
-  your own infrastructure (this is a governance product). warg reads a token only
-  inside the callback, long enough to map and encrypt it; tokens never appear in a
-  URL and are never logged. Token refresh is delegated to Nango.
+  **Where tokens live, by connector type.** For oauth2 connectors (GitHub,
+  Shopify) the OAuth tokens are held and refreshed by **Composio**, scoped per
+  warg account (its Composio `user_id`); warg copies the granted token into its own
+  encrypted store so it can execute an inverse. For api_key connectors (Stripe) and
+  Postgres (a connection string), the secret lives **only** in warg's own encrypted
+  store. In all cases warg reads a token only inside the callback or at execute
+  time; tokens never appear in a URL and are never logged.
 </Callout>
 
-### Nango setup and the API-key fallback
+### Composio setup and the API-key fallback
 
-Set three env vars to enable one-click connect (see `.env.example`):
-`NANGO_SECRET_KEY` (server-to-server token reads), `NANGO_HOST` (your instance),
-and `NANGO_PUBLIC_KEY` (the browser connect URL). Configure each integration in
-Nango with its OAuth app credentials and set its post-connection redirect to
-`/api/connectors/<id>/callback`.
+Set the Composio env vars to enable one-click connect (see `.env.example`):
+`COMPOSIO_API_KEY` (server-to-server) and, per app, the auth config id you create
+once in the Composio dashboard — `COMPOSIO_GITHUB_AUTH_CONFIG_ID`,
+`COMPOSIO_SHOPIFY_AUTH_CONFIG_ID` (`COMPOSIO_BASE_URL` is optional). In Composio,
+create an OAuth auth config for each app with its scopes; warg passes your account
+as the Composio `user_id` and uses the connection link flow.
 
-If Nango is **not** configured, oauth2 connectors fall back gracefully: the
-Connect button routes to the **Connect with API key** paste path instead. Every
-oauth2 connector also keeps an explicit *Use API key* option as a power-user
-fallback. Postgres stays API-key only (a connection string, not OAuth), and
-Google connectors are deferred.
+If Composio is **not** configured (no API key, or no auth config id for that app),
+oauth2 connectors fall back gracefully: the Connect button routes to the **Connect
+with API key** paste path instead. Every oauth2 connector also keeps an explicit
+*Use API key* option as a power-user fallback. Postgres stays API-key only (a
+connection string, not OAuth), Stripe stays API-key (a restricted key), and Google
+connectors are deferred.
 
 <Callout type="warning">
   Google connectors (Gmail, Calendar, Drive) are deferred. They carry an OAuth

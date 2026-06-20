@@ -1,9 +1,9 @@
 /**
  * OAUTH CALLBACK — GET /api/connectors/[id]/callback?account_id=
  *
- * Nango has completed the authorization-code exchange and stored the token. warg
- * reads that token server-to-server (never from a URL), maps it onto the
- * connector's EXISTING credentialKeys, encrypts the blob with the SAME
+ * Composio has completed the authorization-code exchange and holds the token.
+ * warg reads that connection server-to-server (never from a URL), maps it onto
+ * the connector's EXISTING credentialKeys, encrypts the blob with the SAME
  * encryptSecret used by the paste path, and writes it into the same per-account
  * connector config `resolveCredentials` reads. The execute path cannot tell an
  * OAuth-granted key from a pasted one — that is the design.
@@ -19,17 +19,16 @@ import { encryptSecret, isEncryptionConfigured } from "@/lib/crypto";
 import { connectorById } from "@/lib/connectors/registry";
 import { resolveCredentials } from "@/lib/connectors/credentials";
 import {
-  connectionIdFor,
-  getNangoConnection,
-  isNangoConfigured,
+  getConnection,
+  isConnectableViaComposio,
   isOAuthConnector,
   mapConnectionToConfig,
-} from "@/lib/connectors/nango";
+} from "@/lib/connectors/composio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A non-secret hint for the console (last 4 of a token, or the shop domain). */
+/** A non-secret hint for the console (the shop domain, or last 4 of a token). */
 function oauthHint(connectorId: string, config: Record<string, string>): string {
   if (connectorId === "shopify" && config.shop) return config.shop;
   if (config.token) return config.token.slice(-4);
@@ -49,13 +48,10 @@ export async function GET(
 
   const connector = connectorById(params.id);
   if (!connector || !isOAuthConnector(connector)) return fail("unknown_connector");
-  if (!isNangoConfigured()) return fail("oauth_unconfigured");
+  if (!isConnectableViaComposio(connector)) return fail("oauth_unconfigured");
   if (!isEncryptionConfigured()) return fail("encryption_unconfigured");
 
-  const connection = await getNangoConnection({
-    providerConfigKey: connector.auth!.provider!,
-    connectionId: connectionIdFor(accountId, params.id),
-  });
+  const connection = await getConnection({ connector, accountId });
   if (!connection) return fail("oauth_failed");
 
   // Pure: token → the connector's credentialKeys, exactly as a paste would fill.

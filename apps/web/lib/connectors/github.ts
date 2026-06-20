@@ -88,9 +88,9 @@ export const githubConnector: Connector = {
   // key a pasted PAT writes. perform() and resolveCredentials never change.
   auth: {
     kind: "oauth2",
-    provider: "github",
+    composioApp: "github",
     scopes: ["repo"],
-    tokenMapping: { token: "credentials.access_token" },
+    tokenMapping: { token: "access_token" },
   },
   actions: [
     {

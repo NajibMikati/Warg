@@ -98,26 +98,26 @@ export interface ConnectorAction {
  *
  * `kind: "api_key"` is the original behaviour: the customer pastes the connector's
  * declared `credentialKeys` into the encrypted per-account config. `kind: "oauth2"`
- * adds a one-click flow on top: warg redirects to the provider (through Nango,
+ * adds a one-click flow on top: warg redirects to the provider (through Composio,
  * the unified OAuth layer), and on return POPULATES the SAME `credentialKeys` from
  * the granted token. `resolveCredentials` is unchanged — the execute path cannot
  * tell a pasted key from an OAuth-granted one. OAuth is HOW; the descriptor is WHAT.
  */
 export interface ConnectorAuth {
   kind: "oauth2" | "api_key";
-  /** Nango provider config key for oauth2 (e.g. "github", "shopify"). */
-  provider?: string;
-  /** OAuth scopes requested at consent (informational + Nango config). */
+  /** Composio app/toolkit slug for oauth2 (e.g. "github", "shopify"). */
+  composioApp?: string;
+  /** OAuth scopes requested at consent (informational; the app config holds them). */
   scopes?: string[];
   /**
-   * Maps the connector's credentialKeys ← a dotted path into the Nango connection
-   * ({ credentials, connection_config, metadata }). After OAuth, warg reads these
-   * and writes them into the same encrypted config `resolveCredentials` reads.
+   * Maps the connector's credentialKeys ← a field name on Composio's granted
+   * connection (e.g. `access_token`, `shop`). After OAuth, warg reads these and
+   * writes them into the same encrypted config `resolveCredentials` reads.
    */
   tokenMapping?: Record<string, string>;
   /**
    * Optional PURE normalization of the mapped config before it is encrypted
-   * (e.g. build a full shop domain from a Nango subdomain). No I/O, no token
+   * (e.g. build a full shop domain from a returned shop slug). No I/O, no token
    * inspection beyond shaping the declared credentialKeys.
    */
   normalize?(config: Record<string, string>): Record<string, string>;
@@ -166,7 +166,7 @@ export interface Connector {
   /**
    * How the connector authenticates. Omitted ⇒ api_key (paste). When `oauth2`,
    * the one-click connect flow populates `credentialKeys`; the api_key paste path
-   * always remains as a fallback (and the path used when Nango is unconfigured).
+   * always remains as a fallback (and the path used when Composio is unconfigured).
    */
   auth?: ConnectorAuth;
   /** Default production API base (often the customer's own tenant). */

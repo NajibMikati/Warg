@@ -1,26 +1,25 @@
 /**
  * ONE-CLICK CONNECT — GET /api/connectors/[id]/connect?account_id=
  *
- * For an oauth2 connector (when Nango is configured) this 302-REDIRECTS the
+ * For an oauth2 connector (when Composio is configured) this 302-REDIRECTS the
  * browser STRAIGHT to the provider's consent screen — no warg interstitial, no
- * "you are about to connect" page. After consent Nango returns the browser to
- * the sibling /callback route.
+ * "you are about to connect" page. After consent Composio completes the exchange
+ * and returns the browser to the sibling /callback route.
  *
- * For an api_key connector — or an oauth2 connector when Nango is NOT configured —
- * this redirects back to the connectors catalog with `?connect=<id>`, which opens
- * the API-key paste drawer. The fallback is graceful and never shows raw JSON.
+ * For an api_key connector — or an oauth2 connector when Composio is NOT
+ * configured — this redirects back to the connectors catalog with `?connect=<id>`,
+ * which opens the API-key paste drawer. The fallback is graceful, never raw JSON.
  *
- * No secret is read or written here; it only builds a redirect URL.
+ * No secret is read or written here; it only initiates the connection and
+ * forwards the browser to the URL Composio returns.
  */
 
 import { NextResponse } from "next/server";
 import { connectorById } from "@/lib/connectors/registry";
 import {
-  buildConnectUrl,
-  connectionIdFor,
-  isNangoConfigured,
-  isOAuthConnector,
-} from "@/lib/connectors/nango";
+  initiateConnection,
+  isConnectableViaComposio,
+} from "@/lib/connectors/composio";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,19 +40,17 @@ export async function GET(
     );
   }
 
-  // api_key connector, or oauth2 without a configured Nango: offer the paste path.
-  if (!isOAuthConnector(connector) || !isNangoConfigured()) {
+  // api_key connector, or oauth2 without a configured Composio: offer the paste path.
+  if (!isConnectableViaComposio(connector)) {
     return NextResponse.redirect(keyPath, 302);
   }
 
   const callbackUrl = `${origin}/api/connectors/${encodeURIComponent(
     params.id,
   )}/callback?account_id=${encodeURIComponent(accountId)}`;
-  const url = buildConnectUrl({
-    providerConfigKey: connector.auth!.provider!,
-    connectionId: connectionIdFor(accountId, params.id),
-    callbackUrl,
-    scopes: connector.auth!.scopes,
-  });
-  return NextResponse.redirect(url, 302);
+  const started = await initiateConnection({ connector, accountId, callbackUrl });
+
+  // If Composio could not start the flow, never dead-end: fall back to the paste path.
+  if (!started) return NextResponse.redirect(keyPath, 302);
+  return NextResponse.redirect(started.redirectUrl, 302);
 }

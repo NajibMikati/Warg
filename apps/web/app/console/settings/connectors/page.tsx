@@ -394,7 +394,7 @@ function OAuthManageDrawer({
             )}
           </div>
           <p className="mt-3 text-[12px] leading-relaxed text-muted">
-            warg acts with your own granted token. Nango holds and refreshes it in this
+            warg acts with your own granted token. Composio holds and refreshes it for this
             deployment; warg reads it only when it executes an inverse. Disconnecting clears the
             stored token and stops warg from acting through {connector?.name ?? provider}.
           </p>

@@ -661,3 +661,47 @@ runs before any acting. `resolveCredentials` is byte-for-byte the same contract;
 there is no second credential store. No new migrations (OAuth writes the existing
 `connector_credentials` blob). Google connectors stay deferred; Postgres stays
 api_key (a connection string, not OAuth).
+
+# Phase 11: Switch the OAuth layer from Nango to Composio
+
+Nango retired the public-key + `/oauth/connect` direct-redirect flow Phase 10
+relied on (it now requires a frontend SDK Connect Session, which would force a warg
+interstitial). We swap the unified OAuth layer to **Composio** — agent-native, with
+first-class support for the agent frameworks warg already tracks (LangChain, CrewAI,
+AutoGen, LlamaIndex). The connect contract is unchanged: a single **Connect** button
+302-redirects STRAIGHT to the provider consent screen and comes back connected, with
+graceful API-key fallback. The descriptor, `resolveCredentials`, the encrypted
+per-account store, and every reversal path are untouched — only HOW a connector
+authenticates moved. Each warg account maps to its own Composio `user_id` (entity),
+so customers' tokens never mix; Composio holds and refreshes the OAuth tokens.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/composio.ts` | The Composio OAuth wrapper (no SDK — direct REST, dependency-free): `isComposioConfigured`, `isOAuthConnector`, `authConfigIdFor`/`isConnectableViaComposio` (per-app auth config id from env), `userIdFor` (per-account isolation), `initiateConnection` (POST `/api/v3/connected_accounts/link` → the provider consent `redirect_url`), `getConnection` (server-to-server read of the account's connected account), and the PURE `mapConnectionToConfig` (granted fields → the connector's credentialKeys + optional normalize). No token logging. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/types.ts` | `ConnectorAuth` now carries `composioApp` (Composio app/toolkit slug) in place of the Nango `provider`; `tokenMapping` maps credentialKeys ← a field on Composio's granted connection. Still additive/optional; api_key connectors unaffected. |
+| `apps/web/lib/connectors/github.ts` | `auth.composioApp: "github"`; `token` ← `access_token`. perform/inverse unchanged. |
+| `apps/web/lib/connectors/shopify.ts` | `auth.composioApp: "shopify"`; `access_token` ← `access_token`, `shop` ← `shop`, normalized to a full `.myshopify.com` domain. perform/inverse unchanged. |
+| `apps/web/app/api/connectors/[id]/connect/route.ts` | Now calls `initiateConnection` and 302-redirects to the URL Composio returns (the provider consent screen). api_key, or Composio unconfigured / no auth config id, or a failed initiate → the catalog API-key paste path (`?connect=<id>`), never a dead end. |
+| `apps/web/app/api/connectors/[id]/callback/route.ts` | Reads the granted connection from Composio (scoped to the account's `user_id`), maps it onto credentialKeys, validates via the unchanged `resolveCredentials`, encrypts with the existing `encryptSecret`, and saves into the same connector config. `?connected=<id>` on success (no token in the URL), non-sensitive `?error=<code>` otherwise. |
+| `apps/web/test/connectors-oauth.test.ts` | Rewritten for Composio (13 tests): auth block parses + api_key parity; `/connect` 302s straight to the Composio-returned consent URL and returns the key path for api_key / unconfigured; `/callback` maps connection→credentialKeys→encrypted config read identically to a paste; **per-account isolation** (account B never resolves account A's token); unconfigured fallback writes nothing; tokens never appear in a URL or log; pure mapping + shopify domain normalize. |
+| `apps/web/app/console/settings/connectors/page.tsx` | Manage-drawer copy now credits Composio (holds/refreshes the token) rather than Nango. UI flow unchanged. |
+| `.env.example` / `.env` | Replaced the `NANGO_*` block with `COMPOSIO_API_KEY`, optional `COMPOSIO_BASE_URL`, and the per-app `COMPOSIO_GITHUB_AUTH_CONFIG_ID` / `COMPOSIO_SHOPIFY_AUTH_CONFIG_ID`; graceful api-key fallback when unset. |
+| `apps/web/lib/connectors/nango.ts` | Removed — superseded by `composio.ts`. |
+| `apps/web/pages/docs/connectors.mdx` | "Connect via OAuth" section rewritten for Composio: the flow, Composio setup (API key + per-app auth config id), per-account isolation, and an explicit **where tokens live by connector type** note (oauth2 → Composio + warg's encrypted copy; api_key/Postgres → warg's encrypted store only). |
+| `README.md` | One-click connect now via Composio (agent-native), tokens held/refreshed per account. |
+| `docs/internal/ARCHITECTURE.md` | Phase 10 entry rewritten from Nango to Composio (composioApp, per-account `user_id`, connection link flow). |
+| `CHANGES.md` | This section. |
+
+## Untouched by design
+
+Same as Phase 10: inverse/compensation logic, executor resolution, event schema,
+hashing, and the verifier are unchanged. `resolveCredentials` and the encrypted
+`connector_credentials` store are byte-for-byte the same; no second credential
+store, no new migration. Google deferred; Postgres and Stripe stay api_key.

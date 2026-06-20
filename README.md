@@ -242,12 +242,12 @@ is a descriptor plus one registry line.
   a dev/test sandbox is wired via each connector's `apiBaseEnv`.
 - **One-click connect.** OAuth-capable connectors (GitHub, Shopify) show a single
   **Connect** button that redirects straight to the provider's consent screen via
-  [Nango](https://www.nango.dev) (self-hosted, so the customer's tokens stay in
-  warg's own infrastructure). On return the granted token is mapped onto the same
-  `credentialKeys` a pasted key fills and encrypted with the same key — the
-  execute path cannot tell the difference. If Nango is unconfigured, oauth2
-  connectors fall back to the API-key paste path. Authentication is *how*; the
-  descriptor is *what*.
+  [Composio](https://composio.dev), the agent-native unified OAuth layer. Composio
+  holds and refreshes the customer's token scoped per warg account; on return the
+  granted token is mapped onto the same `credentialKeys` a pasted key fills and
+  encrypted with the same key — the execute path cannot tell the difference. If
+  Composio is unconfigured, oauth2 connectors fall back to the API-key paste path.
+  Authentication is *how*; the descriptor is *what*.
 
 ---
 
