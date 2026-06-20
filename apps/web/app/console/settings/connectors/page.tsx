@@ -7,7 +7,7 @@
  * the existing 480px configuration Sheet, the rest are roadmap placeholders.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -106,7 +106,26 @@ const PASTE_DRAWERS: ReadonlySet<string> = new Set(["github", "shopify", "postgr
 
 type DrawerKind = CatalogDrawer;
 
+/* useSearchParams (the OAuth round-trip handler) needs a Suspense boundary so the
+ * route can be statically prerendered without a CSR bailout (Next 14). */
 export default function ConnectorsPage() {
+  return (
+    <Suspense
+      fallback={
+        <ScaffoldContainer>
+          <PageHeader
+            title="Connectors"
+            description="Outbound. How warg acts on the world when you undo, and where it asks a human to approve."
+          />
+        </ScaffoldContainer>
+      }
+    >
+      <ConnectorsView />
+    </Suspense>
+  );
+}
+
+function ConnectorsView() {
   const [connectors, setConnectors] = useState<Connector[] | null>(null);
   const [endpoint, setEndpoint] = useState<Endpoint | null | undefined>(undefined);
   const [runtimes, setRuntimes] = useState<Runtime[] | null>(null);
@@ -136,6 +155,7 @@ export default function ConnectorsPage() {
   // Handle the OAuth round-trip return: ?connected / ?error open the right state,
   // ?connect=<id> opens the API-key paste fallback. The params are then cleared.
   useEffect(() => {
+    if (!searchParams) return;
     const connected = searchParams.get("connected");
     const error = searchParams.get("error");
     const connect = searchParams.get("connect");
