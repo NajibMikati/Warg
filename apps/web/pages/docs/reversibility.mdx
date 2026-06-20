@@ -122,13 +122,13 @@ as policy rules: rules decide if, executors decide how):
 | 1     | Your runtime (SDK) | An in-process handler registered with `registerCompensation`, delivered through a polled job queue. |
 | 2     | Webhook           | A signed POST to your configured endpoint.                        |
 | 3     | MCP inverse tool  | A tool call through Warg's own [MCP proxy](/docs/mcp), declared on the reversibility rule. |
-| 4     | Built-in connector | Warg acts directly with a stored restricted key. Stripe ships first. |
+| 4     | Native connector  | Warg acts directly with the customer's own credentials, resolved through the [connector registry](/docs/connectors) (Stripe, GitHub, Shopify, Postgres, …). |
 
 When no executor matches, undo behaves exactly as before: the compensation is
 applied against Warg's derived world state and recorded. The console labels
-every compensation honestly: `via Stripe`, `via webhook`, `via MCP`,
-`via your runtime`, or `recorded only`. `metadata.execution.mode` on the
-recorded event is the source of truth.
+every compensation honestly: `via Stripe`, `via GitHub`, `via Shopify`,
+`via Postgres`, `via webhook`, `via MCP`, `via your runtime`, or `recorded only`.
+`metadata.execution.mode` on the recorded event is the source of truth.
 
 If an executor matches but fails or times out, Warg records a hash-chained
 `compensation_failed` event, does not touch the projection, and stops the cone
@@ -209,14 +209,17 @@ so it is itself policy-checked, recorded, and hash-chained, with no extra
 plumbing. If the inverse call is blocked or held by policy, the cone stops
 honestly, exactly like any other failed step.
 
-### Stripe connector
+### Native connectors
 
-With a restricted key (`rk_...`) saved under **Settings → Connectors**, Warg
-refunds charges (`refunds.create`), cancels subscriptions, and attempts a
+Native connectors run the inverse with the customer's own credentials. For
+example, with a restricted key (`rk_...`) saved under **Settings → Connectors**,
+Warg refunds charges (`refunds.create`), cancels subscriptions, and attempts a
 customer balance debit when reversing a refund (Stripe cannot reverse a refund
 directly; when no customer id is available the compensation falls back to
 recorded mode with a clear reason). Every Stripe call carries
-`Idempotency-Key: compensate:<event_id>`.
+`Idempotency-Key: compensate:<event_id>`. GitHub, Shopify, and Postgres ship
+alongside it. See [Connectors](/docs/connectors) for the full catalog, the
+capability labels, how credentials are resolved, and how to add one.
 
 ## Where undo lives
 

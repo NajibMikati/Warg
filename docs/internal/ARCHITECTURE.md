@@ -19,9 +19,10 @@ Doors (capture paths, all emitting the same canonical event):
 
 Arm (executors, Phase 1): when an undo is confirmed, warg executes the
 inverse through the first matching executor: SDK-registered handler, then
-compensation webhook, then MCP inverse tool (after Phase 2), then built-in
-connectors (Stripe first). No match: recorded-only mode against the
-world-state projection, labeled honestly as such.
+compensation webhook, then MCP inverse tool (after Phase 2), then a native
+connector resolved through the connector registry (Stripe, GitHub, Shopify,
+Postgres, …). No match: recorded-only mode against the world-state projection,
+labeled honestly as such.
 
 ## Build phases
 This list was renumbered mid-flight; it reflects the true current state.
@@ -46,10 +47,23 @@ Done:
    (`/console/monitor/runs/[id]`) that reuses the existing run timeline, causal
    graph, and Evidence panel. Integrity stays derived from verify verdicts; the
    only persisted run-scoped datum is the already-existing `session_intent`.
+9. Connector platform + breadth. The compensation executor is generalized from a
+   hardcoded per-service switch into a declarative Connector descriptor
+   (`lib/connectors/types.ts`) resolved through a registry (`registry.ts`): each
+   connector declares its capabilities (captures / routes-approvals / compensates
+   / mcp-only), its compensating actions with a PURE `inverse(ctx, priorState)`,
+   and a side-effecting `perform()` that acts with the CUSTOMER's own credentials.
+   Stripe became the first registered connector (behavior unchanged, just moved);
+   GitHub, Shopify, and Postgres ship alongside it. Postgres is transactional and
+   REFUSES to act without a confirmed captured prior state. The console catalog
+   derives capability labels from descriptors (honest by construction; roadmap
+   cards say only "Coming soon"), and MCP remains the universal connector for
+   everything without a native one. No schema, hashing, or verifier change —
+   connectors act AFTER governance. Google is deferred (OAuth verification tax).
 
 Remaining:
-9. Python SDK and framework capture adapters.
-10. Auth and self-serve onboarding.
+10. Python SDK and framework capture adapters.
+11. Auth and self-serve onboarding.
 
 ## Invariants (never violate, in any phase)
 1. Evidence first: every action and every compensation is recorded as a

@@ -15,8 +15,9 @@
  *   3. MCP          — the rule declares an inverse tool on a registered,
  *                     enabled MCP server (the compensation runs as a real
  *                     tool call through warg's MCP forwarding path).
- *   4. Stripe       — the built-in connector, when credentials exist and the
- *                     action type is one Stripe can act on.
+ *   4. Connectors   — the native connector registry (Stripe, GitHub, Shopify,
+ *                     Postgres, …), in order, when the customer's credentials
+ *                     exist and the action type is one that connector can act on.
  *
  * No match → recorded mode (projection only), labeled honestly in the UI.
  */
@@ -26,10 +27,30 @@ import { getStore, type InverseTool } from "@/lib/store";
 import { decryptSecret, isEncryptionConfigured } from "@/lib/crypto";
 import { runtimeCoversDurable, liveRuntimesDurable } from "./runtime-registry";
 import { buildWebhookExecutor } from "./webhook";
-import { buildStripeExecutor, stripeSupports } from "./stripe";
 import { buildMcpExecutor } from "./mcp";
+import { CONNECTORS } from "@/lib/connectors/registry";
+import { buildConnectorExecutor } from "@/lib/connectors/executor";
+import { resolveCredentials, apiBaseFor } from "@/lib/connectors/credentials";
+import { connectorSupports, type Connector } from "@/lib/connectors/types";
+import { getPostgresRunner } from "@/lib/connectors/postgres-runtime";
 
-export type ExecutorKind = "sdk" | "webhook" | "mcp" | "stripe";
+/** Executor kinds: the platform arms plus every native connector id. */
+export type ExecutorKind = "sdk" | "webhook" | "mcp" | (typeof CONNECTORS)[number]["id"];
+
+/**
+ * Turn a connector's decrypted credential blob into a credentials object.
+ * Stripe persists a single raw restricted key (legacy shape); every other
+ * connector persists a JSON map of its declared credentialKeys.
+ */
+function configFromPlaintext(connector: Connector, plaintext: string): Record<string, unknown> | null {
+  if (connector.id === "stripe") return { restricted_key: plaintext };
+  try {
+    const parsed = JSON.parse(plaintext) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Which executor WOULD handle this compensating action type, in matching
@@ -61,12 +82,15 @@ export async function executionModeFor(
     }
   }
 
-  if (stripeSupports(actionType)) {
-    try {
-      const ciphertext = await store.getConnectorCiphertext(accountId, "stripe");
-      if (ciphertext && isEncryptionConfigured()) return "stripe";
-    } catch {
-      /* connector table unreachable — fall through */
+  if (isEncryptionConfigured()) {
+    for (const connector of CONNECTORS) {
+      if (!connectorSupports(connector, actionType)) continue;
+      try {
+        const ciphertext = await store.getConnectorCiphertext(accountId, connector.id);
+        if (ciphertext) return connector.id;
+      } catch {
+        /* connector table unreachable — try the next connector */
+      }
     }
   }
   return null;
@@ -89,7 +113,7 @@ export async function executionModesFor(
 ): Promise<Map<string, ExecutorKind | null>> {
   const store = getStore();
   let webhookEnabled = false;
-  let stripeConfigured = false;
+  const configured = new Set<string>();
   let runtimes: { action_types: string[] }[] = [];
   let mcpSlugs = new Set<string>();
   try {
@@ -98,12 +122,14 @@ export async function executionModesFor(
   } catch {
     /* fall through */
   }
-  try {
-    stripeConfigured =
-      isEncryptionConfigured() &&
-      Boolean(await store.getConnectorCiphertext(accountId, "stripe"));
-  } catch {
-    /* fall through */
+  if (isEncryptionConfigured()) {
+    for (const connector of CONNECTORS) {
+      try {
+        if (await store.getConnectorCiphertext(accountId, connector.id)) configured.add(connector.id);
+      } catch {
+        /* fall through — connector simply counts as unconfigured */
+      }
+    }
   }
   try {
     runtimes = await liveRuntimesDurable(accountId);
@@ -118,6 +144,10 @@ export async function executionModesFor(
     /* fall through */
   }
   const covered = (t: string) => runtimes.some((r) => r.action_types.includes(t));
+  const connectorFor = (t: string): ExecutorKind | null => {
+    const c = CONNECTORS.find((conn) => configured.has(conn.id) && connectorSupports(conn, t));
+    return c ? c.id : null;
+  };
   const out = new Map<string, ExecutorKind | null>();
   for (const item of items) {
     const t = item.actionType;
@@ -125,15 +155,14 @@ export async function executionModesFor(
     else if (webhookEnabled) out.set(item.key, "webhook");
     else if (item.inverseTool?.server && item.inverseTool.tool && mcpSlugs.has(item.inverseTool.server))
       out.set(item.key, "mcp");
-    else if (stripeConfigured && stripeSupports(t)) out.set(item.key, "stripe");
-    else out.set(item.key, null);
+    else out.set(item.key, connectorFor(t));
   }
   return out;
 }
 
 /**
  * Assemble the SYNCHRONOUS executors for an account (webhook -> MCP ->
- * Stripe). The SDK path is asynchronous and handled by the dispatcher via
+ * native connectors). The SDK path is asynchronous and handled by the dispatcher via
  * the job queue, so it never appears here. Secrets are decrypted transiently
  * inside this call and live only in the executor closures.
  */
@@ -165,14 +194,31 @@ export async function buildAccountRegistry(
     }
   }
 
-  try {
-    const ciphertext = await store.getConnectorCiphertext(accountId, "stripe");
-    if (ciphertext && isEncryptionConfigured()) {
-      const restrictedKey = decryptSecret(ciphertext);
-      registry.register(buildStripeExecutor({ restrictedKey }));
+  // Native connectors, in registry order (Stripe first). Each acts with the
+  // CUSTOMER's own decrypted credentials; a missing/unreadable key simply skips
+  // that connector (recorded mode for its actions).
+  if (isEncryptionConfigured()) {
+    for (const connector of CONNECTORS) {
+      try {
+        const ciphertext = await store.getConnectorCiphertext(accountId, connector.id);
+        if (!ciphertext) continue;
+        const config = configFromPlaintext(connector, decryptSecret(ciphertext));
+        const creds = resolveCredentials(connector, config);
+        if (!creds.ok) continue;
+        registry.register(
+          buildConnectorExecutor(connector, {
+            credentials: creds.credentials,
+            apiBase: apiBaseFor(connector),
+            sql:
+              connector.id === "postgres"
+                ? getPostgresRunner(creds.credentials.connection_string)
+                : undefined,
+          }),
+        );
+      } catch {
+        /* no executor for this connector when credentials are unreadable */
+      }
     }
-  } catch {
-    /* no Stripe executor when credentials are unreadable */
   }
 
   return registry;

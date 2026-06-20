@@ -60,11 +60,22 @@ interface DecisionTrace {
   drift?: { score: number; reason: string };
 }
 
-type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
+type ExecutionMode =
+  | "sdk"
+  | "webhook"
+  | "mcp"
+  | "stripe"
+  | "github"
+  | "shopify"
+  | "postgres"
+  | "recorded";
 
 /** Honest per-mode labels; metadata.execution.mode is the source of truth. */
 const MODE_LABEL: Record<ExecutionMode, string> = {
   stripe: "via Stripe",
+  github: "via GitHub",
+  shopify: "via Shopify",
+  postgres: "via Postgres",
   webhook: "via webhook",
   mcp: "via MCP",
   sdk: "via your runtime",
@@ -1152,6 +1163,10 @@ function ConfirmReverse({
 
         <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
           {rootMode === "stripe" && "This will execute the inverse through Stripe. "}
+          {rootMode === "github" && "This will execute the inverse through GitHub. "}
+          {rootMode === "shopify" && "This will execute the inverse through Shopify. "}
+          {rootMode === "postgres" &&
+            "This will execute the inverse as a transactional restore on your Postgres database. "}
           {rootMode === "webhook" && "This will execute the inverse through your webhook endpoint. "}
           {rootMode === "mcp" && "This will execute the inverse tool through your MCP server. "}
           {rootMode === "sdk" && "This will execute the inverse through your runtime. "}

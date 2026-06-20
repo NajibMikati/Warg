@@ -97,8 +97,8 @@ apps/web/             the console + every API route (Next.js)
   app/api/              events, gateway, mcp, approvals, slack, compensations,
                         connectors, checkpoints, export, integrity, verify, health
   app/console/          the dense, status-first dashboard
-  lib/                  gateway, governance, reversibility, executors, signing,
-                        checkpoint, merkle, export-bundle, store, crypto, …
+  lib/                  gateway, governance, reversibility, executors, connectors,
+                        signing, checkpoint, merkle, export-bundle, store, crypto, …
   pages/docs/           the product documentation (Nextra)
 
 supabase/             schema.sql (idempotent full state) + migrations/*
@@ -212,11 +212,34 @@ executor:
 2. **Compensation webhook** — an HMAC-SHA256 signed POST to your endpoint.
 3. **MCP inverse tool** — the inverse executes as a tool call through a
    registered MCP server.
-4. **Built-in connector** — Stripe first (refund, cancel, debit).
+4. **Native connector** — resolved through the connector registry (Stripe,
+   GitHub, Shopify, Postgres, …), each acting with the **customer's own**
+   credentials, never warg's.
 
 No match → warg records the undo against its derived world-state projection only,
 labeled honestly as "recorded only". Every compensation is itself a hash-chained,
 policy-checked event linked to the original via `reverses` / `reversed_by`.
+
+### The connector platform
+
+A connector is one declarative descriptor of an external system: what it
+**captures**, where it **routes approvals**, and crucially what it can
+**reverse**. The executor resolves an inverse through the connector registry
+(`lib/connectors/`) instead of a hardcoded per-service switch, so adding a system
+is a descriptor plus one registry line.
+
+- **Native connectors** ship clean, tested inverses: **Stripe** (refund, cancel,
+  balance debit), **GitHub** (close a PR/issue it opened, delete a ref it
+  created), **Shopify** (refund an order, restock inventory), and **Postgres** —
+  the careful one, which restores a row inside a transaction from captured prior
+  state and **refuses to act** when no prior state was captured rather than guess.
+- **MCP is the universal connector.** Anything without a native connector is
+  still captured and governed through the MCP proxy, so breadth is never a wall.
+- The console catalog shows real breadth honestly: each card's capability labels
+  are derived from its descriptor, and a roadmap card says "Coming soon" — it
+  never pretends to execute. Google connectors are deferred (OAuth verification).
+- Credentials are always the customer's own, read from their per-account config;
+  a dev/test sandbox is wired via each connector's `apiBaseEnv`.
 
 ---
 

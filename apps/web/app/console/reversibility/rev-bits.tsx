@@ -13,11 +13,22 @@ import { ArrowBendUpLeft, ArrowArcLeft } from "@phosphor-icons/react";
 import { ReversibilityBadge, StatusBadge, type Reversibility, type Status } from "@/components/badges";
 import { cn } from "@/lib/utils";
 
-export type ExecutionMode = "sdk" | "webhook" | "mcp" | "stripe" | "recorded";
+export type ExecutionMode =
+  | "sdk"
+  | "webhook"
+  | "mcp"
+  | "stripe"
+  | "github"
+  | "shopify"
+  | "postgres"
+  | "recorded";
 
 /** Honest mode labels; metadata.execution.mode is the source of truth. */
 export const MODE_LABEL: Record<ExecutionMode, string> = {
   stripe: "via Stripe",
+  github: "via GitHub",
+  shopify: "via Shopify",
+  postgres: "via Postgres",
   webhook: "via webhook",
   mcp: "via MCP",
   sdk: "via your runtime",
@@ -42,7 +53,7 @@ export interface Reversal {
   outcome?: { reverses?: string; reverses_action?: string; applied?: boolean };
   metadata?: {
     manual_note?: boolean;
-    execution?: { mode?: "executed" | "recorded"; executor?: "sdk" | "webhook" | "stripe" };
+    execution?: { mode?: "executed" | "recorded"; executor?: ExecutionMode };
   };
 }
 

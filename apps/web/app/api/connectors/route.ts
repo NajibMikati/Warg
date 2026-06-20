@@ -30,10 +30,14 @@ export async function GET(request: Request): Promise<NextResponse> {
 }
 
 /*
- * Two credential shapes:
- *   stripe — a single restricted key, hint = last 4.
- *   slack  — { bot_token, signing_secret, channel_id } encrypted as ONE JSON
- *            blob; hint = channel_id (an identifier, not secret material).
+ * Credential shapes. Each connector persists ONLY its own declared keys, all
+ * the CUSTOMER's own, encrypted as one blob (single key for Stripe; a JSON map
+ * for the rest). The hint is always a non-secret identifier.
+ *   stripe   — a single restricted key, hint = last 4.
+ *   slack    — { bot_token, signing_secret, channel_id }, hint = channel_id.
+ *   github   — { token }, hint = last 4 of the token.
+ *   shopify  — { shop, access_token }, hint = shop domain.
+ *   postgres — { connection_string }, hint = host (never the password).
  */
 const SaveBody = z.discriminatedUnion("provider", [
   z.object({
@@ -50,7 +54,36 @@ const SaveBody = z.discriminatedUnion("provider", [
       channel_id: z.string().min(4).max(60),
     }),
   }),
+  z.object({
+    account_id: z.string().min(1).optional(),
+    provider: z.literal("github"),
+    config: z.object({ token: z.string().min(8).max(300) }),
+  }),
+  z.object({
+    account_id: z.string().min(1).optional(),
+    provider: z.literal("shopify"),
+    config: z.object({
+      shop: z.string().min(4).max(120),
+      access_token: z.string().min(8).max(300),
+    }),
+  }),
+  z.object({
+    account_id: z.string().min(1).optional(),
+    provider: z.literal("postgres"),
+    config: z.object({ connection_string: z.string().min(12).max(500) }),
+  }),
 ]);
+
+/** A non-secret hint for a native connector blob (never password material). */
+function nativeHint(data: { provider: string; config: Record<string, string> }): string {
+  if (data.provider === "github") return data.config.token.slice(-4);
+  if (data.provider === "shopify") return data.config.shop;
+  if (data.provider === "postgres") {
+    const m = /@([^/:]+)/.exec(data.config.connection_string);
+    return m ? m[1]! : "database";
+  }
+  return "";
+}
 
 export async function POST(request: Request): Promise<NextResponse> {
   if (!checkSecret(request).ok) {
@@ -77,11 +110,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const accountSlug = parsed.data.account_id ?? "default";
   const { provider } = parsed.data;
-  const plaintext =
-    parsed.data.provider === "stripe" ? parsed.data.key : JSON.stringify(parsed.data.slack);
-  // Stripe hint = last 4 of the key; Slack hint = the channel id (never secret).
-  const keyHint =
-    parsed.data.provider === "stripe" ? parsed.data.key.slice(-4) : parsed.data.slack.channel_id;
+  let plaintext: string;
+  let keyHint: string;
+  if (parsed.data.provider === "stripe") {
+    plaintext = parsed.data.key;
+    keyHint = parsed.data.key.slice(-4); // last 4 of the key
+  } else if (parsed.data.provider === "slack") {
+    plaintext = JSON.stringify(parsed.data.slack);
+    keyHint = parsed.data.slack.channel_id; // the channel id (never secret)
+  } else {
+    plaintext = JSON.stringify(parsed.data.config);
+    keyHint = nativeHint(parsed.data);
+  }
   try {
     const connector = await getStore().saveConnector({
       accountSlug,

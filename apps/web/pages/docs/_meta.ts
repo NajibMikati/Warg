@@ -41,6 +41,7 @@ export default {
     title: "Reversibility",
   },
   reversibility: "Reversibility",
+  connectors: "Connectors",
   "-- integrity": {
     type: "separator",
     title: "Integrity",

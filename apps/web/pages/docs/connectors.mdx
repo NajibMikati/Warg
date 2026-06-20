@@ -1,0 +1,126 @@
+import { Callout, Steps } from "nextra/components";
+
+# Connectors
+
+A connector is how warg acts on the world. Capture, governance, approvals, and
+the hash chain are all connector-neutral; a connector is the **arm** that runs an
+inverse against a real external system when you undo. Every connector is one
+declarative descriptor: what it can capture, where it routes approvals, and
+crucially what it can reverse.
+
+Connectors act **after** governance. They never touch the event schema, the hash
+chain, or the verifier. The integrity contract is unchanged whether an undo runs
+through Stripe, Postgres, or nothing at all.
+
+## Capabilities
+
+Each connector declares exactly what it can do. The console catalog renders these
+labels straight from the descriptor, so a card can never claim something the
+connector cannot actually do.
+
+| Capability         | Catalog label      | Meaning                                                       |
+| ------------------ | ------------------ | ------------------------------------------------------------- |
+| `compensates`      | Executes undo      | Runs an inverse against the real system with your credentials. |
+| `captures`         | Captures actions   | Observes and records actions flowing through it.              |
+| `routes-approvals` | Routes approvals   | Can ask a human to decide a held action.                      |
+| `mcp-only`         | Captures via MCP   | Reachable through the universal MCP proxy.                    |
+
+A roadmap connector carries one honest label, `Coming soon`, and never pretends
+to execute.
+
+## Native connectors
+
+Four connectors ship with clean, tested inverses. Each acts with **your own**
+credentials, stored encrypted per account and decrypted only inside the execute
+path. Configure them under **Settings → Connectors**.
+
+| Connector  | Compensating actions                                  | Notes                                                                 |
+| ---------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| Stripe     | `issue_refund` / `refund`, `cancel_subscription`, `charge` | Restricted key (`rk_…`). Every call carries `Idempotency-Key`.        |
+| GitHub     | `close_pull_request`, `close_issue`, `delete_ref`     | Closes what it opened, deletes a ref it created. Naturally idempotent. |
+| Shopify    | `refund_order`, `restock_inventory`                   | Admin API token, acts against your own shop domain.                   |
+| Postgres   | `update_record`, `create_record`, `delete_record`     | Transactional row restore from captured prior state. The careful one. |
+
+### Postgres is the careful one
+
+Postgres never acts destructively without a confirmed **captured prior state**.
+Every governed write is expected to record the prior row before it runs; the
+inverse restores exactly that, inside a single transaction (`BEGIN`/`COMMIT`,
+rollback on any error). If no prior state was captured, every inverse **refuses**
+and falls back to recorded mode rather than guess. Identifiers are validated and
+all values are bound as positional parameters, never interpolated.
+
+<Callout type="info">
+  warg imports no database driver itself. A deployment that wants live SQL
+  compensation installs `pg`, points `WARG_POSTGRES_URL` at the customer's own
+  database (or a test DB in dev), and wires a transactional runner. Until then
+  Postgres records honestly instead of fabricating a write it did not make.
+</Callout>
+
+## MCP is the universal connector
+
+Anything without a native connector is still captured and governed through the
+[MCP proxy](/docs/mcp). Breadth is never a wall: any tool reachable over MCP is
+recorded and policy-checked, and a declared inverse tool runs the undo. The
+native connectors are a convenience for the systems design partners reach for
+most, not a gate.
+
+## Credentials
+
+In production a connector acts with the **customer's own** credentials — their
+Stripe restricted key, their GitHub token, their database connection string —
+never warg's. Each connector declares the exact keys it needs; warg reads only
+those from your encrypted connector config and never falls back to a global key.
+A missing key surfaces as unconfigured and the connector simply does not act.
+
+For local development, point a connector at a sandbox with its `apiBaseEnv`
+override (`WARG_STRIPE_API_BASE`, `WARG_GITHUB_API_BASE`, `WARG_SHOPIFY_API_BASE`,
+`WARG_POSTGRES_URL`) so tests and demos never hit a live tenant.
+
+<Callout type="warning">
+  Google connectors (Gmail, Calendar, Drive) are deferred. They carry an OAuth
+  verification cost that does not fit this phase. Use the MCP proxy for Google
+  tools in the meantime.
+</Callout>
+
+## Adding a connector
+
+A connector is one descriptor plus one registry line. The platform handles
+matching, plan execution, idempotency, credential resolution, and the honest
+recorded-mode fallback.
+
+<Steps>
+
+### Write the descriptor
+
+Create `lib/connectors/<id>.ts` exporting a `Connector`. For each compensating
+`action`, write a **pure** `inverse(ctx, priorState)` that returns a
+`CompensationPlan` (what to do), an `InverseDecline` (a safe reason not to act,
+recorded honestly), or `null` (no inverse). No I/O, no credentials, no clock in
+`inverse`. Put the side effects in `perform(plan, ctx, runtime)`, which must be
+idempotent under `ctx.idempotency_key`.
+
+### Register it
+
+Add the descriptor to `CONNECTORS` in `lib/connectors/registry.ts`. The executor
+resolves an inverse through this list (first match wins) instead of a hardcoded
+switch.
+
+### Declare credentials
+
+List the connector's `credentialKeys` and, for dev sandboxes, an `apiBaseEnv`.
+Add the provider's save shape to `/api/connectors`. Credentials are read from the
+customer's config only.
+
+### Add the catalog card
+
+Add a `native(...)` card in `lib/connectors/catalog.ts`. Its capability labels
+are derived from the descriptor, so the card stays honest by construction. Make
+sure the company has a real logo mark.
+
+</Steps>
+
+Every plan- and label-level rule above is covered by `test/connectors.test.ts`:
+registry resolution, per-connector inverses, Postgres refusing without prior
+state, honest catalog labels, and credential resolution reading customer config
+only.

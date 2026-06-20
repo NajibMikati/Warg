@@ -21,6 +21,12 @@ import {
   SiLinear,
   SiAnthropic,
   SiN8n,
+  SiGitlab,
+  SiJira,
+  SiAirtable,
+  SiIntercom,
+  SiMongodb,
+  SiDatadog,
 } from "@icons-pack/react-simple-icons";
 import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
@@ -58,6 +64,12 @@ export const BRAND: Record<string, Brand> = {
   Anthropic: { icon: SiAnthropic as IconCmp, color: "#D97757" },
   n8n: { icon: SiN8n as IconCmp, color: "#EA4B71" },
   OpenAI: { logo: OFFICIAL_LOGOS.OpenAI, color: "#000000" },
+  GitLab: { icon: SiGitlab as IconCmp, color: "#FC6D26" },
+  Jira: { icon: SiJira as IconCmp, color: "#0052CC" },
+  Airtable: { icon: SiAirtable as IconCmp, color: "#18BFFF" },
+  Intercom: { icon: SiIntercom as IconCmp, color: "#1F8DED" },
+  MongoDB: { icon: SiMongodb as IconCmp, color: "#47A248" },
+  Datadog: { icon: SiDatadog as IconCmp, color: "#632CA6" },
 };
 
 /* A crisp app-icon tile. White in both themes so colored and near-black logos

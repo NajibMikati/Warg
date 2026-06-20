@@ -556,3 +556,61 @@ already-existing `session_intent`, read here.
 | `apps/web/pages/docs/concepts.mdx` | Observe section documents runs as a derived, queryable, linkable entity. |
 | `docs/internal/ARCHITECTURE.md` | Marks the Run-object phase done and corrects the stale phase list. |
 | `CHANGES.md` | This section. |
+
+# Phase 9: Connector platform + breadth
+
+The compensation executor is generalized from a hardcoded per-service switch
+into a declarative Connector descriptor + registry. A connector declares what it
+captures, where it routes approvals, and crucially what it can reverse; the
+executor resolves an inverse THROUGH the registry instead of a switch. Stripe
+becomes the first registered connector (behaviour unchanged, just moved); GitHub,
+Shopify, and Postgres ship alongside it. Postgres is transactional and REFUSES to
+act without a confirmed captured prior state. The console catalog derives its
+capability labels from the descriptors (honest by construction; roadmap cards say
+only "Coming soon"), and MCP remains the universal connector. No event schema,
+hashing, or verifier change — connectors act AFTER governance. Google is deferred
+(OAuth verification tax).
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/types.ts` | The Connector platform contract: `Connector` descriptor (id, category, capabilities, actions, credentialKeys, apiBaseEnv, perform), a PURE `inverse(ctx, priorState)` returning a `CompensationPlan` / `InverseDecline` / null, `ConnectorRuntime`, and the `SqlRunner`/`SqlStatement` shapes for Postgres. |
+| `apps/web/lib/connectors/registry.ts` | The single registry of native connectors (Stripe, GitHub, Shopify, Postgres); `connectorForAction` / `resolveInverse` (first match wins) replace the hardcoded switch. |
+| `apps/web/lib/connectors/executor.ts` | Turns any descriptor into a `CompensationExecutor`: builds the inverse from ctx + captured prior state, performs a plan, maps a decline to honest recorded mode (executed:false, no error), and never guesses. |
+| `apps/web/lib/connectors/http.ts` | Shared declarative HTTP performer for REST connectors (Stripe/GitHub/Shopify): clean timeout, idempotency header, response→`CompensationResult` mapping; credentials live only in the caller's headers, never logged. |
+| `apps/web/lib/connectors/stripe.ts` | Stripe connector descriptor — the old executor logic moved verbatim onto the descriptor (refund, cancel subscription, balance debit for reversing a refund), Idempotency-Key on every call. |
+| `apps/web/lib/connectors/github.ts` | GitHub connector: clean inverses (close a PR/issue it opened, delete a ref it created) with the customer's token; naturally idempotent. |
+| `apps/web/lib/connectors/shopify.ts` | Shopify connector: refund an order, restock inventory by the original quantity; acts against the customer's own shop domain with their Admin API token. |
+| `apps/web/lib/connectors/postgres.ts` | Postgres connector — the careful one: restore/reinsert/delete a row inside a transaction from captured prior state; validates identifiers, binds values as positional params, and REFUSES (recorded) when no prior state was captured. |
+| `apps/web/lib/connectors/postgres-runtime.ts` | Host-wired transactional `SqlRunner` factory so the connector imports no DB driver; records honestly until a runner is installed and `WARG_POSTGRES_URL` is set. |
+| `apps/web/lib/connectors/credentials.ts` | Resolves the customer's OWN declared credential keys from their connector config (never a hardcoded warg key; missing keys surface as `missing`); resolves the effective API base from the sandbox `apiBaseEnv` override else the default. |
+| `apps/web/lib/connectors/catalog.ts` | Presentational catalog: native cards derive labels from real descriptors, the universal MCP card, and ~14 honest "Coming soon" cards (real logos, no fake capability); single honest label vocabulary. |
+| `apps/web/test/connectors.test.ts` | 24 tests: registry resolution + Stripe parity, GitHub/Shopify/Postgres inverses, Postgres refusing without prior state and rejecting bad identifiers, executor decline→recorded, transactional runner, honest catalog labels, and credential resolution reading customer config only. |
+| `apps/web/pages/docs/connectors.mdx` | New Connectors doc: capability labels, the native connectors, Postgres safety, MCP-as-universal, customer-credentials model, and how to add a connector. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/executors/registry.ts` | The per-account registry now assembles native connectors from `CONNECTORS` (decrypt the customer's blob, resolve declared keys, wire the Postgres runner) and `executionModeFor`/`executionModesFor` report each connector id as an executor kind; matching order extended to webhook → MCP → native connectors. |
+| `apps/web/lib/executors/stripe.ts` | Reduced to a thin adapter over the Stripe connector descriptor (`buildStripeExecutor` + `stripeSupports`) so the registry and existing tests are unchanged; the acting logic now lives on the platform. |
+| `apps/web/app/api/connectors/route.ts` | Save shapes for the new providers (github/shopify/postgres) as a discriminated union; each persists only its own declared keys (single key for Stripe, JSON map otherwise) with a non-secret hint (token last-4, shop domain, DB host). |
+| `apps/web/app/console/settings/connectors/page.tsx` | Catalog-driven Connectors page: honest capability chips from the descriptors, a universal MCP card, native connect drawers (GitHub/Shopify/Postgres) generated from `credentialKeys`, the four executing connectors first, and roadmap cards that do not pretend to execute; credential inputs disable autofill/spellcheck. |
+| `apps/web/app/console/settings/brand-marks.tsx` | Real logo marks added for the new catalog companies (GitLab, Jira, Airtable, Intercom, MongoDB, Datadog). |
+| `apps/web/app/console/evidence-panel.tsx` | `ExecutionMode` + confirm copy extended with the honest `via GitHub` / `via Shopify` / `via Postgres` (transactional restore) labels. |
+| `apps/web/app/console/reversibility/rev-bits.tsx` | `ExecutionMode` + `MODE_LABEL` extended with the new connector labels; the reversal `executor` type widened to the shared mode union. |
+| `apps/web/pages/docs/reversibility.mdx` | Executor table row 4 generalized from "Stripe ships first" to the native connector registry; honest label list and the "Native connectors" subsection now point to the Connectors doc. |
+| `apps/web/pages/docs/_meta.ts` | Connectors added to the docs sidebar under Reversibility. |
+| `README.md` | New "connector platform" framing under Reversibility (native connectors + breadth, MCP-as-universal, honest catalog, customer credentials); `lib/connectors` added to the repo layout. |
+| `docs/internal/ARCHITECTURE.md` | Connector-platform phase recorded as done; the executor "arm" description generalized to the connector registry; remaining phases renumbered. |
+| `CHANGES.md` | This section. |
+
+## Untouched by design
+
+The event schema, `HASHABLE_EVENT_KEYS`, canonicalization, `append_batch`, the
+verifier, the policy engine, and the gateway are all unchanged: connectors act
+AFTER governance and never touch the integrity contract. The SDK/webhook/MCP
+executor arms keep their behaviour and matching precedence. No new migrations —
+connector credentials reuse the existing encrypted `connector_credentials`
+store. Google connectors (OAuth verification tax) are intentionally deferred.

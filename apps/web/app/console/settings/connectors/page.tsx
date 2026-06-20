@@ -32,9 +32,37 @@ import { BrandMark } from "../brand-marks";
 import { CopyField } from "../copy";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import {
+  NATIVE_CARDS,
+  SLACK_CARD,
+  SOON_CARDS,
+  MCP_UNIVERSAL,
+  CAPABILITY_LABEL,
+  type CatalogCard,
+  type CatalogDrawer,
+} from "@/lib/connectors/catalog";
+import { connectorById } from "@/lib/connectors/registry";
 
 const SDK_COLOR = "#5B5BD6";
 const WEBHOOK_COLOR = "#E0992B";
+
+/* The two platform-primitive arms (not external-system descriptors, but real). */
+const SDK_CARD: CatalogCard = {
+  name: "Your runtime (SDK)",
+  category: "Developer",
+  description: "In-process compensation handlers registered from your agent code. Matched first.",
+  status: "configurable",
+  labels: [CAPABILITY_LABEL.compensates],
+  drawer: "runtime",
+};
+const WEBHOOK_CARD: CatalogCard = {
+  name: "Compensation webhook",
+  category: "Developer",
+  description: "A signed POST of the compensation context to your endpoint. Matched second.",
+  status: "configurable",
+  labels: [CAPABILITY_LABEL.compensates],
+  drawer: "webhook",
+};
 
 /* ── Types mirrored from the API ─────────────────────────────────────────── */
 
@@ -60,7 +88,7 @@ t.registerCompensation("charge", async (ctx) => {
   return await rechargeCustomer(ctx.compensation.inputs); // your inverse
 });`;
 
-type DrawerKind = "slack" | "stripe" | "webhook" | "runtime";
+type DrawerKind = CatalogDrawer;
 
 export default function ConnectorsPage() {
   const [connectors, setConnectors] = useState<Connector[] | null>(null);
@@ -101,10 +129,44 @@ export default function ConnectorsPage() {
     };
   }, []);
 
-  const slack = connectors?.find((c) => c.provider === "slack") ?? null;
-  const stripe = connectors?.find((c) => c.provider === "stripe") ?? null;
+  const byProvider = (p: string) => connectors?.find((c) => c.provider === p) ?? null;
+  const slack = byProvider("slack");
+  const stripe = byProvider("stripe");
   const runtimeConnected = (runtimes?.length ?? 0) > 0;
   const close = () => setDrawer(null);
+
+  // The catalog, honest by construction: native labels come from the real
+  // descriptors, soon cards carry only "Coming soon". Order keeps the four
+  // executing connectors and the two platform arms first.
+  const CATALOG: CatalogCard[] = [...NATIVE_CARDS, SLACK_CARD, SDK_CARD, WEBHOOK_CARD, ...SOON_CARDS];
+  const CATEGORY_ORDER: CatalogCard["category"][] = [
+    "Payments",
+    "Developer",
+    "Communication",
+    "Data",
+    "CRM",
+    "Infrastructure",
+    "Productivity",
+    "Universal",
+  ];
+  const groups = CATEGORY_ORDER.map((label) => ({
+    label,
+    cards: CATALOG.filter((c) => c.category === label),
+  })).filter((g) => g.cards.length > 0);
+
+  const isConnected = (card: CatalogCard): boolean => {
+    if (card.drawer === "runtime") return runtimeConnected;
+    if (card.drawer === "webhook") return Boolean(endpoint);
+    if (card.drawer === "slack") return Boolean(slack);
+    if (card.connectorId) return Boolean(byProvider(card.connectorId));
+    if (card.drawer) return Boolean(byProvider(card.drawer));
+    return false;
+  };
+  const markFor = (card: CatalogCard) => {
+    if (card.drawer === "runtime") return <BrandMark name="SDK" icon={Code} color={SDK_COLOR} />;
+    if (card.drawer === "webhook") return <BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} />;
+    return <BrandMark name={card.name} />;
+  };
 
   return (
     <ScaffoldContainer>
@@ -112,63 +174,34 @@ export default function ConnectorsPage() {
         title="Connectors"
         description="Outbound. How warg acts on the world when you undo, and where it asks a human to approve."
       />
+
+      <ScaffoldSection
+        title="Universal connector"
+        description="Anything without a native connector is still captured and governed."
+      >
+        <McpUniversalCard />
+      </ScaffoldSection>
+
       <ScaffoldSection
         title="Connectors"
-        description="Outbound integrations warg uses to execute compensations and request approvals. Functional connectors wire to a configuration drawer; the rest are on the roadmap."
+        description="Native connectors execute the inverse with your own credentials. Each card shows exactly what it can do; coming-soon cards do not pretend to execute."
       >
         <div className="flex flex-col gap-7">
-          <ConnectorGroup label="Payments">
-            <ConnectorCard
-              name="Stripe"
-              description="Refund charges, cancel subscriptions, debit balances with a restricted key."
-              status={stripe ? "connected" : "available"}
-              onAction={() => setDrawer("stripe")}
-            />
-            <ConnectorCard name="Shopify" description="Refund orders and cancel fulfillments." status="soon" />
-          </ConnectorGroup>
-
-          <ConnectorGroup label="Communication">
-            <ConnectorCard
-              name="Slack"
-              description="Post approval cards to a channel; one click decides a held action."
-              status={slack ? "connected" : "available"}
-              onAction={() => setDrawer("slack")}
-            />
-            <ConnectorCard name="Twilio" description="Send SMS notifications for held actions." status="soon" />
-            <ConnectorCard name="SendGrid" description="Email approvers when an action is held." status="soon" />
-            <ConnectorCard name="Zendesk" description="Open and resolve tickets on compensation." status="soon" />
-          </ConnectorGroup>
-
-          <ConnectorGroup label="Developer">
-            <ConnectorCard
-              mark={<BrandMark name="SDK" icon={Code} color={SDK_COLOR} />}
-              name="Your runtime (SDK)"
-              description="In-process compensation handlers registered from your agent code. Matched first."
-              status={runtimeConnected ? "connected" : "available"}
-              onAction={() => setDrawer("runtime")}
-            />
-            <ConnectorCard
-              mark={<BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} />}
-              name="Compensation webhook"
-              description="A signed POST of the compensation context to your endpoint. Matched second."
-              status={endpoint ? "connected" : "available"}
-              onAction={() => setDrawer("webhook")}
-            />
-            <ConnectorCard name="GitHub" description="Revert commits and close pull requests." status="soon" />
-            <ConnectorCard name="AWS" description="Roll back infrastructure changes." status="soon" />
-          </ConnectorGroup>
-
-          <ConnectorGroup label="Data">
-            <ConnectorCard name="Postgres" description="Run compensating SQL transactions." status="soon" />
-            <ConnectorCard name="Notion" description="Archive or restore pages on undo." status="soon" />
-            <ConnectorCard name="Google Sheets" description="Revert row and cell edits." status="soon" />
-          </ConnectorGroup>
-
-          <ConnectorGroup label="CRM">
-            <ConnectorCard name="HubSpot" description="Reverse contact and deal updates." status="soon" />
-            <ConnectorCard name="Salesforce" description="Roll back records and opportunities." status="soon" />
-            <ConnectorCard name="Linear" description="Reopen or cancel issues on undo." status="soon" />
-          </ConnectorGroup>
+          {groups.map((g) => (
+            <ConnectorGroup key={g.label} label={g.label}>
+              {g.cards.map((card) => (
+                <ConnectorCard
+                  key={card.name}
+                  mark={markFor(card)}
+                  name={card.name}
+                  description={card.description}
+                  labels={card.labels}
+                  status={card.status === "soon" ? "soon" : isConnected(card) ? "connected" : "available"}
+                  onAction={card.drawer ? () => setDrawer(card.drawer!) : undefined}
+                />
+              ))}
+            </ConnectorGroup>
+          ))}
         </div>
       </ScaffoldSection>
 
@@ -203,7 +236,38 @@ export default function ConnectorsPage() {
         />
       )}
       {drawer === "runtime" && <RuntimeDrawer runtimes={runtimes ?? []} onClose={close} />}
+      {(drawer === "github" || drawer === "shopify" || drawer === "postgres") && (
+        <NativeConnectorDrawer
+          provider={drawer}
+          existing={byProvider(drawer)}
+          onClose={close}
+          onChanged={() => {
+            close();
+            loadConnectors();
+          }}
+        />
+      )}
     </ScaffoldContainer>
+  );
+}
+
+/* The universal MCP connector — captured + governed, no native connector needed. */
+function McpUniversalCard() {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <BrandMark name="MCP" icon={Lightning} color="#0EA5E9" />
+        <div className="min-w-0">
+          <span className="text-[13.5px] font-medium text-foreground">{MCP_UNIVERSAL.title}</span>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">{MCP_UNIVERSAL.description}</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-1.5">
+        {MCP_UNIVERSAL.labels.map((l) => (
+          <CapabilityChip key={l} label={l} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -220,16 +284,27 @@ function ConnectorGroup({ label, children }: { label: string; children: React.Re
   );
 }
 
+/* A small, honest capability chip. JetBrains-free label text, hairline border. */
+function CapabilityChip({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-border bg-foreground/[0.02] px-2 py-0.5 text-[10.5px] font-medium text-muted">
+      {label}
+    </span>
+  );
+}
+
 function ConnectorCard({
   mark,
   name,
   description,
+  labels,
   status,
   onAction,
 }: {
   mark?: React.ReactNode;
   name: string;
   description: string;
+  labels?: string[];
   status: ConnectorStatus;
   onAction?: () => void;
 }) {
@@ -245,9 +320,7 @@ function ConnectorCard({
       <div className="flex items-start justify-between gap-2">
         {mark ?? <BrandMark name={name} />}
         {status === "connected" ? (
-          <StatusChip tone="verified">
-            Connected
-          </StatusChip>
+          <StatusChip tone="verified">Connected</StatusChip>
         ) : status === "soon" ? (
           <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-faint">
             Soon
@@ -258,6 +331,13 @@ function ConnectorCard({
       <p className="mt-1 line-clamp-2 min-h-[34px] text-[12px] leading-relaxed text-muted">
         {description}
       </p>
+      {labels && labels.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {labels.map((l) => (
+            <CapabilityChip key={l} label={l} />
+          ))}
+        </div>
+      )}
       {!soon && (
         <div className="mt-3 flex">
           <button
@@ -801,6 +881,165 @@ function StripeDrawer({
               type="button"
               onClick={() => void save()}
               disabled={busy || key.trim().length < 8}
+              className={drawerPrimaryBtn}
+            >
+              {busy ? (
+                <>
+                  <CircleNotch size={14} weight="bold" className="animate-spin" /> Saving…
+                </>
+              ) : (
+                "Save"
+              )}
+            </button>
+          }
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ── Native connector drawer (GitHub / Shopify / Postgres) ───────────────── */
+
+/* Per-key field metadata: label, placeholder, and whether to mask it. */
+const NATIVE_FIELDS: Record<string, { label: string; placeholder: string; secret: boolean }> = {
+  token: { label: "Access token", placeholder: "ghp_… (a fine-scoped token)", secret: true },
+  shop: { label: "Shop domain", placeholder: "your-store.myshopify.com", secret: false },
+  access_token: { label: "Admin API access token", placeholder: "shpat_…", secret: true },
+  connection_string: {
+    label: "Connection string",
+    placeholder: "postgres://user:password@host:5432/db",
+    secret: true,
+  },
+};
+
+const NATIVE_SANDBOX_ENV: Record<string, string> = {
+  github: "WARG_GITHUB_API_BASE",
+  shopify: "WARG_SHOPIFY_API_BASE",
+  postgres: "WARG_POSTGRES_URL",
+};
+
+function NativeConnectorDrawer({
+  provider,
+  existing,
+  onClose,
+  onChanged,
+}: {
+  provider: "github" | "shopify" | "postgres";
+  existing: Connector | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const connector = connectorById(provider);
+  const keys = connector?.credentialKeys ?? [];
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const canSave = keys.every((k) => (values[k] ?? "").trim().length > 0);
+
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const config: Record<string, string> = {};
+      for (const k of keys) config[k] = (values[k] ?? "").trim();
+      const r = await fetch("/api/connectors", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ account_id: ACCOUNT, provider, config }),
+      });
+      const d = await r.json();
+      if (!r.ok) setErr(d.message ?? "Could not save the connector.");
+      else onChanged();
+    } catch {
+      setErr("Could not save the connector.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!existing) return;
+    setRemoving(true);
+    setErr(null);
+    try {
+      const r = await fetch(`/api/connectors/${existing.id}?account_id=${ACCOUNT}`, {
+        method: "DELETE",
+      });
+      if (!r.ok) setErr("Could not remove the connector.");
+      else onChanged();
+    } catch {
+      setErr("Could not remove the connector.");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <DrawerHeader
+          mark={<BrandMark name={connector?.name ?? provider} size="sm" />}
+          title={`Configure ${connector?.name ?? provider}`}
+          onClose={onClose}
+        />
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {keys.map((k, i) => {
+            const f = NATIVE_FIELDS[k] ?? { label: k, placeholder: "", secret: true };
+            return (
+              <div key={k} className={i === 0 ? "" : "mt-4"}>
+                <label className="text-[12px] font-medium text-foreground" htmlFor={`native-${k}`}>
+                  {f.label}
+                </label>
+                <input
+                  id={`native-${k}`}
+                  type={f.secret ? "password" : "text"}
+                  value={values[k] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
+                  placeholder={
+                    existing && f.secret ? `•••• (paste a new value to replace)` : f.placeholder
+                  }
+                  className={drawerInput}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                />
+              </div>
+            );
+          })}
+
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+            Uses your own credentials. Stored encrypted at rest (AES-256-GCM) and decrypted only when
+            warg executes an inverse; never shown again.
+          </p>
+          {provider === "postgres" && (
+            <p className="mt-2 text-[12px] leading-relaxed text-muted">
+              Postgres restores rows inside a transaction from captured prior state. With no captured
+              prior state it refuses to act rather than guess.
+            </p>
+          )}
+          <p className="mt-2 text-[12px] leading-relaxed text-faint">
+            In dev, set <code className="font-mono text-[11px]">{NATIVE_SANDBOX_ENV[provider]}</code>{" "}
+            to point at a sandbox.
+          </p>
+
+          {err && (
+            <p className="mt-3 flex items-start gap-1.5 text-[12px] text-tampered">
+              <Warning size={13} weight="fill" className="mt-px shrink-0" /> {err}
+            </p>
+          )}
+        </div>
+
+        <DrawerFooter
+          onClose={onClose}
+          remove={existing ? { onRemove: () => void remove(), busy: removing || busy } : undefined}
+          primary={
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={busy || !canSave}
               className={drawerPrimaryBtn}
             >
               {busy ? (
