@@ -58,11 +58,17 @@ export function EvidencePanelShowcase({ lift = false }: { lift?: boolean }) {
               <HashCompare tag="recomputed" value={bad ? RECOMPUTED : HASH} tone="ok" />
             </div>
           </div>
-          <p className="mt-2.5 min-h-[2.5rem] text-[12px] leading-relaxed text-muted">
-            {bad
-              ? "A field was changed after it was recorded. The recomputed hash no longer matches the stored one."
-              : "The stored hash matches the recomputation and links cleanly to the event before it."}
-          </p>
+          {/* Both verdict strings occupy the SAME grid cell, so the block is
+           * always as tall as the longer (tampered) copy — toggling state
+           * cross-fades in place and never changes height, at any width. */}
+          <div className="mt-2.5 grid text-[12px] leading-relaxed text-muted">
+            <p className={cn("col-start-1 row-start-1 transition-opacity duration-300", bad ? "opacity-100" : "opacity-0")}>
+              A field was changed after it was recorded. The recomputed hash no longer matches the stored one.
+            </p>
+            <p className={cn("col-start-1 row-start-1 transition-opacity duration-300", bad ? "opacity-0" : "opacity-100")}>
+              The stored hash matches the recomputation and links cleanly to the event before it.
+            </p>
+          </div>
         </div>
 
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">

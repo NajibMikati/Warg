@@ -112,20 +112,39 @@ export const NATIVE_CARDS: CatalogCard[] = [
   native("postgres", "Postgres", "Restore rows inside a transaction from captured prior state. Refuses without it.", "postgres"),
 ];
 
-/** ~13 honest roadmap cards (real logos, no fake functionality). Google is deferred. */
+/** Honest roadmap cards — every one shows its real product logo, none pretend to
+ * execute (single "Coming soon" label). Grouped to fill each category cleanly. */
 export const SOON_CARDS: CatalogCard[] = [
+  // Communication
   soon("Twilio", "Communication", "Send SMS notifications for held actions."),
   soon("SendGrid", "Communication", "Email approvers when an action is held."),
   soon("Zendesk", "Communication", "Open and resolve tickets on compensation."),
   soon("Intercom", "Communication", "Reopen or close conversations on undo."),
+  soon("Discord", "Communication", "Post approval prompts to a channel."),
+  soon("Mailchimp", "Communication", "Unschedule or revert sent campaigns."),
+  // Developer
   soon("Linear", "Developer", "Reopen or cancel issues on undo."),
   soon("Jira", "Developer", "Transition issues back on compensation."),
   soon("GitLab", "Developer", "Close merge requests and revert pushes."),
+  soon("Zapier", "Developer", "Trigger an inverse Zap on compensation."),
+  // Infrastructure
   soon("AWS", "Infrastructure", "Roll back infrastructure changes."),
   soon("Datadog", "Infrastructure", "Mute and resolve monitors on undo."),
+  soon("Sentry", "Infrastructure", "Resolve or unresolve issues on undo."),
+  soon("PagerDuty", "Infrastructure", "Resolve incidents on compensation."),
+  // Productivity
   soon("Notion", "Productivity", "Archive or restore pages on undo."),
   soon("Airtable", "Productivity", "Revert row and field edits."),
+  soon("Google Sheets", "Productivity", "Revert row and cell edits."),
+  soon("Asana", "Productivity", "Reopen or delete tasks on undo."),
+  soon("Trello", "Productivity", "Restore cards moved or archived."),
+  soon("ClickUp", "Productivity", "Revert task status changes."),
+  soon("Calendly", "Productivity", "Cancel scheduled events on undo."),
+  // Data
   soon("MongoDB", "Data", "Restore documents from captured prior state."),
+  // CRM
   soon("HubSpot", "CRM", "Reverse contact and deal updates."),
   soon("Salesforce", "CRM", "Roll back records and opportunities."),
+  // Payments
+  soon("QuickBooks", "Payments", "Void invoices and refund payments."),
 ];

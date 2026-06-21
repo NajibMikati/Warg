@@ -8,9 +8,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { ReversalRow, type Reversal } from "@/app/console/reversibility/rev-bits";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamRows, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Reversal, "id" | "timestamp">[] = [
   { tool_name: "reverse_refund", status: "verified", agent_id: "billing-agent", inputs: { charge: "ch_8821" }, outcome: { reverses: "ev_a", reverses_action: "issue_refund" }, metadata: { execution: { mode: "executed", executor: "stripe" } } },
@@ -60,16 +59,9 @@ export function ReversalsShowcase() {
               <div className="border-b border-r border-border px-3 py-2">reversal</div>
               <div className="border-b border-border px-3 py-2">status</div>
             </div>
-            {rows.map((rv, i) => (
-              <motion.div
-                key={rv.id}
-                initial={i === 0 && rv.id.startsWith("r") && !reduce ? { opacity: 0, y: -12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, ease: EXPO }}
-              >
-                <ReversalRow rv={rv} />
-              </motion.div>
-            ))}
+            <StreamRows items={rows} idOf={(rv) => rv.id}>
+              {(rv) => <ReversalRow rv={rv} />}
+            </StreamRows>
           </div>
         </ShowcaseScroll>
       </ShowcaseFrame>

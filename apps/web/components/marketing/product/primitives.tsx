@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useInView, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -213,6 +213,44 @@ export function ShowcaseFrame({
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * StreamRows — a jump-free live feed. The naive pattern (prepend a row, slice the
+ * tail) makes every existing row teleport down one slot the instant React adds
+ * the new node, because a transform-only entrance does not reserve layout. Here
+ * each row animates its OWN height (0 → auto on enter, → 0 on exit) inside an
+ * AnimatePresence: the incoming row unfolds at the top while the outgoing row
+ * folds away at the bottom, so the rows in between slide smoothly and the feed's
+ * total height stays constant. `initial={false}` means the seed rows render at
+ * full height with no animation; only streamed rows animate. The frame never
+ * changes size.
+ */
+export function StreamRows<T>({
+  items,
+  idOf,
+  children,
+}: {
+  items: T[];
+  idOf: (t: T) => string;
+  children: (item: T, index: number) => React.ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {items.map((item, i) => (
+        <motion.div
+          key={idOf(item)}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.42, ease: EXPO }}
+          style={{ overflow: "hidden" }}
+        >
+          {children(item, i)}
+        </motion.div>
+      ))}
+    </AnimatePresence>
   );
 }
 

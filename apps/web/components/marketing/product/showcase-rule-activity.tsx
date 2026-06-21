@@ -8,11 +8,10 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { FunnelSimple } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/activity/firing-row";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, StreamRows, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
   { rule_id: "r2", rule_label: "Block huge refunds", field: "amount_usd", operator: ">", threshold: 4000, observed: 4200, agent_id: "billing-agent", action: "issue_refund", outcome: "block" },
@@ -82,17 +81,13 @@ export function RuleActivityShowcase() {
         <div className="relative overflow-hidden bg-background">
           <div className="min-w-[720px]">
             <FiringHeader />
-            {rows.map((f, i) => (
-              <motion.div
-                key={f.event_id}
-                initial={i === 0 && f.event_id.startsWith("f") && !reduce ? { opacity: 0, y: -12 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, ease: EXPO }}
-                className={cn(FIRING_GRID, "items-center border-b border-border")}
-              >
-                <FiringCells f={f} />
-              </motion.div>
-            ))}
+            <StreamRows items={rows} idOf={(f) => f.event_id}>
+              {(f) => (
+                <div className={cn(FIRING_GRID, "items-center border-b border-border")}>
+                  <FiringCells f={f} />
+                </div>
+              )}
+            </StreamRows>
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
         </div>

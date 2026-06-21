@@ -27,6 +27,16 @@ import {
   SiIntercom,
   SiMongodb,
   SiDatadog,
+  SiAsana,
+  SiTrello,
+  SiClickup,
+  SiMailchimp,
+  SiSentry,
+  SiPagerduty,
+  SiCalendly,
+  SiQuickbooks,
+  SiZapier,
+  SiDiscord,
 } from "@icons-pack/react-simple-icons";
 import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
@@ -70,6 +80,16 @@ export const BRAND: Record<string, Brand> = {
   Intercom: { icon: SiIntercom as IconCmp, color: "#1F8DED" },
   MongoDB: { icon: SiMongodb as IconCmp, color: "#47A248" },
   Datadog: { icon: SiDatadog as IconCmp, color: "#632CA6" },
+  Asana: { icon: SiAsana as IconCmp, color: "#F06A6A" },
+  Trello: { icon: SiTrello as IconCmp, color: "#0052CC" },
+  ClickUp: { icon: SiClickup as IconCmp, color: "#7B68EE" },
+  Mailchimp: { icon: SiMailchimp as IconCmp, color: "#332E2E" },
+  Sentry: { icon: SiSentry as IconCmp, color: "#362D59" },
+  PagerDuty: { icon: SiPagerduty as IconCmp, color: "#06AC38" },
+  Calendly: { icon: SiCalendly as IconCmp, color: "#006BFF" },
+  QuickBooks: { icon: SiQuickbooks as IconCmp, color: "#2CA01C" },
+  Zapier: { icon: SiZapier as IconCmp, color: "#FF4F00" },
+  Discord: { icon: SiDiscord as IconCmp, color: "#5865F2" },
 };
 
 /*

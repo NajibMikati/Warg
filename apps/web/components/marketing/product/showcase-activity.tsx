@@ -9,12 +9,11 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { MagnifyingGlass, ArrowsClockwise, DownloadSimple, ShieldCheck } from "@phosphor-icons/react";
 import { EVENTS_GRID, EventsHeader, EventCells } from "@/app/console/events-table";
 import type { AgentEvent } from "@/app/console/types";
 import type { Status } from "@/components/badges";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamRows, useInViewOnce, useReduce } from "./primitives";
 
 type Spec = {
   agent: string;
@@ -119,21 +118,18 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
           </span>
         </div>
 
-        {/* Grid body — the REAL events table */}
+        {/* Grid body — the REAL events table. Rows stream in via a height-based
+         * conveyor (StreamRows), so the feed never teleports or changes size. */}
         <ShowcaseScroll minWidth="960px">
           <div>
             <EventsHeader />
-            {rows.map((r, i) => (
-              <motion.div
-                key={r.e.id}
-                initial={r.fresh && !reduce ? { opacity: 0, y: -14 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, ease: EXPO }}
-                className={`${EVENTS_GRID} h-10`}
-              >
-                <EventCells e={r.e} integrity={r.valid} index={i + 1} />
-              </motion.div>
-            ))}
+            <StreamRows items={rows} idOf={(r) => r.e.id}>
+              {(r, i) => (
+                <div className={`${EVENTS_GRID} h-10`}>
+                  <EventCells e={r.e} integrity={r.valid} index={i + 1} />
+                </div>
+              )}
+            </StreamRows>
           </div>
         </ShowcaseScroll>
 

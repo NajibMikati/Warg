@@ -525,11 +525,6 @@ function ConnectorCard({
     >
       <div className="flex items-start justify-between gap-2">
         {mark ?? <BrandMark name={name} size="card" />}
-        {soon && (
-          <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-faint">
-            Soon
-          </span>
-        )}
       </div>
       <span className="mt-3 truncate text-[13px] font-medium text-foreground">{name}</span>
       {connected ? (
@@ -549,39 +544,43 @@ function ConnectorCard({
           {description}
         </p>
       )}
-      {!connected && labels && labels.length > 0 && (
+      {!connected && !soon && labels && labels.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {labels.map((l) => (
             <CapabilityChip key={l} label={l} />
           ))}
         </div>
       )}
-      {!soon && (
-        <div className="mt-3 flex items-center gap-2">
-          {connected ? (
-            <ManageControl name={name} manage={manage} />
-          ) : (
-            <>
+      {/* Action row, pinned to the bottom so every tile's button sits on the same
+       * baseline regardless of how many capability chips a card carries. */}
+      <div className="mt-auto flex items-center gap-2 pt-3.5">
+        {soon ? (
+          <span className="inline-flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-border text-[13px] font-medium text-faint">
+            Coming soon
+          </span>
+        ) : connected ? (
+          <ManageControl name={name} manage={manage} />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={onAction}
+              className="ui-press inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {primaryLabel ?? "Connect"}
+            </button>
+            {secondary && (
               <button
                 type="button"
-                onClick={onAction}
-                className="ui-press inline-flex h-8 items-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+                onClick={secondary.onClick}
+                className="ui-tap inline-flex h-8 shrink-0 items-center rounded-lg px-2.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
               >
-                {primaryLabel ?? "Connect"}
+                {secondary.label}
               </button>
-              {secondary && (
-                <button
-                  type="button"
-                  onClick={secondary.onClick}
-                  className="ui-tap inline-flex h-8 items-center rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-                >
-                  {secondary.label}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
 import {
   ProductHero,
-  FeatureRow,
   FeatureBand,
   Breather,
 } from "@/components/marketing/product/sections";
@@ -44,16 +43,12 @@ export default function MonitorProductPage() {
           visual={<RunsShowcase />}
         />
 
-        <FeatureRow
+        <FeatureBand
           eyebrow="Costs"
           eyebrowIcon={Coins}
           alt
           title="Know the cost of every decision."
-          body="Token usage and spend are derived from what the gateway already records, attributed per agent, per model, per run. Zero overhead on the agent's path."
-          bullets={[
-            { title: "Derived at read time", desc: "No extra column, no extra write. Cost comes from recorded usage." },
-            { title: "Per agent, model, run", desc: "Roll spend up the way you reason about it." },
-          ]}
+          body="Token usage and spend are derived at read time from the usage the gateway already records — no extra column, no extra write, zero overhead on the agent's path. Attributed per agent, per model, per run, so you roll spend up the way you reason about it."
           visual={<CostsShowcase />}
         />
 

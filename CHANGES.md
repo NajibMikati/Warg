@@ -938,3 +938,57 @@ its own — never on hover — with zero layout shift.
 | `apps/web/components/marketing/product/showcase-runs.tsx` | Table min-width 980→940 for full visibility in a band. |
 | `apps/web/components/marketing/product/showcase-reversals.tsx` | List min-width 560→520 so it fits a two-column row without clipping. |
 | `CHANGES.md` | This section. |
+
+# Phase 18 — Product pages: fidelity re-audit + zero-flicker streams
+
+**Branch:** `main`
+
+Follow-up on the revamp. Two issues remained: (1) the streaming showcases
+**flickered the page up and down** — prepending a row and slicing the tail makes a
+transform-only entrance teleport every existing row down one slot, because a
+transform reserves no layout; and (2) the Runs showcase **improvised** a table
+instead of rendering the real console component, and the cost stat strip was
+cramped in a narrow row. Re-audited every showcase against its console source so
+nothing is invented.
+
+## What changed
+
+- **Zero-flicker streaming (`StreamRows`).** New shared primitive: each row
+  animates its OWN height (0 → auto on enter, → 0 on exit) inside an
+  `AnimatePresence` with `initial={false}`. The incoming row unfolds at the top
+  while the outgoing row folds away at the bottom, so the rows between slide
+  smoothly and the feed's total height stays constant — the frame never resizes.
+  Adopted by Activity, Reversals, and Rule activity.
+- **Runs renders the real `RunsList`.** The invented 10-column table is gone; the
+  showcase now mounts `app/console/runs.tsx`'s `RunsList` (same grid, columns,
+  `RunRollup`, integrity resolver) fed mock `Run` objects. Integrity resolves
+  verifying → verified top-to-bottom on a loop, with no layout shift. If the
+  console list changes, the marketing surface changes with it.
+- **Costs in a full-width band.** The 4-up `Stat` strip + `CostTable` moved from a
+  narrow `FeatureRow` (where the value tiles were cramped) into a `FeatureBand`,
+  so the metric strip matches the real console's breathing room.
+- **Evidence panel: no height jump.** The verdict line (verified vs tampered copy
+  of different lengths) now stacks both strings in the same grid cell and
+  cross-fades, so the block is always as tall as the longer copy at any width.
+- **Connectors as perfect tiles + more logos.** Action rows are bottom-pinned
+  (`mt-auto`) so every Connect button sits on the same baseline regardless of
+  description/chip height; the primary button fills the tile when there's no
+  secondary action; the redundant top-right "Soon" pill is folded into a single
+  bottom affordance. Catalog filled out with real brand marks (Discord, Mailchimp,
+  Zapier, Asana, Trello, ClickUp, Calendly, QuickBooks, Sentry, PagerDuty).
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/product/primitives.tsx` | New `StreamRows` height-conveyor primitive (jump-free live feed). |
+| `apps/web/components/marketing/product/showcase-activity.tsx` | Stream via `StreamRows`; drop per-row transform entrance. |
+| `apps/web/components/marketing/product/showcase-reversals.tsx` | Stream via `StreamRows`. |
+| `apps/web/components/marketing/product/showcase-rule-activity.tsx` | Stream via `StreamRows`. |
+| `apps/web/components/marketing/product/showcase-runs.tsx` | Render the real `RunsList` with mock `Run`s; looped top-down integrity. |
+| `apps/web/components/marketing/product/showcase-evidence-panel.tsx` | Stack both verdict strings in one grid cell + cross-fade (no height jump). |
+| `apps/web/app/product/monitor/page.tsx` | Costs moved from row → full-width band; drop unused `FeatureRow` import. |
+| `apps/web/app/console/settings/connectors/page.tsx` | Bottom-pin action rows into even tiles; full-width primary when no secondary. |
+| `apps/web/app/console/settings/brand-marks.tsx` | Real brand marks for the added connectors. |
+| `apps/web/lib/connectors/catalog.ts` | Expanded `SOON_CARDS` across categories with the new brands. |
+| `CHANGES.md` | This section. |
