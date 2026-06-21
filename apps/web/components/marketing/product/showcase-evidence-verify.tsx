@@ -1,9 +1,9 @@
 "use client";
 
 /*
- * EVIDENCE VERIFY SHOWCASE — the export bundle (apps/web/app/console/export-sheet.tsx)
+ * EVIDENCE VERIFY SHOWCASE - the export bundle (apps/web/app/console/export-sheet.tsx)
  * plus its payoff: the zero-dependency verify.mjs re-checking everything offline.
- * Not interactive — on a loop the export resolves, then the terminal types the
+ * Not interactive - on a loop the export resolves, then the terminal types the
  * three checks (file hashes, manifest signature, hash chains) to VERIFIED.
  */
 
@@ -16,7 +16,7 @@ const LINES: { text: string; tone?: "ok" | "result" }[] = [
   { text: "checking file hashes (manifest.json) … ok · 9 files", tone: "ok" },
   { text: "checking manifest signature … ok · Ed25519 · wk_8a3f", tone: "ok" },
   { text: "checking hash chains (events.jsonl) … ok · 12/12 sessions", tone: "ok" },
-  { text: "RESULT: VERIFIED — file hashes, manifest signature, and hash chains all check out.", tone: "result" },
+  { text: "RESULT: VERIFIED. File hashes, manifest signature, and hash chains all check out.", tone: "result" },
 ];
 
 export function EvidenceVerifyShowcase() {
@@ -48,7 +48,7 @@ export function EvidenceVerifyShowcase() {
           </div>
           <p className="mt-2 text-[12px] text-muted">Unzip, then run <code className="font-mono text-foreground">node verify.mjs</code> to verify it independently.</p>
 
-          {/* verify.mjs output — warg's white code box (label header + thin border),
+          {/* verify.mjs output - warg's white code box (label header + thin border),
               never a dark terminal. */}
           <div className="mt-3 overflow-hidden rounded-md border border-border bg-card">
             <div className="flex h-8 items-center border-b border-border bg-surface/50 px-3">

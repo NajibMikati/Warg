@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * PRODUCT PAGE SECTIONS — the reusable Attio-structured scaffold.
+ * PRODUCT PAGE SECTIONS - the reusable Attio-structured scaffold.
  *
  * ProductHero (left-leaning eyebrow → headline → subhead → CTAs, with the product
  * visual floating to the right and bleeding off the edge) and FeatureRow
@@ -10,7 +10,7 @@
  * own showcases into the SAME blocks.
  *
  * Reveal motion is one calm fade-up per block, gated on scroll-in (once), with a
- * reduced-motion fallback to opacity only — no per-element stagger inside copy.
+ * reduced-motion fallback to opacity only - no per-element stagger inside copy.
  */
 
 import Link from "next/link";
@@ -25,7 +25,7 @@ import { EXPO, Eyebrow, SectionHeading } from "./primitives";
  * "the product is the demo" pattern). The preview is NEVER bled off-screen or
  * cropped: `preview` sets a max-width so wide console tables show in full and
  * narrow record cards stay focused. The preview animates on its own (streams,
- * verifies) — never on hover — and its frame is a fixed size, so the entrance is
+ * verifies) - never on hover - and its frame is a fixed size, so the entrance is
  * a pure transform (opacity + translateY) with zero layout shift. */
 export function ProductHero({
   eyebrow,

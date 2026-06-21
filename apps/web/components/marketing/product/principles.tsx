@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * PRINCIPLE GRID — the reusable closing trio for product pages (the same shape
+ * PRINCIPLE GRID - the reusable closing trio for product pages (the same shape
  * Monitor's EvidenceSection uses). Each card carries a small artifact on top
  * (a real-looking console fragment) rather than a flat icon, so the closer has
- * product texture. Static artifacts — only the cards fade in on scroll.
+ * product texture. Static artifacts - only the cards fade in on scroll.
  */
 
 import { motion, useReducedMotion } from "framer-motion";

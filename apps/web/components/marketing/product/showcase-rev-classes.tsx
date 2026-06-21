@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * REV CLASSES SHOWCASE — renders the REAL ClassCard + ReversibilityRatioCard +
+ * REV CLASSES SHOWCASE - renders the REAL ClassCard + ReversibilityRatioCard +
  * ExecutionCoverage from app/console/reversibility/rev-bits.tsx, fed mock
  * classified rules. The I/R/K/X taxonomy + reversible share, exactly as the
  * console computes them. Non-interactive.

@@ -1,15 +1,15 @@
 "use client";
 
 /*
- * Landing hero — Supabase hero LAYOUT (centered headline + subhead + two CTAs +
+ * Landing hero - Supabase hero LAYOUT (centered headline + subhead + two CTAs +
  * logo strip) on Warg's identity: light theme, indigo accent, Inter, weight
  * restraint (400 everywhere; 500 only on buttons/links; never bold).
  *
  * Motion follows the Emil playbook:
  *   · One-time entrance + the logo marquee are CSS (off the main thread, so they
  *     don't drop frames during the page-load work). 80ms stagger, ease-out-expo.
- *   · The rotating second line is Framer Motion — crossfade + small translateY.
- *   · Buttons get :active scale feedback but NO hover scale — depth from spacing.
+ *   · The rotating second line is Framer Motion - crossfade + small translateY.
+ *   · Buttons get :active scale feedback but NO hover scale - depth from spacing.
  *   · prefers-reduced-motion: opacity-only entrance, no rotate slide, no marquee.
  */
 
@@ -30,7 +30,7 @@ const WIDEST_LINE = ROTATING_LINES.reduce(
   "",
 );
 
-/* Trusted-by social-proof strip — placeholder company wordmarks for now, swapped
+/* Trusted-by social-proof strip - placeholder company wordmarks for now, swapped
  * for real customer logos later. Monochrome muted grey so the row reads uniform. */
 const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
 
@@ -96,12 +96,12 @@ export function Hero() {
   );
 }
 
-/* Headline line 2 — rotates through phrases in indigo every 3s, pausing on hover.
+/* Headline line 2 - rotates through phrases in indigo every 3s, pausing on hover.
  *
  * Emil-grade approach: a clipped, fixed-size line (an invisible sizer holds the
  * widest phrase, so width never reflows). The outgoing phrase rolls UP and out
- * while the incoming rolls IN from below — one consistent direction, like a
- * conveyor — so you never see two different-width texts overlapping/recentering.
+ * while the incoming rolls IN from below - one consistent direction, like a
+ * conveyor - so you never see two different-width texts overlapping/recentering.
  * Both fade so the clip edges are never hard. Reduced-motion = opacity only. */
 function RotatingLine() {
   const reduce = useReducedMotion();

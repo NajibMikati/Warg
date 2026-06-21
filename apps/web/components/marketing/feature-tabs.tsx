@@ -1,12 +1,12 @@
 "use client";
 
 /*
- * Landing SECTION 4 — the tabbed feature demo.
+ * Landing SECTION 4 - the tabbed feature demo.
  *
  * Supabase's "Stay productive… without leaving the dashboard" section, on warg's
  * identity: a headline, a row of pill toggles naming SPECIFIC features, and a
  * plain rounded demo frame (no browser chrome) showing a short recorded demo per
- * tab — the recording itself is the focus, like Supabase.
+ * tab - the recording itself is the focus, like Supabase.
  *
  * The tabs tell the story end-to-end: connect → govern → reverse → trust →
  * verify. Each tab owns a 16:9 <video> slot (preload="none" + <source>) so real
@@ -14,7 +14,7 @@
  * + a line naming what the real demo shows) sits over the slot.
  *
  * Motion (Emil): switching tabs crossfades + slides the demo (translateY 8→0,
- * ~300ms ease-out-expo) — never a hard cut, never auto-cycling. The active pill's
+ * ~300ms ease-out-expo) - never a hard cut, never auto-cycling. The active pill's
  * fill transitions ~200ms. The section staggers in on scroll-into-view. Reduced-
  * motion keeps the opacity crossfade and drops every translate.
  */
@@ -31,7 +31,7 @@ type Tab = {
   caption: string;
   /** One line naming what the real recording will show. */
   shows: string;
-  /** Future Screen.studio recording — file drops in here later. */
+  /** Future Screen.studio recording - file drops in here later. */
   src: string;
 };
 
@@ -116,7 +116,7 @@ export function FeatureTabs() {
           </h2>
         </motion.header>
 
-        {/* Pill toggles — scrollable strip on mobile, centered wrap from sm up */}
+        {/* Pill toggles - scrollable strip on mobile, centered wrap from sm up */}
         <motion.div variants={item}>
           <div
             role="tablist"
@@ -161,7 +161,7 @@ export function FeatureTabs() {
           </AnimatePresence>
         </motion.div>
 
-        {/* Demo frame — a plain rounded container (no window chrome), Supabase-style:
+        {/* Demo frame - a plain rounded container (no window chrome), Supabase-style:
             the recording fills a clean 16:9 panel with a hairline border + subtle inset. */}
         <motion.div variants={item} className="mx-auto mt-7 max-w-4xl sm:mt-8">
           <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-inset shadow-[0_1px_2px_rgba(15,17,26,0.04),0_18px_40px_-24px_rgba(15,17,26,0.18)]">

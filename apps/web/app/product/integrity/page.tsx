@@ -14,10 +14,10 @@ import { CheckpointsShowcase } from "@/components/marketing/product/showcase-che
 import { EvidenceVerifyShowcase } from "@/components/marketing/product/showcase-evidence-verify";
 
 /*
- * INTEGRITY — a tour of the proof layer: the hash chain (which verifies top to
+ * INTEGRITY - a tour of the proof layer: the hash chain (which verifies top to
  * bottom then breaks one link on its own in the hero), Merkle checkpoints, and
  * the zero-dependency verifier. Every surface is the real Integrity console
- * code, fully visible in alternating rows. No video — the chain animates itself.
+ * code, fully visible in alternating rows. No video - the chain animates itself.
  */
 export default function IntegrityProductPage() {
   return (

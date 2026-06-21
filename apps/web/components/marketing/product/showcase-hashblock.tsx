@@ -1,9 +1,9 @@
 "use client";
 
 /*
- * HASH BLOCK SHOWCASE — renders the REAL ChainRow and HashCompare from
+ * HASH BLOCK SHOWCASE - renders the REAL ChainRow and HashCompare from
  * app/console/chain-bits.tsx, the evidence panel's signature "Hash chain"
- * element. Not interactive — on a loop it sits Verified, then a field is changed:
+ * element. Not interactive - on a loop it sits Verified, then a field is changed:
  * the node flips to Tampered and the recomputed hash forks from the stored one.
  * The stored/recomputed comparison is always rendered (constant height) so the
  * frame never grows or shrinks across the loop.
@@ -53,13 +53,17 @@ export function HashBlockShowcase() {
               <HashCompare tag="recomputed" value={bad ? RECOMPUTED : HASH} tone="ok" />
             </div>
           </div>
-          {/* Min-height holds the taller (two-line) caption so the swap never
-              resizes the frame. */}
-          <p className="mt-2.5 min-h-[2.5rem] text-[12px] leading-relaxed text-muted">
-            {bad
-              ? "A field was changed after it was recorded. The recomputed hash no longer matches the stored one."
-              : "The stored hash matches the recomputation and links cleanly to the event before it."}
-          </p>
+          {/* Both captions share one grid cell, so the block is always as tall as
+              the longer (tampered) copy and the swap is a pure cross-fade that
+              never resizes the frame at any width. */}
+          <div className="mt-2.5 grid text-[12px] leading-relaxed text-muted">
+            <p className={cn("col-start-1 row-start-1 transition-opacity duration-300", bad ? "opacity-100" : "opacity-0")}>
+              A field was changed after it was recorded. The recomputed hash no longer matches the stored one.
+            </p>
+            <p className={cn("col-start-1 row-start-1 transition-opacity duration-300", bad ? "opacity-0" : "opacity-100")}>
+              The stored hash matches the recomputation and links cleanly to the event before it.
+            </p>
+          </div>
         </div>
       </ShowcaseFrame>
     </div>

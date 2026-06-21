@@ -1,19 +1,18 @@
 "use client";
 
 /*
- * ACTIVITY SHOWCASE — the Monitor hero. Renders the REAL events table from
+ * ACTIVITY SHOWCASE - the Monitor hero. Renders the REAL events table from
  * app/console/events-table.tsx (EventsHeader + EventCells), the same component
  * the console Events grid uses, fed mock AgentEvents that stream in on a loop.
  * Each fresh row's integrity badge flips checking → Verified, exactly like the
  * live console. Non-interactive.
  */
 
-import { useEffect, useRef, useState } from "react";
 import { MagnifyingGlass, ArrowsClockwise, DownloadSimple, ShieldCheck } from "@phosphor-icons/react";
 import { EVENTS_GRID, EventsHeader, EventCells } from "@/app/console/events-table";
 import type { AgentEvent } from "@/app/console/types";
 import type { Status } from "@/components/badges";
-import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamRows, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamConveyor, useInViewOnce, useReduce } from "./primitives";
 
 type Spec = {
   agent: string;
@@ -59,42 +58,16 @@ function makeEvent(spec: Spec, n: number, tsMs: number): AgentEvent {
   };
 }
 
-type Row = { e: AgentEvent; fresh: boolean; valid: boolean | null };
-
-function seedRows(): Row[] {
-  // Seed timestamps are anchored to the fixed SHOWCASE_NOW so the server and the
-  // first client render match (no hydration drift). Streamed rows below use the
-  // real clock, so they stagger naturally once the demo is running.
-  return Array.from({ length: VISIBLE }, (_, i) => ({
-    e: makeEvent(POOL[i % POOL.length]!, i, SHOWCASE_NOW - (7 + i * 11) * 1000),
-    fresh: false,
-    valid: true,
-  }));
-}
+// Seed timestamps are anchored to the fixed SHOWCASE_NOW so the server and the
+// first client render match (no hydration drift). Streamed rows use the real
+// clock, so they stagger naturally once the demo is running.
+const SEED: AgentEvent[] = Array.from({ length: VISIBLE }, (_, i) =>
+  makeEvent(POOL[i % POOL.length]!, i, SHOWCASE_NOW - (7 + i * 11) * 1000),
+);
 
 export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  const [rows, setRows] = useState<Row[]>(seedRows);
-  const cursor = useRef(VISIBLE);
-
-  useEffect(() => {
-    if (!inView || reduce) return;
-    let resolveTimer: ReturnType<typeof setTimeout>;
-    const push = () => {
-      const n = cursor.current++;
-      const e = makeEvent(POOL[n % POOL.length]!, n, Date.now());
-      setRows((prev) => [{ e, fresh: true, valid: null }, ...prev].slice(0, VISIBLE));
-      resolveTimer = setTimeout(() => {
-        setRows((prev) => prev.map((r) => (r.e.id === e.id ? { ...r, valid: true } : r)));
-      }, 620);
-    };
-    const interval = setInterval(push, 1800);
-    return () => {
-      clearInterval(interval);
-      clearTimeout(resolveTimer);
-    };
-  }, [inView, reduce]);
 
   return (
     <div ref={ref}>
@@ -118,18 +91,23 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
           </span>
         </div>
 
-        {/* Grid body — the REAL events table. Rows stream in via a height-based
-         * conveyor (StreamRows), so the feed never teleports or changes size. */}
+        {/* Grid body, the REAL events table. Rows stream in via a transform-only
+         * conveyor inside a fixed-height clip, so the feed never changes size. */}
         <ShowcaseScroll minWidth="960px">
           <div>
             <EventsHeader />
-            <StreamRows items={rows} idOf={(r) => r.e.id}>
-              {(r, i) => (
+            <StreamConveyor
+              seed={SEED}
+              produce={(n) => makeEvent(POOL[n % POOL.length]!, n, Date.now())}
+              idOf={(e) => e.id}
+              visible={VISIBLE}
+              active={inView && !reduce}
+              renderRow={(e, { settled, index }) => (
                 <div className={`${EVENTS_GRID} h-10`}>
-                  <EventCells e={r.e} integrity={r.valid} index={i + 1} />
+                  <EventCells e={e} integrity={settled ? true : null} index={index} />
                 </div>
               )}
-            </StreamRows>
+            />
           </div>
         </ShowcaseScroll>
 

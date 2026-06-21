@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * RUNS SHOWCASE — the Monitor "a run is a session" surface. This renders the
+ * RUNS SHOWCASE - the Monitor "a run is a session" surface. This renders the
  * REAL RunsList from app/console/runs.tsx (the same component, columns, grid and
  * RunRollup the console "By run" view uses), fed mock Run objects. Nothing is
  * redrawn: if the console runs list changes, this changes with it. Non-interactive
@@ -42,7 +42,7 @@ function iso(secsAgo: number) {
   return new Date(SHOWCASE_NOW - secsAgo * 1000).toISOString();
 }
 
-/* Minimal but real AgentEvents — RunsList iterates run.events to roll integrity
+/* Minimal but real AgentEvents - RunsList iterates run.events to roll integrity
  * up via the integrityOf resolver, so each run needs its own event ids. */
 function buildEvent(runId: string, agent: string, k: number, tsMs: number): AgentEvent {
   return {

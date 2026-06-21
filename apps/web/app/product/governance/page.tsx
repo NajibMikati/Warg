@@ -14,11 +14,11 @@ import { RuleActivityShowcase } from "@/components/marketing/product/showcase-ru
 import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
 
 /*
- * GOVERNANCE — a tour of the guardrail sub-features: Rules, Rule activity,
+ * GOVERNANCE - a tour of the guardrail sub-features: Rules, Rule activity,
  * Approvals, Trust tiers. Every surface is the real Governance console code,
  * fully visible: the rule list (which fires on its own in the hero), the wide
  * rule-activity log in a band, and the narrower approvals + tiers in rows. No
- * video — the live console surfaces carry the motion.
+ * video - the live console surfaces carry the motion.
  */
 export default function GovernanceProductPage() {
   return (
@@ -30,7 +30,7 @@ export default function GovernanceProductPage() {
           eyebrowIcon={ShieldCheck}
           annotation="/ first-match wins"
           title="Judge every action, before it runs."
-          subtitle="A first-match policy engine checks every action against rules you write in plain language, then blocks it, holds it for a human, or lets it through — top to bottom, first match wins."
+          subtitle="A first-match policy engine checks every action against rules you write in plain language, then blocks it, holds it for a human, or lets it through. Top to bottom, first match wins."
           visual={<RulesShowcase />}
         />
 

@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * APPROVALS SHOWCASE — renders the REAL ApprovalCard + DecidedRow from
+ * APPROVALS SHOWCASE - renders the REAL ApprovalCard + DecidedRow from
  * app/console/monitor/approvals/approval-card.tsx, fed one mock held action.
  * On a loop it moves from the pending queue to the decided strip (approved ·
  * armed for retry), exactly as the console does it. Non-interactive.
@@ -67,7 +67,7 @@ export function ApprovalsShowcase() {
           call within 10 minutes, it executes once. warg never re-executes it for you.
         </div>
 
-        {/* The decision resolves in place — the card keeps its size, only the
+        {/* The decision resolves in place - the card keeps its size, only the
             action area changes, so the frame never grows or shrinks. */}
         <div className="bg-background px-4 py-4">
           <ApprovalCard item={HELD} busy={false} onDecide={noop} decided={mounted && approved ? decided : undefined} />

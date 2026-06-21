@@ -1,17 +1,16 @@
 "use client";
 
 /*
- * RULE ACTIVITY SHOWCASE — renders the REAL firing row cells + header from
+ * RULE ACTIVITY SHOWCASE - renders the REAL firing row cells + header from
  * app/console/governance/activity/firing-row.tsx, fed mock firings that stream
  * in on a loop. Verdicts use the real OutcomeBadge. If the console activity row
  * changes, this updates with it.
  */
 
-import { useEffect, useRef, useState } from "react";
 import { FunnelSimple } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/activity/firing-row";
-import { SHOWCASE_NOW, ShowcaseFrame, StreamRows, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, StreamConveyor, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
   { rule_id: "r2", rule_label: "Block huge refunds", field: "amount_usd", operator: ">", threshold: 4000, observed: 4200, agent_id: "billing-agent", action: "issue_refund", outcome: "block" },
@@ -33,25 +32,15 @@ const VISIBLE = 6;
 function iso(minsAgo: number) {
   return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
-function seed(): Firing[] {
-  return SEED.map((m, i) => ({ ...POOL[i % POOL.length]!, event_id: `s${i}`, timestamp: iso(m) }));
-}
+const SEED_ROWS: Firing[] = SEED.map((m, i) => ({
+  ...POOL[i % POOL.length]!,
+  event_id: `s${i}`,
+  timestamp: iso(m),
+}));
 
 export function RuleActivityShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  const [rows, setRows] = useState<Firing[]>(seed);
-  const cursor = useRef(SEED.length);
-
-  useEffect(() => {
-    if (!inView || reduce) return;
-    const id = setInterval(() => {
-      const n = cursor.current++;
-      const src = POOL[n % POOL.length]!;
-      setRows((prev) => [{ ...src, event_id: `f${n}`, timestamp: new Date().toISOString() }, ...prev].slice(0, VISIBLE));
-    }, 2100);
-    return () => clearInterval(id);
-  }, [inView, reduce]);
 
   return (
     <div ref={ref}>
@@ -81,19 +70,25 @@ export function RuleActivityShowcase() {
         <div className="relative overflow-hidden bg-background">
           <div className="min-w-[720px]">
             <FiringHeader />
-            <StreamRows items={rows} idOf={(f) => f.event_id}>
-              {(f) => (
+            <StreamConveyor
+              seed={SEED_ROWS}
+              produce={(n) => ({ ...POOL[n % POOL.length]!, event_id: `f${n}`, timestamp: new Date().toISOString() })}
+              idOf={(f) => f.event_id}
+              visible={VISIBLE}
+              active={inView && !reduce}
+              intervalMs={2100}
+              renderRow={(f) => (
                 <div className={cn(FIRING_GRID, "items-center border-b border-border")}>
                   <FiringCells f={f} />
                 </div>
               )}
-            </StreamRows>
+            />
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
         </div>
 
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
-          <span className="tabular-nums">{rows.length} firings</span>
+          <span className="tabular-nums">{CHIPS[0]!.n} firings</span>
           <span className="text-[11px] text-faint">replayed over recent evidence</span>
         </div>
       </ShowcaseFrame>

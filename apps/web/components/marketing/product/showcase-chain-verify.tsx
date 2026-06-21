@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * CHAIN VERIFY SHOWCASE — the Integrity hero. The product's signature element:
+ * CHAIN VERIFY SHOWCASE - the Integrity hero. The product's signature element:
  * a per-session hash chain, recomputed (never trusted from a flag). Faithful to
  * the events grid + evidence panel verdict (IntegrityBadge, ShieldCheck rollup).
- * Not interactive — on a loop the chain verifies top to bottom to all-Verified,
+ * Not interactive - on a loop the chain verifies top to bottom to all-Verified,
  * then one field is tampered: that event flips to Tampered and every event after
  * it shows a broken link, exactly as verifyChain reports. Fixed height.
  */

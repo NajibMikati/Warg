@@ -14,7 +14,7 @@ import { AgentsShowcase } from "@/components/marketing/product/showcase-agents";
 import { CostsShowcase } from "@/components/marketing/product/showcase-costs";
 
 /*
- * MONITOR — a tour of the pillar's sub-features: Activity, Runs, Agents, Costs.
+ * MONITOR - a tour of the pillar's sub-features: Activity, Runs, Agents, Costs.
  * Every surface is a real console component, fully visible (wide tables in
  * full-width bands, the narrow cost rollup in a two-column row). The hero feed
  * streams on its own, so there is no separate video. Rhythm alternates band/row
@@ -30,7 +30,7 @@ export default function MonitorProductPage() {
           eyebrowIcon={Pulse}
           annotation="/ live feed"
           title="Nothing happens off the record."
-          subtitle="Every action your agents take, hash-chained the moment it runs. The timestamp, the agent, the call, the cost, the outcome — streaming in live and verifying against the chain as it lands."
+          subtitle="Every action your agents take, hash-chained the moment it runs. The timestamp, the agent, the call, the cost, the outcome. Streaming in live and verifying against the chain as it lands."
           visual={<ActivityShowcase />}
         />
 
@@ -48,7 +48,7 @@ export default function MonitorProductPage() {
           eyebrowIcon={Coins}
           alt
           title="Know the cost of every decision."
-          body="Token usage and spend are derived at read time from the usage the gateway already records — no extra column, no extra write, zero overhead on the agent's path. Attributed per agent, per model, per run, so you roll spend up the way you reason about it."
+          body="Token usage and spend are derived at read time from the usage the gateway already records. No extra column, no extra write, zero overhead on the agent's path. Attributed per agent, per model, per run, so you roll spend up the way you reason about it."
           visual={<CostsShowcase />}
         />
 

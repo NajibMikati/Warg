@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * PRODUCT PAGE PRIMITIVES — the shared kit every /product/* page is built from.
+ * PRODUCT PAGE PRIMITIVES - the shared kit every /product/* page is built from.
  *
  * This is the benchmark layer: Monitor is built from these, and Reversibility,
  * Integrity, and Governance reuse them verbatim so every product page shares one
@@ -9,8 +9,8 @@
  *
  * Design language (warg, binding): Inter 400 for headings (never bold), indigo
  * #5B5BD6 as the only accent, hairline borders, two-tone headings (foreground +
- * muted). The STRUCTURE follows Attio's product pages — eyebrow, large headline,
- * a calm subhead, then a large product visual — but rendered in warg's restraint.
+ * muted). The STRUCTURE follows Attio's product pages - eyebrow, large headline,
+ * a calm subhead, then a large product visual - but rendered in warg's restraint.
  *
  * The product visuals are real console surfaces (built from the same badge
  * primitives + formatters the console uses) that animate on their own but are
@@ -19,12 +19,12 @@
  * scrolled inside.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useInView, useReducedMotion } from "framer-motion";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
-/** Strong ease-out (entrances/feedback) — the warg/Emil house curve. */
+/** Strong ease-out (entrances/feedback) - the warg/Emil house curve. */
 export const EXPO = [0.16, 1, 0.3, 1] as const;
 
 /* ── Motion hooks ──────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ export function useMounted(): boolean {
 /* ── Layout primitives ─────────────────────────────────────────────────────*/
 
 /**
- * Section label above a heading. Sentence/lowercase, small, muted — never
+ * Section label above a heading. Sentence/lowercase, small, muted - never
  * all-caps, never a numbered chapter marker. `annotation` adds a quiet lowercase
  * mono "/" note for editorial texture (e.g. "/ first-match wins").
  */
@@ -159,7 +159,7 @@ export function Eyebrow({
 }
 
 /**
- * Section heading — warg weight restraint (400) at a marketing scale, tight
+ * Section heading - warg weight restraint (400) at a marketing scale, tight
  * tracking, two-tone (wrap the trailing clause in <span className="text-muted">).
  */
 export function SectionHeading({
@@ -188,7 +188,7 @@ export function SectionHeading({
 }
 
 /**
- * ShowcaseFrame — the non-interactive "device" that holds a real console
+ * ShowcaseFrame - the non-interactive "device" that holds a real console
  * surface. Elevation is the hairline border only (DESIGN.md: no shadows). It
  * clips overflow and disables pointer + selection, so the visual animates but
  * can never be clicked or scrolled.
@@ -217,40 +217,128 @@ export function ShowcaseFrame({
 }
 
 /**
- * StreamRows — a jump-free live feed. The naive pattern (prepend a row, slice the
- * tail) makes every existing row teleport down one slot the instant React adds
- * the new node, because a transform-only entrance does not reserve layout. Here
- * each row animates its OWN height (0 → auto on enter, → 0 on exit) inside an
- * AnimatePresence: the incoming row unfolds at the top while the outgoing row
- * folds away at the bottom, so the rows in between slide smoothly and the feed's
- * total height stays constant. `initial={false}` means the seed rows render at
- * full height with no animation; only streamed rows animate. The frame never
- * changes size.
+ * StreamConveyor - a live feed whose outer box NEVER changes size, so the page
+ * below it can never reflow. This is the only correct way to do an inserting feed
+ * (per Emil: animate transform + opacity only, never height/width/layout).
+ *
+ * How it works: a clip locked to an EXACT pixel height (visible × measured row
+ * height) holds a track of rows. To add a row we (1) prepend it so the track
+ * briefly holds visible+1 rows, (2) jump the track up one row with no transition
+ * so the view is visually identical, (3) on the next frame slide the track back
+ * to 0 with a transform transition - the new row slides in at the top while the
+ * oldest slides out under the clip, (4) once the slide ends we drop the now-hidden
+ * overflow row with no visible change. Only `transform` ever animates; the clip
+ * height is constant. Seed rows render statically.
+ *
+ * `renderRow` receives `settled` (false for the freshly-arrived row until
+ * `settleMs` passes - used to flip an integrity badge checking → verified, a
+ * color/icon swap with no size change) and the row's 1-based `index`.
  */
-export function StreamRows<T>({
-  items,
+const CONVEYOR_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+export function StreamConveyor<T>({
+  seed,
+  produce,
   idOf,
-  children,
+  visible,
+  active,
+  intervalMs = 1800,
+  settleMs = 600,
+  slideMs = 460,
+  renderRow,
 }: {
-  items: T[];
+  seed: T[];
+  produce: (n: number) => T;
   idOf: (t: T) => string;
-  children: (item: T, index: number) => React.ReactNode;
+  visible: number;
+  active: boolean;
+  intervalMs?: number;
+  settleMs?: number;
+  slideMs?: number;
+  renderRow: (item: T, opts: { settled: boolean; index: number }) => React.ReactNode;
 }) {
+  const [buffer, setBuffer] = useState<T[]>(seed);
+  const [translate, setTranslate] = useState(0);
+  const [sliding, setSliding] = useState(false);
+  const [settled, setSettled] = useState<Set<string>>(() => new Set(seed.map(idOf)));
+  const [rowH, setRowH] = useState(0);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const cursor = useRef(seed.length);
+  // Keep the latest callbacks without restarting the timer loop every render.
+  const fns = useRef({ produce, idOf });
+  fns.current = { produce, idOf };
+
+  // Measure one row once, so the clip can lock to an exact pixel height. Until
+  // then the clip is auto (= the natural height of the seed rows), so locking is
+  // seamless and never shifts the page.
+  useLayoutEffect(() => {
+    if (rowH !== 0) return;
+    const first = trackRef.current?.firstElementChild as HTMLElement | null;
+    if (first?.offsetHeight) setRowH(first.offsetHeight);
+  });
+
+  useEffect(() => {
+    if (!active || rowH === 0) return;
+    let alive = true;
+    let pushT: ReturnType<typeof setTimeout>;
+    let trimT: ReturnType<typeof setTimeout>;
+    let settleT: ReturnType<typeof setTimeout>;
+    let raf1 = 0;
+    let raf2 = 0;
+
+    const tick = () => {
+      const item = fns.current.produce(cursor.current++);
+      const id = fns.current.idOf(item);
+      setBuffer((prev) => [item, ...prev]);
+      setSliding(false);
+      setTranslate(-rowH);
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          if (!alive) return;
+          setSliding(true);
+          setTranslate(0);
+        });
+      });
+      trimT = setTimeout(() => {
+        if (alive) setBuffer((prev) => prev.slice(0, visible));
+      }, slideMs + 60);
+      settleT = setTimeout(() => {
+        if (alive) setSettled((prev) => new Set(prev).add(id));
+      }, settleMs);
+      pushT = setTimeout(tick, intervalMs);
+    };
+    pushT = setTimeout(tick, intervalMs);
+    return () => {
+      alive = false;
+      clearTimeout(pushT);
+      clearTimeout(trimT);
+      clearTimeout(settleT);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [active, rowH, visible, intervalMs, settleMs, slideMs]);
+
   return (
-    <AnimatePresence initial={false}>
-      {items.map((item, i) => (
-        <motion.div
-          key={idOf(item)}
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.42, ease: EXPO }}
-          style={{ overflow: "hidden" }}
-        >
-          {children(item, i)}
-        </motion.div>
-      ))}
-    </AnimatePresence>
+    <div
+      style={{ height: rowH ? visible * rowH : undefined }}
+      className="relative overflow-hidden"
+    >
+      <div
+        ref={trackRef}
+        style={{
+          transform: `translateY(${translate}px)`,
+          transition: sliding ? `transform ${slideMs}ms ${CONVEYOR_EASE}` : "none",
+          willChange: "transform",
+        }}
+      >
+        {buffer.map((item, i) => (
+          <div key={idOf(item)}>
+            {renderRow(item, { settled: settled.has(idOf(item)), index: i + 1 })}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

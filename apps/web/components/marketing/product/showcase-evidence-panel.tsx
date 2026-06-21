@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * EVIDENCE PANEL SHOWCASE — the Reversibility hero. A faithful slice of the
+ * EVIDENCE PANEL SHOWCASE - the Reversibility hero. A faithful slice of the
  * console record detail (app/console/evidence-panel.tsx + chain-bits.tsx):
  * action identity, dense definition rows, and the signature hash-chain block with
  * ChainRow + HashCompare. Non-interactive; on a loop it sits verified, then a
@@ -59,7 +59,7 @@ export function EvidencePanelShowcase({ lift = false }: { lift?: boolean }) {
             </div>
           </div>
           {/* Both verdict strings occupy the SAME grid cell, so the block is
-           * always as tall as the longer (tampered) copy — toggling state
+           * always as tall as the longer (tampered) copy - toggling state
            * cross-fades in place and never changes height, at any width. */}
           <div className="mt-2.5 grid text-[12px] leading-relaxed text-muted">
             <p className={cn("col-start-1 row-start-1 transition-opacity duration-300", bad ? "opacity-100" : "opacity-0")}>

@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * CAUSAL SHOWCASE — renders the REAL CausalGraphView from
+ * CAUSAL SHOWCASE - renders the REAL CausalGraphView from
  * app/console/causal-graph.tsx, fed a static graph (no backend). A faint accent
  * highlight steps down the nodes on a loop to give it life without shifting
  * layout. If the console graph renderer changes, this updates with it.

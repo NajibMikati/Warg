@@ -13,10 +13,10 @@ import { CausalShowcase } from "@/components/marketing/product/showcase-causal";
 import { ReversalsShowcase } from "@/components/marketing/product/showcase-reversals";
 
 /*
- * REVERSIBILITY — a tour of undo: the evidence record (the focused hero card),
+ * REVERSIBILITY - a tour of undo: the evidence record (the focused hero card),
  * the causal cone that lights up on its own, and the reversal log running
  * through real connectors. Every surface is the real Reversibility console code,
- * fully visible. No video — the cone and the reversals animate themselves.
+ * fully visible. No video - the cone and the reversals animate themselves.
  */
 export default function ReversibilityProductPage() {
   return (

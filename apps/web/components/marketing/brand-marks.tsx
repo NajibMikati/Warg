@@ -6,7 +6,7 @@
  * FRAMEWORK_BRANDS is the full integration set (used by the "Drop warg in front
  * of any agent" strip). Seven have real Simple Icons / the official OpenAI path;
  * three (LlamaIndex, AutoGen, Mastra) aren't in Simple Icons, so they fall back
- * to a clean monochrome monogram — same treatment the strip shipped with.
+ * to a clean monochrome monogram - same treatment the strip shipped with.
  *
  * VECTOR_BRANDS is the icon-only subset (no monograms) for places that crossfade
  * marks at small sizes, like the section-5 diagram, where letterforms read as

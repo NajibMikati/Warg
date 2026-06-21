@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * RULES SHOWCASE — the Governance hero. This renders the REAL console rule row
+ * RULES SHOWCASE - the Governance hero. This renders the REAL console rule row
  * (app/console/governance/rules/rule-row.tsx) and the real RuleSentence/
  * OutcomeBadge from the same module the console uses, fed mock rules + stats.
  * Nothing here is redrawn: if the console rule row changes, this updates with it.
@@ -61,7 +61,7 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
   return (
     <div ref={ref}>
       <ShowcaseFrame lift={lift}>
-        {/* Toolbar — matches the console page chrome */}
+        {/* Toolbar - matches the console page chrome */}
         <div className="flex h-12 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium">Rules</span>
           <span className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white">
@@ -72,7 +72,7 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
           </span>
         </div>
 
-        {/* Intro — the mental model */}
+        {/* Intro - the mental model */}
         <div className="flex items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
           <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-medium text-accent">
             Top-down
@@ -80,7 +80,7 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
           Rules are evaluated top to bottom. <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
         </div>
 
-        {/* List — the REAL RuleRow */}
+        {/* List - the REAL RuleRow */}
         <ShowcaseScroll minWidth="820px">
           <div>
             {RULES.map((r, i) => (

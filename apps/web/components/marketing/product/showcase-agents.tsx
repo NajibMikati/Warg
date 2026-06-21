@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * AGENTS SHOWCASE — renders the REAL agents table from
+ * AGENTS SHOWCASE - renders the REAL agents table from
  * app/console/monitor/agents/agent-table.tsx (AgentsHeader + AgentCells), the
  * same component the console uses, fed mock agent rollups. On a loop the agents'
  * integrity resolves checking → All verified, staggered down the list.

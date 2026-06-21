@@ -1,19 +1,17 @@
 "use client";
 
 /*
- * CHECKPOINTS SHOWCASE — renders the REAL CodeBlock and CheckpointRow from
+ * CHECKPOINTS SHOWCASE - renders the REAL CodeBlock and CheckpointRow from
  * app/console/integrity/integrity-bits.tsx, the same components the console
- * uses, fed mock checkpoints. Non-interactive — on a loop a fresh checkpoint is
+ * uses, fed mock checkpoints. Non-interactive - on a loop a fresh checkpoint is
  * signed and inserted at the top (Checkpoint now → Checkpointing…), resolving to
  * an anchored row.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { DownloadSimple, ArrowsClockwise, SealCheck } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { CheckpointRow, CodeBlock, type Checkpoint } from "@/app/console/integrity/integrity-bits";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, StreamConveyor, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
 
 const PUBLIC_KEY = "9oJ2kP3mQ7rT5vW8xY1zA4bC6dE0fG2hI3jK5lM7nO8=";
 const KEY_ID = "wk_8a3f2e1b4c5d6e7f";
@@ -30,41 +28,24 @@ const SEED: Checkpoint[] = [
 ];
 const HASHES = ["b8e1f0a92c3d4e5f1234", "d4c7a2b1e9f083615678", "5a9e3f1c0b2d64789abc", "c2f80a4d7e1b9356def0"];
 
+function makeCheckpoint(n: number): Checkpoint {
+  return {
+    id: `c${n}`,
+    root_hash: HASHES[n % HASHES.length]!,
+    created_at: new Date().toISOString(),
+    session_count: 22 + (n % 9),
+    event_count: 4500 + n * 37,
+    published: true,
+    publish_status: null,
+  };
+}
+
 export function CheckpointsShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  const [rows, setRows] = useState<Checkpoint[]>(SEED);
-  const [busy, setBusy] = useState(false);
-  const [freshId, setFreshId] = useState<string | null>(null);
-  const cursor = useRef(0);
-
-  useEffect(() => {
-    if (!inView || reduce) return;
-    const id = setInterval(() => {
-      setBusy(true);
-      setTimeout(() => {
-        const n = cursor.current++;
-        const newId = `c${n}`;
-        setRows((prev) =>
-          [
-            {
-              id: newId,
-              root_hash: HASHES[n % HASHES.length]!,
-              created_at: new Date().toISOString(),
-              session_count: 22 + (n % 9),
-              event_count: 4500 + n * 37,
-              published: true,
-              publish_status: null,
-            },
-            ...prev,
-          ].slice(0, 4),
-        );
-        setFreshId(newId);
-        setBusy(false);
-      }, 900);
-    }, 3600);
-    return () => clearInterval(id);
-  }, [inView, reduce]);
+  // A short pulse on the "Checkpoint now" badge, in rhythm with the inserts.
+  const phase = useLoopedPhases(inView, [2700, 900], reduce);
+  const busy = !reduce && phase === 1;
 
   return (
     <div ref={ref}>
@@ -96,18 +77,19 @@ export function CheckpointsShowcase() {
             A signed Merkle root over every session&apos;s chain head, every 6 hours. Anchored externally via WARG_ANCHOR_URL.
           </p>
           <div className="overflow-hidden rounded-lg border border-border">
-            <div className="divide-y divide-border">
-              {rows.map((cp) => (
-                <motion.div
-                  key={cp.id}
-                  initial={cp.id === freshId && !reduce ? { opacity: 0, y: -10 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, ease: EXPO }}
-                >
+            <StreamConveyor
+              seed={SEED}
+              produce={makeCheckpoint}
+              idOf={(cp) => cp.id}
+              visible={4}
+              active={inView && !reduce}
+              intervalMs={3600}
+              renderRow={(cp) => (
+                <div className="border-b border-border last:border-b-0">
                   <CheckpointRow cp={cp} />
-                </motion.div>
-              ))}
-            </div>
+                </div>
+              )}
+            />
           </div>
         </div>
       </ShowcaseFrame>

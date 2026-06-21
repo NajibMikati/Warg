@@ -1,16 +1,16 @@
 "use client";
 
 /*
- * Landing SECTION 3 — "Drop warg in front of any agent" framework strip.
+ * Landing SECTION 3 - "Drop warg in front of any agent" framework strip.
  *
  * Supabase's "Use [tool] with [framework]" interaction, on warg's identity:
  * an icon-only row of the agent frameworks we integrate with. Hover-driven, NO
- * auto-cycle — hovering an icon un-dims it into a hairline "chip", fades the
+ * auto-cycle - hovering an icon un-dims it into a hairline "chip", fades the
  * others further back, and crossfades the headline's second line to that name.
  * At rest everything is equally muted and line 2 reads "any agent".
  *
  * Motion (Emil): the chip fades + subtly scales in, dims cross-fade, and the
- * headline swaps with a small translateY — all transform/opacity on ease-out-
+ * headline swaps with a small translateY - all transform/opacity on ease-out-
  * expo (fast in, soft settle). Reduced-motion keeps the dim/highlight + headline
  * swap (opacity only) and drops the scale/translate.
  */
@@ -24,7 +24,7 @@ const ICON = 22;
 
 const WIDEST = FRAMEWORK_BRANDS.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name;
 
-/* True on touch devices that can't hover — there we auto-cycle instead. */
+/* True on touch devices that can't hover - there we auto-cycle instead. */
 function useCoarsePointer() {
   const [coarse, setCoarse] = useState(false);
   useEffect(() => {
@@ -56,7 +56,7 @@ export function FrameworkStrip() {
     return () => io.disconnect();
   }, [coarse]);
 
-  // No hover on touch — auto-cycle through the marks while the strip is on screen.
+  // No hover on touch - auto-cycle through the marks while the strip is on screen.
   useEffect(() => {
     if (!coarse || !inView) return;
     const id = setInterval(() => {
@@ -68,7 +68,7 @@ export function FrameworkStrip() {
   return (
     <section ref={ref} className="px-5 py-14 sm:py-20">
       <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 text-center lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:text-left">
-        {/* Headline — line 1 fixed/muted, line 2 = active name (default "any agent") */}
+        {/* Headline - line 1 fixed/muted, line 2 = active name (default "any agent") */}
         <div className="shrink-0 leading-[1.15] tracking-[-0.01em]">
           <p className="text-[22px] text-muted sm:text-[26px]">Drop warg in front of</p>
           <div className="relative text-[22px] font-medium text-foreground sm:text-[26px]">
@@ -90,7 +90,7 @@ export function FrameworkStrip() {
           </div>
         </div>
 
-        {/* Icon-only row — hover-driven on pointer devices; on touch it auto-cycles. */}
+        {/* Icon-only row - hover-driven on pointer devices; on touch it auto-cycles. */}
         <ul
           className="flex w-full flex-wrap items-center justify-center gap-2.5 sm:w-auto"
           onMouseLeave={() => setActive(null)}

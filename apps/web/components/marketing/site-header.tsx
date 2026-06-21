@@ -1,17 +1,17 @@
 "use client";
 
 /*
- * Public marketing header — Supabase navbar polish on Warg's own identity
+ * Public marketing header - Supabase navbar polish on Warg's own identity
  * (light theme, indigo #5B5BD6, Inter). Built on Radix NavigationMenu so the
  * shared viewport gives the signature "morph": switching Product ⇄ Developers
  * keeps one panel mounted, cross-fades the content, and animates width/height.
  *
  * Discipline (from Supabase, on warg tokens):
- *   · WEIGHT RESTRAINT — 400 default; 500 only on nav links + button labels; no bold.
- *   · DEPTH FROM BORDERS — 1px hairline + surface contrast; one minimal
+ *   · WEIGHT RESTRAINT - 400 default; 500 only on nav links + button labels; no bold.
+ *   · DEPTH FROM BORDERS - 1px hairline + surface contrast; one minimal
  *     0 4px 12px rgba(0,0,0,0.08) shadow.
- *   · ONE ACCENT — indigo on CTA, active trigger, icon strokes, hover text only.
- *   · TIGHT TRACKING — nav links + titles at -0.01em; descriptions at 0.
+ *   · ONE ACCENT - indigo on CTA, active trigger, icon strokes, hover text only.
+ *   · TIGHT TRACKING - nav links + titles at -0.01em; descriptions at 0.
  *
  * Wrapping is impossible by construction: every description is `whitespace-nowrap`
  * and each row is a fixed 56px tall; the panel sizes to its content (intrinsic),

@@ -1,15 +1,15 @@
 "use client";
 
 /*
- * Landing SECTION 5 — "Simple on the surface. Accountable underneath."
+ * Landing SECTION 5 - "Simple on the surface. Accountable underneath."
  *
  * LEFT: a hub-and-spoke architecture diagram on a fixed 500×420 canvas that
  * scales down to fit its column (never up). Agents & models (a 3×3 of real brand
  * marks) connect through the //warg hub; the four stages sit across the top;
  * the world warg acts on (Provider/Tools, Databases, Payments) sits to the
  * right; the hash-chained Event log drops below. ONE pulse travels the graph
- * sequentially — enter (agents→hub), each stage in turn, out to each tool, then
- * a fresh record into the log — and loops. Exactly one pulse is ever on screen;
+ * sequentially - enter (agents→hub), each stage in turn, out to each tool, then
+ * a fresh record into the log - and loops. Exactly one pulse is ever on screen;
  * the node it reaches lights up.
  *
  * RIGHT: the one-line integration. OpenAI / Anthropic / curl tabs over a real
@@ -113,7 +113,7 @@ const WIRES = [
 /* One pulse, sequential. The lifecycle advances one beat at a time and loops:
  *   0 enter (agents→hub) · 1–4 each stage · 5–7 each tool · 8 record.
  *
- * The pulse travels at ONE constant speed everywhere — long spokes take longer
+ * The pulse travels at ONE constant speed everywhere - long spokes take longer
  * than short ones, instead of every segment finishing in the same time (which
  * made the dot zip and crawl unevenly). Each beat = travel time + a fixed hold
  * so the node it reaches has a beat to stay lit before the pulse moves on. */
@@ -141,7 +141,7 @@ function polylineLength(d: string): number {
   return len;
 }
 
-const PULSE_SPEED = 0.26; // user-units per ms — constant across every segment
+const PULSE_SPEED = 0.26; // user-units per ms - constant across every segment
 const PULSE_HOLD = 360; // ms the reached node stays lit before the next beat
 const PULSE_NIB = 16; // visible length of the travelling dash
 const PULSE_LEN = PULSE_PATHS.map(polylineLength);

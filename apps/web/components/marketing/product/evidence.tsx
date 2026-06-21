@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * EVIDENCE SECTION — the "under the feed" trio, given product texture.
+ * EVIDENCE SECTION - the "under the feed" trio, given product texture.
  *
  * Three cards, each with a small, real-looking console artifact on top (a hash
  * chain, a redaction diff, a fail-safe capture flow) rather than a flat icon.
@@ -100,7 +100,7 @@ function Card({
 /* ── Artifacts ─────────────────────────────────────────────────────────────*/
 
 /* A 3-link hash chain: each node carries its own hash and points back at the
- * previous one's, connected by a rail — the tamper-evident structure, drawn. */
+ * previous one's, connected by a rail - the tamper-evident structure, drawn. */
 function ChainVisual() {
   const nodes = [
     { id: "evt_8a47", hash: "9f4c…2a17", prev: "7b20…9de1" },
@@ -129,7 +129,7 @@ function ChainVisual() {
 }
 
 /* A redaction diff: the raw value struck out, the stored (redacted) value below
- * it — what the gateway hashes and persists. */
+ * it - what the gateway hashes and persists. */
 function RedactionVisual() {
   return (
     <div className="flex h-full flex-col justify-center gap-2 font-mono text-[11px]">

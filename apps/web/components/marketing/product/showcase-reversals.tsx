@@ -1,15 +1,14 @@
 "use client";
 
 /*
- * REVERSALS SHOWCASE — renders the REAL ReversalRow from
+ * REVERSALS SHOWCASE - renders the REAL ReversalRow from
  * app/console/reversibility/rev-bits.tsx, fed mock compensation events that
  * stream in on a loop. Original ↩ compensating call, status badge, executor
- * label — exactly the console's recent-reversals log. Non-interactive.
+ * label - exactly the console's recent-reversals log. Non-interactive.
  */
 
-import { useEffect, useRef, useState } from "react";
 import { ReversalRow, type Reversal } from "@/app/console/reversibility/rev-bits";
-import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamRows, useInViewOnce, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamConveyor, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Reversal, "id" | "timestamp">[] = [
   { tool_name: "reverse_refund", status: "verified", agent_id: "billing-agent", inputs: { charge: "ch_8821" }, outcome: { reverses: "ev_a", reverses_action: "issue_refund" }, metadata: { execution: { mode: "executed", executor: "stripe" } } },
@@ -25,32 +24,25 @@ const VISIBLE = 5;
 function iso(minsAgo: number) {
   return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
-function seed(): Reversal[] {
-  return SEED.map((m, i) => ({ ...POOL[i % POOL.length]!, id: `s${i}`, timestamp: iso(m) }));
-}
+const SEED_ROWS: Reversal[] = SEED.map((m, i) => ({
+  ...POOL[i % POOL.length]!,
+  id: `s${i}`,
+  timestamp: iso(m),
+}));
 
 export function ReversalsShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  const [rows, setRows] = useState<Reversal[]>(seed);
-  const cursor = useRef(SEED.length);
-
-  useEffect(() => {
-    if (!inView || reduce) return;
-    const id = setInterval(() => {
-      const n = cursor.current++;
-      const src = POOL[n % POOL.length]!;
-      setRows((prev) => [{ ...src, id: `r${n}`, timestamp: new Date().toISOString() }, ...prev].slice(0, VISIBLE));
-    }, 2300);
-    return () => clearInterval(id);
-  }, [inView, reduce]);
 
   return (
     <div ref={ref}>
       <ShowcaseFrame>
         <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium text-foreground">Recent reversals</span>
-          <span className="ml-auto text-[11px] text-muted">live · {rows.length} recorded</span>
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-verified" />
+            live
+          </span>
         </div>
         <ShowcaseScroll minWidth="520px">
           <div>
@@ -59,9 +51,15 @@ export function ReversalsShowcase() {
               <div className="border-b border-r border-border px-3 py-2">reversal</div>
               <div className="border-b border-border px-3 py-2">status</div>
             </div>
-            <StreamRows items={rows} idOf={(rv) => rv.id}>
-              {(rv) => <ReversalRow rv={rv} />}
-            </StreamRows>
+            <StreamConveyor
+              seed={SEED_ROWS}
+              produce={(n) => ({ ...POOL[n % POOL.length]!, id: `r${n}`, timestamp: new Date().toISOString() })}
+              idOf={(rv) => rv.id}
+              visible={VISIBLE}
+              active={inView && !reduce}
+              intervalMs={2300}
+              renderRow={(rv) => <ReversalRow rv={rv} />}
+            />
           </div>
         </ShowcaseScroll>
       </ShowcaseFrame>

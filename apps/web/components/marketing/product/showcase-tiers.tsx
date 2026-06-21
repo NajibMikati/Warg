@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * TRUST TIERS SHOWCASE — renders the REAL TierCard + AgentRow from
+ * TRUST TIERS SHOWCASE - renders the REAL TierCard + AgentRow from
  * app/console/governance/tiers/tier-row.tsx and the real TIERS data from
  * lib/trust.ts. Non-interactive (ShowcaseFrame). On a loop, support-bot earns
  * its promotion: Eligible → tier steps Trusted → Principal, counts adjust.

@@ -1,17 +1,17 @@
 "use client";
 
 /*
- * Landing SECTION 7 — final CTA band + footer.
+ * Landing SECTION 7 - final CTA band + footer.
  *
  * Part A: a calm, centered closing push (headline + subhead + two CTAs) sitting
  * above the footer, separated by a hairline.
- * Part B: Supabase-style footer — a logo/tagline/socials block on the left and
+ * Part B: Supabase-style footer - a logo/tagline/socials block on the left and
  * Product / Developers / Company / Legal nav columns on the right, then a bottom
  * bar with the copyright.
  *
  * warg identity: light, indigo accent only on the primary CTA + link hovers,
  * weight restraint (400 default; 500 only on headers/buttons), depth from
- * hairline borders. Emil restraint — the CTA gets a subtle fade-in; the footer
+ * hairline borders. Emil restraint - the CTA gets a subtle fade-in; the footer
  * itself is static.
  */
 
@@ -90,7 +90,7 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
 
   return (
     <>
-      {/* ── PART A — final CTA band ─────────────────────────────────────── */}
+      {/* ── PART A - final CTA band ─────────────────────────────────────── */}
       <section className="border-t border-border px-5 py-20 sm:py-24">
         <motion.div
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -127,7 +127,7 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
         </motion.div>
       </section>
 
-      {/* ── PART B — footer ─────────────────────────────────────────────── */}
+      {/* ── PART B - footer ─────────────────────────────────────────────── */}
       <footer className="border-t border-border bg-surface/40">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:py-16">
           <div className="flex flex-col gap-12 lg:flex-row lg:justify-between lg:gap-16">

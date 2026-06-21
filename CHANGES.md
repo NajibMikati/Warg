@@ -992,3 +992,56 @@ nothing is invented.
 | `apps/web/app/console/settings/brand-marks.tsx` | Real brand marks for the added connectors. |
 | `apps/web/lib/connectors/catalog.ts` | Expanded `SOON_CARDS` across categories with the new brands. |
 | `CHANGES.md` | This section. |
+
+# Phase 19 - Size-locked motion, no em-dashes, cost fidelity
+
+**Branch:** `main`
+
+The streaming showcases still resized the page. Root cause: the feed animated row
+`height` (0 to auto), and height is a layout property, so the whole page below
+reflowed every tick. Per Emil Kowalski's rules (animate transform and opacity
+only, never height/width/layout) the fix is a transform-only conveyor in a
+fixed-size clip. Also: removed every em-dash from the landing and product copy
+(house rule), and made the Costs showcase render the real console composition
+instead of a single improvised table.
+
+## What changed
+
+- **StreamConveyor (transform-only, fixed size).** New primitive replacing the
+  height-animating `StreamRows`. A clip is locked to an exact pixel height
+  (visible rows times the measured row height); a track of rows slides via
+  `translateY` (GPU transform) and the overflow row is trimmed invisibly after
+  the slide. The outer box is identical at the start and end of every tick, so
+  the page below can never reflow. Adopted by Activity, Reversals, Rule activity,
+  and Checkpoints (which previously teleported its rows on insert).
+- **Every looping showcase audited for size changes.** Chain-verify, agents,
+  tiers, approvals, evidence-verify, causal and rev-classes confirmed to swap
+  only color/icon/opacity or transform, never element count or box height. The
+  evidence-panel and hash-block verdict captions now stack both strings in one
+  grid cell and cross-fade, so they are always the height of the longer copy.
+- **No em-dashes.** Replaced all 100+ em-dashes across the landing components,
+  the product pages, and page titles. Visible copy got proper punctuation
+  (periods/commas); titles use a middot separator.
+- **Costs match the console.** The showcase now renders the metric strip plus the
+  By agent, By model, and Top runs tables in the same composition as
+  `app/console/monitor/costs`, in a full-width band, instead of one lone table.
+
+## Motion (Emil)
+
+- Conveyor easing is `cubic-bezier(0.32, 0.72, 0, 1)` (the iOS drawer curve) at
+  ~460ms; entrances elsewhere stay transform + opacity on the house ease-out.
+- All loops remain gated on `useInViewOnce` / `useLoopedPhases`, never hover, and
+  resolve to their final state under `prefers-reduced-motion`.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/product/primitives.tsx` | `StreamConveyor` (transform-only fixed-size feed) replaces `StreamRows`. |
+| `apps/web/components/marketing/product/showcase-activity.tsx` | Stream via `StreamConveyor`; integrity from settle state. |
+| `apps/web/components/marketing/product/showcase-reversals.tsx` | Stream via `StreamConveyor`. |
+| `apps/web/components/marketing/product/showcase-rule-activity.tsx` | Stream via `StreamConveyor`. |
+| `apps/web/components/marketing/product/showcase-checkpoints.tsx` | Insert via `StreamConveyor` (no row teleport). |
+| `apps/web/components/marketing/product/showcase-hashblock.tsx` | Verdict caption stacked + cross-fade (no height jump). |
+| `apps/web/components/marketing/product/showcase-costs.tsx` | Full console composition: strip + By agent + By model + Top runs. |
+| `apps/web/app/product/*/page.tsx`, `*/layout.tsx`, `app/page.tsx`, `app/layout.tsx` | Em-dashes removed from copy and titles. |

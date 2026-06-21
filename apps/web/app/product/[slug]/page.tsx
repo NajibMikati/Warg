@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/marketing/site-header";
 
-// Mirror lib/site's DASHBOARD_URL without importing it — lib/site pulls in
+// Mirror lib/site's DASHBOARD_URL without importing it - lib/site pulls in
 // Phosphor icons at module scope, which crash during static page-data collection.
 const DASHBOARD_URL = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? "https://dashboard-trywarg.vercel.app";
 
@@ -25,7 +25,7 @@ function ArrowUpRightIcon() {
 }
 
 /*
- * Product feature tabs — on-site pages for each capability (the Product nav and
+ * Product feature tabs - on-site pages for each capability (the Product nav and
  * the landing bento link here, not straight into the console). Lightweight for
  * now: the headline, the one-liner, and a path into the live console. Real
  * marketing content lands later.
@@ -39,7 +39,7 @@ type Feature = {
 };
 
 // Every pillar now has its own dedicated, fully built product page (Monitor,
-// Governance, Reversibility, Integrity — the Attio-structured benchmark). They
+// Governance, Reversibility, Integrity - the Attio-structured benchmark). They
 // are static routes that win over this catch-all, which is kept only as a
 // fallback for any future/unknown product slug.
 const FEATURES: Record<string, Feature> = {};

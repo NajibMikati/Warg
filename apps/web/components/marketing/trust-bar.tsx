@@ -1,12 +1,12 @@
 "use client";
 
 /*
- * Landing SECTION 6 — the security / trust bar.
+ * Landing SECTION 6 - the security / trust bar.
  *
  * Supabase's security-bar format, on warg's identity: one clean horizontal band
  * (hairline top + bottom border) with a statement + "More on Security" link on
  * the left and a row of certification badges on the right. warg isn't certified
- * yet, so each badge carries a small clock icon to the right — minimal, muted,
+ * yet, so each badge carries a small clock icon to the right - minimal, muted,
  * honest roadmap signal without shouting "coming soon."
  */
 
@@ -38,7 +38,7 @@ export function Section6_TrustBar() {
         transition={{ duration: 0.5, ease: EXPO }}
         className="mx-auto flex max-w-6xl flex-col gap-x-10 gap-y-6 px-5 py-7 sm:py-8 lg:flex-row lg:items-center lg:justify-between"
       >
-        {/* Left — statement + link */}
+        {/* Left - statement + link */}
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
           <span className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
             We protect your data.
@@ -52,7 +52,7 @@ export function Section6_TrustBar() {
           </a>
         </div>
 
-        {/* Right — certification badges */}
+        {/* Right - certification badges */}
         <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
           {CERTS.map((name) => (
             <CertBadge key={name} name={name} />
