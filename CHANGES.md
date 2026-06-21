@@ -743,3 +743,50 @@ radius nested inside the 8px container (8px − 2px inset) — the correct Linea
 Stripe nesting, the one intentional exception to the 8/10 rule. The drawer
 (`components/ui/sheet.tsx`) keeps its scoped `shadow-xl`, the single permitted
 drop shadow. No logic/API/credential/executor/event-chain files were touched.
+
+# Phase 13: Settings & Activation surface (re-architecture + polish)
+
+Connect stops being a settings form and becomes a focused, centered, single-column
+LIVE activation flow (Stripe/Clerk onboarding): the path selector drives a step
+flow whose nodes check off as their EXISTING signals arrive — provider key saved,
+server registered, and the first governed request landing (polled live via the
+existing first-event endpoint), which settles into a green "received" state with a
+"View in activity" deep link. IA is disambiguated (inbound "Connect agents" vs
+outbound "Outbound connectors", each subtitled by direction); the universal MCP
+card earns a real primary action; connector icons share one uniform 32px hairline
+frame; and the 48px toolbar now names the current section. No backend, credential,
+connector, or executor logic changed — Connect's live state only consumes signals
+the page already had, and no new endpoint was added.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/context-bar.tsx` | Client `SettingsContextBar` for the 48px toolbar: longest-prefix maps the current pathname to its section label ("Connect agents", "Outbound connectors", "Security", …) so the title persists on scroll across every tab instead of a generic "Settings". |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/ui.tsx` | Added the `StepFlow`/`FlowStep` activation primitives — a subtle vertical connector rule with small nodes that fill to a green check as a step completes (no big numbered circles). `CodeBlock` gains an optional `highlight` prop that wraps the injected key in a faint `bg-accent/[0.08]` inline mark (clipboard copy stays the raw code), and its body now wraps long lines (`whitespace-pre-wrap`, `overflow-wrap:anywhere`) so a long URL/key never forces a horizontal scrollbar. `ScaffoldSection` density tightened (40→32px section padding) with a min-width-0 1/3·2/3 grid. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Re-architected Connect into a centered single column (`max-w-[680px]`), folding the left description canyon into the page header ("Connect agents", inbound subtitle). Gateway/MCP/SDK each render a live `StepFlow`: step 1 checks off once a provider+client are chosen, step 2 once the provider key is saved (or a server registered), step 3 once warg sees the first request/tool-call/action. The injected key is highlighted in every snippet. Reads `initialDoor` so `?path=mcp` deep-links the MCP path. Segmented control, provider toggle, client picker, and framework marks preserved. |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | `WaitingIndicator` lifts its received signal via `onReceived` (drives the step tick), shows a pulsing accent dot while listening, and settles (160ms `ui-settle`) into a green check the moment the first request lands. New `WorkspaceKeyReference` separates the warg key (theirs to USE — reveal/copy + "Manage in API keys" link, no rotate widget) from the provider key (the save field), so the two credential concepts no longer blur. `ProviderKeyField` lifts its saved state via `onSavedChange`. |
+| `apps/web/app/console/settings/connect/page.tsx` | Reads `?path=` (server-side) and passes a validated `initialDoor` to the flow; exports the `Door` type. |
+| `apps/web/app/globals.css` | Added the `.ui-settle` completion beat (160ms `--ease-out` rise+soft-scale; reduced motion keeps the fade only) — the quiet activation peak when the first request arrives. |
+| `apps/web/app/console/layout.tsx` | Renamed the Workspace nav for direction clarity: "Connect" → "Connect agents" (inbound), "Connectors" → "Outbound connectors" (outbound). Routes unchanged. |
+| `apps/web/app/console/settings/layout.tsx` | The toolbar renders `SettingsContextBar` (current section) instead of a static "Settings". |
+| `apps/web/app/console/settings/connectors/page.tsx` | Header renamed to "Outbound connectors" with an explicit outbound subtitle. The universal MCP card earns a real primary action ("Set up MCP server →" → `connect?path=mcp`) plus a "How it works" link, so the hero card is no longer inert. Every connector icon now uses the uniform 32px `card` frame (8px radius, hairline, no shadow). |
+| `apps/web/app/console/settings/brand-marks.tsx` | `BrandMark` gains a `card` size: an identical 32px hairline square (8px radius, no shadow, 16px glyph) so the catalog grid reads as one calm system. The white app-icon tile is retained for drawer use (`sm`/`md`). |
+| `CHANGES.md` | This section. |
+
+## Notes
+
+Interpretation calls: outbound was named "Outbound connectors" (rather than the
+bare "Actions") to keep the established "connectors" vocabulary while making the
+direction explicit. Connector card icons share a uniform hairline frame and optical
+size but keep each brand's color (forcing the multi-color official logos to
+monochrome renders them illegible); this still removes the prior drop shadow, so it
+is a net move toward DESIGN.md. Step 1 of the Gateway flow reads as complete on load
+because a provider+client are always pre-selected — a valid selection — matching
+"checks off once selected". No logic/API/credential/executor/event-chain files were
+touched; the live state polls the existing `/api/events` first-event signal only.

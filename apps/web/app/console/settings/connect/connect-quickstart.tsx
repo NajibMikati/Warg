@@ -108,17 +108,21 @@ function IconBtn({
 export function WaitingIndicator({
   account,
   detect,
-  idleLabel = "Listening for your first request",
+  idleLabel = "Listening for your first request…",
   liveLabel = "First request received",
+  onReceived,
 }: {
   account: string;
   /** Returns true once the relevant first event has landed. Defaults to "any event". */
   detect?: (events: WargEvent[]) => boolean;
   idleLabel?: string;
   liveLabel?: string;
+  /** Fired once, the moment the first matching event lands (drives the step tick). */
+  onReceived?: () => void;
 }) {
   const [connected, setConnected] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fired = useRef(false);
 
   useEffect(() => {
     let stopped = false;
@@ -132,6 +136,10 @@ export function WaitingIndicator({
         const landed = detect ? detect(events) : events.length > 0;
         if (landed && !stopped) {
           setConnected(true);
+          if (!fired.current) {
+            fired.current = true;
+            onReceived?.();
+          }
           if (timer.current) clearInterval(timer.current);
         }
       } catch {}
@@ -142,12 +150,26 @@ export function WaitingIndicator({
       stopped = true;
       if (timer.current) clearInterval(timer.current);
     };
-  }, [account, detect]);
+  }, [account, detect, onReceived]);
 
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
-      {connected && <Check size={14} weight="bold" className="shrink-0 text-verified" />}
-      <span className={cn("text-[13px]", connected ? "text-foreground" : "text-muted")}>
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors duration-200",
+        connected ? "border-verified/30 bg-verified/[0.05]" : "border-border bg-card",
+      )}
+    >
+      {connected ? (
+        <span className="ui-settle grid h-4 w-4 shrink-0 place-items-center rounded-full bg-verified text-white">
+          <Check size={10} weight="bold" />
+        </span>
+      ) : (
+        <span className="relative grid h-4 w-4 shrink-0 place-items-center">
+          <span className="absolute h-2 w-2 animate-ping rounded-full bg-accent/40" />
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+        </span>
+      )}
+      <span className={cn("text-[13px]", connected ? "font-medium text-foreground" : "text-muted")}>
         {connected ? liveLabel : idleLabel}
       </span>
       <Link
@@ -160,14 +182,77 @@ export function WaitingIndicator({
   );
 }
 
+/*
+ * Workspace-key REFERENCE — the user's warg key is theirs to USE, not something
+ * they give warg. On Connect we only reference it: reveal + copy + a link to the
+ * API keys tab (the single source of truth for create/rotate/revoke). No roll
+ * widget here, so the two credential concepts never blur together.
+ */
+export function WorkspaceKeyReference({
+  rawKey,
+  prefix,
+  loading,
+}: {
+  rawKey: string | null;
+  prefix: string | null;
+  loading: boolean;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const masked = prefix ? `${prefix}${"•".repeat(20)}` : "warg_sk_…";
+  const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1 pl-2.5">
+        <code className="flex-1 truncate font-mono text-[13px]">{shown}</code>
+        <IconBtn
+          title={revealed ? "Hide" : "Reveal"}
+          onClick={() => setRevealed((v) => !v)}
+          disabled={!rawKey}
+        >
+          {revealed ? <EyeSlash size={14} /> : <Eye size={14} />}
+        </IconBtn>
+        <IconBtn
+          title="Copy"
+          onClick={async () => {
+            if (!rawKey) return;
+            try {
+              await navigator.clipboard.writeText(rawKey);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1000);
+            } catch {}
+          }}
+          disabled={!rawKey}
+        >
+          {copied ? <Check size={14} weight="bold" className="text-verified" /> : <Copy size={14} />}
+        </IconBtn>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-faint">
+          Server-only. Keep it on your backend; never ship it to a browser.
+        </span>
+        <Link
+          href="/console/settings/keys"
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-accent underline-offset-2 hover:underline"
+        >
+          Manage in API keys <ArrowRight size={11} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 /* ── Provider key (encrypted on save, shown masked) ────────────────────────*/
 export function ProviderKeyField({
   account,
   provider: controlledProvider,
+  onSavedChange,
 }: {
   account: string;
   /** When set, the field follows this provider and hides its own selector. */
   provider?: Provider;
+  /** Lifts "is the currently-shown provider's key saved?" up to drive a step tick. */
+  onSavedChange?: (saved: boolean) => void;
 }) {
   const [internalProvider, setInternalProvider] = useState<Provider>("openai");
   const provider = controlledProvider ?? internalProvider;
@@ -185,6 +270,10 @@ export function ProviderKeyField({
       setConfigured(d.providers ?? []);
     } catch {}
   }, [account]);
+
+  useEffect(() => {
+    onSavedChange?.(configured.some((c) => c.provider === provider));
+  }, [configured, provider, onSavedChange]);
 
   useEffect(() => {
     void load();

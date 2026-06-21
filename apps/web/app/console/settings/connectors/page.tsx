@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
   ArrowSquareOut,
   CaretDown,
   CircleNotch,
@@ -114,8 +115,8 @@ export default function ConnectorsPage() {
       fallback={
         <ScaffoldContainer>
           <PageHeader
-            title="Connectors"
-            description="Outbound. How warg acts on the world when you undo, and where it asks a human to approve."
+            title="Outbound connectors"
+            description="Outbound — how warg acts back on the world to undo an action, and where it pauses for a human to approve."
           />
         </ScaffoldContainer>
       }
@@ -244,21 +245,23 @@ function ConnectorsView() {
     return false;
   };
   const markFor = (card: CatalogCard) => {
-    if (card.drawer === "runtime") return <BrandMark name="SDK" icon={Code} color={SDK_COLOR} />;
-    if (card.drawer === "webhook") return <BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} />;
-    return <BrandMark name={card.name} />;
+    if (card.drawer === "runtime")
+      return <BrandMark name="SDK" icon={Code} color={SDK_COLOR} size="card" />;
+    if (card.drawer === "webhook")
+      return <BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} size="card" />;
+    return <BrandMark name={card.name} size="card" />;
   };
 
   return (
     <ScaffoldContainer>
       <PageHeader
-        title="Connectors"
-        description="Outbound. How warg acts on the world when you undo, and where it asks a human to approve."
+        title="Outbound connectors"
+        description="Outbound — how warg acts back on the world to undo an action, and where it pauses for a human to approve."
       />
 
       <ScaffoldSection
         title="Universal connector"
-        description="Anything without a native connector is still captured and governed."
+        description="Anything without a native connector is still captured and governed through the MCP proxy."
       >
         <McpUniversalCard />
       </ScaffoldSection>
@@ -417,21 +420,39 @@ function hostOfUrl(url: string): string {
   }
 }
 
-/* The universal MCP connector — captured + governed, no native connector needed. */
+/* The universal MCP connector — captured + governed, no native connector needed.
+ * A real primary action routes to Connect → MCP so the hero card earns its weight
+ * rather than sitting inert. */
 function McpUniversalCard() {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-start gap-3">
-        <BrandMark name="MCP" icon={Lightning} color="#0EA5E9" />
-        <div className="min-w-0">
-          <span className="text-[13px] font-medium text-foreground">{MCP_UNIVERSAL.title}</span>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted">{MCP_UNIVERSAL.description}</p>
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <BrandMark name="MCP" icon={Lightning} color="#0EA5E9" size="card" />
+          <div className="min-w-0">
+            <span className="text-[13px] font-medium text-foreground">{MCP_UNIVERSAL.title}</span>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted">{MCP_UNIVERSAL.description}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-1.5">
+          {MCP_UNIVERSAL.labels.map((l) => (
+            <CapabilityChip key={l} label={l} />
+          ))}
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap gap-1.5">
-        {MCP_UNIVERSAL.labels.map((l) => (
-          <CapabilityChip key={l} label={l} />
-        ))}
+      <div className="mt-3.5 flex items-center gap-2 border-t border-border pt-3.5">
+        <Link
+          href="/console/settings/connect?path=mcp"
+          className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          Set up MCP server <ArrowRight size={13} />
+        </Link>
+        <Link
+          href="/docs/mcp"
+          className="inline-flex items-center gap-1 px-1 text-[13px] text-muted underline-offset-2 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground hover:underline"
+        >
+          How it works
+        </Link>
       </div>
     </div>
   );
@@ -503,7 +524,7 @@ function ConnectorCard({
       style={{ ["--row-i" as string]: Math.min(index ?? 0, 8) }}
     >
       <div className="flex items-start justify-between gap-2">
-        {mark ?? <BrandMark name={name} />}
+        {mark ?? <BrandMark name={name} size="card" />}
         {soon && (
           <span className="rounded-full border border-border bg-foreground/[0.03] px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-faint">
             Soon

@@ -72,8 +72,14 @@ export const BRAND: Record<string, Brand> = {
   Datadog: { icon: SiDatadog as IconCmp, color: "#632CA6" },
 };
 
-/* A crisp app-icon tile. White in both themes so colored and near-black logos
- * stay legible, with a hairline ring + soft shadow for depth. */
+/*
+ * An app-icon tile. Two framings:
+ *   • "sm" / "md" — the white app-icon tile (used inside drawers).
+ *   • "card"      — the catalog-grid frame: an identical 32px hairline square
+ *                   (8px radius, no shadow), same optical glyph size for every
+ *                   connector, so a grid of brands reads as one calm system
+ *                   rather than a ransom note of mismatched logos.
+ */
 export function BrandMark({
   name,
   icon,
@@ -85,12 +91,32 @@ export function BrandMark({
   icon?: IconCmp;
   /** Override the registry color. */
   color?: string;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "card";
 }) {
   const brand = BRAND[name];
   const Logo = !icon ? brand?.logo : undefined;
   const Icon = icon ?? brand?.icon;
   const c = color ?? brand?.color ?? "#6B7280";
+
+  if (size === "card") {
+    return (
+      <span
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-card"
+        style={{ color: c }}
+      >
+        {Logo ? (
+          <Logo size={16} color={c} />
+        ) : Icon ? (
+          <Icon size={16} color={c} />
+        ) : (
+          <span className="font-semibold leading-none" style={{ color: c, fontSize: 13 }}>
+            {name.charAt(0).toUpperCase()}
+          </span>
+        )}
+      </span>
+    );
+  }
+
   const tile = size === "sm" ? "h-7 w-7 rounded-[7px]" : "h-9 w-9 rounded-[9px]";
   const glyph = size === "sm" ? 15 : 19;
   return (

@@ -19,8 +19,6 @@ import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/she
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   PageHeader,
-  ScaffoldContainer,
-  ScaffoldSection,
   StateRow,
   StatusChip,
   QuietButton,
@@ -28,13 +26,15 @@ import {
   Switch,
   SegmentedControl,
   PrimaryButton,
+  StepFlow,
+  FlowStep,
 } from "../ui";
 import { CopyField } from "../copy";
 import { useQuickstartKey } from "../use-quickstart-key";
 import {
-  ApiKeyField,
   ProviderKeyField,
   WaitingIndicator,
+  WorkspaceKeyReference,
   snippetFor,
   PROVIDERS,
   CLIENTS,
@@ -45,20 +45,31 @@ import {
 import { FrameworkMark } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
-type Door = "gateway" | "mcp" | "sdk";
+export type Door = "gateway" | "mcp" | "sdk";
 
-export function ConnectTabs({ origin, account }: { origin: string; account: string }) {
-  const [door, setDoor] = useState<Door>("gateway");
+/*
+ * CONNECT is an ACTIVATION JOURNEY, not a settings form — a focused, centered,
+ * single column (Stripe/Clerk onboarding). The path selector drives a live step
+ * flow: each step checks off as its signal arrives, and the final step polls for
+ * the first governed request, then settles into a green "received" state.
+ */
+export function ConnectTabs({
+  origin,
+  account,
+  initialDoor = "gateway",
+}: {
+  origin: string;
+  account: string;
+  initialDoor?: Door;
+}) {
+  const [door, setDoor] = useState<Door>(initialDoor);
   return (
-    <ScaffoldContainer>
+    <div className="mx-auto w-full max-w-[680px] px-6 py-8">
       <PageHeader
-        title="Connect"
-        description="Three doors, one evidence chain. Pick the one that matches your agent."
+        title="Connect agents"
+        description="Inbound — route an agent through warg so every action it takes is gated, recorded, and reversible. Pick the door that matches how your agent runs."
       />
-      <ScaffoldSection
-        title="Connect your agent"
-        description="Inbound traffic. Route an agent through warg so every action is gated, recorded, and reversible. Pick the door that matches how your agent runs."
-      >
+      <div className="mt-6 flex justify-center">
         <SegmentedControl
           ariaLabel="Connection path"
           value={door}
@@ -69,50 +80,14 @@ export function ConnectTabs({ origin, account }: { origin: string; account: stri
             { id: "sdk", label: "SDK" },
           ]}
         />
-
-        <div className="mt-6">
-          {door === "gateway" && <GatewayTab origin={origin} account={account} />}
-          {door === "mcp" && <McpTab origin={origin} account={account} />}
-          {door === "sdk" && <SdkTab origin={origin} account={account} />}
-        </div>
-      </ScaffoldSection>
-    </ScaffoldContainer>
-  );
-}
-
-/* ── Stepper primitives (Resend pattern) ───────────────────────────────────*/
-
-function Stepper({ children }: { children: React.ReactNode }) {
-  return <ol className="mt-2">{children}</ol>;
-}
-
-function Step({
-  n,
-  title,
-  description,
-  last,
-  children,
-}: {
-  n: number;
-  title: string;
-  description?: React.ReactNode;
-  last?: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <li className="grid grid-cols-[28px,1fr] gap-x-3">
-      <div className="relative flex justify-center">
-        <span className="z-10 grid h-[22px] w-[22px] place-items-center rounded-full border border-border bg-card font-mono text-[11px] tabular-nums text-secondary">
-          {n}
-        </span>
-        {!last && <span className="absolute bottom-0 top-[22px] w-px bg-border" />}
       </div>
-      <div className="min-w-0 pb-6">
-        <div className="text-[13px] font-medium text-foreground">{title}</div>
-        {description && <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{description}</p>}
-        {children && <div className="mt-2">{children}</div>}
+
+      <div className="mt-8">
+        {door === "gateway" && <GatewayTab origin={origin} account={account} />}
+        {door === "mcp" && <McpTab origin={origin} account={account} />}
+        {door === "sdk" && <SdkTab origin={origin} account={account} />}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -256,22 +231,25 @@ function ClientPicker({
 /* ════════════════════════════ Gateway tab ═════════════════════════════════ */
 
 function GatewayTab({ origin, account }: { origin: string; account: string }) {
-  const { rawKey, prefix, loading, roll } = useQuickstartKey(account);
+  const { rawKey, prefix, loading } = useQuickstartKey(account);
   const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
   const openaiBase = `${origin}/api/gateway/v1`;
   const anthropicBase = `${origin}/api/gateway`;
   const [provider, setProvider] = useState<ProviderId>("openai");
   const [client, setClient] = useState<ClientId>("direct");
+  const [keySaved, setKeySaved] = useState(false);
+  const [received, setReceived] = useState(false);
+  const onReceived = useCallback(() => setReceived(true), []);
 
   const chosenClient = CLIENT_BY_ID[client];
   const providerName = provider === "openai" ? "OpenAI" : "Anthropic";
 
   return (
-    <Stepper>
-      <Step
-        n={1}
-        title="Choose your setup"
-        description="Two choices: which provider you call, and how you call it. The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap — no rewrites."
+    <StepFlow>
+      <FlowStep
+        done
+        title="Choose provider and how you call it"
+        description="The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap — no rewrites."
       >
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
@@ -283,38 +261,39 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
             <ClientPicker value={client} onChange={setClient} />
           </div>
         </div>
-      </Step>
-      <Step
-        n={2}
+      </FlowStep>
+      <FlowStep
+        done={keySaved}
         title="Add your keys"
-        description="Your warg key authenticates the request. Your provider key is stored encrypted so warg can call the model upstream for you."
+        description="Your warg key (yours to use) authenticates the request. Your provider key is something you give warg, stored encrypted so it can call the model upstream for you."
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] text-faint">Workspace key</span>
-            <ApiKeyField rawKey={rawKey} prefix={prefix} loading={loading} onRoll={roll} />
-            <p className="text-[11px] text-faint">
-              Server-only. Keep it on your backend; never ship it to a browser or client app.
-            </p>
+            <WorkspaceKeyReference rawKey={rawKey} prefix={prefix} loading={loading} />
           </div>
-          <ProviderKeyField account={account} provider={provider} />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] text-faint">Provider key</span>
+            <ProviderKeyField account={account} provider={provider} onSavedChange={setKeySaved} />
+          </div>
         </div>
-      </Step>
-      <Step
-        n={3}
+      </FlowStep>
+      <FlowStep
+        done={received}
         title="Send your first request"
-        description={`Drop-in setup for ${chosenClient.name} on ${providerName} — the base URL is the only change.`}
+        description={`Drop-in setup for ${chosenClient.name} on ${providerName} — the base URL is the only change. Your real key is filled in below.`}
         last
       >
         <div className="flex flex-col gap-2.5">
           <CodeBlock
             label={chosenClient.lang}
             code={snippetFor(provider, client, { openaiBase, anthropicBase, keyValue })}
+            highlight={rawKey ?? undefined}
           />
-          <WaitingIndicator account={account} detect={detectGateway} />
+          <WaitingIndicator account={account} detect={detectGateway} onReceived={onReceived} />
         </div>
-      </Step>
-    </Stepper>
+      </FlowStep>
+    </StepFlow>
   );
 }
 
@@ -338,6 +317,8 @@ interface McpServer {
 function McpTab({ origin, account }: { origin: string; account: string }) {
   const [servers, setServers] = useState<McpServer[] | null>(null);
   const [editing, setEditing] = useState<McpServer | null | "new">(null);
+  const [received, setReceived] = useState(false);
+  const onReceived = useCallback(() => setReceived(true), []);
   const { rawKey, prefix } = useQuickstartKey(account);
   const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
 
@@ -351,6 +332,7 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
 
   const first = servers && servers.length > 0 ? servers[0]! : null;
   const slug = first?.slug ?? "your-server";
+  const hasServer = (servers?.length ?? 0) > 0;
 
   const claude = `{
   "mcpServers": {
@@ -366,9 +348,9 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
 
   return (
     <>
-      <Stepper>
-        <Step
-          n={1}
+      <StepFlow>
+        <FlowStep
+          done={hasServer}
           title="Register a server"
           description="Point warg at a streamable HTTP MCP server. Every tools/call is policy-checked, recorded, and reversible."
         >
@@ -400,7 +382,11 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
                   ))}
                 </div>
               </div>
-            ) : null}
+            ) : (
+              <p className="text-[13px] text-muted">
+                No server registered yet. Add one and warg starts gating its tool calls.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => setEditing("new")}
@@ -409,26 +395,31 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
               <Plus size={13} weight="bold" /> Add server
             </button>
           </div>
-        </Step>
-        <Step
-          n={2}
+        </FlowStep>
+        <FlowStep
+          done={hasServer || received}
           title="Point your client"
           description="Drop the warg endpoint into your MCP client config with your workspace key."
         >
-          <CodeBlock label="claude_desktop_config.json" code={claude} />
-        </Step>
-        <Step
-          n={3}
+          <CodeBlock label="claude_desktop_config.json" code={claude} highlight={rawKey ?? undefined} />
+        </FlowStep>
+        <FlowStep
+          done={received}
           title="Call a tool"
           description="Any tools/call your client makes now flows through warg: gated, recorded, reversible."
           last
         >
           <div className="flex flex-col gap-2.5">
             <CopyField value={`${origin}/api/mcp/${slug}`} />
-            <WaitingIndicator account={account} idleLabel="Listening for your first tool call" liveLabel="First tool call received" />
+            <WaitingIndicator
+              account={account}
+              idleLabel="Listening for your first tool call…"
+              liveLabel="First tool call received"
+              onReceived={onReceived}
+            />
           </div>
-        </Step>
-      </Stepper>
+        </FlowStep>
+      </StepFlow>
 
       {editing !== null && (
         <ServerDrawer
@@ -696,6 +687,8 @@ const inputCls =
 
 function SdkTab({ origin, account }: { origin: string; account: string }) {
   const { rawKey, prefix, loading } = useQuickstartKey(account);
+  const [received, setReceived] = useState(false);
+  const onReceived = useCallback(() => setReceived(true), []);
   const keyValue = rawKey ?? (prefix ? `${prefix}…` : "warg_sk_…");
   const snippet = `import { track } from "@accountability/core";
 
@@ -713,12 +706,12 @@ const issueRefund = t.wrap(refund, {
 });`;
 
   return (
-    <Stepper>
-      <Step n={1} title="Install" description="Add the SDK to your agent project.">
+    <StepFlow>
+      <FlowStep done={received} title="Install" description="Add the SDK to your agent project.">
         <CodeBlock label="terminal" code="npm i @accountability/core" />
-      </Step>
-      <Step
-        n={2}
+      </FlowStep>
+      <FlowStep
+        done={received}
         title="Wrap your tools"
         description={
           loading
@@ -729,8 +722,13 @@ const issueRefund = t.wrap(refund, {
       >
         <div className="flex flex-col gap-3">
           <CaptionedField label="Ingest endpoint" value={`${origin}/api/events`} />
-          <CodeBlock label="agent.ts" code={snippet} />
-          <WaitingIndicator account={account} idleLabel="Listening for your first action" liveLabel="First action received" />
+          <CodeBlock label="agent.ts" code={snippet} highlight={rawKey ?? undefined} />
+          <WaitingIndicator
+            account={account}
+            idleLabel="Listening for your first action…"
+            liveLabel="First action received"
+            onReceived={onReceived}
+          />
           <Link
             href="/docs/sdk"
             className="inline-flex w-fit items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
@@ -738,7 +736,7 @@ const issueRefund = t.wrap(refund, {
             SDK quickstart <ArrowRight size={12} />
           </Link>
         </div>
-      </Step>
-    </Stepper>
+      </FlowStep>
+    </StepFlow>
   );
 }

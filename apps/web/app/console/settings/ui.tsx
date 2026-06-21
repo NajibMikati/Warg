@@ -45,7 +45,7 @@ export function ScaffoldSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-b border-border py-10 first:pt-2 last:border-b-0 lg:grid-cols-[1fr,2fr]">
+    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-b border-border py-8 first:pt-2 last:border-b-0 lg:grid-cols-[minmax(0,1fr),minmax(0,2fr)]">
       <div>
         <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
         <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
@@ -240,28 +240,65 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
 const HL =
   /(#[^\n]*|\/\/[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(from|import|const|let|var|return|async|await|function|def|class|new|export|default|if|else|elif|for|while|in|true|false|null|None|True|False|await)\b/g;
 
-function highlight(code: string): React.ReactNode[] {
-  const out: React.ReactNode[] = [];
+function highlightInto(text: string, out: React.ReactNode[], key: { i: number }): void {
   let last = 0;
   let m: RegExpExecArray | null;
   HL.lastIndex = 0;
-  let i = 0;
-  while ((m = HL.exec(code))) {
-    if (m.index > last) out.push(code.slice(last, m.index));
+  while ((m = HL.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
     out.push(
-      <span key={i++} className="text-muted">
+      <span key={`hl${key.i++}`} className="text-muted">
         {m[0]}
       </span>,
     );
     last = m.index + m[0].length;
   }
-  if (last < code.length) out.push(code.slice(last));
+  if (last < text.length) out.push(text.slice(last));
+}
+
+/*
+ * Two-tone keyword/string/comment highlight. When `mark` is given (the user's
+ * real injected key), every occurrence is wrapped in a faint accent background so
+ * the eye lands on "your value, already filled in" — the accent wins over string
+ * coloring. The clipboard copy is always the raw `code`, untouched by spans.
+ */
+function highlight(code: string, mark?: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const key = { i: 0 };
+  if (!mark || !code.includes(mark)) {
+    highlightInto(code, out, key);
+    return out;
+  }
+  const parts = code.split(mark);
+  parts.forEach((part, idx) => {
+    highlightInto(part, out, key);
+    if (idx < parts.length - 1) {
+      out.push(
+        <span
+          key={`mk${idx}`}
+          className="rounded-[3px] bg-accent/[0.08] px-0.5 text-foreground"
+        >
+          {mark}
+        </span>,
+      );
+    }
+  });
   return out;
 }
 
 /* ── CodeBlock — the hero. A tab header with the filename + a copy button that
- * confirms inline; two-tone body in JetBrains Mono. Hairline border, no shadow. */
-export function CodeBlock({ label, code }: { label?: string; code: string }) {
+ * confirms inline; two-tone body in JetBrains Mono. Hairline border, no shadow.
+ * Lines wrap (overflow-wrap: anywhere) so a long URL or key never forces a
+ * horizontal scrollbar. `highlight` marks the injected key with a faint accent. */
+export function CodeBlock({
+  label,
+  code,
+  highlight: mark,
+}: {
+  label?: string;
+  code: string;
+  highlight?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     navigator.clipboard?.writeText(code).then(
@@ -299,8 +336,8 @@ export function CodeBlock({ label, code }: { label?: string; code: string }) {
           {copied && <span className="text-verified">Copied</span>}
         </button>
       </div>
-      <pre className="overflow-x-auto bg-card px-3.5 py-3 font-mono text-[13px] leading-[1.6] tabular-nums text-foreground">
-        {highlight(code)}
+      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] bg-card px-3.5 py-3 font-mono text-[13px] leading-[1.6] tabular-nums text-foreground">
+        {highlight(code, mark)}
       </pre>
     </div>
   );
@@ -406,6 +443,63 @@ export function Stagger({ index, children }: { index: number; children: React.Re
     <div className="ui-row-in" style={{ ["--row-i" as string]: Math.min(index, 8) }}>
       {children}
     </div>
+  );
+}
+
+/* ── StepFlow — the activation journey spine (Stripe/Clerk onboarding) ──────
+ * A subtle vertical connector rule with small nodes that fill to a green check as
+ * each step completes — never big numbered circles. Decorative motion is limited
+ * to the node's color transition; reduced motion keeps the color, drops nothing
+ * essential. */
+export function StepFlow({ children }: { children: React.ReactNode }) {
+  return <ol className="mt-1">{children}</ol>;
+}
+
+export function FlowStep({
+  done,
+  title,
+  description,
+  last,
+  children,
+}: {
+  done?: boolean;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  last?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[20px,minmax(0,1fr)] gap-x-3.5">
+      <div className="relative flex justify-center">
+        <span
+          className={cn(
+            "z-10 mt-px grid h-4 w-4 place-items-center rounded-full transition-colors duration-200 ease-out-expo",
+            done ? "bg-verified text-white" : "border border-border-strong bg-card",
+          )}
+        >
+          {done ? (
+            <Check size={10} weight="bold" />
+          ) : (
+            <span className="h-[5px] w-[5px] rounded-full bg-faint" />
+          )}
+        </span>
+        {!last && (
+          <span
+            className={cn(
+              "absolute bottom-0 top-[18px] w-px transition-colors duration-200",
+              done ? "bg-verified/40" : "bg-border",
+            )}
+          />
+        )}
+      </div>
+      <div className="min-w-0 pb-7">
+        <div className="text-[13px] font-medium text-foreground">{title}</div>
+        {description && (
+          <p className="mt-0.5 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
+        )}
+        {children && <div className="mt-3">{children}</div>}
+      </div>
+    </li>
   );
 }
 

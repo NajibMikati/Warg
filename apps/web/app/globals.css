@@ -217,6 +217,30 @@ body {
 }
 
 /*
+ * Settle — the quiet celebratory beat when the first request lands (the activation
+ * peak). A single 160ms ease-out rise + soft scale, no confetti. Reduced motion
+ * keeps the opacity fade and drops the transform.
+ */
+.ui-settle {
+  animation: ui-settle 160ms var(--ease-out) both;
+}
+@keyframes ui-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-settle {
+    animation: ui-fade-in 160ms ease both;
+  }
+}
+
+/*
  * Reveal — a masked secret expanding to its shown form. Height + opacity, never a
  * jarring pop. Uses the grid-rows 0fr→1fr technique so it animates to content
  * height with no magic numbers.
