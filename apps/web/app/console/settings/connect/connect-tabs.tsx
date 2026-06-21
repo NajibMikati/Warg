@@ -290,15 +290,14 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
             code={snippetFor(provider, client, { openaiBase, anthropicBase, keyValue })}
             highlight={rawKey ?? undefined}
           />
-          <WaitingIndicator account={account} detect={detectGateway} onReceived={onReceived} />
+          <WaitingIndicator account={account} match={matchGateway} onReceived={onReceived} />
         </div>
       </FlowStep>
     </StepFlow>
   );
 }
 
-const detectGateway = (events: { metadata?: { gateway?: string } | null }[]) =>
-  events.some((e) => e.metadata?.gateway);
+const matchGateway = (e: { metadata?: { gateway?: string } | null }) => Boolean(e.metadata?.gateway);
 
 /* ════════════════════════════ MCP tab ═════════════════════════════════════ */
 

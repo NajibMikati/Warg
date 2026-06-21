@@ -846,3 +846,44 @@ line with the current console IA and marketing site.
 | `apps/web/pages/docs/*.mdx` | Connect agents / Outbound connectors naming; docs home product links. |
 | `apps/web/lib/gateway.ts`, `app/api/mcp/[slug]/route.ts`, `test-agents/src/live.ts` | User-facing strings aligned with new settings names. |
 | `CHANGES.md` | This section. |
+
+---
+
+# Phase 16 — Connect activation listener, billion-dollar grade
+
+**Branch:** `product-subpages-rebuild` → `main`
+
+The Connect activation step's "Listening for your first request" indicator was a
+flat pill that merely swapped its label text and pointed a prominent accent CTA
+at an empty activity log. Rebuilt to the pattern the best developer products
+actually ship (Stripe Workbench, Resend, Clerk onboarding): the **first real
+event materializes inline** the instant it lands — living proof the wire is
+connected — rather than a label flip.
+
+## Behavior
+
+- **Idle** is calm: one breathing accent "live" dot (the recording-light idiom,
+  not a hard double-ping), muted "Listening…" copy, and a quiet, non-accent
+  "Open activity" link (no premature CTA at an empty page).
+- **Received** settles the row to green, reveals the actual event as a compact
+  evidence line (status dot · `tool_name`/`action_type` · agent id · relative
+  time), and only then promotes the link to an accent "View in activity →".
+- Polls the EXISTING `/api/events` endpoint — no new surface, no logic change.
+
+## Motion (Emil rules + the original prompt's tokens)
+
+- New `.live-dot` heartbeat: a single soft ring expands on `--ease-out` 1800ms,
+  steady dot beneath; dropped under `prefers-reduced-motion` and the in-app
+  reduce-motion toggle.
+- Reuses `.ui-settle` for the check and `.ui-reveal` (grid 0fr→1fr) for the event
+  line, so the reveal animates to content height with no magic numbers and no
+  layout shift. `aria-live="polite"` announces the state change.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/console/settings/connect/connect-quickstart.tsx` | `WaitingIndicator` rebuilt: captures and reveals the matched event; `detect` → per-event `match`; relative-time + status-dot helpers. |
+| `apps/web/app/console/settings/connect/connect-tabs.tsx` | Gateway call site uses the `match` predicate; MCP/SDK unchanged (default matcher). |
+| `apps/web/app/globals.css` | `.live-dot` heartbeat keyframe + reduced-motion guard. |
+| `CHANGES.md` | This section. |

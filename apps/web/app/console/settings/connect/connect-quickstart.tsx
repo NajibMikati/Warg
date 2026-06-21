@@ -15,7 +15,15 @@ import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
 import { FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 
-type WargEvent = { metadata?: { gateway?: string } | null };
+type WargEvent = {
+  id?: string;
+  action_type?: string | null;
+  tool_name?: string | null;
+  agent_id?: string | null;
+  status?: string | null;
+  timestamp?: string | null;
+  metadata?: { gateway?: string } | null;
+};
 
 export type Provider = "openai" | "anthropic";
 
@@ -100,29 +108,35 @@ function IconBtn({
   );
 }
 
-/* ── Live first-request status ─────────────────────────────────────────────
- * The "your request landed" confirmation every gateway/observability product
- * ships (Helicone, Stripe CLI, Resend): a calm status line that flips from
- * "listening" to "received", with a link straight to the logs. Folded into the
- * final setup step — never its own ceremony. */
+/* ── Live activation listener ───────────────────────────────────────────────
+ * The activation peak. Every great developer product (Stripe Workbench, Resend,
+ * Clerk onboarding) does the same thing here: it does not merely flip a label —
+ * the FIRST real event materializes inline the instant it lands, as living proof
+ * the wire is connected. The empty "listening" state stays calm (one breathing
+ * live dot, no big CTA pointing at an empty log); when the event arrives the row
+ * settles to green, reveals the actual event (what · who · when), and only then
+ * does the deep link earn prominence. Polls the EXISTING /api/events endpoint —
+ * no new surface. Folded into the final setup step, never its own ceremony. */
 export function WaitingIndicator({
   account,
-  detect,
-  idleLabel = "Listening for your first request…",
+  match,
+  idleLabel = "Listening for your first request",
   liveLabel = "First request received",
   onReceived,
 }: {
   account: string;
-  /** Returns true once the relevant first event has landed. Defaults to "any event". */
-  detect?: (events: WargEvent[]) => boolean;
+  /** Per-event predicate for the first relevant event. Defaults to "any event". */
+  match?: (e: WargEvent) => boolean;
   idleLabel?: string;
   liveLabel?: string;
   /** Fired once, the moment the first matching event lands (drives the step tick). */
   onReceived?: () => void;
 }) {
-  const [connected, setConnected] = useState(false);
+  const [landed, setLanded] = useState<WargEvent | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const fired = useRef(false);
+  const matchRef = useRef(match);
+  matchRef.current = match;
 
   useEffect(() => {
     let stopped = false;
@@ -133,9 +147,10 @@ export function WaitingIndicator({
         });
         const d = await res.json();
         const events: WargEvent[] = d.events ?? [];
-        const landed = detect ? detect(events) : events.length > 0;
-        if (landed && !stopped) {
-          setConnected(true);
+        const m = matchRef.current;
+        const hit = m ? events.find(m) : events[0];
+        if (hit && !stopped) {
+          setLanded(hit);
           if (!fired.current) {
             fired.current = true;
             onReceived?.();
@@ -150,36 +165,94 @@ export function WaitingIndicator({
       stopped = true;
       if (timer.current) clearInterval(timer.current);
     };
-  }, [account, detect, onReceived]);
+  }, [account, onReceived]);
+
+  const connected = landed !== null;
 
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-xl border px-3 py-2.5 transition-colors duration-200",
+        "overflow-hidden rounded-xl border transition-colors duration-200",
         connected ? "border-verified/30 bg-verified/[0.05]" : "border-border bg-card",
       )}
     >
-      {connected ? (
-        <span className="ui-settle grid h-4 w-4 shrink-0 place-items-center rounded-full bg-verified text-white">
-          <Check size={10} weight="bold" />
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        {connected ? (
+          <span className="ui-settle grid h-4 w-4 shrink-0 place-items-center rounded-full bg-verified text-white">
+            <Check size={10} weight="bold" />
+          </span>
+        ) : (
+          <span className="live-dot relative h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
+        )}
+        <span
+          aria-live="polite"
+          className={cn("text-[13px]", connected ? "font-medium text-foreground" : "text-muted")}
+        >
+          {connected ? liveLabel : idleLabel}
         </span>
-      ) : (
-        <span className="relative grid h-4 w-4 shrink-0 place-items-center">
-          <span className="absolute h-2 w-2 animate-ping rounded-full bg-accent/40" />
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-        </span>
-      )}
-      <span className={cn("text-[13px]", connected ? "font-medium text-foreground" : "text-muted")}>
-        {connected ? liveLabel : idleLabel}
-      </span>
-      <Link
-        href="/console/monitor/events"
-        className="ml-auto inline-flex items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
-      >
-        View in activity <ArrowRight size={12} />
-      </Link>
+        <Link
+          href="/console/monitor/events"
+          className={cn(
+            "ml-auto inline-flex items-center gap-1 text-[13px] underline-offset-2 hover:underline",
+            connected ? "font-medium text-accent" : "text-faint",
+          )}
+        >
+          {connected ? (
+            <>
+              View in activity <ArrowRight size={12} />
+            </>
+          ) : (
+            "Open activity"
+          )}
+        </Link>
+      </div>
+      <div className="ui-reveal" data-open={connected}>
+        <div>
+          {landed && (
+            <div className="flex items-center gap-2.5 border-t border-verified/20 px-3 py-2">
+              <EventStatusDot status={landed.status} />
+              <code className="truncate font-mono text-[12px] text-foreground">
+                {landed.tool_name || landed.action_type || "event"}
+              </code>
+              {landed.agent_id && (
+                <span className="truncate text-[12px] text-muted">{landed.agent_id}</span>
+              )}
+              <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-faint">
+                {relativeTime(landed.timestamp)}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
+}
+
+/* Status → semantic dot, matching the console's event tones. */
+function EventStatusDot({ status }: { status?: string | null }) {
+  const tone =
+    status === "blocked"
+      ? "bg-blocked"
+      : status === "failed"
+        ? "bg-tampered"
+        : status === "pending"
+          ? "bg-accent"
+          : "bg-verified";
+  return <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tone)} aria-hidden />;
+}
+
+/* Compact relative time for the just-landed event ("just now", "12s", "3m"). */
+function relativeTime(ts?: string | null): string {
+  if (!ts) return "just now";
+  const then = new Date(ts).getTime();
+  if (Number.isNaN(then)) return "just now";
+  const s = Math.max(0, Math.round((Date.now() - then) / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s}s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  return `${h}h ago`;
 }
 
 /*

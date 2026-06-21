@@ -241,6 +241,37 @@ body {
 }
 
 /*
+ * Live dot — the "listening" heartbeat on the activation step. A single soft ring
+ * expands out of a steady 6px dot (the recording-light idiom), not a hard ping.
+ * Seen only during first-time activation, so the motion is justified. Reduced
+ * motion drops the ring entirely; the steady dot remains.
+ */
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  background: rgb(var(--accent) / 0.35);
+  animation: live-ping 1800ms var(--ease-out) infinite;
+}
+@keyframes live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after {
+    animation: none;
+  }
+}
+
+/*
  * Reveal — a masked secret expanding to its shown form. Height + opacity, never a
  * jarring pop. Uses the grid-rows 0fr→1fr technique so it animates to content
  * height with no magic numbers.
