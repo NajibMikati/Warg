@@ -38,7 +38,8 @@ One canonical event schema (`packages/core/src/schema.ts`) is the contract every
 
 ## Two capture paths (both emit the same event)
 1. **Gateway** (`apps/web/lib/gateway.ts`) — for LLM agents. Point the agent's base URL at Warg and add the Warg API key. The gateway: authenticates key → account; extracts tool/function calls; runs the synchronous policy check; **forwards to the real provider with the decrypted key**; returns the provider response **unchanged**; then records the exchange fire-and-forget (recording never delays the response). It **fails open** — if policy code throws, it forwards and logs (a bug in Warg must never DoS the agent).
-2. **SDK** (`@accountability/core`, `track()` + adapters) — for code/non-LLM tool actions the gateway can't see (DB writes, shell, custom tools). Same schema, same chain, same console.
+2. **MCP proxy** (`/api/mcp/[serverId]`) — for MCP clients. Register a server under Connect agents → MCP; warg proxies tool execution with the same policy, redaction, and hash chain as the gateway.
+3. **SDK** (`@accountability/core`, `track()` + adapters) — for code/non-LLM tool actions the gateway can't see (DB writes, shell, custom tools). Same schema, same chain, same console.
 
 ## The policy engine (interception)
 `packages/core/src/policy.ts`. **First match wins by priority** (this is the corrected, accurate model — *not* "strictest wins"):
@@ -55,7 +56,7 @@ One canonical event schema (`packages/core/src/schema.ts`) is the contract every
 ## Console structure (`apps/web/app/console/layout.tsx`)
 - **Top bar**: `// warg` logo, workspace switcher, command menu (⌘K), theme toggle, workspace-initial avatar.
 - **Rail** — a single, always-labeled, grouped nav (no icon-only resting state). Overview on top, then task groups:
-  - **Observe**: Activity (`/console/monitor`), Approvals (live count badge), Agents, Costs.
+  - **Observe**: Activity (`/console/monitor`), Runs, Approvals (live count badge), Agents, Costs.
   - **Govern**: Rules, Trust tiers, Rule activity.
   - **Recover**: Reversibility, Integrity (`/console/integrity`).
   - Pinned at the foot below a divider: Settings, Docs.
@@ -74,6 +75,7 @@ Status-first dashboard (modeled on Supabase Studio project home):
 
 ### Observe — Activity (observability; read-only)
 - **Activity** (`/console/monitor`, `/console/monitor/events`): the full event table; "All events" and "By run" views; clicking a row opens the **Evidence panel**. The internal capture-path chip (gateway/mcp/sdk) lives only in the Evidence panel, not the default row.
+- **Runs** (`/console/monitor/runs`, `/console/monitor/runs/[id]`): each agent execution as a queryable entity derived from the chain (`/api/runs`); per-run timeline, causal graph, and Evidence panel reuse.
 - **Costs** (`/console/monitor/costs`): spend rollup from token usage (drives the Overview Spend KPI and the `clothing` agent's budget cap).
 - **Approvals** (`/console/monitor/approvals`): the human-in-the-loop queue of `pending` actions; approve/deny appends a decision event. Approving **does not re-execute** the original action (honest copy in docs). The nav item shows a live pending count badge.
 - **Agents** (`/console/monitor/agents`, `/[agentId]`): per-agent rollups (totals, blocked, sessions, last active, integrity state) and detail.
@@ -100,7 +102,15 @@ The deployment's signing key + checkpoint history ("Checkpoint now"), and the na
 **Important accuracy point for whoever reads this:** Warg does **not** reach into external systems to undo. `apps/web/lib/reversibility.ts` + `world-state.ts`: it derives a deterministic projection of entity state from the session's recorded events, applies the inverse against **that projection** (with real preconditions that can fail), runs the compensation through the **same policy engine** (so a reversal can itself be blocked/held), and records a new **hash-chained compensation event** linked via `reverses`/`reversed_by`. Undo computes the **causal cone** (the action + its downstream dependents) and reverses in **reverse causal order**, stopping at a pivot or first failure rather than leaving a half-undone cone. (Two UI strings — Reversibility page line ~126 and the Evidence panel's confirm step — say "executes the inverse/real inverse," which slightly overstates this; the docs were corrected to the projection-based wording.)
 
 ### Settings
-Grouped: **Account** (General, Appearance), **Workspace** (Connect, API keys, Security), **Team** (Members, Billing — both marked "Soon"). Connect gives the base-URL swap + key, prefilled.
+Grouped: **Account** (General, Appearance), **Workspace** (**Connect agents**, **Outbound connectors**, API keys, Security), **Team** (Members, Billing — both marked "Soon"). A sticky toolbar shows the current section name on scroll (e.g. "Connect agents", not a generic "Settings").
+
+- **Connect agents** (`/console/settings/connect`): inbound activation — a centered, live three-step flow for Gateway, MCP, and SDK. Step 1: choose provider + client. Step 2: save provider key (or register MCP server). Step 3: send first request; warg polls until the first governed event lands. References the workspace key; **API keys** is the source of truth for create/rotate/revoke.
+- **Outbound connectors** (`/console/settings/connectors`): executors for undo and approval routing (Stripe, GitHub, Shopify, Postgres, Slack, SDK handler, webhook). OAuth one-click via Composio where configured; API-key paste as fallback. The universal MCP card links to `connect?path=mcp`.
+- **API keys** (`/console/settings/keys`): workspace keys (`warg_sk_…`), shown once at creation, stored hashed.
+- **Security** (`/console/settings/security`): redaction, checkpoints, access posture.
+
+### Marketing product tours (`/product/*`)
+Four pillar pages on the public site — Monitor, Governance, Reversibility, Integrity — built as sub-feature tours from real console components. Screen.studio slots are reserved for mechanism moments (feed streaming, rule firing, undo, chain break). The landing home page is separate.
 
 ### Docs (`/docs`, separate Nextra site)
 Three-column Supabase-style docs: home with a "What makes Warg different" section (Reversibility, Trust tiers) plus How it works / Connect / Reference; per-topic pages (concepts, gateway, SDK, policies, reversibility, trust-tiers, approvals, auth, api-reference).

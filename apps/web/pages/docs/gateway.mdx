@@ -18,7 +18,7 @@ code changes. For non-LLM actions (tool calls, DB writes, shell), use the
 | OpenAI    | `https://<your-warg-host>/api/gateway/v1` | `POST /api/gateway/v1/chat/completions` |
 | Anthropic | `https://<your-warg-host>/api/gateway`    | `POST /api/gateway/v1/messages`         |
 
-Find your exact host — and a copy-paste-ready key — in **Settings → Connect**.
+Find your exact host — and a copy-paste-ready key — in **Settings → Connect agents**.
 
 ## Request lifecycle
 
@@ -124,7 +124,7 @@ outcome status. Provider and account are stamped into `metadata`. See
 <Callout type="warning">
   Provider keys are encrypted at rest (AES-256-GCM) and are never logged or
   returned. Warg keys are stored only as SHA-256 hashes. Manage both in
-  **Settings → Connect**.
+  **Settings → Connect agents**.
 </Callout>
 
 ## Frequently asked

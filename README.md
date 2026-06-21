@@ -48,7 +48,7 @@ stage of an action's life and is a top-level place in the UI:
 
 | Pillar | What it is | Built from |
 | --- | --- | --- |
-| **Monitor** (`/console/monitor`) | The live, tamper-evident feed of every action, plus **runs** (each agent execution as a queryable, linkable entity derived from the chain — `/api/runs`), the approvals queue, agents, and costs. Sensitive values (cards, SSNs, secrets, custom patterns) are redacted *before* hashing, so only the redacted form is ever stored; forwarded traffic is never altered. | `packages/core` integrity chain + redaction · `lib/run` · `/api/events` · `/api/runs` |
+| **Monitor** (`/console/monitor`) | The live, tamper-evident feed of every action, plus **runs** (each agent execution as a queryable, linkable entity derived from the chain — `/api/runs`), **agents**, **costs**, and the approvals queue. Sensitive values (cards, SSNs, secrets, custom patterns) are redacted *before* hashing, so only the redacted form is ever stored; forwarded traffic is never altered. | `packages/core` integrity chain + redaction · `lib/run` · `/api/events` · `/api/runs` |
 | **Governance** (`/console/governance`) | The guardrails that judge actions *before* they run: a first-match policy engine (match a numeric input, the action's reversibility class, or its optional **intent drift** from the session goal), trust tiers, and the rule-activity log. Held actions land in the approvals queue; decide in the console or from Slack. Fails open by default; a rule (`on_error`) or an agent (failure mode) can opt into fail-closed. | `lib/gateway`, MCP proxy · `lib/governance` · `lib/intent-drift` · `/api/approvals` |
 | **Reversibility** (`/console/reversibility`) | Undo that acts on real systems. Every action is classified (idempotent / reversible / compensable / pivot / irreversible); undo runs the inverse along its causal cone through the first matching executor (SDK handler → webhook → MCP tool → Stripe), or is recorded-only and labeled as such. | `lib/reversibility` · `lib/executors` |
 | **Integrity** (`/console/integrity`) | Proof nothing was altered. An Ed25519 receipt on every decision and compensation, periodic Merkle checkpoints, and the one-click evidence pack anyone can verify offline. | `lib/signing` · `lib/checkpoint` · `/api/export` |
@@ -56,6 +56,30 @@ stage of an action's life and is a top-level place in the UI:
 Under the hood a single action flows **record → intercept → hold for approval →
 reverse if needed → prove**. The four pillars are simply where you see and
 control each part of that flow.
+
+Each pillar also has a **product tour** on the marketing site (`/product/monitor`,
+`/product/governance`, `/product/reversibility`, `/product/integrity`): a
+sub-feature walkthrough built from real console components, with Screen.studio
+slots reserved for the one or two mechanism moments per page where motion is the
+point (the feed streaming, a rule firing, an undo executing, the chain breaking).
+
+---
+
+## Settings — workspace configuration
+
+Settings is organized by direction so inbound and outbound never read as the
+same thing:
+
+| Setting | Route | What it is |
+| --- | --- | --- |
+| **Connect agents** | `/console/settings/connect` | Inbound activation. A focused, live three-step flow (Gateway · MCP · SDK): choose provider + client, add keys, send the first request while warg polls for the first governed event. References your workspace key; **API keys** is the source of truth for create/rotate/revoke. |
+| **Outbound connectors** | `/console/settings/connectors` | Outbound executors. How warg acts on the world when you undo (Stripe, GitHub, Shopify, Postgres, Slack, SDK handler, webhook) and where it asks humans to approve. One-click OAuth via Composio where configured; API-key paste as fallback. |
+| **API keys** | `/console/settings/keys` | Workspace keys (`warg_sk_…`). Create, roll, revoke. Shown once at creation; stored hashed server-side. |
+| **Security** | `/console/settings/security` | Redaction patterns, checkpoint controls, access posture. |
+| **Integrity** | `/console/integrity` | Signing key, checkpoint history, export evidence (promoted out of Settings). |
+
+The settings toolbar shows the **current section name** on scroll (e.g. "Connect
+agents", "Outbound connectors"), not a generic "Settings" label.
 
 ---
 
@@ -127,8 +151,10 @@ pnpm demo:langchain
 For production storage, apply `supabase/schema.sql` (idempotent — safe to paste
 into the SQL editor and re-run) and set `SUPABASE_URL` +
 `SUPABASE_SERVICE_ROLE_KEY`. See `.env.example` for the full set, including
-`APP_ENCRYPTION_KEY` (encrypts provider keys and connector secrets at rest) and
-`WARG_SIGNING_KEY` (the deployment signing seed).
+`APP_ENCRYPTION_KEY` (encrypts provider keys and connector secrets at rest),
+`WARG_SIGNING_KEY` (the deployment signing seed), and the optional Composio vars
+(`COMPOSIO_API_KEY`, `COMPOSIO_GITHUB_AUTH_CONFIG_ID`, `COMPOSIO_SHOPIFY_AUTH_CONFIG_ID`)
+that enable one-click OAuth connect for GitHub and Shopify.
 
 ---
 
@@ -332,6 +358,8 @@ and the evidence pack (receipts, deterministic checkpoints, manifest signing, an
 
 Run `pnpm web` and open `/docs`, or read the source under `apps/web/pages/docs/`:
 Quickstart, Gateway, MCP proxy, SDK, Authentication, How warg works,
-Reversibility, Policies, Trust tiers, Approvals, Evidence export, and the API
-reference. `docs/internal/ARCHITECTURE.md` is the north star; `DESIGN.md` is the
-binding UI spec.
+Reversibility, Connectors, Policies, Trust tiers, Approvals, Evidence export,
+and the API reference. The marketing site also ships product tours at
+`/product/monitor`, `/product/governance`, `/product/reversibility`, and
+`/product/integrity`. `docs/internal/ARCHITECTURE.md` is the north star;
+`DESIGN.md` is the binding UI spec.

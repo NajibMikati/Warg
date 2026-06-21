@@ -825,3 +825,24 @@ horizontally inside showcase frames instead of clipping.
 
 Landing/home untouched. Screen.studio slots ship as framed placeholders until
 recordings are dropped at `src`.
+
+---
+
+# Phase 15 — README and docs sync
+
+**Branch:** `product-subpages-rebuild` (docs commit on same branch)
+
+After the settings activation surface and product sub-page rebuilds, README,
+internal architecture/onboarding docs, and public `/docs` pages are brought in
+line with the current console IA and marketing site.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `README.md` | Settings workspace table; product tour URLs; Composio env vars in quick start. |
+| `docs/internal/ARCHITECTURE.md` | MCP proxy marked shipped; phases 11–12 documented; remaining renumbered. |
+| `docs/internal/ONBOARDING.md` | Runs in Observe; three capture doors; settings IA; product tours. |
+| `apps/web/pages/docs/*.mdx` | Connect agents / Outbound connectors naming; docs home product links. |
+| `apps/web/lib/gateway.ts`, `app/api/mcp/[slug]/route.ts`, `test-agents/src/live.ts` | User-facing strings aligned with new settings names. |
+| `CHANGES.md` | This section. |

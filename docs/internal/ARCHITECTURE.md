@@ -10,7 +10,7 @@ to it through capture paths, and it acts on the world through executors.
 Doors (capture paths, all emitting the same canonical event):
 1. Gateway (exists): transparent LLM proxy. Sees completions, intended tool
    calls, reasoning, token cost. One line to integrate: the base URL swap.
-2. MCP proxy (planned, Phase 2): proxies MCP servers so tool EXECUTION is
+2. MCP proxy (shipped): proxies MCP servers so tool EXECUTION is
    recorded, intercepted, and governed at the moment it happens. One line
    to integrate: one entry in the client's MCP config.
 3. SDK (exists): in-process capture of custom code (DB writes, shell,
@@ -19,7 +19,7 @@ Doors (capture paths, all emitting the same canonical event):
 
 Arm (executors, Phase 1): when an undo is confirmed, warg executes the
 inverse through the first matching executor: SDK-registered handler, then
-compensation webhook, then MCP inverse tool (after Phase 2), then a native
+compensation webhook, then MCP inverse tool, then a native
 connector resolved through the connector registry (Stripe, GitHub, Shopify,
 Postgres, …). No match: recorded-only mode against the world-state projection,
 labeled honestly as such.
@@ -82,9 +82,25 @@ Done:
     hashing, and verifier are untouched. Google still deferred; Postgres and Stripe
     stay api_key.
 
+11. Settings & activation surface. Connect is re-architected as a centered,
+    live single-column activation flow (Gateway · MCP · SDK): step 1 checks off
+    once provider + client are chosen, step 2 once the provider key is saved (or
+    an MCP server registered), step 3 once warg sees the first governed event.
+    Workspace keys are referenced in Connect but managed in API keys (source of
+    truth). Settings IA is disambiguated: inbound **Connect agents** vs outbound
+    **Outbound connectors**; a sticky settings toolbar shows the current section
+    name on scroll; the universal MCP card links to `connect?path=mcp`; connector
+    icons use a uniform 32px hairline frame.
+
+12. Product sub-pages. The four `/product/*` marketing tours (Monitor,
+    Governance, Reversibility, Integrity) are rebuilt as substantial sub-feature
+    walks built from real console components, with Screen.studio slots reserved
+    for mechanism moments (feed streaming, rule firing, undo, chain break).
+    Sentence-case headlines; no all-caps; no fake traction; mobile responsive.
+
 Remaining:
-11. Python SDK and framework capture adapters.
-12. Auth and self-serve onboarding.
+13. Python SDK and framework capture adapters.
+14. Auth and self-serve onboarding.
 
 ## Invariants (never violate, in any phase)
 1. Evidence first: every action and every compensation is recorded as a

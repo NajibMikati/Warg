@@ -367,7 +367,7 @@ export async function handleGateway(
       return json(
         400,
         cfg.errorBody(
-          `No ${cfg.provider} key configured for this workspace. Add one in Settings → Connect.`,
+          `No ${cfg.provider} key configured for this workspace. Add one in Settings → Connect agents.`,
         ),
       );
     }

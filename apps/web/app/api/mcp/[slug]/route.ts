@@ -3,7 +3,7 @@
  *  WARG MCP PROXY — /api/mcp/[slug]  (the third capture path)
  * ──────────────────────────────────────────────────────────────────────────
  *
- * Any MCP server registered in Settings → Connect → MCP sits behind this
+ * Any MCP server registered in Settings → Connect agents → MCP sits behind this
  * route. The gateway sees a tool call as text inside an LLM response; MCP is
  * where the call executes — this proxy puts warg at the execution point.
  *

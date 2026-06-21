@@ -8,13 +8,13 @@ code changes — the provider's response comes back unchanged.
 
 <Callout type="info">
   Your exact base URLs and a copy-paste-ready key are in the console under
-  **Settings → Connect**. The snippets below use placeholders.
+  **Settings → Connect agents**. The snippets below use placeholders.
 </Callout>
 
 ## Before you start
 
 - A Warg workspace (you're in it) and an agent that calls OpenAI or Anthropic.
-- Your provider key (OpenAI/Anthropic) to add once under **Settings → Connect**.
+- Your provider key (OpenAI/Anthropic) to add once under **Settings → Connect agents**.
 - Two minutes. There is nothing to install for the gateway path — for in-process
   capture of non-LLM actions, see the [SDK](/docs/sdk) instead.
 
@@ -22,12 +22,13 @@ code changes — the provider's response comes back unchanged.
 
 ### Get your Warg key
 
-In **Settings → Connect**, copy your API key (it looks like `warg_sk_…`). One key
+In **Settings → Connect agents**, copy your workspace API key (it looks like
+`warg_sk_…`). One key
 works for any number of agents — see [Authentication](/docs/authentication).
 
 ### Add a provider key
 
-Also in **Settings → Connect**, paste your real OpenAI or Anthropic key. Warg
+Also in **Settings → Connect agents**, paste your real OpenAI or Anthropic key. Warg
 encrypts it at rest and forwards calls on your behalf; it's never shown again.
 
 ### Swap the base URL and key
@@ -102,7 +103,7 @@ checks out. Switch to **By run** to see it grouped into a session timeline.
 <Callout type="info">
   No event showing up? Confirm the base URL ends exactly as in the table above,
   that you're sending a valid `warg_sk_…` key, and that a provider key is set in
-  **Settings → Connect**. See [Authentication → Troubleshooting](/docs/authentication#troubleshooting).
+  **Settings → Connect agents** (or roll it in **Settings → API keys**). See [Authentication → Troubleshooting](/docs/authentication#troubleshooting).
 </Callout>
 
 ## Next steps

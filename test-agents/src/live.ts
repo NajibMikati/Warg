@@ -133,7 +133,7 @@ async function main(): Promise<void> {
 
   await ensureWargKey();
   // Push a provider key if one is in the env; otherwise rely on a key already
-  // stored in the console (Settings → Connect). Either way we PREFLIGHT below.
+  // stored in the console (Settings → Connect agents). Either way we PREFLIGHT below.
   const provider = await ensureProviderKey();
   console.log(`  provider key from env: ${provider === "saved" ? "pushed" : "not provided (using stored key, if any)"}`);
   await ensureGuardrails();
@@ -153,7 +153,7 @@ async function main(): Promise<void> {
     const msg = ping.json?.error?.message ?? `HTTP ${ping.status}`;
     console.error(
       `\n  ✗ Gateway could not complete a real LLM call: ${msg}\n` +
-        "    Add an OpenAI key — either OPENAI_API_KEY in test-agents/.env, or in the console under Settings → Connect.",
+        "    Add an OpenAI key — either OPENAI_API_KEY in test-agents/.env, or in the console under Settings → Connect agents.",
     );
     process.exit(1);
   }

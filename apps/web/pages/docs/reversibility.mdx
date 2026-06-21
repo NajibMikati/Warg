@@ -133,7 +133,7 @@ every compensation honestly: `via Stripe`, `via GitHub`, `via Shopify`,
 If an executor matches but fails or times out, Warg records a hash-chained
 `compensation_failed` event, does not touch the projection, and stops the cone
 (stop-at-first-failure, never half-undone). Configure executors in the console
-under **Settings → Connectors**.
+under **Settings → Outbound connectors**.
 
 ### SDK handler
 
@@ -212,7 +212,7 @@ honestly, exactly like any other failed step.
 ### Native connectors
 
 Native connectors run the inverse with the customer's own credentials. For
-example, with a restricted key (`rk_...`) saved under **Settings → Connectors**,
+example, with a restricted key (`rk_...`) saved under **Settings → Outbound connectors**,
 Warg refunds charges (`refunds.create`), cancels subscriptions, and attempts a
 customer balance debit when reversing a refund (Stripe cannot reverse a refund
 directly; when no customer id is available the compensation falls back to
