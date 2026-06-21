@@ -887,3 +887,54 @@ connected — rather than a label flip.
 | `apps/web/app/console/settings/connect/connect-tabs.tsx` | Gateway call site uses the `match` predicate; MCP/SDK unchanged (default matcher). |
 | `apps/web/app/globals.css` | `.live-dot` heartbeat keyframe + reduced-motion guard. |
 | `CHANGES.md` | This section. |
+
+# Phase 17 — Product pages: full-visibility revamp, no video
+
+**Branch:** `product-subpages-rebuild` → `main`
+
+The `/product/*` pages had two flaws that read as unfinished: the real console
+surfaces were forced into narrow columns (and bled off-screen in the hero), so
+wide tables **clipped at the right edge under `sm:overflow-hidden`**; and each
+page reserved an empty "Demo recording" frame for a Screen.studio export that
+was never dropped in. Revamped to the pattern the best product pages ship
+(Linear / Vercel / Attio): the product *is* the demo, shown in full, animating on
+its own — never on hover — with zero layout shift.
+
+## What changed
+
+- **Centered hero + one fully-visible preview.** `ProductHero` no longer bleeds
+  the visual off the right edge. Copy is centered; the product sits below it,
+  centered, at a width chosen for the surface: `preview="wide"` (≤1120px) for
+  console tables, `preview="narrow"` (560px) for the focused record card. Every
+  column is visible at every desktop width.
+- **Wide tables in full-width bands, narrow surfaces in two-column rows.** Activity,
+  Runs, Agents, Rules and Rule activity render in `FeatureBand` (full width) so
+  nothing clips; Costs, Approvals, Tiers, Causal, Hashblock, Checkpoints, Verifier
+  and the evidence card sit in alternating `FeatureRow`s that they fit cleanly.
+- **No video.** `ScreenStudioSlot` / `ScreenStudioFrame` (and the hover-scale play
+  button) are gone. The moments that needed motion are carried by the real
+  showcases that already animate themselves on scroll-in: the feed streams, the
+  chain verifies then breaks, the causal cone lights up, the reversals fire.
+- **No jump.** All entrances are pure transform (opacity + translateY) over fixed
+  frames; the streaming feed holds a constant row count and height; count-ups use
+  `tabular-nums`. Start and end occupy the same box, so the page never reflows.
+
+## Motion
+
+- Hero copy + preview keep the CSS `.warg-hero-item` rise (reduced-motion fades).
+- Showcase demos remain gated on `useInViewOnce` / `useLoopedPhases`, never hover,
+  and resolve to their final state under `prefers-reduced-motion`.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/product/sections.tsx` | `ProductHero` rebuilt to centered copy + a fully-visible, width-aware preview (`preview` prop); `ScreenStudioSlot` + `ScreenStudioFrame` removed. |
+| `apps/web/app/product/monitor/page.tsx` | Recomposed: streaming hero, Runs band, Costs row, Agents band; video slot dropped. |
+| `apps/web/app/product/governance/page.tsx` | Recomposed: rules hero (fires on its own), Rule activity band, Approvals + Tiers rows; duplicate rules row and video slot dropped. |
+| `apps/web/app/product/reversibility/page.tsx` | Recomposed: narrow evidence-record hero, Causal + Connectors rows; video slot dropped. |
+| `apps/web/app/product/integrity/page.tsx` | Recomposed: narrow chain-verify hero (breaks on its own), Hash chain / Checkpoints / Verifier alternating rows; video slot dropped. |
+| `apps/web/components/marketing/product/showcase-activity.tsx` | Table min-width 1040→960 so it shows in full at every desktop width. |
+| `apps/web/components/marketing/product/showcase-runs.tsx` | Table min-width 980→940 for full visibility in a band. |
+| `apps/web/components/marketing/product/showcase-reversals.tsx` | List min-width 560→520 so it fits a two-column row without clipping. |
+| `CHANGES.md` | This section. |

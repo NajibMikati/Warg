@@ -6,9 +6,7 @@ import { Section7_Footer } from "@/components/marketing/footer";
 import {
   ProductHero,
   FeatureRow,
-  FeatureBand,
   Breather,
-  ScreenStudioSlot,
 } from "@/components/marketing/product/sections";
 import { ChainVerifyShowcase } from "@/components/marketing/product/showcase-chain-verify";
 import { HashBlockShowcase } from "@/components/marketing/product/showcase-hashblock";
@@ -16,11 +14,10 @@ import { CheckpointsShowcase } from "@/components/marketing/product/showcase-che
 import { EvidenceVerifyShowcase } from "@/components/marketing/product/showcase-evidence-verify";
 
 /*
- * INTEGRITY — a tour of the proof layer: the hash chain, Merkle checkpoints, and
- * the zero-dependency verifier. Static surfaces are the real Integrity console
- * code; the one moment that needs motion (the chain verifying, one link breaking,
- * everything after going red) is a Screen.studio slot. The honesty thread runs
- * throughout.
+ * INTEGRITY — a tour of the proof layer: the hash chain (which verifies top to
+ * bottom then breaks one link on its own in the hero), Merkle checkpoints, and
+ * the zero-dependency verifier. Every surface is the real Integrity console
+ * code, fully visible in alternating rows. No video — the chain animates itself.
  */
 export default function IntegrityProductPage() {
   return (
@@ -31,25 +28,17 @@ export default function IntegrityProductPage() {
           eyebrow="Integrity"
           eyebrowIcon={SealCheck}
           annotation="/ tamper-evident"
+          preview="narrow"
           title="Proof nothing was altered."
-          subtitle="A per-session hash chain with Merkle checkpoints. Anyone can verify the whole history, including an auditor who doesn't trust warg."
-          visual={<ChainVerifyShowcase lift />}
-        />
-
-        <ScreenStudioSlot
-          eyebrow="Hash chain"
-          eyebrowIcon={LinkSimple}
-          annotation="/ everything after goes red"
-          alt
-          title="One broken link, and you know."
-          body="The chain verifies top to bottom. Alter a single byte and the recomputed hash stops matching. The break is named, and every event after it goes red."
-          label="Demo recording"
+          subtitle="A per-session hash chain with Merkle checkpoints. The chain verifies top to bottom; alter a single byte and the break is named and everything after it goes red. Anyone can verify the whole history, including an auditor who doesn't trust warg."
+          visual={<ChainVerifyShowcase />}
         />
 
         <FeatureRow
           eyebrow="Hash chain"
           eyebrowIcon={LinkSimple}
           annotation="/ recomputed, never trusted"
+          alt
           title="Every event links to the last."
           body="Each event's hash binds its own content and the hash of its predecessor. Change a field, reorder, insert, or delete and the recomputed hash stops matching, down to the exact field."
           bullets={[
@@ -59,25 +48,21 @@ export default function IntegrityProductPage() {
           visual={<HashBlockShowcase />}
         />
 
-        <FeatureBand
+        <FeatureRow
           eyebrow="Checkpoints"
           eyebrowIcon={TreeStructure}
           annotation="/ sealed every few hours"
-          alt
+          flip
           title="Sealed every few hours."
           body="Every six hours warg signs a Merkle root over every session's chain head with its Ed25519 key. Point WARG_ANCHOR_URL at any append-only location and the anchor becomes independent of warg entirely."
-          visual={
-            <div className="mx-auto max-w-3xl">
-              <CheckpointsShowcase />
-            </div>
-          }
+          visual={<CheckpointsShowcase />}
         />
 
         <FeatureRow
           eyebrow="Verifier"
           eyebrowIcon={Terminal}
           annotation="/ verify it yourself"
-          flip
+          alt
           title="Don&apos;t trust us. Verify us."
           body="One click produces a zip: full sessions in chain order, recomputed verification, decision and reversal logs, a signed manifest, and verify.mjs, a zero-dependency Node script that re-checks every file hash, the manifest signature, and every chain offline."
           bullets={[

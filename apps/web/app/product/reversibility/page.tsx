@@ -1,23 +1,22 @@
 "use client";
 
-import { ArrowUUpLeft, ArrowsClockwise, GitBranch, Stack } from "@phosphor-icons/react";
+import { ArrowUUpLeft, GitBranch, Stack } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
 import {
   ProductHero,
   FeatureRow,
   Breather,
-  ScreenStudioSlot,
 } from "@/components/marketing/product/sections";
 import { EvidencePanelShowcase } from "@/components/marketing/product/showcase-evidence-panel";
 import { CausalShowcase } from "@/components/marketing/product/showcase-causal";
 import { ReversalsShowcase } from "@/components/marketing/product/showcase-reversals";
 
 /*
- * REVERSIBILITY — a tour of undo: the evidence record, the causal cone, the
- * inverse executing, and the connectors it runs through. Static surfaces are the
- * real Reversibility console code; the one moment that needs motion (the undo
- * firing, the cone lighting up, "Reversed") is a Screen.studio slot.
+ * REVERSIBILITY — a tour of undo: the evidence record (the focused hero card),
+ * the causal cone that lights up on its own, and the reversal log running
+ * through real connectors. Every surface is the real Reversibility console code,
+ * fully visible. No video — the cone and the reversals animate themselves.
  */
 export default function ReversibilityProductPage() {
   return (
@@ -28,9 +27,10 @@ export default function ReversibilityProductPage() {
           eyebrow="Reversibility"
           eyebrowIcon={ArrowUUpLeft}
           annotation="/ reverse causal order"
+          preview="narrow"
           title="Take it back."
           subtitle="When an agent does something it shouldn't have, warg maps what happened and undoes it through your real systems, in reverse causal order."
-          visual={<EvidencePanelShowcase lift />}
+          visual={<EvidencePanelShowcase />}
         />
 
         <FeatureRow
@@ -45,15 +45,6 @@ export default function ReversibilityProductPage() {
             { title: "Pivot stops the walk", desc: "Irreversible commits stay put. The cone never pretends past them." },
           ]}
           visual={<CausalShowcase />}
-        />
-
-        <ScreenStudioSlot
-          eyebrow="The undo executing"
-          eyebrowIcon={ArrowsClockwise}
-          annotation="/ in reverse"
-          title="Watch it reverse."
-          body="The causal cone lights up, the inverse fires through your real systems in dependency order, and each step settles to reversed. Nothing pretended, nothing forced."
-          label="Demo recording"
         />
 
         <FeatureRow

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pulse, Path, Robot, Coins, Waveform } from "@phosphor-icons/react";
+import { Pulse, Path, Robot, Coins } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
 import {
@@ -8,7 +8,6 @@ import {
   FeatureRow,
   FeatureBand,
   Breather,
-  ScreenStudioSlot,
 } from "@/components/marketing/product/sections";
 import { ActivityShowcase } from "@/components/marketing/product/showcase-activity";
 import { RunsShowcase } from "@/components/marketing/product/showcase-runs";
@@ -17,10 +16,10 @@ import { CostsShowcase } from "@/components/marketing/product/showcase-costs";
 
 /*
  * MONITOR — a tour of the pillar's sub-features: Activity, Runs, Agents, Costs.
- * Static surfaces render the real console components; the one streaming moment is
- * a Screen.studio slot. The honesty thread ("verify it yourself") runs as a quiet
- * breather. Rhythm is deliberately uneven (hero → dynamic → row → band → row →
- * breather → close), not a uniform zigzag.
+ * Every surface is a real console component, fully visible (wide tables in
+ * full-width bands, the narrow cost rollup in a two-column row). The hero feed
+ * streams on its own, so there is no separate video. Rhythm alternates band/row
+ * so no two sections read the same; the honesty thread closes as a breather.
  */
 export default function MonitorProductPage() {
   return (
@@ -30,47 +29,25 @@ export default function MonitorProductPage() {
         <ProductHero
           eyebrow="Monitor"
           eyebrowIcon={Pulse}
-          title="Nothing happens off the record."
-          subtitle="Every action your agents take, hash-chained the moment it runs. The timestamp, the agent, the call, the cost, the outcome."
-          visual={<ActivityShowcase lift />}
-        />
-
-        <ScreenStudioSlot
-          eyebrow="Activity"
-          eyebrowIcon={Waveform}
           annotation="/ live feed"
-          alt
-          title="Watch it land, live."
-          body="The feed streams as your agents work. Each new row verifies against the chain the instant it arrives, checking to verified, in front of you."
-          label="Demo recording"
+          title="Nothing happens off the record."
+          subtitle="Every action your agents take, hash-chained the moment it runs. The timestamp, the agent, the call, the cost, the outcome — streaming in live and verifying against the chain as it lands."
+          visual={<ActivityShowcase />}
         />
 
-        <FeatureRow
+        <FeatureBand
           eyebrow="Runs"
           eyebrowIcon={Path}
           annotation="/ a run is a session"
           title="Every session, end to end."
           body="A run is one agent execution, derived from the event chain, never stored. Duration, actions, approvals, undos, cost, and integrity, all in one row that opens the full timeline."
-          bullets={[
-            { title: "Derived, not declared", desc: "Group with a stable session_id and the run appears on its own." },
-            { title: "The whole arc", desc: "From first call to last, with its verified verdict recomputed live." },
-          ]}
           visual={<RunsShowcase />}
-        />
-
-        <FeatureBand
-          eyebrow="Agents"
-          eyebrowIcon={Robot}
-          alt
-          title="Every agent, accounted for."
-          body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain."
-          visual={<AgentsShowcase />}
         />
 
         <FeatureRow
           eyebrow="Costs"
           eyebrowIcon={Coins}
-          flip
+          alt
           title="Know the cost of every decision."
           body="Token usage and spend are derived from what the gateway already records, attributed per agent, per model, per run. Zero overhead on the agent's path."
           bullets={[
@@ -80,7 +57,15 @@ export default function MonitorProductPage() {
           visual={<CostsShowcase />}
         />
 
-        <Breather sub="Every row is hash-chained and recomputed on read, never a stored flag.">
+        <FeatureBand
+          eyebrow="Agents"
+          eyebrowIcon={Robot}
+          title="Every agent, accounted for."
+          body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain."
+          visual={<AgentsShowcase />}
+        />
+
+        <Breather alt sub="Every row is hash-chained and recomputed on read, never a stored flag.">
           Verify any event yourself. Replay the whole chain.
         </Breather>
 

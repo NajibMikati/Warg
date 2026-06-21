@@ -72,7 +72,7 @@ export function RunsShowcase() {
           </div>
         </div>
 
-        <ShowcaseScroll minWidth="980px">
+        <ShowcaseScroll minWidth="940px">
           <div>
             {/* Header */}
             <div className={cn(RUNS_GRID, "h-9 bg-surface")}>

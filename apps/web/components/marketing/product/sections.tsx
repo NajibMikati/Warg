@@ -13,16 +13,20 @@
  * reduced-motion fallback to opacity only — no per-element stagger inside copy.
  */
 
-import { useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Play, type Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { Check, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { DASHBOARD_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { EXPO, Eyebrow, SectionHeading } from "./primitives";
 
-/* ── Hero ──────────────────────────────────────────────────────────────────*/
-
+/* ── Hero ──────────────────────────────────────────────────────────────────
+ * Centered copy over one fully-visible product preview (Linear / Vercel / Attio
+ * "the product is the demo" pattern). The preview is NEVER bled off-screen or
+ * cropped: `preview` sets a max-width so wide console tables show in full and
+ * narrow record cards stay focused. The preview animates on its own (streams,
+ * verifies) — never on hover — and its frame is a fixed size, so the entrance is
+ * a pure transform (opacity + translateY) with zero layout shift. */
 export function ProductHero({
   eyebrow,
   eyebrowIcon,
@@ -30,6 +34,7 @@ export function ProductHero({
   title,
   subtitle,
   visual,
+  preview = "wide",
   primary = { label: "Start building", href: `${DASHBOARD_URL}/console` },
   secondary = { label: "Read the docs", href: "/docs" },
 }: {
@@ -39,6 +44,8 @@ export function ProductHero({
   title: React.ReactNode;
   subtitle: React.ReactNode;
   visual: React.ReactNode;
+  /** Preview frame width: wide console tables vs a focused record card. */
+  preview?: "wide" | "narrow";
   primary?: { label: string; href: string };
   secondary?: { label: string; href: string };
 }) {
@@ -46,59 +53,60 @@ export function ProductHero({
   // thread, never gets stuck behind a busy thread on load, and matches the
   // landing hero. Each item rises with an 80ms stagger; reduced-motion fades.
   const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
+  const maxWidth = preview === "narrow" ? "560px" : "1120px";
 
   return (
-    <section className="relative overflow-hidden px-5 pb-12 pt-24 sm:pb-16 sm:pt-32 lg:pb-24 lg:pt-44">
-      {/* Soft wash behind the floating product, top-right. */}
+    <section className="relative overflow-hidden px-5 pb-14 pt-28 sm:pb-20 sm:pt-32 lg:pt-40">
+      {/* Soft wash behind the preview, top-center and symmetric. */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(60% 55% at 82% 8%, rgb(var(--accent) / 0.07), transparent 70%)",
+            "radial-gradient(50% 48% at 50% 2%, rgb(var(--accent) / 0.06), transparent 72%)",
         }}
       />
 
-      <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)] lg:gap-8">
-        {/* Left: copy, left-aligned */}
-        <div className="lg:py-8">
-          <div className="warg-hero-item" style={delay(0)}>
-            <Eyebrow icon={eyebrowIcon} annotation={annotation}>
-              {eyebrow}
-            </Eyebrow>
-          </div>
-          <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
-            {title}
-          </SectionHeading>
-          <p
-            className="warg-hero-item mt-5 max-w-md text-[16px] leading-relaxed text-muted sm:text-[18px]"
-            style={delay(160)}
-          >
-            {subtitle}
-          </p>
-          <div
-            className="warg-hero-item mt-8 flex flex-wrap items-center gap-3"
-            style={delay(240)}
-          >
-            <Link
-              href={primary.href}
-              className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              {primary.label}
-            </Link>
-            <Link
-              href={secondary.href}
-              className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-5 text-[14px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              {secondary.label}
-            </Link>
-          </div>
+      <div className="mx-auto max-w-3xl text-center">
+        <div className="warg-hero-item flex justify-center" style={delay(0)}>
+          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+            {eyebrow}
+          </Eyebrow>
         </div>
+        <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
+          {title}
+        </SectionHeading>
+        <p
+          className="warg-hero-item mx-auto mt-5 max-w-xl text-balance text-[16px] leading-relaxed text-muted sm:text-[18px]"
+          style={delay(160)}
+        >
+          {subtitle}
+        </p>
+        <div
+          className="warg-hero-item mt-8 flex flex-wrap items-center justify-center gap-3"
+          style={delay(240)}
+        >
+          <Link
+            href={primary.href}
+            className="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {primary.label}
+          </Link>
+          <Link
+            href={secondary.href}
+            className="inline-flex h-10 items-center gap-1 rounded-lg border border-border px-5 text-[14px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            {secondary.label}
+          </Link>
+        </div>
+      </div>
 
-        {/* Right: the product, raised and bleeding off the right edge. */}
-        <div className="warg-hero-item relative min-w-0 lg:-mr-16 xl:-mr-28 2xl:-mr-40" style={delay(340)}>
-          {visual}
-        </div>
+      {/* The product, centered and fully visible. */}
+      <div
+        className="warg-hero-item mx-auto mt-14 w-full sm:mt-16"
+        style={{ ...delay(340), maxWidth }}
+      >
+        {visual}
       </div>
     </section>
   );
@@ -267,135 +275,6 @@ export function Breather({
         )}
       </motion.div>
     </section>
-  );
-}
-
-/* ── Screen.studio slot (the "watch it happen" mechanism moment) ─────────────*/
-
-/**
- * A full-width recording slot reserved for the 1-2 moments per page where MOTION
- * is the point (the feed streaming, a rule firing, the undo executing, the chain
- * breaking). A plain rounded frame — no browser chrome — with a "Demo recording"
- * label and a play affordance. Drop a real Screen.studio export at `src` (with an
- * optional `poster`) and it plays inline; until then it shows the framed preview.
- */
-export function ScreenStudioSlot({
-  eyebrow,
-  eyebrowIcon,
-  annotation,
-  title,
-  body,
-  src,
-  poster,
-  label = "Demo recording",
-  alt = false,
-}: {
-  eyebrow: string;
-  eyebrowIcon?: PhosphorIcon;
-  annotation?: string;
-  title: React.ReactNode;
-  body: React.ReactNode;
-  src?: string;
-  poster?: string;
-  label?: string;
-  alt?: boolean;
-}) {
-  const reduce = useReducedMotion();
-  return (
-    <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
-      <motion.div
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-120px" }}
-        transition={{ duration: 0.55, ease: EXPO }}
-        className="mx-auto max-w-5xl"
-      >
-        <div className="mx-auto max-w-2xl text-center">
-          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
-            {eyebrow}
-          </Eyebrow>
-          <SectionHeading className="mt-4">{title}</SectionHeading>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">
-            {body}
-          </p>
-        </div>
-        <div className="mt-12">
-          <ScreenStudioFrame label={label} src={src} poster={poster} />
-        </div>
-      </motion.div>
-    </section>
-  );
-}
-
-function ScreenStudioFrame({
-  label,
-  src,
-  poster,
-}: {
-  label: string;
-  src?: string;
-  poster?: string;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  const play = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    void v.play();
-    setPlaying(true);
-  };
-
-  return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border bg-surface sm:aspect-[16/9]">
-      {/* Quiet label, top-left */}
-      <span className="absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-md border border-border bg-card/80 px-2 py-1 text-[11px] font-medium text-muted backdrop-blur">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-        {label}
-      </span>
-
-      {src ? (
-        <video
-          ref={videoRef}
-          src={src}
-          poster={poster}
-          playsInline
-          muted
-          loop
-          controls={playing}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        // Placeholder until the recording is dropped in: a calm console-tinted wash.
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(80% 80% at 50% 30%, rgb(var(--accent) / 0.06), transparent 70%)",
-          }}
-        />
-      )}
-
-      {/* Play affordance — hidden once a real recording is playing */}
-      {!playing && (
-        <button
-          type="button"
-          onClick={src ? play : undefined}
-          aria-label={src ? "Play demo recording" : "Demo recording placeholder"}
-          className={cn(
-            "absolute inset-0 z-10 grid place-items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-            !src && "cursor-default",
-          )}
-        >
-          <span className="grid h-16 w-16 place-items-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur transition-transform duration-150 ease-out hover:scale-105 active:scale-95">
-            <Play size={22} weight="fill" className="ml-0.5 text-accent" />
-          </span>
-        </button>
-      )}
-    </div>
   );
 }
 

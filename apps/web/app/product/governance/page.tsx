@@ -1,13 +1,12 @@
 "use client";
 
-import { ShieldCheck, Medal, ListChecks, HandPalm, Gavel } from "@phosphor-icons/react";
+import { ShieldCheck, Medal, ListChecks, HandPalm } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
 import {
   ProductHero,
   FeatureRow,
   FeatureBand,
-  ScreenStudioSlot,
 } from "@/components/marketing/product/sections";
 import { RulesShowcase } from "@/components/marketing/product/showcase-rules";
 import { TiersShowcase } from "@/components/marketing/product/showcase-tiers";
@@ -15,10 +14,11 @@ import { RuleActivityShowcase } from "@/components/marketing/product/showcase-ru
 import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
 
 /*
- * GOVERNANCE — a tour of the guardrail sub-features: Rules, Rule activity, Rule
- * firing, Approvals, Trust tiers. Static surfaces are the real Governance console
- * code; the one moment that needs motion (a rule firing, an action blocked) is a
- * Screen.studio slot. Rhythm is varied, not a uniform zigzag.
+ * GOVERNANCE — a tour of the guardrail sub-features: Rules, Rule activity,
+ * Approvals, Trust tiers. Every surface is the real Governance console code,
+ * fully visible: the rule list (which fires on its own in the hero), the wide
+ * rule-activity log in a band, and the narrower approvals + tiers in rows. No
+ * video — the live console surfaces carry the motion.
  */
 export default function GovernanceProductPage() {
   return (
@@ -30,31 +30,8 @@ export default function GovernanceProductPage() {
           eyebrowIcon={ShieldCheck}
           annotation="/ first-match wins"
           title="Judge every action, before it runs."
-          subtitle="A first-match policy engine checks every action against your rules, then blocks it, holds it for a human, or lets it through."
-          visual={<RulesShowcase lift />}
-        />
-
-        <FeatureRow
-          eyebrow="Rules"
-          eyebrowIcon={ShieldCheck}
-          annotation="/ first-match wins"
-          title="Rules that read like sentences."
-          body="Write guardrails in plain language. Each row is a condition and an outcome: block, hold for approval, or alert. First match wins, top to bottom."
-          bullets={[
-            { title: "Plain language", desc: "Amount, action type, agent, drift score. The engine compiles what you write." },
-            { title: "Drag to reorder", desc: "Priority is order. Move a stricter rule above a looser one and it takes effect immediately." },
-          ]}
+          subtitle="A first-match policy engine checks every action against rules you write in plain language, then blocks it, holds it for a human, or lets it through — top to bottom, first match wins."
           visual={<RulesShowcase />}
-        />
-
-        <ScreenStudioSlot
-          eyebrow="Rule firing"
-          eyebrowIcon={Gavel}
-          annotation="/ blocked before it runs"
-          alt
-          title="Watch a guardrail fire."
-          body="A risky action meets a rule and stops before it reaches the world. The matched condition, the verdict, the block, in real time."
-          label="Demo recording"
         />
 
         <FeatureBand
@@ -80,7 +57,7 @@ export default function GovernanceProductPage() {
           visual={<ApprovalsShowcase />}
         />
 
-        <FeatureBand
+        <FeatureRow
           eyebrow="Trust tiers"
           eyebrowIcon={Medal}
           annotation="/ earned, not assigned"

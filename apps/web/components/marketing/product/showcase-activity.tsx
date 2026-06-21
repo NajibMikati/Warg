@@ -120,7 +120,7 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
         </div>
 
         {/* Grid body — the REAL events table */}
-        <ShowcaseScroll minWidth="1040px">
+        <ShowcaseScroll minWidth="960px">
           <div>
             <EventsHeader />
             {rows.map((r, i) => (

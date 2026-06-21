@@ -53,7 +53,7 @@ export function ReversalsShowcase() {
           <span className="text-[13px] font-medium text-foreground">Recent reversals</span>
           <span className="ml-auto text-[11px] text-muted">live · {rows.length} recorded</span>
         </div>
-        <ShowcaseScroll minWidth="560px">
+        <ShowcaseScroll minWidth="520px">
           <div>
             <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] bg-surface text-[11px] font-medium text-faint">
               <div className="border-b border-r border-border px-3 py-2">when</div>
