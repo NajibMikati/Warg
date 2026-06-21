@@ -1,20 +1,26 @@
 "use client";
 
-import { SealCheck, LinkSimple, TreeStructure, FileZip, ShieldCheck, Certificate, Terminal, Check } from "@phosphor-icons/react";
+import { SealCheck, LinkSimple, TreeStructure, Terminal } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
-import { PrincipleGrid } from "@/components/marketing/product/principles";
+import {
+  ProductHero,
+  FeatureRow,
+  FeatureBand,
+  Breather,
+  ScreenStudioSlot,
+} from "@/components/marketing/product/sections";
 import { ChainVerifyShowcase } from "@/components/marketing/product/showcase-chain-verify";
 import { HashBlockShowcase } from "@/components/marketing/product/showcase-hashblock";
 import { CheckpointsShowcase } from "@/components/marketing/product/showcase-checkpoints";
 import { EvidenceVerifyShowcase } from "@/components/marketing/product/showcase-evidence-verify";
 
 /*
- * INTEGRITY — proof nothing was altered. Same benchmark scaffold as Monitor:
- * left-leaning hero (a session chain verifying, floating), alternating feature
- * rows, a closing principle trio. Every visual is a faithful, self-animating
- * slice of the real Integrity surfaces, non-interactive.
+ * INTEGRITY — a tour of the proof layer: the hash chain, Merkle checkpoints, and
+ * the zero-dependency verifier. Static surfaces are the real Integrity console
+ * code; the one moment that needs motion (the chain verifying, one link breaking,
+ * everything after going red) is a Screen.studio slot. The honesty thread runs
+ * throughout.
  */
 export default function IntegrityProductPage() {
   return (
@@ -24,59 +30,41 @@ export default function IntegrityProductPage() {
         <ProductHero
           eyebrow="Integrity"
           eyebrowIcon={SealCheck}
-          title={
-            <>
-              Proof nothing
-              <br />
-              <span className="text-muted">was altered.</span>
-            </>
-          }
-          subtitle="Every event links to the one before it by hash, forming a per-session chain. warg recomputes that chain on every read, never trusting a stored flag, so if a single byte changes the break is obvious and named."
+          annotation="/ tamper-evident"
+          title="Proof nothing was altered."
+          subtitle="A per-session hash chain with Merkle checkpoints. Anyone can verify the whole history, including an auditor who doesn't trust warg."
           visual={<ChainVerifyShowcase lift />}
+        />
+
+        <ScreenStudioSlot
+          eyebrow="Hash chain"
+          eyebrowIcon={LinkSimple}
+          annotation="/ everything after goes red"
+          alt
+          title="One broken link, and you know."
+          body="The chain verifies top to bottom. Alter a single byte and the recomputed hash stops matching. The break is named, and every event after it goes red."
+          label="Demo recording"
         />
 
         <FeatureRow
           eyebrow="Hash chain"
           eyebrowIcon={LinkSimple}
-          title={
-            <>
-              Every event links <span className="text-muted">to the last.</span>
-            </>
-          }
-          body="Each event's hash binds its own content and the hash of its predecessor. Change a field, reorder, insert, or delete an event and the recomputed hash stops matching, so the tamper is detectable down to the exact field."
+          annotation="/ recomputed, never trusted"
+          title="Every event links to the last."
+          body="Each event's hash binds its own content and the hash of its predecessor. Change a field, reorder, insert, or delete and the recomputed hash stops matching, down to the exact field."
           bullets={[
-            { title: "Recomputed, never trusted", desc: "The Verified badge comes from /api/verify, recomputed live, never a stored flag." },
-            { title: "Names the break", desc: "stored vs recomputed are shown side by side, so you see exactly what changed." },
+            { title: "Recomputed live", desc: "The verified badge comes from /api/verify, never a stored flag." },
+            { title: "Names the break", desc: "Stored and recomputed shown side by side, so you see what changed." },
           ]}
           visual={<HashBlockShowcase />}
-        />
-
-        <FeatureRow
-          eyebrow="Evidence pack"
-          eyebrowIcon={FileZip}
-          flip
-          title={
-            <>
-              Verify it <span className="text-muted">without trusting warg.</span>
-            </>
-          }
-          body="One click produces a zip: full sessions in chain order, recomputed verification, decision and reversal logs, a signed manifest, and verify.mjs, a zero-dependency Node script that re-checks every file hash, the manifest signature, and every chain offline."
-          bullets={[
-            { title: "Portable proof", desc: "Hand it to a regulator or auditor; it verifies on any machine, no warg needed." },
-            { title: "Names the tamper", desc: "If a file or event was altered, verify.mjs prints the exact one and fails." },
-          ]}
-          visual={<EvidenceVerifyShowcase />}
         />
 
         <FeatureBand
           eyebrow="Checkpoints"
           eyebrowIcon={TreeStructure}
+          annotation="/ sealed every few hours"
           alt
-          title={
-            <>
-              Signed roots, <span className="text-muted">anchored externally.</span>
-            </>
-          }
+          title="Sealed every few hours."
           body="Every six hours warg signs a Merkle root over every session's chain head with its Ed25519 key. Point WARG_ANCHOR_URL at any append-only location and the anchor becomes independent of warg entirely."
           visual={
             <div className="mx-auto max-w-3xl">
@@ -85,100 +73,32 @@ export default function IntegrityProductPage() {
           }
         />
 
-        <PrincipleGrid
-          eyebrow="Verifiable without trust"
-          eyebrowIcon={ShieldCheck}
-          title={
-            <>
-              Proof you can check <span className="text-muted">yourself.</span>
-            </>
-          }
-          intro="Integrity is not a claim warg makes; it is math anyone can re-run. Receipts, checkpoints, and the offline verifier all check against a public key you can compare out of band."
-          items={[
-            {
-              icon: Certificate,
-              title: "Ed25519 receipts",
-              desc: "Every approval decision and compensation carries a signed receipt inside metadata, so the event hash covers it too.",
-              visual: <ReceiptArtifact />,
-            },
-            {
-              icon: TreeStructure,
-              title: "Merkle checkpoints",
-              desc: "A signed root over every session head, on a schedule and on demand, optionally anchored to an external append-only log.",
-              visual: <MerkleArtifact />,
-            },
-            {
-              icon: Terminal,
-              title: "Offline verify",
-              desc: "verify.mjs embeds the public key and re-checks file hashes, the manifest signature, and every chain with zero dependencies.",
-              visual: <VerifyArtifact />,
-            },
+        <FeatureRow
+          eyebrow="Verifier"
+          eyebrowIcon={Terminal}
+          annotation="/ verify it yourself"
+          flip
+          title="Don&apos;t trust us. Verify us."
+          body="One click produces a zip: full sessions in chain order, recomputed verification, decision and reversal logs, a signed manifest, and verify.mjs, a zero-dependency Node script that re-checks every file hash, the manifest signature, and every chain offline."
+          bullets={[
+            { title: "Portable proof", desc: "Hand it to an auditor; it verifies on any machine, no warg needed." },
+            { title: "Names the tamper", desc: "If a file or event was altered, verify.mjs prints the exact one." },
           ]}
+          visual={<EvidenceVerifyShowcase />}
         />
+
+        <Breather sub="The verifier is open. You don't have to trust us.">
+          One broken link is all it takes to know.
+        </Breather>
 
         <Section7_Footer
           cta={{
-            title: "Proof that survives the audit.",
-            accent: "Verify it yourself.",
-            subtitle: "Hand a regulator the evidence pack and they can re-check every hash, signature, and chain offline. No trust in warg required.",
+            title: "Accountability",
+            accent: "you can prove.",
+            subtitle: "Hand a regulator the evidence pack and they re-check every hash, signature, and chain offline. No trust in warg required.",
           }}
         />
       </main>
-    </div>
-  );
-}
-
-/* ── Principle artifacts ────────────────────────────────────────────────────*/
-
-function ReceiptArtifact() {
-  return (
-    <div className="flex h-full flex-col justify-center font-mono text-[11px]">
-      <div className="text-[10px] uppercase tracking-wide text-faint">metadata.receipt</div>
-      <pre className="mt-1.5 leading-relaxed text-foreground">{`{
-  "key_id": "wk_8a3f2e1b…",
-  "sig": "kL9mN2oP4qR6sT8u…"
-}`}</pre>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-verified">
-        <Check size={11} weight="bold" /> covered by the event hash
-      </div>
-    </div>
-  );
-}
-
-function MerkleArtifact() {
-  const chip = (t: string, accent?: boolean) => (
-    <span className={accent ? "rounded border border-accent/30 bg-accent/[0.07] px-1.5 py-0.5 text-accent" : "rounded border border-border bg-card px-1.5 py-0.5 text-muted"}>{t}</span>
-  );
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-1.5 font-mono text-[10px]">
-      {chip("root 9f4c…", true)}
-      <span className="h-2 w-px bg-border-strong" />
-      <div className="flex gap-3">
-        {chip("node")}
-        {chip("node")}
-      </div>
-      <span className="h-2 w-px bg-border-strong" />
-      <div className="flex gap-1.5">
-        {chip("s1")}
-        {chip("s2")}
-        {chip("s3")}
-        {chip("s4")}
-      </div>
-      <span className="mt-0.5 text-[9px] text-faint">session chain heads</span>
-    </div>
-  );
-}
-
-function VerifyArtifact() {
-  return (
-    <div className="flex h-full flex-col justify-center gap-2 font-mono text-[11px]">
-      <div className="overflow-hidden rounded-md border border-border bg-card px-3 py-2.5">
-        <div className="text-faint">$ node verify.mjs</div>
-        <div className="mt-1 flex items-center gap-1.5 font-semibold text-verified">
-          <Check size={12} weight="bold" /> RESULT: VERIFIED
-        </div>
-      </div>
-      <span className="text-[10px] text-faint">file hashes · signature · hash chains</span>
     </div>
   );
 }

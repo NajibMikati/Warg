@@ -37,7 +37,7 @@ export function ChainRow({
         {!last && <span className="w-px flex-1 bg-border-strong" />}
       </div>
       <div className={cn("min-w-0", last ? "pb-0" : "pb-4")}>
-        <div className="text-[10px] font-medium uppercase tracking-wider text-faint">{tag}</div>
+        <div className="text-[10px] font-medium text-faint">{tag}</div>
         <div className="mt-0.5 flex items-center gap-1.5">
           <span className="break-all font-mono text-[11.5px] text-foreground">{value}</span>
           {kind !== "prev" || value !== "genesis" ? <CopyBtn text={value} /> : null}
@@ -58,7 +58,7 @@ export function HashCompare({
 }) {
   return (
     <div className="flex flex-col gap-1 rounded-md border border-border bg-card p-2">
-      <span className="text-[10px] uppercase tracking-wider text-muted">{tag}</span>
+      <span className="text-[10px] font-medium text-muted">{tag}</span>
       <span className={cn("break-all font-mono text-[11px]", tone === "bad" ? "text-tampered" : "text-verified")}>
         {value}
       </span>

@@ -11,7 +11,7 @@
 import { useMemo } from "react";
 import { ShieldCheck } from "@phosphor-icons/react";
 import { AGENTS_GRID, AgentsHeader, AgentCells, type AgentRow } from "@/app/console/monitor/agents/agent-table";
-import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
 
 function iso(secsAgo: number) {
   return new Date(SHOWCASE_NOW - secsAgo * 1000).toISOString();
@@ -53,8 +53,8 @@ export function AgentsShowcase() {
           </span>
         </div>
 
-        <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[920px]">
+        <ShowcaseScroll minWidth="920px">
+          <div>
             <AgentsHeader />
             {agents.map((a, i) => (
               <div key={a.agent_id} className={`${AGENTS_GRID} h-10`}>
@@ -62,8 +62,7 @@ export function AgentsShowcase() {
               </div>
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
-        </div>
+        </ShowcaseScroll>
 
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
           <span className="tabular-nums">{agents.length} agents</span>

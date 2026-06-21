@@ -57,10 +57,10 @@ export function TiersShowcase() {
             ))}
           </div>
 
-          <h2 className="mb-2 mt-6 text-[11px] font-semibold uppercase tracking-wider text-faint">Agents</h2>
+          <h2 className="mb-2 mt-6 text-[11px] font-medium text-faint">Agents</h2>
           <div className="relative overflow-hidden rounded-lg border border-border">
             <div className="min-w-[760px]">
-              <div className={`grid border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-muted ${TIERS_GRID}`}>
+              <div className={`grid border-b border-border bg-surface text-[11px] font-medium text-muted ${TIERS_GRID}`}>
                 <div className="px-4 py-2.5">Agent</div>
                 <div className="px-4 py-2.5">Tier</div>
                 <div className="px-4 py-2.5">In tier</div>

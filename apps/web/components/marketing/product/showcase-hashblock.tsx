@@ -41,7 +41,7 @@ export function HashBlockShowcase() {
         </div>
 
         <div className="bg-background px-4 py-4">
-          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">Hash chain</div>
+          <div className="mb-2 text-[11px] font-medium text-faint">Hash chain</div>
           <div className="rounded-lg border border-border bg-background p-3.5">
             <ChainRow tag="previous" value={PREV} kind="prev" />
             <ChainRow tag="this event" value={HASH} kind={bad ? "bad" : "good"} last />

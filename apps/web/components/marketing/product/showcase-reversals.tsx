@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ReversalRow, type Reversal } from "@/app/console/reversibility/rev-bits";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Reversal, "id" | "timestamp">[] = [
   { tool_name: "reverse_refund", status: "verified", agent_id: "billing-agent", inputs: { charge: "ch_8821" }, outcome: { reverses: "ev_a", reverses_action: "issue_refund" }, metadata: { execution: { mode: "executed", executor: "stripe" } } },
@@ -53,9 +53,9 @@ export function ReversalsShowcase() {
           <span className="text-[13px] font-medium text-foreground">Recent reversals</span>
           <span className="ml-auto text-[11px] text-muted">live · {rows.length} recorded</span>
         </div>
-        <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[560px]">
-            <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] bg-surface text-[11px] font-medium uppercase tracking-wide text-faint">
+        <ShowcaseScroll minWidth="560px">
+          <div>
+            <div className="grid grid-cols-[130px_minmax(0,1fr)_110px] bg-surface text-[11px] font-medium text-faint">
               <div className="border-b border-r border-border px-3 py-2">when</div>
               <div className="border-b border-r border-border px-3 py-2">reversal</div>
               <div className="border-b border-border px-3 py-2">status</div>
@@ -71,8 +71,7 @@ export function ReversalsShowcase() {
               </motion.div>
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden" />
-        </div>
+        </ShowcaseScroll>
       </ShowcaseFrame>
     </div>
   );

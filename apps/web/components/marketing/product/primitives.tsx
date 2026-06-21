@@ -133,18 +133,27 @@ export function useMounted(): boolean {
 
 /* ── Layout primitives ─────────────────────────────────────────────────────*/
 
-/** Small indigo, uppercase, tracked label that sits above every heading. */
+/**
+ * Section label above a heading. Sentence/lowercase, small, muted — never
+ * all-caps, never a numbered chapter marker. `annotation` adds a quiet lowercase
+ * mono "/" note for editorial texture (e.g. "/ first-match wins").
+ */
 export function Eyebrow({
   icon: Icon,
+  annotation,
   children,
 }: {
   icon?: PhosphorIcon;
+  annotation?: string;
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.1em] text-accent">
-      {Icon ? <Icon size={13} weight="bold" /> : null}
-      {children}
+    <span className="inline-flex items-center gap-2 text-[13px] font-medium text-muted">
+      {Icon ? <Icon size={14} className="text-faint" /> : null}
+      <span>{children}</span>
+      {annotation ? (
+        <span className="font-mono text-[12px] font-normal text-faint">{annotation}</span>
+      ) : null}
     </span>
   );
 }
@@ -180,19 +189,18 @@ export function SectionHeading({
 
 /**
  * ShowcaseFrame — the non-interactive "device" that holds a real console
- * surface. Following Attio's restraint, it reads as a crisp, calm panel rather
- * than a glowing card: a hairline border and one soft, low-contrast shadow on a
- * white surface — no ambient glow, no movement. It clips overflow and disables
- * pointer + selection, so the visual animates but can never be clicked or
- * scrolled. `lift` very slightly deepens the shadow for hero visuals.
+ * surface. Elevation is the hairline border only (DESIGN.md: no shadows). It
+ * clips overflow and disables pointer + selection, so the visual animates but
+ * can never be clicked or scrolled.
  */
 export function ShowcaseFrame({
   children,
   className,
-  lift = false,
+  lift: _lift = false,
 }: {
   children: React.ReactNode;
   className?: string;
+  /** Kept for call-site compatibility; hero frames use the same hairline border. */
   lift?: boolean;
 }) {
   return (
@@ -200,14 +208,35 @@ export function ShowcaseFrame({
       aria-hidden
       className={cn(
         "pointer-events-none relative select-none overflow-hidden rounded-xl border border-border bg-card",
-        // One soft, low-contrast shadow — calm depth, not a spotlight.
-        lift
-          ? "shadow-[0_1px_2px_rgba(20,22,30,0.04),0_12px_28px_-12px_rgba(20,22,30,0.14)]"
-          : "shadow-[0_1px_2px_rgba(20,22,30,0.04),0_8px_20px_-12px_rgba(20,22,30,0.10)]",
         className,
       )}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Wide console tables on marketing pages: on mobile, allow a calm horizontal
+ * pan (Attio-style) instead of clipping columns. From `sm` up the parent frame
+ * clips as usual.
+ */
+export function ShowcaseScroll({
+  children,
+  minWidth = "720px",
+}: {
+  children: React.ReactNode;
+  minWidth?: string;
+}) {
+  return (
+    <div className="relative">
+      <div className="overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] sm:overflow-hidden">
+        <div style={{ minWidth }}>{children}</div>
+      </div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-card to-transparent sm:hidden"
+      />
     </div>
   );
 }

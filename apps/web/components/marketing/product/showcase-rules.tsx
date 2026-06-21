@@ -14,7 +14,7 @@ import { Plus, ArrowsClockwise } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import type { GuardRule } from "@/app/console/governance/rules/shared";
 import { RuleRow, type RuleStats } from "@/app/console/governance/rules/rule-row";
-import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
+import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
 
 const noop = () => {};
 
@@ -74,15 +74,15 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
 
         {/* Intro — the mental model */}
         <div className="flex items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
-          <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+          <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-medium text-accent">
             Top-down
           </span>
           Rules are evaluated top to bottom. <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
         </div>
 
         {/* List — the REAL RuleRow */}
-        <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[820px]">
+        <ShowcaseScroll minWidth="820px">
+          <div>
             {RULES.map((r, i) => (
               <RuleRow
                 key={r.id}
@@ -102,8 +102,7 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
               />
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent" />
-        </div>
+        </ShowcaseScroll>
 
         {/* Footer */}
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">

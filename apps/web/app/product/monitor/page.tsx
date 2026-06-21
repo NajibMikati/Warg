@@ -1,23 +1,26 @@
 "use client";
 
-import { Pulse, ShieldCheck, Robot, Coins } from "@phosphor-icons/react";
+import { Pulse, Path, Robot, Coins, Waveform } from "@phosphor-icons/react";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { Section7_Footer } from "@/components/marketing/footer";
-import { ProductHero, FeatureRow, FeatureBand } from "@/components/marketing/product/sections";
-import { EvidenceSection } from "@/components/marketing/product/evidence";
+import {
+  ProductHero,
+  FeatureRow,
+  FeatureBand,
+  Breather,
+  ScreenStudioSlot,
+} from "@/components/marketing/product/sections";
 import { ActivityShowcase } from "@/components/marketing/product/showcase-activity";
-import { ApprovalsShowcase } from "@/components/marketing/product/showcase-approvals";
+import { RunsShowcase } from "@/components/marketing/product/showcase-runs";
 import { AgentsShowcase } from "@/components/marketing/product/showcase-agents";
 import { CostsShowcase } from "@/components/marketing/product/showcase-costs";
 
 /*
- * MONITOR — the first product page, and the benchmark for the rest.
- *
- * Structure follows Attio's product pages (eyebrow → headline → subhead → CTAs,
- * then a large product visual, then alternating copy/visual feature rows) in
- * warg's restraint. Every visual is a faithful, self-animating slice of the real
- * console surface, non-interactive by construction. Reversibility, Integrity,
- * and Governance reuse the SAME sections + frame, swapping their own showcases.
+ * MONITOR — a tour of the pillar's sub-features: Activity, Runs, Agents, Costs.
+ * Static surfaces render the real console components; the one streaming moment is
+ * a Screen.studio slot. The honesty thread ("verify it yourself") runs as a quiet
+ * breather. Rhythm is deliberately uneven (hero → dynamic → row → band → row →
+ * breather → close), not a uniform zigzag.
  */
 export default function MonitorProductPage() {
   return (
@@ -27,43 +30,40 @@ export default function MonitorProductPage() {
         <ProductHero
           eyebrow="Monitor"
           eyebrowIcon={Pulse}
-          title={
-            <>
-              Every action your agents take,
-              <br />
-              <span className="text-muted">recorded the moment it happens.</span>
-            </>
-          }
-          subtitle="Monitor is the live, tamper-evident feed of every agent action. The timestamp, the agent, the tool call, the cost, and the outcome, hash-chained into evidence you can verify and replay."
+          title="Nothing happens off the record."
+          subtitle="Every action your agents take, hash-chained the moment it runs. The timestamp, the agent, the call, the cost, the outcome."
           visual={<ActivityShowcase lift />}
         />
 
+        <ScreenStudioSlot
+          eyebrow="Activity"
+          eyebrowIcon={Waveform}
+          annotation="/ live feed"
+          alt
+          title="Watch it land, live."
+          body="The feed streams as your agents work. Each new row verifies against the chain the instant it arrives, checking to verified, in front of you."
+          label="Demo recording"
+        />
+
         <FeatureRow
-          eyebrow="Approvals"
-          eyebrowIcon={ShieldCheck}
-          title={
-            <>
-              Hold the risky ones <span className="text-muted">for a human.</span>
-            </>
-          }
-          body="When an action crosses a rule, Monitor holds it as a pending event and surfaces it here. Approve or deny in one click, in the console or from Slack. Approval never re-runs the action; it arms a one-shot retry the agent consumes exactly once."
+          eyebrow="Runs"
+          eyebrowIcon={Path}
+          annotation="/ a run is a session"
+          title="Every session, end to end."
+          body="A run is one agent execution, derived from the event chain, never stored. Duration, actions, approvals, undos, cost, and integrity, all in one row that opens the full timeline."
           bullets={[
-            { title: "One decision path", desc: "Console and Slack route through the same writer, so the decision, the approver, and the evidence always match." },
-            { title: "Approve-then-retry", desc: "A grant fingerprinted to the exact call. The agent's next identical retry executes exactly once." },
+            { title: "Derived, not declared", desc: "Group with a stable session_id and the run appears on its own." },
+            { title: "The whole arc", desc: "From first call to last, with its verified verdict recomputed live." },
           ]}
-          visual={<ApprovalsShowcase />}
+          visual={<RunsShowcase />}
         />
 
         <FeatureBand
           eyebrow="Agents"
           eyebrowIcon={Robot}
           alt
-          title={
-            <>
-              Every agent, <span className="text-muted">accounted for.</span>
-            </>
-          }
-          body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain. No registration step, derived not declared."
+          title="Every agent, accounted for."
+          body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain."
           visual={<AgentsShowcase />}
         />
 
@@ -71,25 +71,23 @@ export default function MonitorProductPage() {
           eyebrow="Costs"
           eyebrowIcon={Coins}
           flip
-          title={
-            <>
-              Know the cost <span className="text-muted">of every decision.</span>
-            </>
-          }
-          body="Token usage and spend are derived from what the gateway already records, attributed per agent, per model, and per run. It adds zero overhead to the agent's path, and it works for every event you have already captured."
+          title="Know the cost of every decision."
+          body="Token usage and spend are derived from what the gateway already records, attributed per agent, per model, per run. Zero overhead on the agent's path."
           bullets={[
-            { title: "Derived at read time", desc: "No extra column, no extra write. Cost is computed from recorded usage." },
-            { title: "Per agent, model, run", desc: "Roll spend up the way you need to reason about it." },
+            { title: "Derived at read time", desc: "No extra column, no extra write. Cost comes from recorded usage." },
+            { title: "Per agent, model, run", desc: "Roll spend up the way you reason about it." },
           ]}
           visual={<CostsShowcase />}
         />
 
-        <EvidenceSection />
+        <Breather sub="Every row is hash-chained and recomputed on read, never a stored flag.">
+          Verify any event yourself. Replay the whole chain.
+        </Breather>
 
         <Section7_Footer
           cta={{
-            title: "See what your agents are doing.",
-            accent: "Live, from the first event.",
+            title: "Put your agents",
+            accent: "on the record.",
             subtitle: "Drop in the gateway and every action streams into a tamper-evident feed. No code changes, no agent slowdown.",
           }}
         />

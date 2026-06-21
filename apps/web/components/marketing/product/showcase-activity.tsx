@@ -14,7 +14,7 @@ import { MagnifyingGlass, ArrowsClockwise, DownloadSimple, ShieldCheck } from "@
 import { EVENTS_GRID, EventsHeader, EventCells } from "@/app/console/events-table";
 import type { AgentEvent } from "@/app/console/types";
 import type { Status } from "@/components/badges";
-import { EXPO, SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useReduce } from "./primitives";
+import { EXPO, SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, useInViewOnce, useReduce } from "./primitives";
 
 type Spec = {
   agent: string;
@@ -120,8 +120,8 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
         </div>
 
         {/* Grid body — the REAL events table */}
-        <div className="relative overflow-hidden bg-background">
-          <div className="min-w-[1040px]">
+        <ShowcaseScroll minWidth="1040px">
+          <div>
             <EventsHeader />
             {rows.map((r, i) => (
               <motion.div
@@ -135,8 +135,7 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
               </motion.div>
             ))}
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent" />
-        </div>
+        </ShowcaseScroll>
 
         {/* Footer status bar */}
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">

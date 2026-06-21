@@ -80,14 +80,14 @@ export function CheckpointsShowcase() {
         </div>
 
         <div className="bg-background px-4 py-4">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">Signing key</div>
+          <div className="mb-1 text-[11px] font-medium text-faint">Signing key</div>
           <p className="mb-2.5 text-[12px] leading-relaxed text-muted">
             The deployment signs decision receipts, checkpoints, and export manifests with this Ed25519 key. Verify them without trusting warg.
           </p>
           <CodeBlock label={`ed25519 · ${KEY_ID}`} code={PUBLIC_KEY} />
 
           <div className="mb-1 mt-4 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">Checkpoints</span>
+            <span className="text-[11px] font-medium text-faint">Checkpoints</span>
             <span className={cn("inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[11px]", busy ? "text-accent" : "text-muted")}>
               <SealCheck size={12} weight={busy ? "fill" : "regular"} /> {busy ? "Checkpointing…" : "Checkpoint now"}
             </span>

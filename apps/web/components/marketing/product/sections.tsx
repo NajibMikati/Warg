@@ -13,9 +13,10 @@
  * reduced-motion fallback to opacity only — no per-element stagger inside copy.
  */
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, type Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { Check, Play, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { DASHBOARD_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { EXPO, Eyebrow, SectionHeading } from "./primitives";
@@ -25,6 +26,7 @@ import { EXPO, Eyebrow, SectionHeading } from "./primitives";
 export function ProductHero({
   eyebrow,
   eyebrowIcon,
+  annotation,
   title,
   subtitle,
   visual,
@@ -33,6 +35,7 @@ export function ProductHero({
 }: {
   eyebrow: string;
   eyebrowIcon?: PhosphorIcon;
+  annotation?: string;
   title: React.ReactNode;
   subtitle: React.ReactNode;
   visual: React.ReactNode;
@@ -45,7 +48,7 @@ export function ProductHero({
   const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
 
   return (
-    <section className="relative overflow-hidden px-5 pb-16 pt-32 sm:pt-40 lg:pb-24 lg:pt-44">
+    <section className="relative overflow-hidden px-5 pb-12 pt-24 sm:pb-16 sm:pt-32 lg:pb-24 lg:pt-44">
       {/* Soft wash behind the floating product, top-right. */}
       <div
         aria-hidden
@@ -60,7 +63,9 @@ export function ProductHero({
         {/* Left: copy, left-aligned */}
         <div className="lg:py-8">
           <div className="warg-hero-item" style={delay(0)}>
-            <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+            <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+              {eyebrow}
+            </Eyebrow>
           </div>
           <SectionHeading as="h1" className="warg-hero-item mt-4" style={delay(80)}>
             {title}
@@ -91,10 +96,7 @@ export function ProductHero({
         </div>
 
         {/* Right: the product, raised and bleeding off the right edge. */}
-        <div
-          className="warg-hero-item relative lg:-mr-16 xl:-mr-28 2xl:-mr-40"
-          style={delay(340)}
-        >
+        <div className="warg-hero-item relative min-w-0 lg:-mr-16 xl:-mr-28 2xl:-mr-40" style={delay(340)}>
           {visual}
         </div>
       </div>
@@ -112,6 +114,7 @@ export interface FeatureBullet {
 export function FeatureRow({
   eyebrow,
   eyebrowIcon,
+  annotation,
   title,
   body,
   bullets,
@@ -121,6 +124,7 @@ export function FeatureRow({
 }: {
   eyebrow: string;
   eyebrowIcon?: PhosphorIcon;
+  annotation?: string;
   title: React.ReactNode;
   body: React.ReactNode;
   bullets?: FeatureBullet[];
@@ -135,21 +139,23 @@ export function FeatureRow({
   // table/card surfaces sit comfortably without clipping. Tracks flip with the
   // layout so the visual is always the wider (56%) column.
   return (
-    <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
+    <section className={cn("px-5 py-16 sm:py-24 lg:py-28", alt && "border-y border-border bg-surface/40")}>
       <motion.div
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-120px" }}
         transition={{ duration: 0.55, ease: EXPO }}
         className={cn(
-          "mx-auto grid max-w-6xl items-center gap-10 lg:gap-14",
+          "mx-auto grid max-w-6xl items-center gap-8 sm:gap-10 lg:gap-14",
           flip
             ? "lg:grid-cols-[minmax(0,56%)_minmax(0,44%)]"
             : "lg:grid-cols-[minmax(0,44%)_minmax(0,56%)]",
         )}
       >
-        <div className={cn(flip && "lg:order-2")}>
-          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+        <div className={cn("min-w-0", flip && "lg:order-2")}>
+          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+            {eyebrow}
+          </Eyebrow>
           <SectionHeading className="mt-4">{title}</SectionHeading>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
 
@@ -184,6 +190,7 @@ export function FeatureRow({
 export function FeatureBand({
   eyebrow,
   eyebrowIcon,
+  annotation,
   title,
   body,
   visual,
@@ -191,6 +198,7 @@ export function FeatureBand({
 }: {
   eyebrow: string;
   eyebrowIcon?: PhosphorIcon;
+  annotation?: string;
   title: React.ReactNode;
   body: React.ReactNode;
   visual: React.ReactNode;
@@ -207,13 +215,187 @@ export function FeatureBand({
         className="mx-auto max-w-6xl"
       >
         <div className="mx-auto max-w-2xl text-center">
-          <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
+          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+            {eyebrow}
+          </Eyebrow>
           <SectionHeading className="mt-4">{title}</SectionHeading>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
         </div>
         <div className="mt-12">{visual}</div>
       </motion.div>
     </section>
+  );
+}
+
+/* ── Breather (quiet full-width text-only line, no mockup) ───────────────────*/
+
+/**
+ * A deliberate pause in the page rhythm: one large, centered line on empty space,
+ * no visual. Used for the honesty thread ("Verify any event yourself…") and the
+ * quiet closing-adjacent statements, so the page breathes instead of stacking
+ * identical text+mockup blocks.
+ */
+export function Breather({
+  children,
+  sub,
+  alt = false,
+}: {
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+  alt?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <section className={cn("px-5 py-24 sm:py-32", alt && "border-y border-border bg-surface/40")}>
+      <motion.div
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-100px" }}
+        transition={{ duration: 0.6, ease: EXPO }}
+        className="mx-auto max-w-3xl text-center"
+      >
+        <p
+          className="text-balance tracking-[-0.02em] text-foreground"
+          style={{ fontWeight: 400, fontSize: "clamp(1.5rem, 3.4vw, 2.35rem)", lineHeight: 1.2 }}
+        >
+          {children}
+        </p>
+        {sub && (
+          <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">
+            {sub}
+          </p>
+        )}
+      </motion.div>
+    </section>
+  );
+}
+
+/* ── Screen.studio slot (the "watch it happen" mechanism moment) ─────────────*/
+
+/**
+ * A full-width recording slot reserved for the 1-2 moments per page where MOTION
+ * is the point (the feed streaming, a rule firing, the undo executing, the chain
+ * breaking). A plain rounded frame — no browser chrome — with a "Demo recording"
+ * label and a play affordance. Drop a real Screen.studio export at `src` (with an
+ * optional `poster`) and it plays inline; until then it shows the framed preview.
+ */
+export function ScreenStudioSlot({
+  eyebrow,
+  eyebrowIcon,
+  annotation,
+  title,
+  body,
+  src,
+  poster,
+  label = "Demo recording",
+  alt = false,
+}: {
+  eyebrow: string;
+  eyebrowIcon?: PhosphorIcon;
+  annotation?: string;
+  title: React.ReactNode;
+  body: React.ReactNode;
+  src?: string;
+  poster?: string;
+  label?: string;
+  alt?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
+      <motion.div
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-120px" }}
+        transition={{ duration: 0.55, ease: EXPO }}
+        className="mx-auto max-w-5xl"
+      >
+        <div className="mx-auto max-w-2xl text-center">
+          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+            {eyebrow}
+          </Eyebrow>
+          <SectionHeading className="mt-4">{title}</SectionHeading>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">
+            {body}
+          </p>
+        </div>
+        <div className="mt-12">
+          <ScreenStudioFrame label={label} src={src} poster={poster} />
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
+function ScreenStudioFrame({
+  label,
+  src,
+  poster,
+}: {
+  label: string;
+  src?: string;
+  poster?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+
+  const play = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    void v.play();
+    setPlaying(true);
+  };
+
+  return (
+    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border bg-surface sm:aspect-[16/9]">
+      {/* Quiet label, top-left */}
+      <span className="absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-md border border-border bg-card/80 px-2 py-1 text-[11px] font-medium text-muted backdrop-blur">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+        {label}
+      </span>
+
+      {src ? (
+        <video
+          ref={videoRef}
+          src={src}
+          poster={poster}
+          playsInline
+          muted
+          loop
+          controls={playing}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        // Placeholder until the recording is dropped in: a calm console-tinted wash.
+        <div
+          aria-hidden
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(80% 80% at 50% 30%, rgb(var(--accent) / 0.06), transparent 70%)",
+          }}
+        />
+      )}
+
+      {/* Play affordance — hidden once a real recording is playing */}
+      {!playing && (
+        <button
+          type="button"
+          onClick={src ? play : undefined}
+          aria-label={src ? "Play demo recording" : "Demo recording placeholder"}
+          className={cn(
+            "absolute inset-0 z-10 grid place-items-center outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+            !src && "cursor-default",
+          )}
+        >
+          <span className="grid h-16 w-16 place-items-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur transition-transform duration-150 ease-out hover:scale-105 active:scale-95">
+            <Play size={22} weight="fill" className="ml-0.5 text-accent" />
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 
