@@ -790,3 +790,38 @@ is a net move toward DESIGN.md. Step 1 of the Gateway flow reads as complete on 
 because a provider+client are always pre-selected — a valid selection — matching
 "checks off once selected". No logic/API/credential/executor/event-chain files were
 touched; the live state polls the existing `/api/events` first-event signal only.
+
+# Phase 14: Product sub-pages rebuild (editorial structure + real components)
+
+The four `/product/*` pages are rebuilt as substantial tours of each pillar's
+sub-features, with Attio-style rhythm (varied section shapes, quiet breathers,
+1-2 Screen.studio mechanism moments per page). Static UI renders faithful real
+console components; dynamic moments reserve Screen.studio slots. No fake traction,
+no all-caps labels, sentence-case headlines with periods. Mobile: wide tables pan
+horizontally inside showcase frames instead of clipping.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/product/showcase-evidence-panel.tsx` | Reversibility hero: faithful evidence record slice (ChainRow/HashCompare from chain-bits). |
+| `apps/web/components/marketing/product/showcase-runs.tsx` | Monitor Runs section: faithful RUNS_GRID with IntegrityBadge and RunSummary mock rows. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/product/sections.tsx` | Breather, ScreenStudioSlot, FeatureBand; mobile hero padding; FeatureRow min-w-0 stacking. |
+| `apps/web/components/marketing/product/primitives.tsx` | ShowcaseFrame hairline-only; ShowcaseScroll for mobile table pan. |
+| `apps/web/app/product/monitor/page.tsx` | Tour: Activity (Screen.studio), Runs, Agents, Costs, honesty breather. |
+| `apps/web/app/product/governance/page.tsx` | Tour: Rules, Rule firing (Screen.studio), Rule activity, Approvals, Trust tiers. |
+| `apps/web/app/product/reversibility/page.tsx` | Evidence hero, Causal undo, undo Screen.studio, Connectors, breather. |
+| `apps/web/app/product/integrity/page.tsx` | Hero, Hash chain Screen.studio + static row, Checkpoints, Verifier, breather. |
+| `apps/web/components/marketing/product/showcase-*.tsx` | Real console components; mobile scroll; sentence-case labels. |
+| `apps/web/app/console/chain-bits.tsx` | Tag labels to sentence case (shared with marketing). |
+| `CHANGES.md` | This section. |
+
+## Notes
+
+Landing/home untouched. Screen.studio slots ship as framed placeholders until
+recordings are dropped at `src`.
