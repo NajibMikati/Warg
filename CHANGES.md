@@ -1045,3 +1045,66 @@ instead of a single improvised table.
 | `apps/web/components/marketing/product/showcase-hashblock.tsx` | Verdict caption stacked + cross-fade (no height jump). |
 | `apps/web/components/marketing/product/showcase-costs.tsx` | Full console composition: strip + By agent + By model + Top runs. |
 | `apps/web/app/product/*/page.tsx`, `*/layout.tsx`, `app/page.tsx`, `app/layout.tsx` | Em-dashes removed from copy and titles. |
+
+# Phase 20 - Gmail + Google Sheets connectors (Composio-executed)
+
+**Branch:** `main`
+
+OAuth was added for Slack, Gmail, and Google Sheets, but connecting them did
+nothing: only GitHub and Shopify had descriptors that consumed Composio, Slack is
+approval-routing via its own app, and Gmail/Sheets were catalog placeholders. This
+phase closes the gap between "OAuth connected" and "the connection does real work"
+for Gmail and Google Sheets, and makes connection liveness verifiable.
+
+The key move: these connectors execute through **Composio's tool API**
+(`POST /api/v3/tools/execute/{slug}`) rather than a stored token. Google access
+tokens expire hourly; copying one into warg's store would go stale. Instead the
+connectors declare **no credentialKeys** (the connected account is the credential)
+and `perform()` runs the inverse via Composio, scoped to `warg:<accountId>`, which
+Composio keeps live and refreshed. This is an additive `composio` field on
+`ConnectorRuntime`; every existing connector and test is untouched.
+
+## What changed
+
+- **Google Sheets connector (genuinely reversible).** `clear_sheet_values` clears
+  the exact range an append wrote (`GOOGLESHEETS_CLEAR_VALUES`);
+  `restore_sheet_values` rewrites the captured prior cell values
+  (`GOOGLESHEETS_VALUES_UPDATE`). Like Postgres, it declines (recorded mode)
+  without the coordinates / prior state rather than guess. Distinct inverse names
+  so it never shadows Postgres' generic create/update/delete_record.
+- **Gmail connector (honest compensation).** A sent email cannot be unsent, so the
+  default stays `irreversible`; `send_correction_email` sends a follow-up
+  correction to the same recipient (`GMAIL_SEND_EMAIL`). Opt in per account with a
+  rule `send_email -> compensable, inverse send_correction_email`.
+- **Reversibility defaults** gain `append_sheet_row -> clear_sheet_values` and
+  `update_sheet_values -> restore_sheet_values` (both reversible), so the cone
+  preview and coverage panel light up once connected.
+- **Verification.** `GET /api/connectors/<id>/status` asks Composio whether the
+  account's connection is `ACTIVE` and returns only the status (never a token) -
+  the honest answer to "will it work after I connect?".
+- **Catalog.** Gmail and Google Sheets are now native OAuth cards (one-click
+  Connect, no API-key paste path, Reconnect/Disconnect menu); Google Sheets left
+  the coming-soon list. Added a Gmail brand mark.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/composio-execute.ts` | Execute one Composio tool for an account, server-to-server, scoped to its user id; never throws (maps failures to recorded/failed). |
+| `apps/web/lib/connectors/googlesheets.ts` | Google Sheets connector: clear/restore inverses via Composio; refuses without coordinates / prior values. |
+| `apps/web/lib/connectors/gmail.ts` | Gmail connector: send a correction to the original recipient when a send is undone. |
+| `apps/web/app/api/connectors/[id]/status/route.ts` | Connection liveness check (Composio ACTIVE), non-secret status only. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/types.ts` | Additive optional `composio?: { userId }` on `ConnectorRuntime` for tool-API execution. |
+| `apps/web/lib/connectors/registry.ts` | Register the Gmail and Google Sheets connectors. |
+| `apps/web/lib/connectors/catalog.ts` | `nativeOAuth()` cards for Gmail + Sheets; remove Sheets from coming-soon. |
+| `apps/web/lib/executors/registry.ts` | Thread `composio: { userId }` into the connector runtime when Composio is configured. |
+| `apps/web/lib/reversibility.ts` | Default rules for sheet append/update inverses; note the Gmail opt-in on send_email. |
+| `apps/web/app/api/connectors/[id]/callback/route.ts` | Honest OAuth hint for token-less Composio connectors. |
+| `apps/web/app/console/settings/brand-marks.tsx` | Gmail brand mark. |
+| `apps/web/test/connectors.test.ts` | Tests: registry ownership, sheet/gmail inverse building + declines, Composio-execute perform() success/failure/unconfigured. |
+| `apps/web/pages/docs/connectors.mdx`, `.env.example` | Document the Composio-executed connectors, verification, and the two new auth config ids. |

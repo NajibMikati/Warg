@@ -7,7 +7,7 @@
  *   • credential resolution reads the customer's config, never a warg key.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import type { CompensationContext, SealedEvent } from "@accountability/core";
 import { resolveInverse, connectorForAction, connectorById } from "../lib/connectors/registry";
 import { buildConnectorExecutor } from "../lib/connectors/executor";
@@ -17,6 +17,8 @@ import { stripeConnector } from "../lib/connectors/stripe";
 import { githubConnector } from "../lib/connectors/github";
 import { shopifyConnector } from "../lib/connectors/shopify";
 import { postgresConnector } from "../lib/connectors/postgres";
+import { googleSheetsConnector } from "../lib/connectors/googlesheets";
+import { gmailConnector } from "../lib/connectors/gmail";
 import { NATIVE_CARDS, SOON_CARDS, capabilityLabels, CAPABILITY_LABEL } from "../lib/connectors/catalog";
 
 function ctx(
@@ -47,7 +49,16 @@ describe("registry: action ownership", () => {
     expect(connectorForAction("refund_order")?.id).toBe("shopify");
     expect(connectorForAction("restock_inventory")?.id).toBe("shopify");
     expect(connectorForAction("update_record")?.id).toBe("postgres");
+    expect(connectorForAction("clear_sheet_values")?.id).toBe("googlesheets");
+    expect(connectorForAction("restore_sheet_values")?.id).toBe("googlesheets");
+    expect(connectorForAction("send_correction_email")?.id).toBe("gmail");
     expect(connectorForAction("nonexistent")).toBeNull();
+  });
+
+  it("Google Sheets never shadows Postgres' generic record inverses", () => {
+    // Distinct inverse names keep first-match resolution stable.
+    expect(connectorForAction("create_record")?.id).toBe("postgres");
+    expect(connectorForAction("delete_record")?.id).toBe("postgres");
   });
 
   it("connectorById finds native descriptors", () => {
@@ -219,6 +230,135 @@ describe("connector executor: declines record, plans perform", () => {
     expect(result.executed).toBe(true);
     expect(result.outcome.rows_affected).toBe(1);
     expect(seen[0]![0]!.text).toContain('UPDATE "users"');
+  });
+});
+
+describe("google sheets inverses (reversible, refuses to guess)", () => {
+  it("clears the written range it appended", () => {
+    const out = resolveInverse(
+      "clear_sheet_values",
+      ctx("clear_sheet_values", { spreadsheet_id: "ss_1", range: "Sheet1!A2:C2" }),
+    );
+    expect(out?.connector.id).toBe("googlesheets");
+    const p = plan(out);
+    expect((p.request as { tool: string }).tool).toBe("GOOGLESHEETS_CLEAR_VALUES");
+    const args = (p.request as { args: Record<string, unknown> }).args;
+    expect(args.spreadsheet_id).toBe("ss_1");
+    expect(args.range).toBe("Sheet1!A2:C2");
+    expect(p.destructive).toBe(true);
+  });
+
+  it("declines a clear without the written range", () => {
+    const out = resolveInverse("clear_sheet_values", ctx("clear_sheet_values", { spreadsheet_id: "ss_1" }));
+    expect(isDecline(out!.outcome)).toBe(true);
+  });
+
+  it("restores captured prior cell values", () => {
+    const out = resolveInverse(
+      "restore_sheet_values",
+      ctx("restore_sheet_values", { spreadsheet_id: "ss_1", sheet_name: "Sheet1", first_cell_location: "A1" }),
+      { values: [["Ada", "Lovelace"]] },
+    );
+    const p = plan(out);
+    expect((p.request as { tool: string }).tool).toBe("GOOGLESHEETS_VALUES_UPDATE");
+    const args = (p.request as { args: Record<string, unknown> }).args;
+    expect(args.spreadsheet_id).toBe("ss_1");
+    expect(args.sheet_name).toBe("Sheet1");
+    expect(args.first_cell_location).toBe("A1");
+    expect(args.values).toEqual([["Ada", "Lovelace"]]);
+  });
+
+  it("refuses to restore when no prior values were captured", () => {
+    const out = resolveInverse(
+      "restore_sheet_values",
+      ctx("restore_sheet_values", { spreadsheet_id: "ss_1", sheet_name: "Sheet1" }),
+    );
+    expect(isDecline(out!.outcome)).toBe(true);
+    expect((out!.outcome as { decline: string }).decline).toContain("no confirmed prior cell values");
+  });
+});
+
+describe("gmail inverse (compensable correction)", () => {
+  it("builds a correction to the original recipient", () => {
+    const out = resolveInverse(
+      "send_correction_email",
+      ctx("send_correction_email", { to: "dana@acme.com", subject: "Your refund" }),
+    );
+    expect(out?.connector.id).toBe("gmail");
+    const p = plan(out);
+    expect((p.request as { tool: string }).tool).toBe("GMAIL_SEND_EMAIL");
+    const args = (p.request as { args: Record<string, unknown> }).args;
+    expect(args.recipient_email).toBe("dana@acme.com");
+    expect(args.subject).toBe("Correction: Your refund");
+    expect(typeof args.body).toBe("string");
+  });
+
+  it("declines without a recipient to correct", () => {
+    const out = resolveInverse("send_correction_email", ctx("send_correction_email", { subject: "x" }));
+    expect(isDecline(out!.outcome)).toBe(true);
+  });
+});
+
+describe("composio-executed connectors run through the tool API", () => {
+  afterEach(() => {
+    delete process.env.COMPOSIO_API_KEY;
+  });
+
+  it("executes a Sheets clear via Composio and reports executed", async () => {
+    process.env.COMPOSIO_API_KEY = "composio-test-key";
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchImpl = (async (url: unknown, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? "{}")) });
+      return new Response(JSON.stringify({ successful: true, data: { clearedRange: "Sheet1!A2:C2" } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    const exec = buildConnectorExecutor(googleSheetsConnector, {
+      credentials: {},
+      apiBase: "",
+      composio: { userId: "warg:default" },
+      fetchImpl,
+    });
+    const result = await exec.execute(
+      ctx("clear_sheet_values", { spreadsheet_id: "ss_1", range: "Sheet1!A2:C2" }),
+    );
+    expect(result.executed).toBe(true);
+    expect(result.outcome.composio).toBe("GOOGLESHEETS_CLEAR_VALUES");
+    expect(calls[0]!.url).toContain("/api/v3/tools/execute/GOOGLESHEETS_CLEAR_VALUES");
+    expect((calls[0]!.body as { user_id: string }).user_id).toBe("warg:default");
+  });
+
+  it("records (not executes) when the tool reports a failure", async () => {
+    process.env.COMPOSIO_API_KEY = "composio-test-key";
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ successful: false, error: "range not found" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as unknown as typeof fetch;
+
+    const exec = buildConnectorExecutor(gmailConnector, {
+      credentials: {},
+      apiBase: "",
+      composio: { userId: "warg:default" },
+      fetchImpl,
+    });
+    const result = await exec.execute(
+      ctx("send_correction_email", { to: "dana@acme.com", subject: "Hi" }),
+    );
+    expect(result.executed).toBe(false);
+    expect(result.error).toContain("range not found");
+  });
+
+  it("does not execute when Composio is unconfigured (records instead)", async () => {
+    // No composio runtime context ⇒ the connector cannot act.
+    const exec = buildConnectorExecutor(gmailConnector, { credentials: {}, apiBase: "" });
+    const result = await exec.execute(
+      ctx("send_correction_email", { to: "dana@acme.com", subject: "Hi" }),
+    );
+    expect(result.executed).toBe(false);
+    expect(String(result.outcome.reason)).toContain("unavailable");
   });
 });
 

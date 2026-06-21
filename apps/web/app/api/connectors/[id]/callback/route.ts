@@ -33,7 +33,9 @@ function oauthHint(connectorId: string, config: Record<string, string>): string 
   if (connectorId === "shopify" && config.shop) return config.shop;
   if (config.token) return config.token.slice(-4);
   if (config.access_token) return config.access_token.slice(-4);
-  return "oauth";
+  // Composio-executed connectors (Gmail, Sheets) store no token; the live
+  // connection is held by Composio, so the hint just reflects how it connected.
+  return "connected via OAuth";
 }
 
 export async function GET(

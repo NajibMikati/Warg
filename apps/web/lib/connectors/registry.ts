@@ -16,6 +16,8 @@ import { stripeConnector } from "./stripe";
 import { githubConnector } from "./github";
 import { shopifyConnector } from "./shopify";
 import { postgresConnector } from "./postgres";
+import { gmailConnector } from "./gmail";
+import { googleSheetsConnector } from "./googlesheets";
 import { connectorSupports, type Connector, type InverseOutcome, type PriorState } from "./types";
 
 /** Every native connector, in matching order (first match wins). */
@@ -24,6 +26,8 @@ export const CONNECTORS: readonly Connector[] = [
   githubConnector,
   shopifyConnector,
   postgresConnector,
+  googleSheetsConnector,
+  gmailConnector,
 ];
 
 export function connectorById(id: string): Connector | null {

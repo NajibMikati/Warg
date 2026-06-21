@@ -154,6 +154,13 @@ export interface ConnectorRuntime {
   fetchImpl?: typeof fetch;
   /** Postgres only: a transactional runner the host provides. */
   sql?: SqlRunner;
+  /**
+   * Composio execution context for connectors whose perform() runs through the
+   * Composio tool API instead of a stored token (Gmail, Google Sheets). `userId`
+   * is the account's Composio entity (warg:accountId). Absent when Composio is
+   * unconfigured, in which case those connectors record instead of executing.
+   */
+  composio?: { userId: string };
 }
 
 export interface Connector {

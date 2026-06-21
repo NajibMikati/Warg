@@ -33,6 +33,7 @@ import { buildConnectorExecutor } from "@/lib/connectors/executor";
 import { resolveCredentials, apiBaseFor } from "@/lib/connectors/credentials";
 import { connectorSupports, type Connector } from "@/lib/connectors/types";
 import { getPostgresRunner } from "@/lib/connectors/postgres-runtime";
+import { isComposioConfigured, userIdFor } from "@/lib/connectors/composio";
 
 /** Executor kinds: the platform arms plus every native connector id. */
 export type ExecutorKind = "sdk" | "webhook" | "mcp" | (typeof CONNECTORS)[number]["id"];
@@ -213,6 +214,11 @@ export async function buildAccountRegistry(
               connector.id === "postgres"
                 ? getPostgresRunner(creds.credentials.connection_string)
                 : undefined,
+            // Composio-executed connectors (Gmail, Sheets) act through the
+            // account's Composio entity rather than a stored token.
+            composio: isComposioConfigured()
+              ? { userId: userIdFor(accountId) }
+              : undefined,
           }),
         );
       } catch {

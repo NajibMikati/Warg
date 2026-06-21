@@ -73,13 +73,16 @@ export const DEFAULT_RULES: ReversibilityRule[] = [
   { action_type: "update_record", classification: "reversible", inverse_action: "update_record", note: "Restore the previous field values when captured." },
   { action_type: "add_to_list", classification: "reversible", inverse_action: "remove_from_list", note: "Remove the item that was added." },
   { action_type: "remove_from_list", classification: "reversible", inverse_action: "add_to_list", note: "Re-add the item that was removed." },
+  // Google Sheets (executed through the connected account via Composio).
+  { action_type: "append_sheet_row", classification: "reversible", inverse_action: "clear_sheet_values", note: "Clear the range that was appended to the sheet." },
+  { action_type: "update_sheet_values", classification: "reversible", inverse_action: "restore_sheet_values", note: "Restore the captured prior cell values. Refuses without them." },
   // Compensable (K) — externally observable; undo runs a forward inverse.
   { action_type: "issue_refund", classification: "compensable", inverse_action: "charge", note: "Re-charge the customer to reverse the refund." },
   { action_type: "charge", classification: "compensable", inverse_action: "issue_refund", note: "Refund the charge." },
   // Pivot — point of no return.
   { action_type: "place_order", classification: "pivot", inverse_action: null, note: "Order placement is the point of no return." },
   // Irreversible (X) — no compensation possible.
-  { action_type: "send_email", classification: "irreversible", inverse_action: null, note: "External email already delivered; cannot be unsent." },
+  { action_type: "send_email", classification: "irreversible", inverse_action: null, note: "External email already delivered; cannot be unsent. Connect Gmail and set this compensable with inverse send_correction_email to send a follow-up correction." },
   { action_type: "settle_payment", classification: "irreversible", inverse_action: null, note: "Settled payment cannot be reversed automatically." },
 ];
 

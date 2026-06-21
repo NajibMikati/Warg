@@ -74,6 +74,25 @@ function native(
   };
 }
 
+/**
+ * An OAuth-only native card: one-click Connect with no API-key paste fallback
+ * (Composio holds the connection; there is nothing to paste). No drawer, so the
+ * console renders Connect / Reconnect / Disconnect straight from the card.
+ */
+function nativeOAuth(connectorId: string, name: string, description: string): CatalogCard {
+  const connector = connectorById(connectorId);
+  const labels = connector ? capabilityLabels(connector) : [];
+  return {
+    name,
+    category: connector?.category ?? "Productivity",
+    description,
+    status: "configurable",
+    labels,
+    connectorId,
+    oauth: true,
+  };
+}
+
 function soon(name: string, category: ConnectorCategory, description: string): CatalogCard {
   return { name, category, description, status: "soon", labels: ["Coming soon"] };
 }
@@ -104,12 +123,14 @@ export const MCP_UNIVERSAL = {
   labels: [CAPABILITY_LABEL["mcp-only"], CAPABILITY_LABEL["routes-approvals"], CAPABILITY_LABEL.compensates],
 } as const;
 
-/** The four native, descriptor-backed connectors shipped on the platform. */
+/** The native, descriptor-backed connectors shipped on the platform. */
 export const NATIVE_CARDS: CatalogCard[] = [
   native("stripe", "Stripe", "Refund charges, cancel subscriptions, debit balances with a restricted key.", "stripe"),
   native("github", "GitHub", "Close pull requests and issues it opened; delete branches it created.", "github"),
   native("shopify", "Shopify", "Refund orders and restock inventory with your Admin API token.", "shopify"),
   native("postgres", "Postgres", "Restore rows inside a transaction from captured prior state. Refuses without it.", "postgres"),
+  nativeOAuth("googlesheets", "Google Sheets", "Clear an appended range or restore captured prior cell values. Refuses without coordinates."),
+  nativeOAuth("gmail", "Gmail", "Send a follow-up correction to the same recipient when an email send is undone."),
 ];
 
 /** Honest roadmap cards — every one shows its real product logo, none pretend to
@@ -135,7 +156,6 @@ export const SOON_CARDS: CatalogCard[] = [
   // Productivity
   soon("Notion", "Productivity", "Archive or restore pages on undo."),
   soon("Airtable", "Productivity", "Revert row and field edits."),
-  soon("Google Sheets", "Productivity", "Revert row and cell edits."),
   soon("Asana", "Productivity", "Reopen or delete tasks on undo."),
   soon("Trello", "Productivity", "Restore cards moved or archived."),
   soon("ClickUp", "Productivity", "Revert task status changes."),
