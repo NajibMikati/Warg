@@ -38,6 +38,7 @@ export default function GovernanceProductPage() {
           eyebrow="Rule activity"
           eyebrowIcon={ListChecks}
           annotation="/ replayed over real evidence"
+          align="split"
           title="See the rules catch real traffic."
           body="Every firing is linked to the exact event that triggered it: the matched condition, the observed value, and a click straight through to the action in Monitor."
           visual={<RuleActivityShowcase />}

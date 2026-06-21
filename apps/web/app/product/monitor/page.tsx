@@ -14,11 +14,12 @@ import { AgentsShowcase } from "@/components/marketing/product/showcase-agents";
 import { CostsShowcase } from "@/components/marketing/product/showcase-costs";
 
 /*
- * MONITOR - a tour of the pillar's sub-features: Activity, Runs, Agents, Costs.
- * Every surface is a real console component, fully visible (wide tables in
- * full-width bands, the narrow cost rollup in a two-column row). The hero feed
- * streams on its own, so there is no separate video. Rhythm alternates band/row
- * so no two sections read the same; the honesty thread closes as a breather.
+ * MONITOR - a tour of the pillar's sub-features: Activity, Runs, Costs, Agents.
+ * Every surface is a real console component shown full-width (the tables are wide
+ * and need the room). The hero feed streams on its own, so there is no separate
+ * video. The band headers alternate split / centered / split, and the tint
+ * alternates, so no two sections read the same; the honesty thread closes as a
+ * breather.
  */
 export default function MonitorProductPage() {
   return (
@@ -38,6 +39,7 @@ export default function MonitorProductPage() {
           eyebrow="Runs"
           eyebrowIcon={Path}
           annotation="/ a run is a session"
+          align="split"
           title="Every session, end to end."
           body="A run is one agent execution, derived from the event chain, never stored. Duration, actions, approvals, undos, cost, and integrity, all in one row that opens the full timeline."
           visual={<RunsShowcase />}
@@ -55,6 +57,7 @@ export default function MonitorProductPage() {
         <FeatureBand
           eyebrow="Agents"
           eyebrowIcon={Robot}
+          align="split"
           title="Every agent, accounted for."
           body="One workspace key can carry any number of agents. Each appears the moment it sends its first event, with its run count, status mix, and a verified column recomputed from its own chain."
           visual={<AgentsShowcase />}

@@ -301,7 +301,12 @@ export function StreamConveyor<T>({
         });
       });
       trimT = setTimeout(() => {
-        if (alive) setBuffer((prev) => prev.slice(0, visible));
+        if (!alive) return;
+        // Slide is done: drop the overflow row and release the compositor layer
+        // (sliding=false → will-change:auto) so static text isn't kept on its own
+        // layer between ticks, which can subtly re-rasterize/blur it.
+        setBuffer((prev) => prev.slice(0, visible));
+        setSliding(false);
       }, slideMs + 60);
       settleT = setTimeout(() => {
         if (alive) setSettled((prev) => new Set(prev).add(id));
@@ -329,11 +334,17 @@ export function StreamConveyor<T>({
         style={{
           transform: `translateY(${translate}px)`,
           transition: sliding ? `transform ${slideMs}ms ${CONVEYOR_EASE}` : "none",
-          willChange: "transform",
+          // Only promote to a layer while actually sliding; a permanent
+          // will-change keeps text on its own layer and can blur it.
+          willChange: sliding ? "transform" : "auto",
+          backfaceVisibility: "hidden",
         }}
       >
         {buffer.map((item, i) => (
-          <div key={idOf(item)}>
+          // Lock each row to the measured pixel height so the stacked rows always
+          // sum to exactly the clip height - no sub-pixel sliver of the next row
+          // peeking through as the track slides.
+          <div key={idOf(item)} style={rowH ? { height: rowH } : undefined}>
             {renderRow(item, { settled: settled.has(idOf(item)), index: i + 1 })}
           </div>
         ))}

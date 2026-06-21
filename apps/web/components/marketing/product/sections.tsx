@@ -14,11 +14,40 @@
  */
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import { Check, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { DASHBOARD_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { EXPO, Eyebrow, SectionHeading } from "./primitives";
+import { Eyebrow, SectionHeading, useInViewOnce } from "./primitives";
+
+/* ── Reveal ──────────────────────────────────────────────────────────────────
+ * Scroll-in entrance for every section block. The TRIGGER is the same one-shot
+ * in-view hook every showcase uses (reliable), but the MOTION lives in CSS
+ * (.warg-reveal) rather than Framer's `y` prop: CSS transitions run off the main
+ * thread, so the rise never stutters behind layout/scroll work the way a
+ * main-thread rAF animation does. Only transform + opacity move, so the block's
+ * box is the same size before and after - no reflow, no flicker. data-shown
+ * latches true the first time the block enters view and never flips back. */
+function Reveal({
+  children,
+  className,
+  delay = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  const { ref, inView } = useInViewOnce<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      data-shown={inView ? "true" : undefined}
+      className={cn("warg-reveal", className)}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
 
 /* ── Hero ──────────────────────────────────────────────────────────────────
  * Centered copy over one fully-visible product preview (Linear / Vercel / Attio
@@ -142,17 +171,12 @@ export function FeatureRow({
   /** Tinted section background for vertical rhythm (alternate true/false). */
   alt?: boolean;
 }) {
-  const reduce = useReducedMotion();
   // The visual gets a touch more room than the copy (Attio-style), so the dense
   // table/card surfaces sit comfortably without clipping. Tracks flip with the
   // layout so the visual is always the wider (56%) column.
   return (
     <section className={cn("px-5 py-16 sm:py-24 lg:py-28", alt && "border-y border-border bg-surface/40")}>
-      <motion.div
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-120px" }}
-        transition={{ duration: 0.55, ease: EXPO }}
+      <Reveal
         className={cn(
           "mx-auto grid max-w-6xl items-center gap-8 sm:gap-10 lg:gap-14",
           flip
@@ -183,7 +207,7 @@ export function FeatureRow({
         </div>
 
         <div className={cn("min-w-0", flip && "lg:order-1")}>{visual}</div>
-      </motion.div>
+      </Reveal>
     </section>
   );
 }
@@ -191,9 +215,13 @@ export function FeatureRow({
 /* ── Feature band (full-width visual under a centered heading) ───────────────*/
 
 /**
- * A wide alternative to FeatureRow: the copy is centered above a single
- * full-width visual instead of beside it. Used to break the alternating
- * two-column rhythm so pages don't all read identically.
+ * A wide alternative to FeatureRow for surfaces that need the full width (wide
+ * console tables): the copy sits above a single full-width visual. Two header
+ * treatments break the rhythm so consecutive bands never read identically:
+ *   - "center" (default): the copy is centered over the visual.
+ *   - "split": eyebrow + title on the left, body on the right (a Stripe/Linear
+ *     two-column section header). It also reads as left-aligned, which sits
+ *     better above a left-aligned data table than a centered heading does.
  */
 export function FeatureBand({
   eyebrow,
@@ -203,6 +231,7 @@ export function FeatureBand({
   body,
   visual,
   alt = false,
+  align = "center",
 }: {
   eyebrow: string;
   eyebrowIcon?: PhosphorIcon;
@@ -211,26 +240,34 @@ export function FeatureBand({
   body: React.ReactNode;
   visual: React.ReactNode;
   alt?: boolean;
+  align?: "center" | "split";
 }) {
-  const reduce = useReducedMotion();
   return (
     <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
-      <motion.div
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-120px" }}
-        transition={{ duration: 0.55, ease: EXPO }}
-        className="mx-auto max-w-6xl"
-      >
-        <div className="mx-auto max-w-2xl text-center">
-          <Eyebrow icon={eyebrowIcon} annotation={annotation}>
-            {eyebrow}
-          </Eyebrow>
-          <SectionHeading className="mt-4">{title}</SectionHeading>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
-        </div>
+      <Reveal className="mx-auto max-w-6xl">
+        {align === "split" ? (
+          <div className="grid gap-x-12 gap-y-3 md:grid-cols-2 md:items-end">
+            <div className="min-w-0">
+              <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+                {eyebrow}
+              </Eyebrow>
+              <SectionHeading className="mt-4">{title}</SectionHeading>
+            </div>
+            <p className="max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px] md:pb-1">
+              {body}
+            </p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-2xl text-center">
+            <Eyebrow icon={eyebrowIcon} annotation={annotation}>
+              {eyebrow}
+            </Eyebrow>
+            <SectionHeading className="mt-4">{title}</SectionHeading>
+            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
+          </div>
+        )}
         <div className="mt-12">{visual}</div>
-      </motion.div>
+      </Reveal>
     </section>
   );
 }
@@ -252,16 +289,9 @@ export function Breather({
   sub?: React.ReactNode;
   alt?: boolean;
 }) {
-  const reduce = useReducedMotion();
   return (
     <section className={cn("px-5 py-24 sm:py-32", alt && "border-y border-border bg-surface/40")}>
-      <motion.div
-        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.6, ease: EXPO }}
-        className="mx-auto max-w-3xl text-center"
-      >
+      <Reveal className="mx-auto max-w-3xl text-center">
         <p
           className="text-balance tracking-[-0.02em] text-foreground"
           style={{ fontWeight: 400, fontSize: "clamp(1.5rem, 3.4vw, 2.35rem)", lineHeight: 1.2 }}
@@ -273,7 +303,7 @@ export function Breather({
             {sub}
           </p>
         )}
-      </motion.div>
+      </Reveal>
     </section>
   );
 }
@@ -291,30 +321,20 @@ export function SubFeatureGrid({
   title: React.ReactNode;
   items: { icon: PhosphorIcon; title: string; desc: string }[];
 }) {
-  const reduce = useReducedMotion();
   return (
     <section className="px-5 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl">
-        <div className="max-w-2xl">
+        <Reveal className="max-w-2xl">
           <Eyebrow icon={eyebrowIcon}>{eyebrow}</Eyebrow>
           <SectionHeading className="mt-4">{title}</SectionHeading>
-        </div>
-        <motion.div
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: "-100px" }}
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }}
-          className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {items.map((it) => {
+        </Reveal>
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((it, i) => {
             const Icon = it.icon;
             return (
-              <motion.div
+              <Reveal
                 key={it.title}
-                variants={{
-                  hidden: reduce ? { opacity: 0 } : { opacity: 0, y: 12 },
-                  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: EXPO } },
-                }}
+                delay={i * 70}
                 className="rounded-xl border border-border bg-card p-5"
               >
                 <span className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-inset text-accent">
@@ -322,10 +342,10 @@ export function SubFeatureGrid({
                 </span>
                 <h3 className="mt-4 text-[15px] font-medium tracking-[-0.01em] text-foreground">{it.title}</h3>
                 <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">{it.desc}</p>
-              </motion.div>
+              </Reveal>
             );
           })}
-        </motion.div>
+        </div>
       </div>
     </section>
   );
