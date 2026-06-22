@@ -14,6 +14,8 @@ const config: Config = {
         // Surfaces — see DESIGN.md §2 for the spec-token → class mapping.
         background: "rgb(var(--background) / <alpha-value>)", // bg-base
         base: "rgb(var(--background) / <alpha-value>)", // alias of bg-base
+        marketing: "rgb(var(--marketing) / <alpha-value>)", // warm marketing base
+
         surface: "rgb(var(--surface) / <alpha-value>)", // bg-subtle (chrome)
         subtle: "rgb(var(--surface) / <alpha-value>)", // alias of bg-subtle
         card: "rgb(var(--card) / <alpha-value>)", // bg-surface (raised white)

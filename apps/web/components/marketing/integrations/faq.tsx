@@ -69,12 +69,12 @@ function FaqRow({ q, a }: { q: string; a: string }) {
 export function IntegrationsFaq() {
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   return (
-    <section className="px-5 py-20 sm:py-24">
+    <section className="px-5 py-14 sm:py-16">
       <div className="mx-auto max-w-2xl">
         <div ref={ref} data-shown={inView ? "true" : undefined} className="warg-reveal text-center">
           <SectionHeading>Frequently asked questions.</SectionHeading>
         </div>
-        <div className="mt-10">
+        <div className="mt-8">
           {FAQS.map((f) => (
             <FaqRow key={f.q} {...f} />
           ))}

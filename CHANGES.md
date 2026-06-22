@@ -1223,3 +1223,75 @@ No console/app UI changes. Connector descriptors, catalog data, and the
 BrandMark logo component are reused as-is (read-only) so labels and logos stay
 honest. The shared SiteHeader and Section7_Footer are reused; only the nav data
 changed.
+
+# Phase 23 - Integrations page full revamp (hero, bg, sizing, per-connector pages)
+
+**Branch:** `main`
+
+A ground-up rebuild of `/integrations`: a real animated convergence hero, the
+correct warm background pulled from the design system, a properly aligned and
+scaled layout, crisp vector logos under one uniform treatment, and a dedicated
+page for every connector.
+
+## What changed
+
+- **Design-system background.** Added a `--marketing` token (#FCFBF9, warm
+  off-white) to globals.css and a `bg-marketing` Tailwind color. The whole page
+  (and every per-connector page) sits on one consistent warm base; sections
+  differentiate by spacing, not by jarring bg shifts. (The old build hard-coded
+  an inline hex; now it is a token.)
+- **Convergence hero (Canvas, animated).** Real connector logos sit left and
+  right as big rounded tiles; smooth curved bezier wires converge onto the warg
+  mark, with light pulses flowing continuously INWARD and the center breathing.
+  Drawn on a DPR-aware `<canvas>` via requestAnimationFrame (off the layout/paint
+  path), with two Rive-style inputs: `inView` (IntersectionObserver gates the
+  loop) and `hover` (intensifies + speeds the pulses). prefers-reduced-motion
+  renders one clean static frame. Structured behind a clean component seam so a
+  real `.riv` (authored in the Rive editor, wired with the rive-interactive
+  skill's useRive/useStateMachineInput) can replace it with no page change.
+  Note: the skill integrates a `.riv`; it does not author the binary, which needs
+  the Rive editor, so the shipped, deploy-safe hero is Canvas.
+- **Uniform HQ logos.** One `ConnectorLogo` tile (white rounded square, hairline
+  ring, brand's real vector mark centered, glyph scales with size) used in the
+  hero, featured cards, grid, and per-connector pages. Vector marks stay sharp at
+  any size; no blurry raster, no mismatched sizing.
+- **Container, sizing, rhythm.** Every section aligns to one `CONTAINER`
+  (max-w-6xl + consistent padding) with one tight vertical rhythm
+  (py-14/16), featured pulled up under the hero. No mis-scaled blocks, no canyons.
+- **Per-connector pages `/integrations/[slug]`.** Generated from the
+  descriptor-driven entries (`lib/integrations.ts`). Live connectors get the full
+  page (what warg does, the real executable inverses from the descriptor, connect
+  steps + an honest descriptor code block, docs links); coming-soon connectors
+  get a lighter page clearly marked, with no fake connect and a pointer to the
+  universal MCP path. Every featured + grid card links to its own slug page.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/integrations.ts` | Descriptor-driven entries (slug, labels, executable inverses) + the shared CONTAINER; single source for the surface and the [slug] pages. |
+| `apps/web/components/marketing/integrations/logo.tsx` | Uniform crisp-vector ConnectorLogo tile. |
+| `apps/web/components/marketing/integrations/hero-convergence.tsx` | Canvas convergence hero (curved wires, inward pulses, breathing center, inView/hover, reduced-motion static). |
+| `apps/web/app/integrations/[slug]/page.tsx` | Per-connector page template (live full / coming-soon light), static-generated from descriptors. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/globals.css` | Add `--marketing` token; remove the obsolete CSS wire animation (replaced by the Canvas hero). |
+| `apps/web/tailwind.config.ts` | Add the `marketing` color. |
+| `apps/web/app/integrations/page.tsx` | Rebuild on the warm token, the Canvas hero, the shared container, and tight rhythm; CTA scrolls to the grid. |
+| `apps/web/components/marketing/integrations/cards.tsx` | Featured + grid + universal read from descriptor entries, use ConnectorLogo, route to /integrations/[slug], align to CONTAINER with tighter rhythm. |
+| `apps/web/components/marketing/integrations/faq.tsx` | Match the new vertical rhythm. |
+
+## Removed
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/marketing/integrations/wire-convergence.tsx` | Replaced by the Canvas hero-convergence. |
+
+## Untouched by design
+
+No console/app UI changes. Connector descriptors, catalog data, and the BRAND
+logo registry are reused read-only so labels and logos stay honest. The shared
+SiteHeader and Section7_Footer are reused.
