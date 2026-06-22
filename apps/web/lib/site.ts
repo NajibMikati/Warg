@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   ArrowCounterClockwise,
   BookOpen,
-  BracketsCurly,
+  PlugsConnected,
   ClockCounterClockwise,
   Lifebuoy,
   Heartbeat,
@@ -94,10 +94,10 @@ export const DEVELOPERS_MENU: NavMenu = {
           icon: BookOpen,
         },
         {
-          label: "API reference",
-          href: "/docs/api-reference",
-          description: "Endpoints, event schema, responses.",
-          icon: BracketsCurly,
+          label: "Integrations",
+          href: "/integrations",
+          description: "Connectors warg captures, governs, and reverses.",
+          icon: PlugsConnected,
         },
         {
           label: "Changelog",

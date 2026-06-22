@@ -1167,3 +1167,59 @@ fixed:
 | `apps/web/app/console/settings/connectors/page.tsx` | Honor `card.secondaryLabel`; connected OAuth cards keep a drawer item (Approvals setup); accurate `oauth_unconfigured` copy. |
 | `apps/web/test/connectors.test.ts` | Tests: Slack registry ownership, delete/post inverse building + declines, Composio-execute perform(). |
 | `apps/web/pages/docs/connectors.mdx`, `.env.example` | Document the Slack connector and `COMPOSIO_SLACK_AUTH_CONFIG_ID`. |
+
+# Phase 22 - Integrations page (Developers nav)
+
+**Branch:** `main`
+
+A marketing-layer `/integrations` page, structured section-by-section like
+lovable.dev/connect but rendered entirely in warg's restraint: warm off-white
+background (#FCFBF9), Inter + JetBrains Mono, one indigo accent (#5B5BD6, no
+rainbow), sentence-case headlines with periods, no em-dashes. It replaces the
+"API reference" entry in the Developers nav dropdown.
+
+## What it is
+
+- **Hero with the wire-convergence visual.** Real connector app-icons float left
+  and right, joined by thin curved indigo->grey wires that converge inward onto
+  the warg mark at the center: the thesis in one image, every action flows
+  through warg. Built as SVG/CSS now (0..100 viewBox + `non-scaling-stroke` so
+  paths line up with percentage-positioned HTML tiles), with a CSS draw-in on
+  load (`pathLength=1` + stroke-dashoffset, off the main thread). Reduced motion
+  lands on the resolved drawn state. Structured to swap to a `.riv` later.
+- **Featured connectors.** Three restrained near-black->indigo gradient cards
+  (Stripe, GitHub, Shopify), each floating a small console-style surface that
+  mirrors what warg actually does, with a warg-voice one-liner. Soft elevation,
+  hover lift.
+- **Explore all connectors.** A responsive 1/2/3 grid built from the connector
+  catalog. Capability chips ("Executes undo", "Routes approvals", "Captures via
+  MCP", "Coming soon") are read from the descriptors, never hand-typed, so they
+  cannot lie. Every card links to `/docs/connectors`.
+- **Universal + enterprise.** Two side-by-side cards: the universal MCP connector
+  (-> `/docs/mcp`) and a "Need something specific?" contact card (-> `/contact`).
+- **FAQ + closing CTA.** A centered accordion (grid-rows 0fr->1fr, the console's
+  `.ui-reveal`) in honest warg voice, then the shared closing CTA + footer.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/integrations/page.tsx` | The page: warm-bg hero + sections + closing CTA. |
+| `apps/web/app/integrations/layout.tsx` | Route metadata (title/description). |
+| `apps/web/components/marketing/integrations/wire-convergence.tsx` | The hero's signature SVG/CSS wire visual with animated draw-in; real logos via the catalog BrandMark; structured for a future Rive swap. |
+| `apps/web/components/marketing/integrations/cards.tsx` | Featured cards, the descriptor-derived explore grid, and the universal + enterprise pair. |
+| `apps/web/components/marketing/integrations/faq.tsx` | Centered collapsible FAQ in warg voice. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/site.ts` | Developers nav: replace "API reference" with "Integrations" (`/integrations`, PlugsConnected icon). |
+| `apps/web/app/globals.css` | Add `.warg-wire` (stroke draw-in) and `.warg-pop` (tile/node entrance) with reduced-motion fallbacks. |
+
+## Untouched by design
+
+No console/app UI changes. Connector descriptors, catalog data, and the
+BrandMark logo component are reused as-is (read-only) so labels and logos stay
+honest. The shared SiteHeader and Section7_Footer are reused; only the nav data
+changed.

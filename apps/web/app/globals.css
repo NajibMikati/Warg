@@ -663,6 +663,59 @@ body {
   }
 }
 
+/* ── Integrations hero: wire convergence ────────────────────────────────────
+ * The signature visual: connector wires draw inward toward the warg mark on
+ * load, and the icon tiles + center node pop in. Stroke draw uses pathLength=1
+ * so a single 1→0 dashoffset reveals any curve regardless of length. CSS-only so
+ * it runs off the main thread; reduced motion lands on the resolved (drawn)
+ * state with no movement. Build-as-SVG-now so a .riv can replace it later.
+ */
+.warg-wire {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: warg-wire-draw 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: var(--wire-delay, 0ms);
+}
+@keyframes warg-wire-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.warg-pop {
+  opacity: 0;
+  animation: warg-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--pop-delay, 0ms);
+  will-change: transform, opacity;
+}
+@keyframes warg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .warg-wire {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .warg-pop {
+    animation: warg-hero-fade 320ms ease both;
+    transform: none;
+  }
+}
+:root[data-reduce-motion="true"] .warg-wire {
+  stroke-dashoffset: 0;
+  animation: none;
+}
+:root[data-reduce-motion="true"] .warg-pop {
+  animation: warg-hero-fade 320ms ease both;
+  transform: none;
+}
+
 /* ── Governance Canvas (React Flow) — themed to the console design system ──── */
 .warg-flow .react-flow__edge-path {
   stroke: rgb(var(--border-strong));
