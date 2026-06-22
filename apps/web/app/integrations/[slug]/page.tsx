@@ -89,7 +89,7 @@ export default function ConnectorPage({ params }: { params: { slug: string } }) 
   ];
 
   return (
-    <div className="min-h-screen bg-marketing">
+    <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="px-5 pb-8 pt-28 sm:pt-32">
         <div className={CONTAINER}>

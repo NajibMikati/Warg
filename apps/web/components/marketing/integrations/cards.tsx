@@ -22,7 +22,7 @@ import {
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { Eyebrow, SectionHeading, useInViewOnce } from "@/components/marketing/product/primitives";
+import { Eyebrow, SectionHeading } from "@/components/marketing/product/primitives";
 import { ConnectorLogo } from "./logo";
 import {
   LIVE_INTEGRATIONS,
@@ -38,27 +38,18 @@ const MCP_DOCS = "/docs/mcp";
 
 const hrefFor = (e: IntegrationEntry) => `/integrations/${e.slug}`;
 
-/* One calm fade-up per block, gated on scroll-in (the marketing reveal). */
+/* The integrations grid renders all present, not faded-in on scroll: the cards
+ * should already be there. This is a plain layout wrapper (no scroll-in
+ * animation); `delay` is accepted for call-site compatibility and ignored. */
 function Reveal({
   children,
   className,
-  delay = 0,
 }: {
   children: React.ReactNode;
   className?: string;
   delay?: number;
 }) {
-  const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  return (
-    <div
-      ref={ref}
-      data-shown={inView ? "true" : undefined}
-      className={cn("warg-reveal", className)}
-      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
-    >
-      {children}
-    </div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 function SectionHead({

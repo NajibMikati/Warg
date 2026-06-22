@@ -1295,3 +1295,18 @@ page for every connector.
 No console/app UI changes. Connector descriptors, catalog data, and the BRAND
 logo registry are reused read-only so labels and logos stay honest. The shared
 SiteHeader and Section7_Footer are reused.
+
+# Phase 24: Integrations page corrections
+
+Direct fixes to the three reported issues: wrong background, cards animating in,
+and connector clicks landing in docs instead of the site.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/globals.css` | Remove the `--marketing` token: the page now uses the same base surface as the rest of the site. |
+| `apps/web/tailwind.config.ts` | Remove the now-unused `marketing` color. |
+| `apps/web/app/integrations/page.tsx` | Use `bg-background` (matches the rest of the site), not the warm off-white. |
+| `apps/web/app/integrations/[slug]/page.tsx` | Use `bg-background` so per-connector pages match the site. |
+| `apps/web/components/marketing/integrations/cards.tsx` | Render the featured + grid cards all present (no scroll-in "appear" animation); every card still routes to its own `/integrations/[slug]` page on the site, not docs. |

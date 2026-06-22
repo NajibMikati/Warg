@@ -14,10 +14,6 @@
    * Tailwind mapping: bg-base→bg-background, bg-surface→bg-card,
    * bg-subtle→bg-surface, bg-inset→bg-inset. */
   --background: 252 252 253; /* #FCFCFD bg-base */
-  /* Marketing base — a warm off-white for the public marketing surfaces, one
-   * step warmer than the cool app base so landing pages read inviting, not
-   * clinical. Use via bg-marketing; sections differentiate by spacing, not bg. */
-  --marketing: 252 251 249; /* #FCFBF9 */
   --surface: 247 248 249; /* #F7F8F9 bg-subtle (chrome) */
   --card: 255 255 255; /* #FFFFFF bg-surface (raised) */
   --inset: 240 241 243; /* #F0F1F3 bg-inset */
@@ -66,7 +62,6 @@
   --border: 35 38 43; /* #23262B */
   --border-strong: 46 50 57; /* #2E3239 */
 
-  --marketing: 12 13 15; /* dark base = app base */
   --foreground: 242 243 245; /* #F2F3F5 text-primary */
   --secondary-foreground: 182 188 198; /* #B6BCC6 text-secondary */
   --muted-foreground: 123 130 141; /* #7B828D text-muted */

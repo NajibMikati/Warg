@@ -15,17 +15,17 @@ import { CONTAINER } from "@/lib/integrations";
 
 /*
  * INTEGRATIONS - the connector landing, modeled section-by-section on
- * lovable.dev/connect but rendered in warg's restraint: one warm off-white
- * marketing base (bg-marketing, from the design system), Inter + JetBrains Mono,
- * one indigo accent (no rainbow), sentence-case headlines with periods. The hero
- * is a Canvas convergence scene (curved wires + inward pulses into the warg
- * mark); copy and visual compose as one tight unit. Every connector card routes
- * to its own /integrations/[slug] page. No console/app changes.
+ * lovable.dev/connect but rendered in warg's restraint: the same base surface as
+ * the rest of the site (bg-background), Inter + JetBrains Mono, one indigo accent
+ * (no rainbow), sentence-case headlines with periods. The hero is a Canvas
+ * convergence scene (curved wires + inward pulses into the warg mark); copy and
+ * visual compose as one tight unit. Every connector card routes to its own
+ * /integrations/[slug] page. No console/app changes.
  */
 export default function IntegrationsPage() {
   const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
   return (
-    <div className="min-h-screen bg-marketing">
+    <div className="min-h-screen bg-background">
       <SiteHeader />
       <main>
         {/* ── Hero: copy + convergence visual as one composed unit ───────── */}
