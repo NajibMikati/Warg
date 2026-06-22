@@ -1,10 +1,11 @@
-import { Tabs, Callout, Steps } from "nextra/components";
-
-# SDK (`@accountability/core`)
+---
+title: SDK
+description: The @accountability/core SDK captures any action your code takes, tool calls, database writes, shell commands, custom functions, in-process, with the same event schema and hash chain as the gateway.
+---
 
 The gateway captures LLM calls with zero code changes. The **SDK** goes deeper:
-it captures **any** action your code takes — tool calls, database writes, shell
-commands, custom functions — in-process, with the same event schema and the same
+it captures **any** action your code takes, tool calls, database writes, shell
+commands, custom functions, in-process, with the same event schema and the same
 tamper-evident hash chain the gateway produces.
 
 Use the gateway for provider traffic; reach for the SDK when you want to govern
@@ -12,34 +13,34 @@ non-LLM actions or record richer reasoning and authority directly from your code
 
 <Callout type="info">
   Both paths write the **same canonical event** ([Concepts](/docs/concepts)), so
-  you can mix them freely — an agent can route LLM calls through the gateway and
+  you can mix them freely. An agent can route LLM calls through the gateway and
   record its tool calls through the SDK, and they land in one verifiable timeline.
 </Callout>
 
 ## Install
 
 <Tabs items={["pnpm", "npm", "yarn"]}>
-  <Tabs.Tab>
+  <Tab>
 
 ```bash
 pnpm add @accountability/core
 ```
 
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 
 ```bash
 npm install @accountability/core
 ```
 
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 
 ```bash
 yarn add @accountability/core
 ```
 
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
 
 ## `track()`
@@ -90,7 +91,7 @@ await t.flush();                          // ensure delivery before a short scri
 | Member          | Description                                                       |
 | --------------- | ---------------------------------------------------------------- |
 | `instrumented`  | The adapter-instrumented target (client / tools / handler).      |
-| `record(event)` | Manually record one canonical event — works with any adapter.    |
+| `record(event)` | Manually record one canonical event. Works with any adapter.     |
 | `wrap(fn)`      | Wrap any function so each call is captured.                       |
 | `registerCompensation(actionType, handler)` | Register an in-process executor for one compensating action type. See below. |
 | `flush(ms?)`    | Drain pending events (use in short-lived scripts / serverless).  |
@@ -100,13 +101,13 @@ await t.flush();                          // ensure delivery before a short scri
 
 ### Compensation handlers
 
-When the console (or API) undoes one of this agent's actions, Warg can hand the
+When the console (or API) undoes one of this agent's actions, warg can hand the
 inverse to your code instead of only recording it:
 
 ```ts
 t.registerCompensation("charge", async (ctx) => {
-  // ctx.compensation = { action_type, inputs } — the inverse Warg constructed.
-  // ctx.idempotency_key = compensate:<original_event_id> — pass it downstream.
+  // ctx.compensation = { action_type, inputs } is the inverse warg constructed.
+  // ctx.idempotency_key = compensate:<original_event_id> ; pass it downstream.
   const res = await rechargeCustomer(ctx.compensation.inputs);
   return { executed: true, outcome: { charge_id: res.id } };
 });
@@ -116,13 +117,13 @@ Poller lifecycle: the first `registerCompensation` call lazily starts a poller
 that checks `GET /api/compensations/pending` every 5 seconds (exponential
 backoff on failures, same machinery as the transport), claims jobs, runs your
 handler, and reports via `POST /api/compensations/:id/result`. It stops on
-`close()`. A throw in your handler is reported as a failed execution and Warg
+`close()`. A throw in your handler is reported as a failed execution and warg
 records a hash-chained `compensation_failed` event.
 
 ## Capturing a tool call
 
 <Steps>
-
+<Step>
 ### Wrap the function
 
 ```ts
@@ -134,7 +135,8 @@ const issueRefund = t.wrap(
   { action_type: "issue_refund" },
 );
 ```
-
+</Step>
+<Step>
 ### Run it
 
 ```ts
@@ -142,10 +144,10 @@ await issueRefund({ amount_usd: 4200, order_id: "ord_1" });
 ```
 
 Each call is recorded as an `issue_refund` event with its inputs, outcome, and a
-hash linked to the rest of the session — and is run through the policy engine
+hash linked to the rest of the session, and is run through the policy engine
 first, so a matching `block` / `require_approval` rule gates it just like the
-gateway. See [Policies & Interception](/docs/policies).
-
+gateway. See [Policies and interception](/docs/policies).
+</Step>
 </Steps>
 
 ## Recording a raw event
@@ -169,7 +171,7 @@ background; if the ingest endpoint is unreachable, your code keeps running and
 events drain when it recovers. The policy engine [fails open](/docs/policies):
 until rules load (or if loading errors), actions are allowed.
 
-<Callout type="warning">
+<Callout type="warn">
   In long-running services, call `t.close()` on shutdown to stop background
   timers. In short scripts and serverless handlers, `await t.flush()` before exit
   so buffered events are delivered.

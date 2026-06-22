@@ -1,8 +1,9 @@
-import { Callout, Steps } from "nextra/components";
+---
+title: Reversibility
+description: warg classifies every action by how reversible it is, builds a causal graph of a run, and can undo an action by reversing its causal cone in the correct order, recording each reversal as new verifiable evidence.
+---
 
-# Reversibility
-
-Agent failures cascade: a bad step 3 corrupts steps 4 through 7. Warg models
+Agent failures cascade: a bad step 3 corrupts steps 4 through 7. warg models
 this directly. It classifies every action by how reversible it is, builds a
 causal graph of a run, and can undo an action by reversing its causal cone in
 the correct order, recording each reversal as new verifiable evidence.
@@ -14,8 +15,8 @@ Each action type carries a reversibility class. The console colors actions by it
 | Class          | Meaning                                              | Undo                          |
 | -------------- | ---------------------------------------------------- | ----------------------------- |
 | `idempotent`   | Read-only. No state changed.                         | Nothing to undo.              |
-| `reversible`   | Cleanly invertible (create ↔ delete).                | Run the inverse.              |
-| `compensable`  | Not a clean inverse, but offsettable (charge ↔ refund). | Run a compensating action. |
+| `reversible`   | Cleanly invertible (create to delete).               | Run the inverse.              |
+| `compensable`  | Not a clean inverse, but offsettable (charge to refund). | Run a compensating action. |
 | `pivot`        | A point of no return for its thread (a sent email).  | Cannot undo past it.          |
 | `irreversible` | No inverse exists.                                   | Manual note only.             |
 
@@ -63,26 +64,27 @@ rendering when the field is absent on older events.
 ## Causal dependency graph
 
 Within a run, action B depends on A if B used A's output, touched the same
-record or entity, or followed A in the same causal thread. Warg infers these
+record or entity, or followed A in the same causal thread. warg infers these
 edges from shared identifiers in the inputs and outcomes it already records, and
 shows the graph (nodes, edges, pivot line) on the run timeline.
 
 ## Causal-consistent rollback
 
-Undoing an action reverses its **causal cone** — the action plus exactly the
-downstream actions that depend on it — in **reverse causal order**.
+Undoing an action reverses its **causal cone**, the action plus exactly the
+downstream actions that depend on it, in **reverse causal order**.
 
 <Steps>
-
+<Step>
 ### Preview the cone
 
-Before anything runs, Warg shows you the cone: "Undoing `create_record` will also
+Before anything runs, warg shows you the cone: "Undoing `create_record` will also
 reverse these N dependent actions, in this order." Independent actions can undo
 in any order; dependent ones respect the order.
-
+</Step>
+<Step>
 ### Apply the inverse
 
-Warg observes your agent; it does not own your database, so it does not reach into
+warg observes your agent; it does not own your database, so it does not reach into
 external systems. Instead it derives a deterministic projection of entity state from
 the run's recorded events and applies the inverse against that projection, with real
 preconditions that can fail (you cannot delete a record that no longer exists). Action
@@ -91,24 +93,25 @@ types with a defined inverse are applied automatically (`delete_record` undoes
 manual-note path. Every compensating action is evaluated by the same policy engine as
 the original, so a reversal can itself be blocked or held, and is recorded as a new
 hash-chained event.
-
+</Step>
+<Step>
 ### Stop safely at a pivot or failure
 
 The rollback stops at any pivot or on the first failed step, and surfaces it. It
 never leaves a half-undone cone silently. Irreversible actions keep the honest
 manual-note path.
-
+</Step>
 </Steps>
 
 <Callout type="info">
-  Reversals are idempotent: a `compensate:&lt;id&gt;` key prevents double-execution.
+  Reversals are idempotent: a `compensate:<id>` key prevents double-execution.
   Each one is appended as a new hash-chained event linked to the original
   (`reverses` / `reversed_by`), so the undo is itself verifiable evidence.
 </Callout>
 
 ## Executed vs recorded compensation
 
-Once the policy engine allows a compensation, Warg can also execute the inverse
+Once the policy engine allows a compensation, warg can also execute the inverse
 against the real external system through a registered **executor**. The
 projection remains the precondition check and the evidence model; the executor
 is the arm. Compensations stay policy-evaluated, idempotent, and hash-chained,
@@ -121,16 +124,16 @@ as policy rules: rules decide if, executors decide how):
 | ----- | ----------------- | ----------------------------------------------------------------- |
 | 1     | Your runtime (SDK) | An in-process handler registered with `registerCompensation`, delivered through a polled job queue. |
 | 2     | Webhook           | A signed POST to your configured endpoint.                        |
-| 3     | MCP inverse tool  | A tool call through Warg's own [MCP proxy](/docs/mcp), declared on the reversibility rule. |
-| 4     | Native connector  | Warg acts directly with the customer's own credentials, resolved through the [connector registry](/docs/connectors) (Stripe, GitHub, Shopify, Postgres, …). |
+| 3     | MCP inverse tool  | A tool call through warg's own [MCP proxy](/docs/mcp), declared on the reversibility rule. |
+| 4     | Native connector  | warg acts directly with the customer's own credentials, resolved through the [connector registry](/docs/connectors) (Stripe, GitHub, Shopify, Postgres, …). |
 
 When no executor matches, undo behaves exactly as before: the compensation is
-applied against Warg's derived world state and recorded. The console labels
+applied against warg's derived world state and recorded. The console labels
 every compensation honestly: `via Stripe`, `via GitHub`, `via Shopify`,
 `via Postgres`, `via webhook`, `via MCP`, `via your runtime`, or `recorded only`.
 `metadata.execution.mode` on the recorded event is the source of truth.
 
-If an executor matches but fails or times out, Warg records a hash-chained
+If an executor matches but fails or times out, warg records a hash-chained
 `compensation_failed` event, does not touch the projection, and stops the cone
 (stop-at-first-failure, never half-undone). Configure executors in the console
 under **Settings → Outbound connectors**.
@@ -141,8 +144,8 @@ under **Settings → Outbound connectors**.
 const t = track(agent, { agentId, sessionId, authority, apiKey });
 
 t.registerCompensation("charge", async (ctx) => {
-  // ctx.compensation.inputs is the inverse call Warg constructed.
-  // ctx.idempotency_key is compensate:<original_event_id> — pass it through.
+  // ctx.compensation.inputs is the inverse call warg constructed.
+  // ctx.idempotency_key is compensate:<original_event_id> ; pass it through.
   const result = await rechargeCustomer(ctx.compensation.inputs);
   return { executed: true, outcome: { charge_id: result.id } };
 });
@@ -155,7 +158,7 @@ expires, a `compensation_failed` event is recorded, and the cone stops.
 
 ### Webhook payload and signature
 
-Warg POSTs the compensation context as JSON, signed with HMAC-SHA256:
+warg POSTs the compensation context as JSON, signed with HMAC-SHA256:
 
 ```http
 POST /your/endpoint
@@ -213,7 +216,7 @@ honestly, exactly like any other failed step.
 
 Native connectors run the inverse with the customer's own credentials. For
 example, with a restricted key (`rk_...`) saved under **Settings → Outbound connectors**,
-Warg refunds charges (`refunds.create`), cancels subscriptions, and attempts a
+warg refunds charges (`refunds.create`), cancels subscriptions, and attempts a
 customer balance debit when reversing a refund (Stripe cannot reverse a refund
 directly; when no customer id is available the compensation falls back to
 recorded mode with a clear reason). Every Stripe call carries
@@ -226,8 +229,8 @@ capability labels, how credentials are resolved, and how to add one.
 Undo is triggered from two places, and both show the causal-cone preview before you
 confirm:
 
-- **Evidence panel** — open any event and use **Undo** to reverse it and its cone.
-- **Run timeline** — undo a single step, or **Reverse run** to roll a whole run back in
+- **Evidence panel**: open any event and use **Undo** to reverse it and its cone.
+- **Run timeline**: undo a single step, or **Reverse run** to roll a whole run back in
   reverse causal order.
 
 The **Reversibility** page is the reference view: it lists the action classification and

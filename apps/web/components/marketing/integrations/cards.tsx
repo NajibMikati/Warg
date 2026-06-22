@@ -36,7 +36,9 @@ import { MCP_UNIVERSAL } from "@/lib/connectors/catalog";
 
 const MCP_DOCS = "/docs/mcp";
 
-const hrefFor = (e: IntegrationEntry) => `/integrations/${e.slug}`;
+/* Cards open the connector's own docs page (its home in the docs), not a
+ * separate marketing page. Each integration lives under /docs/integrations. */
+const hrefFor = (e: IntegrationEntry) => `/docs/integrations/${e.slug}`;
 
 /* The integrations grid renders all present, not faded-in on scroll: the cards
  * should already be there. This is a plain layout wrapper (no scroll-in

@@ -1,0 +1,27 @@
+/*
+ * Docs-scoped polish on top of the Fumadocs theme. Fonts already inherit warg's
+ * Inter + JetBrains Mono via Tailwind's font-sans/font-mono (mapped to the
+ * --font-sans / --font-mono vars on <html>). Here we add the warg prose feel:
+ * tighter tracking on body copy, mono for inline code and keys, and a hairline
+ * accent on links. Scoped under #nd-docs so nothing leaks to the rest of the app.
+ */
+#nd-docs {
+  letter-spacing: -0.011em;
+}
+
+#nd-docs .prose code,
+#nd-docs code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-feature-settings: normal;
+}
+
+#nd-docs h1,
+#nd-docs h2,
+#nd-docs h3,
+#nd-docs h4 {
+  letter-spacing: -0.02em;
+}
+
+#nd-docs a {
+  text-underline-offset: 2px;
+}

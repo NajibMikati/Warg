@@ -1,0 +1,86 @@
+---
+title: Build accountable agents.
+description: Capture every agent action as tamper-evident evidence, govern the risky ones before they run, undo what shouldn't have happened, and prove the whole history, with no changes to your agent.
+---
+
+warg is the accountability layer for AI agents. Point your agent at warg and every
+action it takes is recorded, governed, reversible, and provable, over one
+verifiable chain.
+
+<DocCards>
+  <DocCard
+    href="/docs/quickstart"
+    title="Quickstart"
+    description="Capture and control your first agent action in a few minutes."
+    icon="rocket"
+  />
+  <DocCard
+    href="/docs/gateway"
+    title="Gateway"
+    description="Point your agent's base URL at warg to capture with zero code changes."
+    icon="shield"
+  />
+  <DocCard
+    href="/docs/sdk"
+    title="SDK"
+    description="Wrap tool calls with @accountability/core for typed, in-process control."
+    icon="pulse"
+  />
+  <DocCard
+    href="/docs/api-reference"
+    title="API reference"
+    description="Endpoints, the event schema, and response shapes."
+    icon="seal"
+  />
+</DocCards>
+
+## What you get
+
+Four things happen to every action your agents take. One chain, four stages.
+
+<CapabilityGrid />
+
+## The live record
+
+Every call becomes a tamper-evident, hash-chained event you can replay and verify,
+the same feed you watch in Monitor.
+
+<EventFeed />
+
+## One line to connect
+
+Swap your base URL and warg captures every model call. No build step, no rewrite.
+
+<QuickstartPanel />
+
+## Connect your agent
+
+Three doors into the same chain: the Gateway gates the model, MCP gates the action,
+the SDK gates your code. All three emit the same events, so you can mix them freely.
+
+<DocCards>
+  <DocCard
+    href="/docs/gateway"
+    title="Gateway"
+    description="Point your agent's base URL at warg to capture with zero code changes."
+    icon="shield"
+  />
+  <DocCard
+    href="/docs/mcp"
+    title="MCP"
+    description="Put warg in front of any MCP server and govern tool calls where they execute."
+    icon="pulse"
+  />
+  <DocCard
+    href="/docs/sdk"
+    title="SDK"
+    description="Wrap tool calls with @accountability/core for typed, in-process control."
+    icon="rocket"
+  />
+  <DocCard
+    href="/docs/integrations"
+    title="Integrations"
+    description="The connectors warg captures, governs, and reverses, each with its own page."
+    icon="seal"
+  />
+</DocCards>

@@ -705,3 +705,52 @@ body {
 .warg-flow .react-flow__controls-button svg {
   fill: currentColor;
 }
+
+/*
+ * Fumadocs theme bridge — the /docs surface.
+ *
+ * Fumadocs reads its colors from --fd-* HSL tokens (hsl(var(--fd-x) / alpha)).
+ * We remap them onto warg's palette so the docs are themed to warg out of the
+ * box: warm off-white page in light, deep neutral in dark, ONE indigo accent
+ * (#5B5BD6) for links / active nav / focus, hairline borders. These are HSL
+ * channels (space separated) because the preset wraps them in hsl(); the warg
+ * app tokens above stay RGB. Declared after @tailwind base so they win over the
+ * preset's default fd-* values.
+ */
+:root {
+  --fd-background: 40 33% 98%; /* warm off-white #FCFBF9 */
+  --fd-foreground: 223 14% 10%; /* #16181D */
+  --fd-muted: 220 13% 95%; /* bg-inset */
+  --fd-muted-foreground: 218 8% 57%; /* text-muted */
+  --fd-popover: 0 0% 100%;
+  --fd-popover-foreground: 223 14% 10%;
+  --fd-card: 0 0% 100%;
+  --fd-card-foreground: 223 14% 10%;
+  --fd-border: 224 10% 92%; /* #E8E9EC */
+  --fd-primary: 240 60% 60%; /* accent #5B5BD6 */
+  --fd-primary-foreground: 0 0% 100%;
+  --fd-secondary: 205 13% 97%; /* bg-subtle */
+  --fd-secondary-foreground: 218 13% 32%; /* text-secondary */
+  --fd-accent: 220 13% 95%; /* hover surface = bg-inset */
+  --fd-accent-foreground: 223 14% 10%;
+  --fd-ring: 240 60% 60%;
+}
+
+.dark {
+  --fd-background: 220 11% 5%; /* deep neutral */
+  --fd-foreground: 220 11% 96%;
+  --fd-muted: 213 11% 14%;
+  --fd-muted-foreground: 216 8% 52%;
+  --fd-popover: 216 10% 9%;
+  --fd-popover-foreground: 220 11% 96%;
+  --fd-card: 216 10% 9%;
+  --fd-card-foreground: 220 11% 96%;
+  --fd-border: 217 11% 15%;
+  --fd-primary: 240 65% 68%;
+  --fd-primary-foreground: 0 0% 100%;
+  --fd-secondary: 213 11% 14%;
+  --fd-secondary-foreground: 220 11% 75%;
+  --fd-accent: 213 11% 16%;
+  --fd-accent-foreground: 220 11% 96%;
+  --fd-ring: 240 65% 68%;
+}

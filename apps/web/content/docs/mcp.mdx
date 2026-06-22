@@ -1,8 +1,9 @@
-import { Callout, Steps } from "nextra/components";
+---
+title: MCP proxy
+description: Put warg in front of any Model Context Protocol server. Every tools/call is intercepted by the policy engine before it executes, recorded as tamper-evident evidence, governed by trust tiers, and reversible.
+---
 
-# MCP proxy
-
-The MCP proxy puts Warg in front of any [Model Context Protocol](https://modelcontextprotocol.io)
+The MCP proxy puts warg in front of any [Model Context Protocol](https://modelcontextprotocol.io)
 server. Every `tools/call` is intercepted by the policy engine before it
 executes, recorded as tamper-evident evidence, governed by trust tiers, and
 reversible through the executor layer. Same canonical event, same hash chain,
@@ -44,27 +45,30 @@ HTTP works; local stdio servers use the [CLI](#local-stdio-servers-the-cli).
 What happens, in order, on every message:
 
 <Steps>
-
+<Step>
 ### Authenticate
 
-The Warg key is read from `Authorization: Bearer`, hashed, and resolved to an
+The warg key is read from `Authorization: Bearer`, hashed, and resolved to an
 account, exactly like the gateway. The slug must belong to the account. Invalid
 keys are rejected as a JSON-RPC error before anything is forwarded.
-
+</Step>
+<Step>
 ### Session and identity
 
-The MCP session id maps to Warg's `session_id` (hash chains are per-session,
+The MCP session id maps to warg's `session_id` (hash chains are per-session,
 unchanged). The agent id resolves in order: `x-warg-agent-id` header, the
 client name from the `initialize` handshake, the server's default agent id,
 then `mcp-client`. `x-warg-authority` is honored as in the gateway.
-
+</Step>
+<Step>
 ### Passthrough
 
 `initialize`, `tools/list`, `resources/*`, and `prompts/*` proxy unchanged.
 They are recorded only when the server has **record full traffic** enabled
 (action type `mcp_protocol`, low noise). By default, evidence is actions, not
 plumbing.
-
+</Step>
+<Step>
 ### Intercept `tools/call`
 
 The tool name becomes `tool_name` and `action_type` verbatim, so reversibility
@@ -73,20 +77,22 @@ classification can target it. Arguments become `inputs`.
 synchronous policy check runs **before** forwarding: the identical engine,
 first match wins, trust-tier baseline layered most-restrictive-wins. The check
 fails open, like the gateway.
-
+</Step>
+<Step>
 ### Forward
 
 Allowed calls proxy to the upstream URL with the decrypted upstream auth.
 Progress notifications pass through unchanged. The result returns
 byte-for-byte.
-
+</Step>
+<Step>
 ### Record
 
 After responding, the call is appended to the session chain through the atomic
 path: inputs, outcome (result content, with the standard truncation limits),
 status `completed` or `failed` (an upstream `isError` records as failed).
 Recording never delays the response.
-
+</Step>
 </Steps>
 
 ## Verdict mapping
@@ -141,7 +147,7 @@ the same [Approvals](/docs/approvals) queue as every other door. Then:
 ```
 
 **Approval does not re-execute the call by itself; it arms a retry.** When a
-reviewer approves, Warg arms a one-shot grant fingerprinted to the exact call
+reviewer approves, warg arms a one-shot grant fingerprinted to the exact call
 (tool name + arguments + agent). The agent retries the same call through any
 door within 10 minutes; the grant is consumed atomically, the call executes
 exactly once, and the executed event links back to the decision via
@@ -183,9 +189,9 @@ outcome, the matched policy when one applies, agent and session identity, and
 `metadata.gateway = "mcp"` plus `metadata.mcp_server`. Protocol traffic is
 captured only when **record full traffic** is on.
 
-<Callout type="warning">
+<Callout type="warn">
   Upstream auth is encrypted at rest (AES-256-GCM) and is never logged or
-  returned; after saving, only a hint is shown. Warg keys are stored only as
+  returned; after saving, only a hint is shown. warg keys are stored only as
   SHA-256 hashes.
 </Callout>
 
@@ -195,7 +201,7 @@ captured only when **record full traffic** is on.
 One in-memory policy check before forwarding. Recording happens after the
 response is sent.
 
-**What if Warg errors mid-check?**
+**What if warg errors mid-check?**
 The policy layer fails open: the call forwards anyway, like the gateway.
 
 **Which clients work?**

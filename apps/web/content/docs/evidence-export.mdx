@@ -1,9 +1,10 @@
-import { Callout, Steps } from "nextra/components";
-
-# Evidence export
+---
+title: Evidence export
+description: One click produces an evidence bundle a regulator or auditor can verify without trusting warg, tamper-evident, exportable, and independently verifiable offline.
+---
 
 One click produces an evidence bundle a regulator or auditor can verify
-**without trusting Warg**: tamper-evident, exportable, independently
+**without trusting warg**: tamper-evident, exportable, independently
 verifiable. Generate it from **Monitor → Events → Export**, or call
 `POST /api/export` with `{ agent_ids?, from, to }`.
 
@@ -27,7 +28,7 @@ included. Exports are read-only and capped at 50,000 events.
 
 ## Verifying a bundle
 
-Three commands, no packages, no network, no Warg:
+Three commands, no packages, no network, no warg:
 
 ```bash
 unzip warg-evidence-default-2026-05-01-2026-06-01.zip -d evidence
@@ -37,12 +38,12 @@ node verify.mjs
 
 `verify.mjs` checks, in order:
 
-1. **File hashes** — every file matches the SHA-256 the manifest records.
-2. **Manifest signature** — the Ed25519 signature over the canonicalized
+1. **File hashes**: every file matches the SHA-256 the manifest records.
+2. **Manifest signature**: the Ed25519 signature over the canonicalized
    manifest verifies against the public key embedded in the script itself.
    Compare that key out-of-band with `GET /api/integrity/public-key` or with
    the key your organization keeps on file.
-3. **Hash chains** — every event is re-hashed and linked to its predecessor.
+3. **Hash chains**: every event is re-hashed and linked to its predecessor.
    If any field of any past event was altered, the script names the exact
    event where the chain breaks.
 
@@ -53,20 +54,20 @@ Exit code 0 means everything verified; 1 means at least one check failed.
 **Receipts.** Every approval decision and compensation event carries
 `metadata.receipt = { key_id, sig }`: an Ed25519 signature over the event's
 canonical payload, made before sealing. Because the receipt rides inside
-`metadata`, the event hash covers the receipt too — you cannot strip or swap
+`metadata`, the event hash covers the receipt too: you cannot strip or swap
 it without breaking the chain. Signatures are always over the canonical JSON
 form (sorted keys, fixed field order), never plain `JSON.stringify`.
 
 **Checkpoints.** Every 6 hours (and on **Settings → Security → Checkpoint
-now**) Warg signs a checkpoint: the Merkle root over the latest event hash of
+now**) warg signs a checkpoint: the Merkle root over the latest event hash of
 every session in the account, sorted by session id. Rewriting any past event
 changes a session head, changes the root, and disagrees with the signed
 checkpoint.
 
-<Callout type="warning">
-  Honesty about independence: a checkpoint stored only in Warg's own database
+<Callout type="warn">
+  Honesty about independence: a checkpoint stored only in warg's own database
   proves internal consistency, not independence. Set `WARG_ANCHOR_URL` to POST
-  each signed checkpoint to an external append-only location you control — a
+  each signed checkpoint to an external append-only location you control: a
   webhook that writes to your own log, a repository, or a timestamping
   service. The anchor outcome is recorded on each checkpoint and shown in the
   console.
@@ -75,7 +76,7 @@ checkpoint.
 ## EU AI Act Article 12
 
 Article 12 requires high-risk AI systems to technically allow the automatic
-recording of events over the system's lifetime. Warg's evidence model is
+recording of events over the system's lifetime. warg's evidence model is
 **designed to support** these obligations; it is evidence tooling, not legal
 advice, and no compliance is guaranteed.
 

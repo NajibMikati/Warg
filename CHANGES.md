@@ -1310,3 +1310,52 @@ and connector clicks landing in docs instead of the site.
 | `apps/web/app/integrations/page.tsx` | Use `bg-background` (matches the rest of the site), not the warm off-white. |
 | `apps/web/app/integrations/[slug]/page.tsx` | Use `bg-background` so per-connector pages match the site. |
 | `apps/web/components/marketing/integrations/cards.tsx` | Render the featured + grid cards all present (no scroll-in "appear" animation); every card still routes to its own `/integrations/[slug]` page on the site, not docs. |
+
+# Phase: Fumadocs docs site (themed to warg, mounted at /docs)
+
+Replaced the Nextra (Pages Router) docs with a real Fumadocs site (Core + UI +
+MDX) mounted at /docs as an isolated App-Router route group, themed to warg, with
+a Composio-style landing home, ⌘K search, left nav tree, right on-page rail,
+prev/next, and a light/dark toggle. Per-connector docs pages (`/docs/integrations/[slug]`)
+are descriptor-derived, and the marketing integrations cards now open them.
+Pinned to the Fumadocs v14 line because it is the last major that supports Next 14
+/ React 18 (same constraint that put us on Nextra 3); no framework upgrade.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/source.config.ts` | Fumadocs MDX source definition (content/docs/**). |
+| `apps/web/lib/source.ts` | The loader: page tree, page lookup, search index, prev/next from one source. |
+| `apps/web/mdx-components.tsx` | MDX component map: Fumadocs defaults + Callout/Steps/Tabs + the warg landing components and ConnectorIndex. |
+| `apps/web/app/layout.config.tsx` | Shared docs chrome options (warg wordmark back to home, product/integrations/console links); reusable for a future docs.trywarg.com. |
+| `apps/web/app/docs/layout.tsx` | The /docs route-group layout: DocsLayout + RootProvider (theme.enabled false so it drives the app's existing next-themes provider, no nesting). |
+| `apps/web/app/docs/[[...slug]]/page.tsx` | Renders any MDX doc with DocsPage/DocsBody/DocsTitle; static params + metadata. Next 14 sync params. |
+| `apps/web/app/docs/docs-theme.css` | Docs-scoped prose polish (Inter tracking, JBM inline code, hairline links) under #nd-docs so nothing leaks to the app. |
+| `apps/web/app/docs/integrations/[slug]/page.tsx` | Per-connector docs page, descriptor-derived (what warg does, the executable inverses, how to connect), inside the docs chrome. Replaces the old marketing /integrations/[slug]. |
+| `apps/web/app/api/search/route.ts` | ⌘K search endpoint via createFromSource(source). |
+| `apps/web/components/docs/landing.tsx` | Custom animated MDX components for the home: CapabilityGrid (cycling pillars), EventFeed (staggered live rows), QuickstartPanel (tabbed base_url swap), DocCards/DocCard. transform/opacity only, prefers-reduced-motion respected. |
+| `apps/web/components/docs/connector-index.tsx` | The integrations hub grid; every connector links to its own /docs/integrations/[slug]. |
+| `apps/web/content/docs/*.mdx` | All 16 docs migrated from Nextra to Fumadocs MDX (Tabs.Tab to Tab, type="warning" to "warn", heading-steps to Step, em-dashes removed, brand lowercased), plus the landing-style index.mdx and the integrations.mdx hub. |
+| `apps/web/content/docs/meta.json` | The left-nav order with sentence-case section separators. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/next.config.mjs` | Swap withNextra for createMDX (Fumadocs). |
+| `apps/web/tailwind.config.ts` | Add the Fumadocs preset (addGlobalColors false, modifyContainer false) and content paths; fd-* tokens stay namespaced so they never collide with the warg system. |
+| `apps/web/app/globals.css` | Map the Fumadocs --fd-* tokens onto warg's palette (warm off-white light, deep neutral dark, single #5B5BD6 accent, hairline borders), light and dark. The pre-existing unlayered body/* rules keep the preset's global base from bleeding into marketing/console. |
+| `apps/web/components/marketing/integrations/cards.tsx` | Cards now open /docs/integrations/[slug] (the connector's docs page), not the site. |
+| `apps/web/package.json` | Add fumadocs-core/ui/mdx + @types/mdx; remove nextra and nextra-theme-docs; add postinstall (fumadocs-mdx) to generate .source. |
+| `package.json` | pnpm.onlyBuiltDependencies: ["esbuild"] (fumadocs-mdx compiles its config with esbuild). |
+| `.gitignore` | Ignore the generated apps/web/.source. |
+
+## Removed
+
+| File | Reason |
+| --- | --- |
+| `apps/web/pages/**` | The entire Nextra Pages-Router docs (16 MDX + _meta.ts + _app.tsx); migrated to content/docs. |
+| `apps/web/theme.config.tsx` | Nextra theme config, no longer used. |
+| `apps/web/styles/docs-overrides.css` | Nextra CSS overrides, no longer used. |
+| `apps/web/app/integrations/[slug]/page.tsx` | Per-connector pages now live in the docs; the marketing version is superseded. |

@@ -1,20 +1,21 @@
-import { Callout } from "nextra/components";
+---
+title: Authentication
+description: warg keys authenticate your agents to the gateway and ingest API and scope everything to your account. One key serves any number of agents; identity is supplied per request via headers.
+---
 
-# Authentication
+## warg API keys
 
-## Warg API keys
-
-Warg keys look like `warg_sk_…`. They authenticate your agents to the gateway and
+warg keys look like `warg_sk_…`. They authenticate your agents to the gateway and
 the ingest API, and they scope everything to your account.
 
 - Created and managed in **Settings → API keys** (and auto-provisioned for the
   Connect agents quickstart).
-- Stored as a **SHA-256 hash** plus a short non-secret prefix — the raw key is
+- Stored as a **SHA-256 hash** plus a short non-secret prefix. The raw key is
   shown only once, at creation. Rolling a key mints a new one and revokes the old.
 
-<Callout type="warning">
-  Treat a Warg key like any other secret. If a key leaks, roll it in
-  **Settings → API keys** — the old key is revoked immediately.
+<Callout type="warn">
+  Treat a warg key like any other secret. If a key leaks, roll it in
+  **Settings → API keys**; the old key is revoked immediately.
 </Callout>
 
 ## Presenting the key
@@ -28,9 +29,9 @@ How you send the key depends on which API the client speaks:
 
 The gateway accepts either. Invalid or revoked keys are rejected with `401`.
 
-## Agent & session identity
+## Agent and session identity
 
-One Warg key can serve **any number of distinct agents** — there is no per-agent
+One warg key can serve **any number of distinct agents**: there is no per-agent
 key and no cap on agent count. Identity is supplied per request via headers:
 
 | Header               | Meaning                                                             |
@@ -48,8 +49,8 @@ curl https://<your-warg-host>/api/gateway/v1/chat/completions \
   -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}'
 ```
 
-If you omit `x-warg-session-id`, Warg assigns each call its own session. Supply a
-stable session id to group a multi-step run into a single verifiable chain — see
+If you omit `x-warg-session-id`, warg assigns each call its own session. Supply a
+stable session id to group a multi-step run into a single verifiable chain. See
 [Concepts](/docs/concepts).
 
 ## With the SDK
@@ -67,15 +68,15 @@ const t = track(agent, {
 });
 ```
 
-## Accounts & isolation
+## Accounts and isolation
 
 A key is bound to exactly one **account**. Every event, policy, and approval is
 scoped to that account, so one workspace can never see another's evidence. The
-account is resolved server-side from the key's hash — clients never send an
+account is resolved server-side from the key's hash; clients never send an
 account id.
 
 <Callout type="info">
-  In local development you can run **open ingest** (no key) — events are
+  In local development you can run **open ingest** (no key): events are
   attributed to the `default` account. In production, always send a key so traffic
   is authenticated and isolated.
 </Callout>
@@ -86,5 +87,5 @@ account id.
 | ------------------------------ | -------------------------------------------------------- |
 | `401` on every call            | Missing/invalid key, or wrong header for the provider.   |
 | Events land under `default`    | No key sent (open-ingest path).                          |
-| Calls work but aren't grouped  | No stable `x-warg-session-id` — each call is its own run.|
-| Key stopped working            | It was rolled or revoked — copy the new one from Settings.|
+| Calls work but aren't grouped  | No stable `x-warg-session-id`; each call is its own run. |
+| Key stopped working            | It was rolled or revoked; copy the new one from Settings.|

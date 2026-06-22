@@ -1,10 +1,11 @@
-import { Tabs, Callout, Steps } from "nextra/components";
+---
+title: Quickstart
+description: Route an agent through warg in a two-line change. Point it at a warg base URL, use your warg key, and every call is captured, verified, and policy-checked.
+---
 
-# Quickstart
-
-Routing an agent through Warg is a **two-line change** to a client you already
-have: point it at a Warg base URL and use your Warg key. Nothing else about your
-code changes — the provider's response comes back unchanged.
+Routing an agent through warg is a **two-line change** to a client you already
+have: point it at a warg base URL and use your warg key. Nothing else about your
+code changes, the provider's response comes back unchanged.
 
 <Callout type="info">
   Your exact base URLs and a copy-paste-ready key are in the console under
@@ -13,37 +14,36 @@ code changes — the provider's response comes back unchanged.
 
 ## Before you start
 
-- A Warg workspace (you're in it) and an agent that calls OpenAI or Anthropic.
-- Your provider key (OpenAI/Anthropic) to add once under **Settings → Connect agents**.
-- Two minutes. There is nothing to install for the gateway path — for in-process
+- A warg workspace (you're in it) and an agent that calls OpenAI or Anthropic.
+- Your provider key (OpenAI or Anthropic) to add once under **Settings → Connect agents**.
+- Two minutes. There is nothing to install for the gateway path. For in-process
   capture of non-LLM actions, see the [SDK](/docs/sdk) instead.
 
 <Steps>
-
-### Get your Warg key
+<Step>
+### Get your warg key
 
 In **Settings → Connect agents**, copy your workspace API key (it looks like
-`warg_sk_…`). One key
-works for any number of agents — see [Authentication](/docs/authentication).
-
+`warg_sk_…`). One key works for any number of agents, see [Authentication](/docs/authentication).
+</Step>
+<Step>
 ### Add a provider key
 
-Also in **Settings → Connect agents**, paste your real OpenAI or Anthropic key. Warg
+Also in **Settings → Connect agents**, paste your real OpenAI or Anthropic key. warg
 encrypts it at rest and forwards calls on your behalf; it's never shown again.
-
+</Step>
+<Step>
 ### Swap the base URL and key
 
-</Steps>
-
 <Tabs items={["OpenAI", "Anthropic", "n8n"]}>
-  <Tabs.Tab>
+  <Tab>
 
 ```python
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="https://<your-warg-host>/api/gateway/v1",  # ← the only change
-    api_key="warg_sk_your_key",                          # your Warg key
+    base_url="https://<your-warg-host>/api/gateway/v1",  # the only change
+    api_key="warg_sk_your_key",                          # your warg key
 )
 
 resp = client.chat.completions.create(
@@ -57,15 +57,15 @@ resp = client.chat.completions.create(
 print(resp.choices[0].message.content)
 ```
 
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 
 ```python
 import anthropic
 
 client = anthropic.Anthropic(
-    base_url="https://<your-warg-host>/api/gateway",  # ← the only change
-    api_key="warg_sk_your_key",                       # your Warg key
+    base_url="https://<your-warg-host>/api/gateway",  # the only change
+    api_key="warg_sk_your_key",                       # your warg key
 )
 
 msg = client.messages.create(
@@ -77,8 +77,8 @@ msg = client.messages.create(
 print(msg.content)
 ```
 
-  </Tabs.Tab>
-  <Tabs.Tab>
+  </Tab>
+  <Tab>
 
 In your n8n OpenAI (or Anthropic) credential, set:
 
@@ -87,17 +87,19 @@ Base URL : https://<your-warg-host>/api/gateway/v1
 API Key  : warg_sk_your_key
 ```
 
-Every call your workflow makes now routes through Warg — captured, verified, and
+Every call your workflow makes now routes through warg, captured, verified, and
 policy-checked. No node changes are needed.
 
-  </Tabs.Tab>
+  </Tab>
 </Tabs>
+</Step>
+</Steps>
 
 ## Verify it worked
 
 Make one call, then open **Monitor → Events** in the console. Within a second or
 two you'll see a new row with your `agent_id`, the action, and a green
-**Verified** integrity badge — proof the event was recorded and its hash chain
+**Verified** integrity badge, proof the event was recorded and its hash chain
 checks out. Switch to **By run** to see it grouped into a session timeline.
 
 <Callout type="info">
@@ -108,11 +110,11 @@ checks out. Switch to **By run** to see it grouped into a session timeline.
 
 ## Next steps
 
-- **Govern an action** — add a `block` or `require_approval` rule in
-  [Policies & Interception](/docs/policies).
-- **Review held actions** — see how human-in-the-loop works in
+- **Govern an action**: add a `block` or `require_approval` rule in
+  [Policies and interception](/docs/policies).
+- **Review held actions**: see how human-in-the-loop works in
   [Approvals](/docs/approvals).
-- **Capture non-LLM actions** — wrap tool calls, DB writes, and shell commands
+- **Capture non-LLM actions**: wrap tool calls, DB writes, and shell commands
   with the [SDK](/docs/sdk).
-- **Understand the evidence** — the event shape and hash chain in
+- **Understand the evidence**: the event shape and hash chain in
   [Concepts](/docs/concepts).

@@ -1,9 +1,10 @@
-import { Callout, Steps } from "nextra/components";
-
-# Trust tiers
+---
+title: Trust tiers
+description: warg governs by trust tier. Every monitored agent sits in one tier, each tier carries an inherited policy, and tiers are earned or revoked from the agent's own accountable history.
+---
 
 Uniform governance does not scale: a brand-new agent and one with a long clean
-record should not be held to the same rules. Warg governs by **trust tier**.
+record should not be held to the same rules. warg governs by **trust tier**.
 Every monitored agent sits in one tier, each tier carries an inherited policy,
 and tiers are earned or revoked from the agent's own accountable history.
 
@@ -22,28 +23,29 @@ You govern by tier, not by hand-writing a rule per agent. A new agent starts at
 ## Earned and revoked
 
 <Steps>
-
+<Step>
 ### Promotion is suggested from history
 
 When an agent has a clean record over a window (days active, zero blocked,
-tampered, or failed incidents), Warg marks it **eligible for promotion**. You
-confirm the change; Warg never silently widens an agent's autonomy.
-
+tampered, or failed incidents), warg marks it **eligible for promotion**. You
+confirm the change; warg never silently widens an agent's autonomy.
+</Step>
+<Step>
 ### A circuit breaker revokes it
 
 If an agent trips repeated violations in a window (blocked actions, tampered
 events, anomalies), the circuit breaker **auto-demotes or suspends** it. This is
 computed continuously from the same tamper-evident record.
-
+</Step>
 </Steps>
 
 Each agent's tier, time-in-tier, recent incidents, and promote/demote history are
 shown on its detail page and on **Governance → Trust tiers**.
 
-## Warg-native conditions
+## warg-native conditions
 
 Tiers carry baseline policies, but you can still add explicit rules. The ones
-that matter are conditions only Warg can evaluate, because only Warg holds the
+that matter are conditions only warg can evaluate, because only warg holds the
 verified record:
 
 | Condition          | Example                                                          |
@@ -61,20 +63,20 @@ verified record:
 
 ## Per-agent failure mode
 
-Warg's policy engine **fails open**: if the engine itself errors while evaluating
-an agent's action, the action is forwarded, never denied because Warg broke. This
-is an invariant — Warg must not DoS an agent because Warg is unavailable.
+warg's policy engine **fails open**: if the engine itself errors while evaluating
+an agent's action, the action is forwarded, never denied because warg broke. This
+is an invariant: warg must not DoS an agent because warg is unavailable.
 
 Regulated, high-risk agents can opt the other way. Each agent has a **Failure
 mode** select on the trust tiers page:
 
-- **Fail open** (default) — forward the action if Warg cannot evaluate it.
-- **Fail closed** — block the action if the engine errors for this agent, recorded
+- **Fail open** (default): forward the action if warg cannot evaluate it.
+- **Fail closed**: block the action if the engine errors for this agent, recorded
   with `metadata.decision.fail_closed = true`.
 
-<Callout type="warning">
-  Fail closed blocks the action if Warg cannot evaluate it. This is safer for
-  high-risk agents but can interrupt them during a Warg outage. The default stays
+<Callout type="warn">
+  Fail closed blocks the action if warg cannot evaluate it. This is safer for
+  high-risk agents but can interrupt them during a warg outage. The default stays
   fail open for every agent until you change it.
 </Callout>
 

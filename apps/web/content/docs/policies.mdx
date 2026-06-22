@@ -1,22 +1,23 @@
-import { Callout, Steps } from "nextra/components";
-
-# Policies & Interception
+---
+title: Policies and interception
+description: A policy is a rule that matches an action and decides what happens to it before it runs, allow, block, or hold for a human. Synchronous, first match wins, and fail-open by design.
+---
 
 Policies are the interception layer. A policy is a rule that matches an action and
-decides what happens to it **before** it runs — allow, block, or hold for a human.
+decides what happens to it **before** it runs: allow, block, or hold for a human.
 
 ## How a rule works
 
 A rule matches a named action, optionally compares a **numeric input field** to a
-threshold, and applies an **outcome**. Warg supports five outcomes:
+threshold, and applies an **outcome**. warg supports five outcomes:
 
-- **`block`** — refuse the action before it runs. It is not forwarded and is recorded
+- **`block`**: refuse the action before it runs. It is not forwarded and is recorded
   as a `blocked` event (gateway returns `403`).
-- **`require_approval`** — hold the action for a human. It is recorded as `pending` and
+- **`require_approval`**: hold the action for a human. It is recorded as `pending` and
   appears in [Approvals](/docs/approvals) to approve or deny (gateway returns `202`).
-- **`alert`** — let the action run, and flag the match in **Governance → Activity**.
-- **`log`** — let the action run and record the match quietly, with no flag.
-- **`allow`** — explicitly allow the action and stop evaluating. An `allow`
+- **`alert`**: let the action run, and flag the match in **Governance → Activity**.
+- **`log`**: let the action run and record the match quietly, with no flag.
+- **`allow`**: explicitly allow the action and stop evaluating. An `allow`
   short-circuits any lower-priority `block` rule, so you can carve out exceptions.
 
 Only `block`, `require_approval`, and `allow` change the verdict. `alert` and `log` are
@@ -35,17 +36,19 @@ observational: they note that a rule matched without changing whether the action
 ## Evaluation
 
 <Steps>
-
+<Step>
 ### Match the action
 
 Only rules whose `action_type` equals the current action are considered. A plain
 LLM completion with no tool call matches nothing and always proceeds.
-
+</Step>
+<Step>
 ### Compare the field
 
 The rule reads `field` from the action's inputs and applies `operator` against
 `threshold`. A missing or non-numeric field does not match.
-
+</Step>
+<Step>
 ### First match wins
 
 Rules are evaluated top-down by **priority** (lower runs first). The first matching
@@ -53,7 +56,7 @@ rule with an enforcing outcome (`block`, `require_approval`, or `allow`) decides
 happens, and that rule is recorded on the event. An `alert` or `log` match does not
 stop evaluation; an `allow` match stops it immediately. Reorder rules under
 **Governance → Rules** (drag to reorder) to change which one takes precedence.
-
+</Step>
 </Steps>
 
 ## Examples
@@ -102,12 +105,12 @@ per agent, use [Trust tiers](/docs/trust-tiers).
 ## Synchronous and fail-open
 
 The check is **synchronous** and runs before the action is forwarded, so it can
-gate the call. It also **fails open**: if anything in the policy path errors — or
-rules haven't finished loading yet — the action is allowed and the failure is
+gate the call. It also **fails open**: if anything in the policy path errors, or
+rules haven't finished loading yet, the action is allowed and the failure is
 logged.
 
 <Callout type="info">
-  Failing open is a deliberate trust property: a bug in Warg's policy code must
+  Failing open is a deliberate trust property: a bug in warg's policy code must
   never become a denial-of-service on your agent. Interception only ever blocks on
   an explicit, successful rule match.
 </Callout>
@@ -121,12 +124,12 @@ Both enforcement points share the same engine and rules:
 | [Gateway](/docs/gateway) | `403`, event `blocked`| `202`, event `pending`    |
 | [SDK](/docs/sdk)         | the wrapped call throws / is skipped | the wrapped call is held |
 
-See the [API Reference](/docs/api-reference#gateway) for the exact response
+See the [API reference](/docs/api-reference#gateway) for the exact response
 shapes your agent should branch on.
 
 ## Beyond numeric thresholds
 
-Numeric-field rules are the simplest case. Warg also enforces conditions only it
+Numeric-field rules are the simplest case. warg also enforces conditions only it
 can evaluate, because only it holds the verified record: reversibility-aware,
 run/session-aware, integrity-aware, and baseline-aware rules, scoped by agent or
 [trust tier](/docs/trust-tiers).
@@ -160,7 +163,7 @@ threshold can express: "anything an agent cannot take back needs a human first."
 </Callout>
 
 If an event predates classification and carries no class, a `reversibility_class`
-condition simply does not match — existing rules and events are unaffected.
+condition simply does not match; existing rules and events are unaffected.
 
 ## Match on intent drift
 
@@ -169,14 +172,14 @@ out of bounds. They cannot catch an action that is structurally valid but
 semantically **wrong**: a refund that is within limits yet unrelated to what the
 session set out to do. The `intent_drift` condition closes that gap.
 
-A session can declare an optional **goal** (one line of task text). Warg resolves
+A session can declare an optional **goal** (one line of task text). warg resolves
 it once, first non-empty wins:
 
 1. the `x-warg-intent` header on a gateway or MCP request,
 2. the SDK `track({ intent })` option,
 3. a best-effort summary of the session's first model prompt.
 
-When an **enabled** rule references `intent_drift`, Warg asks a quick model judge
+When an **enabled** rule references `intent_drift`, warg asks a quick model judge
 how far the action strays from that goal and returns a score from `0` (on goal) to
 `1` (unrelated). A rule then compares the score with the usual numeric operators:
 
@@ -197,21 +200,21 @@ rule was evaluated, the score and a one-line reason appear in the Evidence panel
 decision block ("Held for review. This action drifted from the session goal
 (0.82): ..."), and the session goal is shown at the top of the run view.
 
-<Callout type="warning">
+<Callout type="warn">
   Intent drift uses a single LLM judge call, so it is **best-effort and
   advisory**. It is **optional and off by default**: the judge is never called
   unless an enabled rule uses `intent_drift`, so there is zero added latency or
   cost otherwise. It is **fail-open**: a session with no goal, a judge timeout
   (hard 1.5s), or a parse failure never matches the condition and never blocks an
-  action. Warg never logs the provider key, the judge prompt, or the judge
+  action. warg never logs the provider key, the judge prompt, or the judge
   response. Only the resulting score and short reason are stored, on the decision
   trace.
 </Callout>
 
 ## On evaluation error (`on_error`)
 
-Warg fails **open** by default: if a rule's evaluation throws, the rule is skipped
-and the action is forwarded, never denied because Warg broke. A high-risk rule can
+warg fails **open** by default: if a rule's evaluation throws, the rule is skipped
+and the action is forwarded, never denied because warg broke. A high-risk rule can
 opt into **fail-closed** with `on_error: "closed"`, which blocks the action if that
 rule's evaluation throws instead of letting it through:
 
@@ -229,9 +232,9 @@ rule's evaluation throws instead of letting it through:
 In **Governance → Rules**, this is the **On evaluation error** select (Allow through
 [default] / Block) at the bottom of the rule drawer.
 
-<Callout type="warning">
-  Fail closed blocks the action if Warg cannot evaluate it. This is safer for
-  high-risk rules but can interrupt the agent during a Warg outage. Per-agent
+<Callout type="warn">
+  Fail closed blocks the action if warg cannot evaluate it. This is safer for
+  high-risk rules but can interrupt the agent during a warg outage. Per-agent
   failure mode is set on the [trust tiers](/docs/trust-tiers) page.
 </Callout>
 
@@ -244,5 +247,5 @@ audit trail shows exactly why the action was held.
 - A single rule compares one **numeric field** to a threshold, the reserved
   **`reversibility_class`** field to a class string, or the reserved
   **`intent_drift`** score to a `0..1` threshold. Compound boolean logic and
-  regex matching are not yet supported — model them as multiple rules on the same
+  regex matching are not yet supported; model them as multiple rules on the same
   `action_type`.

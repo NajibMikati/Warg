@@ -1,6 +1,7 @@
-import { Callout, Steps } from "nextra/components";
-
-# Connectors
+---
+title: Connectors
+description: A connector is how warg acts on the world, the arm that runs an inverse against a real external system when you undo. Every connector is one declarative descriptor of what it captures, routes, and reverses.
+---
 
 A connector is how warg acts on the world. Capture, governance, approvals, and
 the hash chain are all connector-neutral; a connector is the **arm** that runs an
@@ -11,6 +12,12 @@ crucially what it can reverse.
 Connectors act **after** governance. They never touch the event schema, the hash
 chain, or the verifier. The integrity contract is unchanged whether an undo runs
 through Stripe, Postgres, or nothing at all.
+
+<Callout type="info">
+  Looking for a specific tool? Every connector has its own page under
+  [Integrations](/docs/integrations), with what warg does with it, the inverses
+  it executes, and how to connect.
+</Callout>
 
 ## Capabilities
 
@@ -30,7 +37,7 @@ to execute.
 
 ## Native connectors
 
-Four connectors ship with clean, tested inverses. Each acts with **your own**
+Several connectors ship with clean, tested inverses. Each acts with **your own**
 credentials, stored encrypted per account and decrypted only inside the execute
 path. Configure them under **Settings → Outbound connectors**.
 
@@ -67,8 +74,8 @@ most, not a gate.
 
 ## Credentials
 
-In production a connector acts with the **customer's own** credentials — their
-Stripe restricted key, their GitHub token, their database connection string —
+In production a connector acts with the **customer's own** credentials: their
+Stripe restricted key, their GitHub token, their database connection string,
 never warg's. Each connector declares the exact keys it needs; warg reads only
 those from your encrypted connector config and never falls back to a global key.
 A missing key surfaces as unconfigured and the connector simply does not act.
@@ -92,26 +99,28 @@ credential-resolution contract. Authentication is **how**; the descriptor is
 **what**.
 
 <Steps>
-
+<Step>
 ### Click Connect
 
 `GET /api/connectors/<id>/connect` starts a Composio connection for your account
 and **302-redirects the browser straight to the provider** (the consent URL
 Composio returns). The connector descriptor supplies the Composio app and scopes;
 your account maps to its own Composio `user_id` so tokens never mix.
-
+</Step>
+<Step>
 ### Approve at the provider
 
 You grant access on the provider's own consent screen. Composio completes the
 authorization-code exchange and holds the token.
-
+</Step>
+<Step>
 ### warg stores the grant
 
 `GET /api/connectors/<id>/callback` reads the granted connection from Composio
 server-to-server, maps it onto the connector's existing `credentialKeys`, encrypts
 the blob with the same `APP_ENCRYPTION_KEY` a pasted key uses, and writes it into
 the same per-account config. The card flips to **Connected**.
-
+</Step>
 </Steps>
 
 The key design: OAuth and paste both end as the **same** encrypted
@@ -140,7 +149,7 @@ signing secret and channel its Approve/Deny cards need.
   refreshed by **Composio**, scoped per warg account (its Composio `user_id`);
   warg copies the granted token into its own encrypted store so it can execute an
   inverse. For Composio-executed connectors (Gmail, Google Sheets) warg copies
-  **no** token at all - Composio holds the live, auto-refreshing connection and
+  **no** token at all: Composio holds the live, auto-refreshing connection and
   warg runs the inverse through the Composio tool API at compensation time,
   passing only the account's `user_id`. For api_key connectors (Stripe) and
   Postgres (a connection string), the secret lives **only** in warg's own
@@ -151,8 +160,8 @@ signing secret and channel its Approve/Deny cards need.
 ### Composio-executed connectors (Gmail, Google Sheets, Slack)
 
 Google access tokens (and Slack's) expire or rotate, so warg does not copy them.
-Instead these connectors declare **no credentialKeys** - the connected account
-itself is the credential - and their `perform()` runs the inverse through Composio's
+Instead these connectors declare **no credentialKeys** (the connected account
+itself is the credential) and their `perform()` runs the inverse through Composio's
 tool API (`POST /api/v3/tools/execute/{slug}`) scoped to `warg:<accountId>`.
 Composio keeps the connection live and refreshed.
 
@@ -166,8 +175,8 @@ What they execute when you undo an action:
 - **Gmail** handles the honest compensation for an irreversible send: a sent email
   cannot be unsent, so `send_correction_email` sends a follow-up correction to the
   same recipient (`GMAIL_SEND_EMAIL`). Email stays `irreversible` by default; to
-  make a send compensable, set a reversibility rule `send_email -> compensable,
-  inverse send_correction_email`.
+  make a send compensable, set a reversibility rule `send_email` to `compensable`,
+  inverse `send_correction_email`.
 - **Slack** is genuinely reversible. A posted message carries a timestamp (`ts`)
   that, with its channel, identifies it exactly, so `delete_slack_message` deletes
   it (`SLACK_DELETES_A_MESSAGE_FROM_A_CHAT`). It also owns `post_slack_message`, a
@@ -177,7 +186,7 @@ What they execute when you undo an action:
   secret Composio does not grant, so that keeps its own *Approvals setup* drawer.
   Both share the same `slack` connection and coexist.
 
-Verify a connection is live with `GET /api/connectors/<id>/status?account_id=` - it
+Verify a connection is live with `GET /api/connectors/<id>/status?account_id=`; it
 asks Composio whether the account's connection is `ACTIVE` and returns only the
 status, never a token. After the rule is set, the Reversibility coverage panel
 lights the action up as covered by the connector.
@@ -186,7 +195,7 @@ lights the action up as covered by the connector.
 
 Set the Composio env vars to enable one-click connect (see `.env.example`):
 `COMPOSIO_API_KEY` (server-to-server) and, per app, the auth config id you create
-once in the Composio dashboard — `COMPOSIO_GITHUB_AUTH_CONFIG_ID`,
+once in the Composio dashboard: `COMPOSIO_GITHUB_AUTH_CONFIG_ID`,
 `COMPOSIO_SHOPIFY_AUTH_CONFIG_ID` (`COMPOSIO_BASE_URL` is optional). In Composio,
 create an OAuth auth config for each app with its scopes; warg passes your account
 as the Composio `user_id` and uses the connection link flow.
@@ -212,7 +221,7 @@ matching, plan execution, idempotency, credential resolution, and the honest
 recorded-mode fallback.
 
 <Steps>
-
+<Step>
 ### Write the descriptor
 
 Create `lib/connectors/<id>.ts` exporting a `Connector`. For each compensating
@@ -221,25 +230,28 @@ Create `lib/connectors/<id>.ts` exporting a `Connector`. For each compensating
 recorded honestly), or `null` (no inverse). No I/O, no credentials, no clock in
 `inverse`. Put the side effects in `perform(plan, ctx, runtime)`, which must be
 idempotent under `ctx.idempotency_key`.
-
+</Step>
+<Step>
 ### Register it
 
 Add the descriptor to `CONNECTORS` in `lib/connectors/registry.ts`. The executor
 resolves an inverse through this list (first match wins) instead of a hardcoded
 switch.
-
+</Step>
+<Step>
 ### Declare credentials
 
 List the connector's `credentialKeys` and, for dev sandboxes, an `apiBaseEnv`.
 Add the provider's save shape to `/api/connectors`. Credentials are read from the
 customer's config only.
-
+</Step>
+<Step>
 ### Add the catalog card
 
 Add a `native(...)` card in `lib/connectors/catalog.ts`. Its capability labels
 are derived from the descriptor, so the card stays honest by construction. Make
 sure the company has a real logo mark.
-
+</Step>
 </Steps>
 
 Every plan- and label-level rule above is covered by `test/connectors.test.ts`:

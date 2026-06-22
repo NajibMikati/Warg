@@ -1,8 +1,9 @@
-import { Callout } from "nextra/components";
+---
+title: How warg works
+description: The ideas behind warg's evidence model. Everything reduces to one record (the event), grouped into sessions, linked by a hash chain, and provable by verification.
+---
 
-# Concepts
-
-The ideas behind Warg's evidence model. Everything — gateway and SDK — reduces to
+The ideas behind warg's evidence model. Everything, gateway and SDK, reduces to
 one record (the **event**), grouped into **sessions**, linked by a
 **hash chain**, and provable by **verification**.
 
@@ -23,7 +24,7 @@ integration maps into the same shape, which answers the accountability questions
 | `metadata`                             | Per-integration extras (free-form).                       |
 
 The canonical fields never change shape, so the record is stable and reproducible
-across languages. Per-integration extras live in `metadata` — for example, the
+across languages. Per-integration extras live in `metadata`. For example, the
 gateway stamps the provider and the model.
 
 ### Example event
@@ -48,7 +49,7 @@ gateway stamps the provider and the model.
 }
 ```
 
-## Runs / sessions
+## Runs and sessions
 
 A **session** is one continuous run or conversation, identified by `session_id`.
 Hash chains are **per session**: all the actions in a run link together into one
@@ -69,7 +70,7 @@ in-feed **By run** view shows the same runs and deep-links to each run's page.
 ## Tamper-evident hash chain
 
 Each event carries the hash of the previous event in its session plus its own
-hash — a SHA-256 over the event's canonical content **and** the previous hash:
+hash: a SHA-256 over the event's canonical content **and** the previous hash:
 
 ```text
 e0.hash = H( content(e0), prev = null )
@@ -78,23 +79,23 @@ e2.hash = H( content(e2), prev = e1.hash )
 ```
 
 Because each hash depends on the one before it, tampering with any field of any
-past event would require recomputing that event's hash **and** every later hash —
+past event would require recomputing that event's hash **and** every later hash,
 detectable as soon as the chain is recomputed.
 
 <Callout type="info">
   Serialization is **canonical** (fixed field order, recursively sorted keys), so
-  the same logical event always produces the same hash — in any language or
+  the same logical event always produces the same hash, in any language or
   runtime. That's what makes the chain reproducible and the evidence portable.
 </Callout>
 
 ## Verification
 
 Verification recomputes the whole chain from stored evidence and reports whether
-it's intact and, if not, the first break point. It is **never a trusted flag** —
+it's intact and, if not, the first break point. It is **never a trusted flag**:
 the `status` you read is derived by re-running the hashes, not by believing a
 column in a table.
 
-This powers the **Verified ✓ / Tampered ✗** badges in the console and the
+This powers the **Verified / Tampered** badges in the console and the
 per-agent integrity roll-up. Anyone holding the events can reproduce the result
 offline. See the [verify endpoint](/docs/api-reference#verify).
 
@@ -103,7 +104,7 @@ offline. See the [verify endpoint](/docs/api-reference#verify).
 | Source                    | Captures                                  | Code change            |
 | ------------------------- | ----------------------------------------- | ---------------------- |
 | [Gateway](/docs/gateway)  | LLM calls + governed tool calls           | Base-URL swap only     |
-| [SDK](/docs/sdk)          | Any action — tools, DB, shell, functions  | `track()` in your code |
+| [SDK](/docs/sdk)          | Any action: tools, DB, shell, functions   | `track()` in your code |
 
 Both write the identical schema above, so a single agent can use both and still
 produce one coherent, verifiable history.

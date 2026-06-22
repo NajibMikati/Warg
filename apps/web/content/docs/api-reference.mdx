@@ -1,12 +1,13 @@
-import { Callout } from "nextra/components";
+---
+title: API reference
+description: Endpoints, the event schema, and response shapes. All endpoints are served from your warg host, found in Settings, Connect agents.
+---
 
-# API Reference
-
-All endpoints are served from your Warg host. Find it in **Settings → Connect agents**.
+All endpoints are served from your warg host. Find it in **Settings → Connect agents**.
 
 ## Gateway
 
-Transparent OpenAI/Anthropic proxies. Authenticate with a Warg key (`Bearer` for
+Transparent OpenAI/Anthropic proxies. Authenticate with a warg key (`Bearer` for
 OpenAI, `x-api-key` for Anthropic) and identify agents with the
 [`x-warg-*` headers](/docs/authentication).
 
@@ -16,14 +17,14 @@ POST /api/gateway/v1/messages           # Anthropic-compatible
 ```
 
 The request and a successful response are the **provider's own** shapes, passed
-through unchanged. Warg only changes behavior when it must:
+through unchanged. warg only changes behavior when it must:
 
 | Status | When                                  | Body                                                            |
 | ------ | ------------------------------------- | --------------------------------------------------------------- |
 | `200`  | Allowed                               | The provider response, unchanged.                               |
 | `403`  | A `block` rule matched                | `{ "error": { "type": "warg_policy_block", "message": …, "warg": { "rule": … } } }` |
 | `202`  | A `require_approval` rule matched     | `{ "error": { "type": "warg_pending_approval", … } }` (now in Approvals) |
-| `401`  | Missing/invalid/revoked Warg key      | `{ "error": { "type": "warg_gateway_error", "message": … } }`   |
+| `401`  | Missing/invalid/revoked warg key      | `{ "error": { "type": "warg_gateway_error", "message": … } }`   |
 | `400`  | No provider key configured            | `{ "error": { … "message": "No <provider> key configured …" } }`|
 
 <Callout type="info">
@@ -53,7 +54,7 @@ PATCH  /api/policies?id=&account_id=      # update a rule
 DELETE /api/policies?id=&account_id=      # delete a rule
 ```
 
-Rule body — see [Policies & Interception](/docs/policies):
+Rule body, see [Policies and interception](/docs/policies):
 
 ```json
 {
@@ -91,20 +92,20 @@ POST /api/slack/test                      # post a sample approval card
 `/api/slack/interactions` is the request URL for your Slack app's
 Interactivity setting. It verifies the `v0` request signature (HMAC-SHA256 of
 timestamp + raw body, 5 minute replay window) before doing anything, then
-routes the decision through the same writer as `POST /api/approvals` — one
+routes the decision through the same writer as `POST /api/approvals`: one
 decision event, one grant, with `approved_via: "slack"` and the Slack user
 identity in the decision metadata. Already-decided events record nothing; the
 card is updated either way. See
 [Deciding from Slack](/docs/approvals#deciding-from-slack).
 
-## Verify & evidence
+## Verify and evidence
 
 ```text
 GET /api/verify?session_id=…
 ```
 
 Recomputes the session's hash chain from stored evidence and returns validity and
-the first break point — the authoritative source for the integrity badges:
+the first break point, the authoritative source for the integrity badges:
 
 ```json
 { "session_id": "…", "valid": true, "brokenAt": null, "count": 3 }
@@ -127,7 +128,7 @@ Capped at 50k events (413 above). See
 ## Compensations
 
 The SDK executor's job queue, polled by `registerCompensation` handlers.
-Authenticate with a Warg key (same as ingest).
+Authenticate with a warg key (same as ingest).
 
 ```text
 GET  /api/compensations/pending?agent_id=&action_types=   # claim pending jobs (atomic)
@@ -142,7 +143,7 @@ compensation (or a `compensation_failed` event) and resumes or stops the cone:
 { "executed": true, "outcome": { "charge_id": "ch_…" } }
 ```
 
-## Connectors & webhook
+## Connectors and webhook
 
 Executor configuration for the console (**Settings → Outbound connectors**).
 
@@ -159,7 +160,7 @@ POST /api/compensation-endpoints/test         # signed test fire, returns the HT
 Connector credentials and signing secrets are AES-256-GCM encrypted and never
 returned after creation.
 
-## Provider & API keys
+## Provider and API keys
 
 ```text
 GET  /api/provider-keys?account_id=       # which providers are configured (masked)
@@ -170,8 +171,8 @@ POST   /api/keys                          # create a key (raw returned once)
 DELETE /api/keys?id=&account_id=          # revoke a key
 ```
 
-Provider keys are AES-256-GCM encrypted; Warg keys are stored as hashes. Manage
-The workspace key is referenced in **Settings → Connect agents** and managed in
+Provider keys are AES-256-GCM encrypted; warg keys are stored as hashes. The
+workspace key is referenced in **Settings → Connect agents** and managed in
 **Settings → API keys**.
 
 ## Error codes
@@ -179,7 +180,7 @@ The workspace key is referenced in **Settings → Connect agents** and managed i
 | Code  | Meaning                                                        |
 | ----- | -------------------------------------------------------------- |
 | `400` | Invalid JSON, failed validation, or missing provider key.      |
-| `401` | Missing, invalid, or revoked Warg key / secret.                |
+| `401` | Missing, invalid, or revoked warg key / secret.                |
 | `403` | Action blocked by a policy (gateway).                          |
 | `202` | Action held for approval (gateway).                            |
 | `409` | Broken chain or hash mismatch on ingest (unverifiable).        |

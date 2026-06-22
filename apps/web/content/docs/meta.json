@@ -1,0 +1,30 @@
+{
+  "title": "Documentation",
+  "root": true,
+  "pages": [
+    "index",
+    "---Get started---",
+    "quickstart",
+    "gateway",
+    "mcp",
+    "sdk",
+    "authentication",
+    "---Core concepts---",
+    "concepts",
+    "---Monitor---",
+    "redaction",
+    "---Governance---",
+    "policies",
+    "trust-tiers",
+    "approvals",
+    "---Reversibility---",
+    "reversibility",
+    "connectors",
+    "---Integrity---",
+    "evidence-export",
+    "---Reference---",
+    "api-reference",
+    "---Integrations---",
+    "integrations"
+  ]
+}

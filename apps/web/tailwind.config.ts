@@ -1,13 +1,27 @@
 import type { Config } from "tailwindcss";
+import { createPreset } from "fumadocs-ui/tailwind-plugin";
 
 /**
  * Tokens are exposed as RGB channel triplets in globals.css so Tailwind's
  * `<alpha-value>` opacity modifiers work (e.g. `bg-primary/10`). Status colors
  * stay vivid and identical across light/dark; only surfaces/text flip.
+ *
+ * The Fumadocs preset themes the /docs surface. Its global `body`/`*` base
+ * rules are overridden by the unlayered rules in globals.css, and its colors
+ * use the fd-* token namespace (addGlobalColors: false) so they never collide
+ * with the warg design system used by marketing/console. The fd-* tokens are
+ * remapped to warg's palette in globals.css.
  */
 const config: Config = {
   darkMode: "class",
-  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  presets: [createPreset({ addGlobalColors: false, modifyContainer: false })],
+  content: [
+    "./app/**/*.{ts,tsx}",
+    "./components/**/*.{ts,tsx}",
+    "./content/**/*.{md,mdx}",
+    "./mdx-components.tsx",
+    "./node_modules/fumadocs-ui/dist/**/*.js",
+  ],
   theme: {
     extend: {
       colors: {
