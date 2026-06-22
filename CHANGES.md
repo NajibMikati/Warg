@@ -1359,3 +1359,46 @@ Pinned to the Fumadocs v14 line because it is the last major that supports Next 
 | `apps/web/theme.config.tsx` | Nextra theme config, no longer used. |
 | `apps/web/styles/docs-overrides.css` | Nextra CSS overrides, no longer used. |
 | `apps/web/app/integrations/[slug]/page.tsx` | Per-connector pages now live in the docs; the marketing version is superseded. |
+
+# Phase: Docs craft pass (Composio-grade landing-docs, warg-original)
+
+Brought the /docs surface up to Composio's craft level while staying warg-original:
+a full top header, an alive hero with a live Monitor panel, and the four bento
+cards each running their own on-scroll mini-demo. Studied Composio's docs and
+fumadocs.dev for the patterns (full header, animated hero, live bento, eyebrows,
+prominent search, theme toggle top-right); built warg's own components, content,
+voice, and palette. No Composio code, prose, or designs were copied.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/docs/docs-navbar.tsx` | The full top header: warg // docs wordmark, inline nav (Docs/Quickstart/Connectors/Reference) with active state, a prominent search box showing ⌘K, a Main site link, GitHub, and the theme toggle top-right. Replaces Fumadocs' default chrome (wordmark + bare "..." menu + sidebar search) via DocsLayout's nav.component. Search and theme are Fumadocs' real widgets, so the ⌘K dialog and next-themes toggle keep working. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/docs/layout.tsx` | Mount the custom DocsNavbar as nav.component; hide the sidebar's duplicate search (sidebar.hideSearch) and disable its theme switch (disableThemeSwitch) since both now live in the header; passing no links removes the bare "..." sidebar menu. |
+| `apps/web/components/docs/landing.tsx` | Add DocsHero (eyebrow + headline + intro + CTAs beside a live MonitorFeed whose rows stagger in and settle from Pending to a verdict, fixed row count so it never resizes) and Eyebrow. Replace the static CapabilityGrid with CapabilityBento: four cards each with an on-scroll mini-demo (Record appends a hash, Intercept halts an action at the boundary, Govern pulses an approval, Reverse flips a row to reversed), one motion per card, staggered, transform/opacity only inside fixed-height stages, reduced-motion shows the resolved state. EventFeed and CapabilityGrid kept as aliases for MDX compat. |
+| `apps/web/content/docs/index.mdx` | Lead with DocsHero, add uppercase eyebrows above each section, and use the new bento. |
+| `apps/web/app/docs/[[...slug]]/page.tsx` | The home is a landing page: skip the default DocsTitle/DocsDescription so the hero owns the headline; every other page keeps the standard docs header. |
+| `apps/web/app/docs/docs-theme.css` | Correct the prose scope to #nd-docs-layout (the real docs <main> id; the old #nd-docs never matched) and publish --fd-nav-height: 3.5rem there so the sidebar and on-page rail sit beneath the sticky header. |
+| `apps/web/mdx-components.tsx` | Register DocsHero, CapabilityBento, and Eyebrow. |
+
+## Removed
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/layout.config.tsx` | Superseded by DocsNavbar, which now owns the docs chrome and is equally portable to a future docs.trywarg.com. |
+
+## Notes
+
+- The Fumadocs search/theme/sidebar-trigger widgets resolve their icons from
+  client-only state, so SSR'ing them caused a hydration mismatch that cascaded
+  the whole root into client rendering. They now render same-size placeholders
+  until mounted, then swap in, no mismatch and no layout shift.
+- Fumadocs' compiled style.css loads after our globals and redefines
+  .hidden/.flex unconditionally, which beat our media-query show variants. The
+  header's responsive display toggles use Tailwind's ! modifier (md:!flex,
+  lg:!flex, sm:!inline-flex, lg:!hidden, md:!hidden) so they win.

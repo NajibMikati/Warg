@@ -4,10 +4,13 @@ import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import {
+  CapabilityBento,
   CapabilityGrid,
   DocCard,
   DocCards,
+  DocsHero,
   EventFeed,
+  Eyebrow,
   QuickstartPanel,
 } from "@/components/docs/landing";
 import { ConnectorIndex } from "@/components/docs/connector-index";
@@ -25,10 +28,13 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Steps,
     Tab,
     Tabs,
+    CapabilityBento,
     CapabilityGrid,
     DocCard,
     DocCards,
+    DocsHero,
     EventFeed,
+    Eyebrow,
     QuickstartPanel,
     ConnectorIndex,
     ...components,

@@ -12,10 +12,15 @@ export default function Page({ params }: PageParams) {
   if (!page) notFound();
 
   const MDX = page.data.body;
+  /* The home is a landing page: its hero owns the headline, so we skip the
+   * default title/description and let the MDX lead. Every other page keeps the
+   * standard docs header. */
+  const isHome = !params.slug || params.slug.length === 0;
+
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
-      <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription>{page.data.description}</DocsDescription>
+      {!isHome && <DocsTitle>{page.data.title}</DocsTitle>}
+      {!isHome && <DocsDescription>{page.data.description}</DocsDescription>}
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>

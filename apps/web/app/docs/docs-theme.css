@@ -3,25 +3,36 @@
  * Inter + JetBrains Mono via Tailwind's font-sans/font-mono (mapped to the
  * --font-sans / --font-mono vars on <html>). Here we add the warg prose feel:
  * tighter tracking on body copy, mono for inline code and keys, and a hairline
- * accent on links. Scoped under #nd-docs so nothing leaks to the rest of the app.
+ * accent on links. Scoped under #nd-docs-layout (the docs <main>) so nothing
+ * leaks to the rest of the app.
+ *
+ * We also publish --fd-nav-height here: the custom DocsNavbar is a 3.5rem
+ * sticky header, so the sidebar and on-page rail (which stick to
+ * top: banner + nav-height) must sit beneath it.
  */
-#nd-docs {
+#nd-docs-layout {
+  --fd-nav-height: 3.5rem;
   letter-spacing: -0.011em;
 }
 
-#nd-docs .prose code,
-#nd-docs code {
+#nd-docs-layout .prose code,
+#nd-docs-layout code {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-feature-settings: normal;
 }
 
-#nd-docs h1,
-#nd-docs h2,
-#nd-docs h3,
-#nd-docs h4 {
+#nd-docs-layout h1,
+#nd-docs-layout h2,
+#nd-docs-layout h3,
+#nd-docs-layout h4 {
   letter-spacing: -0.02em;
 }
 
-#nd-docs a {
+#nd-docs-layout a {
   text-underline-offset: 2px;
+}
+
+/* The on-page rail and active nav read in the warg accent, never default blue. */
+#nd-docs-layout [data-active="true"] {
+  color: rgb(var(--accent));
 }

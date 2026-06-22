@@ -17,75 +17,33 @@ import {
 const EASE = [0.23, 1, 0.32, 1] as const;
 
 /* ------------------------------------------------------------------ *
- * Capability grid: the four stages of an action's life. One tile lights
- * at a time, cycling, so the grid reads alive without ever resizing.
+ * Eyebrow: the small uppercase label that sits above section headlines,
+ * the only place all-caps is allowed. Tracked out, accent-tinted.
  * ------------------------------------------------------------------ */
-const PILLARS: { name: string; desc: string; icon: Icon }[] = [
-  { name: "Record", desc: "Every action captured as a hash-chained, tamper-evident event.", icon: Pulse },
-  { name: "Intercept", desc: "Risky actions held at the boundary before they run.", icon: ShieldCheck },
-  { name: "Govern", desc: "Policies, trust tiers, and approvals decide what proceeds.", icon: ListChecks },
-  { name: "Reverse", desc: "Undo an action along its causal cone on the real system.", icon: ArrowUUpLeft },
-];
-
-export function CapabilityGrid() {
-  const reduce = useReducedMotion();
-  const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    if (reduce) return;
-    const id = setInterval(() => setActive((i) => (i + 1) % PILLARS.length), 2200);
-    return () => clearInterval(id);
-  }, [reduce]);
-
+export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="not-prose my-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {PILLARS.map((p, i) => {
-        const on = reduce || i === active;
-        const Glyph = p.icon;
-        return (
-          <div
-            key={p.name}
-            className="relative overflow-hidden rounded-xl border bg-card p-4 transition-colors duration-500"
-            style={{
-              borderColor: on ? "rgb(var(--accent) / 0.45)" : "rgb(var(--border))",
-            }}
-          >
-            <div
-              className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-              style={{
-                opacity: on ? 1 : 0,
-                background:
-                  "radial-gradient(120% 100% at 0% 0%, rgb(var(--accent) / 0.08), transparent 60%)",
-              }}
-            />
-            <div className="relative flex items-center gap-2.5">
-              <span
-                className="grid h-8 w-8 place-items-center rounded-lg border transition-colors duration-500"
-                style={{
-                  borderColor: on ? "rgb(var(--accent) / 0.35)" : "rgb(var(--border))",
-                  color: on ? "rgb(var(--accent))" : "rgb(var(--muted-foreground))",
-                }}
-              >
-                <Glyph size={17} weight="duotone" />
-              </span>
-              <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-                {p.name}
-              </span>
-            </div>
-            <p className="relative mt-2 text-[13px] leading-relaxed text-muted">{p.desc}</p>
-          </div>
-        );
-      })}
+    <div className="not-prose mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+      {children}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * Event feed: a small echo of the real Monitor feed. Rows stagger in,
- * then replay on a loop. Honest sample actions, no invented metrics.
+ * The live Monitor feed. Honest sample actions, no invented metrics.
+ * Rows stagger in, the newest settles from a pending state into its
+ * verdict, then the whole sequence replays. The row count never changes,
+ * so the panel reads alive without ever resizing.
  * ------------------------------------------------------------------ */
-type Status = "Verified" | "Held" | "Reversed";
-const FEED: { t: string; agent: string; action: string; status: Status }[] = [
+type Status = "Verified" | "Held" | "Reversed" | "Pending";
+
+const STATUS_VAR: Record<Status, string> = {
+  Verified: "--verified",
+  Held: "--blocked",
+  Reversed: "--accent",
+  Pending: "--muted-foreground",
+};
+
+const ROWS: { t: string; agent: string; action: string; status: Status }[] = [
   { t: "14:03:09", agent: "billing-agent", action: "stripe.refund", status: "Verified" },
   { t: "14:03:11", agent: "ops-agent", action: "slack.post_message", status: "Verified" },
   { t: "14:03:14", agent: "billing-agent", action: "stripe.subscription.cancel", status: "Held" },
@@ -93,61 +51,353 @@ const FEED: { t: string; agent: string; action: string; status: Status }[] = [
   { t: "14:03:21", agent: "support-agent", action: "gmail.send_email", status: "Verified" },
 ];
 
-const STATUS_VAR: Record<Status, string> = {
-  Verified: "--verified",
-  Held: "--blocked",
-  Reversed: "--accent",
-};
+function StatusPill({ status }: { status: Status }) {
+  return (
+    <span
+      className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors duration-500"
+      style={{
+        color: `rgb(var(${STATUS_VAR[status]}))`,
+        background: `rgb(var(${STATUS_VAR[status]}) / 0.1)`,
+      }}
+    >
+      {status !== "Pending" && (
+        <span
+          className="h-1.5 w-1.5 rounded-full"
+          style={{ background: `rgb(var(${STATUS_VAR[status]}))` }}
+        />
+      )}
+      {status}
+    </span>
+  );
+}
 
-export function EventFeed() {
+function MonitorFeed({ className = "" }: { className?: string }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: false, amount: 0.4 });
   const [cycle, setCycle] = useState(0);
+  /* The last row arrives "Pending", then settles into its verdict. */
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
-    if (reduce || !inView) return;
-    const id = setInterval(() => setCycle((c) => c + 1), 6000);
-    return () => clearInterval(id);
-  }, [reduce, inView]);
+    if (reduce || !inView) {
+      setSettled(true);
+      return;
+    }
+    setSettled(false);
+    const settle = setTimeout(() => setSettled(true), ROWS.length * 130 + 520);
+    const loop = setInterval(() => setCycle((c) => c + 1), 6200);
+    return () => {
+      clearTimeout(settle);
+      clearInterval(loop);
+    };
+  }, [reduce, inView, cycle]);
 
   return (
     <div
       ref={ref}
-      className="not-prose my-7 overflow-hidden rounded-xl border bg-card"
+      className={`overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgb(0_0_0_/_0.04),0_12px_40px_-12px_rgb(0_0_0_/_0.12)] ${className}`}
     >
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--verified))" }} />
-        <span className="text-[12px] font-medium text-muted">Live feed</span>
-        <span className="ml-auto font-mono text-[11px] text-faint">monitor</span>
+        <span className="relative flex h-2 w-2">
+          {!reduce && (
+            <span
+              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
+              style={{ background: "rgb(var(--verified))" }}
+            />
+          )}
+          <span
+            className="relative inline-flex h-2 w-2 rounded-full"
+            style={{ background: "rgb(var(--verified))" }}
+          />
+        </span>
+        <span className="text-[12px] font-medium text-secondary-foreground">Monitor</span>
+        <span className="ml-auto font-mono text-[11px] text-faint">gateway · live</span>
       </div>
       <div className="divide-y">
-        {FEED.map((row, i) => (
-          <motion.div
-            key={`${cycle}-${row.t}`}
-            initial={reduce || !inView ? false : { opacity: 0, transform: "translateY(6px)" }}
-            animate={{ opacity: 1, transform: "translateY(0px)" }}
-            transition={{ duration: 0.4, ease: EASE, delay: reduce ? 0 : i * 0.12 }}
-            className="flex items-center gap-3 px-4 py-2.5"
-          >
-            <span className="font-mono text-[12px] tabular-nums text-faint">{row.t}</span>
-            <span className="text-[13px] font-medium text-foreground">{row.agent}</span>
-            <span className="font-mono text-[12px] text-muted">{row.action}</span>
-            <span
-              className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
-              style={{
-                color: `rgb(var(${STATUS_VAR[row.status]}))`,
-                background: `rgb(var(${STATUS_VAR[row.status]}) / 0.1)`,
-              }}
+        {ROWS.map((row, i) => {
+          const isLast = i === ROWS.length - 1;
+          const status: Status = isLast && !settled ? "Pending" : row.status;
+          return (
+            <motion.div
+              key={`${cycle}-${row.t}`}
+              initial={reduce || !inView ? false : { opacity: 0, transform: "translateY(6px)" }}
+              animate={{ opacity: 1, transform: "translateY(0px)" }}
+              transition={{ duration: 0.4, ease: EASE, delay: reduce ? 0 : i * 0.13 }}
+              className="flex items-center gap-3 px-4 py-2.5"
             >
-              {row.status}
-            </span>
-          </motion.div>
-        ))}
+              <span className="font-mono text-[12px] tabular-nums text-faint">{row.t}</span>
+              <span className="text-[13px] font-medium text-foreground">{row.agent}</span>
+              <span className="hidden font-mono text-[12px] text-muted sm:inline">
+                {row.action}
+              </span>
+              <StatusPill status={status} />
+            </motion.div>
+          );
+        })}
       </div>
     </div>
   );
 }
+
+/* Kept for MDX backward-compat; the home now leads with the hero feed. */
+export function EventFeed() {
+  return <MonitorFeed className="not-prose my-7" />;
+}
+
+/* ------------------------------------------------------------------ *
+ * The hero: warg voice on the left, a live panel on the right. The
+ * single most important moment: it should feel like watching warg work.
+ * ------------------------------------------------------------------ */
+export function DocsHero() {
+  return (
+    <section className="not-prose mb-14 mt-2 grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
+      <div>
+        <Eyebrow>Documentation</Eyebrow>
+        <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.03em] text-foreground sm:text-[40px]">
+          Build accountable agents.
+        </h1>
+        <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-secondary-foreground">
+          Point your agent at warg and every action it takes is recorded, governed,
+          reversible, and provable, over one verifiable chain, with no changes to your
+          agent.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-3">
+          <Link
+            href="/docs/quickstart"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2.5 text-[14px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:bg-accent-hover"
+          >
+            Read the quickstart
+            <ArrowRight size={15} weight="bold" />
+          </Link>
+          <Link
+            href="/docs/gateway"
+            className="inline-flex items-center gap-1.5 rounded-lg border px-4 py-2.5 text-[14px] font-medium text-foreground transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+          >
+            Connect the gateway
+          </Link>
+        </div>
+      </div>
+      <MonitorFeed />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Capability bento: the four stages of an action's life, each with a
+ * small live demo. The demos play once when the grid scrolls into view,
+ * staggered across the cards. Every demo animates only transform/opacity
+ * inside a fixed-height stage, so nothing reflows. Reduced motion shows
+ * the resolved state.
+ * ------------------------------------------------------------------ */
+type DemoProps = { play: boolean; delay: number; reduce: boolean };
+
+const MONO = "font-mono text-[11px]";
+
+/* Record: a new hash-chained event appends to the ledger. */
+function RecordDemo({ play, delay, reduce }: DemoProps) {
+  const hashes = ["a1f3·9c", "7c9e·2d", "4b08·f1"];
+  return (
+    <div className="flex flex-col justify-center gap-1.5">
+      {hashes.map((h, i) => (
+        <div key={h} className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-faint-foreground/50" />
+          <span className={`${MONO} text-faint`}>{h}</span>
+        </div>
+      ))}
+      <motion.div
+        initial={reduce ? false : { opacity: 0, transform: "translateX(-6px)" }}
+        animate={play ? { opacity: 1, transform: "translateX(0px)" } : undefined}
+        transition={{ duration: 0.45, ease: EASE, delay }}
+        className="flex items-center gap-2"
+      >
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--accent))" }} />
+        <span className={`${MONO}`} style={{ color: "rgb(var(--accent))" }}>
+          e2d7·b4
+        </span>
+        <span className="ml-auto text-[10px] font-medium text-faint">appended</span>
+      </motion.div>
+    </div>
+  );
+}
+
+/* Intercept: a risky action travels to the boundary and is held. */
+function InterceptDemo({ play, delay, reduce }: DemoProps) {
+  return (
+    <div className="relative flex items-center">
+      <div
+        className="absolute bottom-1 top-1 right-[34%] w-px"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(to bottom, rgb(var(--blocked) / 0.6) 0 4px, transparent 4px 8px)",
+        }}
+      />
+      <motion.span
+        initial={reduce ? false : { transform: "translateX(0px)" }}
+        animate={play ? { transform: "translateX(38%)" } : undefined}
+        transition={{ duration: 0.7, ease: EASE, delay }}
+        className={`${MONO} inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-secondary-foreground`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--blocked))" }} />
+        stripe.refund
+      </motion.span>
+      <motion.span
+        initial={reduce ? false : { opacity: 0 }}
+        animate={play ? { opacity: 1 } : undefined}
+        transition={{ duration: 0.3, ease: EASE, delay: delay + 0.6 }}
+        className="absolute right-0 text-[10px] font-medium"
+        style={{ color: "rgb(var(--blocked))" }}
+      >
+        held
+      </motion.span>
+    </div>
+  );
+}
+
+/* Govern: a policy clears the action with an accent pulse. */
+function GovernDemo({ play, delay, reduce }: DemoProps) {
+  return (
+    <div className="flex flex-col justify-center gap-2">
+      <div className="flex items-center gap-2">
+        <ListChecks size={13} className="text-faint" />
+        <span className="text-[11px] text-muted">refunds.over.500</span>
+      </div>
+      <div className="relative inline-flex w-fit">
+        <motion.span
+          initial={reduce ? false : { opacity: 0.35 }}
+          animate={play ? { opacity: [0.35, 1] } : undefined}
+          transition={{ duration: 0.5, ease: EASE, delay }}
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+          style={{
+            color: "rgb(var(--verified))",
+            background: "rgb(var(--verified) / 0.1)",
+          }}
+        >
+          <SealCheck size={12} weight="fill" />
+          approved
+        </motion.span>
+        {!reduce && (
+          <motion.span
+            initial={{ opacity: 0, transform: "scale(0.9)" }}
+            animate={play ? { opacity: [0, 0.5, 0], transform: "scale(1.25)" } : undefined}
+            transition={{ duration: 0.9, ease: EASE, delay }}
+            className="pointer-events-none absolute inset-0 rounded-full ring-2"
+            style={{ ["--tw-ring-color" as string]: "rgb(var(--verified) / 0.5)" }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* Reverse: a settled action flips to reversed along its cone. */
+function ReverseDemo({ play, delay, reduce }: DemoProps) {
+  return (
+    <div className="flex items-center justify-center">
+      <div className="relative h-6 w-[150px] overflow-hidden">
+        <motion.div
+          initial={reduce ? false : { opacity: 1 }}
+          animate={play ? { opacity: 0 } : undefined}
+          transition={{ duration: 0.4, ease: EASE, delay }}
+          className="absolute inset-0 flex items-center gap-2"
+        >
+          <span className={`${MONO} text-muted`}>stripe.refund</span>
+          <span
+            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
+            style={{ color: "rgb(var(--verified))", background: "rgb(var(--verified) / 0.1)" }}
+          >
+            verified
+          </span>
+        </motion.div>
+        <motion.div
+          initial={reduce ? false : { opacity: 0, transform: "translateY(8px)" }}
+          animate={play ? { opacity: 1, transform: "translateY(0px)" } : undefined}
+          transition={{ duration: 0.4, ease: EASE, delay: delay + 0.35 }}
+          className="absolute inset-0 flex items-center gap-2"
+        >
+          <ArrowUUpLeft size={13} style={{ color: "rgb(var(--accent))" }} />
+          <span className={`${MONO} text-muted line-through`}>stripe.refund</span>
+          <span
+            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
+            style={{ color: "rgb(var(--accent))", background: "rgb(var(--accent) / 0.1)" }}
+          >
+            reversed
+          </span>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+const PILLARS: {
+  name: string;
+  desc: string;
+  icon: Icon;
+  Demo: (p: DemoProps) => React.ReactNode;
+}[] = [
+  {
+    name: "Record",
+    desc: "Every action captured as a hash-chained, tamper-evident event.",
+    icon: Pulse,
+    Demo: RecordDemo,
+  },
+  {
+    name: "Intercept",
+    desc: "Risky actions held at the boundary before they run.",
+    icon: ShieldCheck,
+    Demo: InterceptDemo,
+  },
+  {
+    name: "Govern",
+    desc: "Policies, trust tiers, and approvals decide what proceeds.",
+    icon: ListChecks,
+    Demo: GovernDemo,
+  },
+  {
+    name: "Reverse",
+    desc: "Undo an action along its causal cone on the real system.",
+    icon: ArrowUUpLeft,
+    Demo: ReverseDemo,
+  },
+];
+
+export function CapabilityBento() {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.3 });
+  const play = reduce || inView;
+
+  return (
+    <div ref={ref} className="not-prose my-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {PILLARS.map((p, i) => {
+        const Glyph = p.icon;
+        const Demo = p.Demo;
+        return (
+          <div
+            key={p.name}
+            className="flex flex-col rounded-xl border bg-card p-4 transition-colors duration-150 hover:border-accent/30"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-8 w-8 place-items-center rounded-lg border border-accent/30 text-accent">
+                <Glyph size={17} weight="duotone" />
+              </span>
+              <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                {p.name}
+              </span>
+            </div>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted">{p.desc}</p>
+            <div className="mt-4 h-[72px] rounded-lg border bg-background/60 px-3 py-2.5">
+              <Demo play={!!play} delay={reduce ? 0 : 0.2 + i * 0.18} reduce={!!reduce} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* Kept as an alias so existing MDX using <CapabilityGrid /> still renders. */
+export const CapabilityGrid = CapabilityBento;
 
 /* ------------------------------------------------------------------ *
  * Quickstart panel: the one-line base_url swap, three SDKs. No build
@@ -232,7 +482,7 @@ export function QuickstartPanel() {
 }
 
 /* ------------------------------------------------------------------ *
- * Entry cards: the Composio-style top quick-start tiles.
+ * Entry cards: the quick-start tiles with hover-lift and arrow.
  * ------------------------------------------------------------------ */
 const ENTRY_ICONS: Record<string, Icon> = {
   rocket: RocketLaunch,
