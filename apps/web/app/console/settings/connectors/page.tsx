@@ -96,7 +96,8 @@ t.registerCompensation("charge", async (ctx) => {
 /* Non-sensitive OAuth outcome codes → human copy (every error names a next step). */
 const OAUTH_ERROR: Record<string, string> = {
   oauth_failed: "OAuth did not complete. Try connecting again, or use an API key.",
-  oauth_unconfigured: "OAuth is not set up on this deployment. Connect with an API key instead.",
+  oauth_unconfigured:
+    "One-click connect is not configured on this deployment yet. Set the Composio keys, then try again.",
   encryption_unconfigured: "Set APP_ENCRYPTION_KEY to store the connection, then try again.",
   missing_scope: "The grant did not include the access this connector needs. Reconnect and approve all scopes.",
   unknown_connector: "That connector is not available.",

@@ -40,9 +40,15 @@ export async function GET(
     );
   }
 
+  // An OAuth-only connector (no credentialKeys) has no API-key paste path, so a
+  // "fall back to paste" would be a dead end. When it cannot start OAuth, send a
+  // visible reason instead. Connectors that DO take a key still get the paste path.
+  const hasPastePath = connector.credentialKeys.length > 0;
+  const unconfigured = `${origin}/console/settings/connectors?error=oauth_unconfigured`;
+
   // api_key connector, or oauth2 without a configured Composio: offer the paste path.
   if (!isConnectableViaComposio(connector)) {
-    return NextResponse.redirect(keyPath, 302);
+    return NextResponse.redirect(hasPastePath ? keyPath : unconfigured, 302);
   }
 
   const callbackUrl = `${origin}/api/connectors/${encodeURIComponent(
@@ -50,7 +56,8 @@ export async function GET(
   )}/callback?account_id=${encodeURIComponent(accountId)}`;
   const started = await initiateConnection({ connector, accountId, callbackUrl });
 
-  // If Composio could not start the flow, never dead-end: fall back to the paste path.
-  if (!started) return NextResponse.redirect(keyPath, 302);
+  // If Composio could not start the flow, never dead-end: paste path when there is
+  // one, otherwise a visible "not configured" reason.
+  if (!started) return NextResponse.redirect(hasPastePath ? keyPath : unconfigured, 302);
   return NextResponse.redirect(started.redirectUrl, 302);
 }
