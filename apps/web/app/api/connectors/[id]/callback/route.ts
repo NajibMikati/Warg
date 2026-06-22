@@ -61,6 +61,23 @@ export async function GET(
   const resolved = resolveCredentials(connector, config);
   if (!resolved.ok) return fail("missing_scope");
 
+  // A Composio-executed connector (no credentialKeys) stores an EMPTY marker —
+  // the live connection is held by Composio. If a richer row already exists for
+  // this provider (e.g. Slack's approvals blob: bot_token/signing_secret/channel
+  // shares the "slack" provider), do not clobber it with the empty marker; the
+  // OAuth connection still works (execution uses the Composio entity), and the
+  // existing setup is preserved.
+  if (Object.keys(config).length === 0) {
+    try {
+      const existing = await getStore().getConnectorCiphertext(accountId, connector.id);
+      if (existing) {
+        return NextResponse.redirect(`${card}?connected=${encodeURIComponent(connector.id)}`, 302);
+      }
+    } catch {
+      /* store unreachable — fall through to the normal save attempt */
+    }
+  }
+
   try {
     const saved = await getStore().saveConnector({
       accountSlug: accountId,

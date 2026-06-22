@@ -129,8 +129,10 @@ opens a small menu:
 - **Disconnect** asks for an inline confirm, then clears the stored credential so
   warg stops acting through that connector. Recorded evidence is never altered.
 
-API-key connectors (Stripe, Postgres, Slack) show **Manage** too; it reopens the
-configuration drawer where you can paste a new key or remove the connector.
+API-key connectors (Stripe, Postgres) show **Manage** too; it reopens the
+configuration drawer where you can paste a new key or remove the connector. Slack
+connects with one click (Composio) and keeps an **Approvals setup** drawer for the
+signing secret and channel its Approve/Deny cards need.
 
 <Callout type="info">
   **Where tokens live, by connector type.** For oauth2 connectors that warg
@@ -146,13 +148,13 @@ configuration drawer where you can paste a new key or remove the connector.
   execute time; tokens never appear in a URL and are never logged.
 </Callout>
 
-### Composio-executed connectors (Gmail, Google Sheets)
+### Composio-executed connectors (Gmail, Google Sheets, Slack)
 
-Google access tokens expire hourly, so warg does not copy them. Instead these
-connectors declare **no credentialKeys** - the connected account itself is the
-credential - and their `perform()` runs the inverse through Composio's tool API
-(`POST /api/v3/tools/execute/{slug}`) scoped to `warg:<accountId>`. Composio keeps
-the connection live and refreshed.
+Google access tokens (and Slack's) expire or rotate, so warg does not copy them.
+Instead these connectors declare **no credentialKeys** - the connected account
+itself is the credential - and their `perform()` runs the inverse through Composio's
+tool API (`POST /api/v3/tools/execute/{slug}`) scoped to `warg:<accountId>`.
+Composio keeps the connection live and refreshed.
 
 What they execute when you undo an action:
 
@@ -166,6 +168,14 @@ What they execute when you undo an action:
   same recipient (`GMAIL_SEND_EMAIL`). Email stays `irreversible` by default; to
   make a send compensable, set a reversibility rule `send_email -> compensable,
   inverse send_correction_email`.
+- **Slack** is genuinely reversible. A posted message carries a timestamp (`ts`)
+  that, with its channel, identifies it exactly, so `delete_slack_message` deletes
+  it (`SLACK_DELETES_A_MESSAGE_FROM_A_CHAT`). It also owns `post_slack_message`, a
+  forward notice posted on undo (`SLACK_CHAT_POST_MESSAGE`). Like Sheets, it refuses
+  to delete without the channel and ts rather than guess. This is the **outbound**
+  (act-on-Slack) arm; inbound **approvals** (Approve/Deny cards) need a signing
+  secret Composio does not grant, so that keeps its own *Approvals setup* drawer.
+  Both share the same `slack` connection and coexist.
 
 Verify a connection is live with `GET /api/connectors/<id>/status?account_id=` - it
 asks Composio whether the account's connection is `ACTIVE` and returns only the
@@ -185,9 +195,10 @@ If Composio is **not** configured (no API key, or no auth config id for that app
 oauth2 connectors fall back gracefully: the Connect button routes to the **Connect
 with API key** paste path instead. Every oauth2 connector also keeps an explicit
 *Use API key* option as a power-user fallback. Postgres stays API-key only (a
-connection string, not OAuth), Stripe stays API-key (a restricted key). Gmail and
-Google Sheets connect via Composio and are executed through the Composio tool API
-(set `COMPOSIO_GMAIL_AUTH_CONFIG_ID` and `COMPOSIO_GOOGLESHEETS_AUTH_CONFIG_ID`).
+connection string, not OAuth), Stripe stays API-key (a restricted key). Gmail,
+Google Sheets, and Slack connect via Composio and are executed through the Composio
+tool API (set `COMPOSIO_GMAIL_AUTH_CONFIG_ID`, `COMPOSIO_GOOGLESHEETS_AUTH_CONFIG_ID`,
+and `COMPOSIO_SLACK_AUTH_CONFIG_ID`).
 
 <Callout type="info">
   Other Google surfaces (Calendar, Drive) remain deferred. Use the MCP proxy for

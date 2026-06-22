@@ -51,6 +51,8 @@ export interface CatalogCard {
   connectorId?: string;
   /** True when the connector supports one-click OAuth (api-key paste is the fallback). */
   oauth?: boolean;
+  /** Label for the secondary action on an OAuth card (defaults to "Use API key"). */
+  secondaryLabel?: string;
 }
 
 /** Build a configurable card whose labels come from a real connector descriptor. */
@@ -102,13 +104,21 @@ function soon(name: string, category: ConnectorCategory, description: string): C
  * execution arms). Their labels are hand-set because they are platform
  * primitives rather than external-system descriptors, but they are still real.
  */
+/**
+ * Slack carries two orthogonal arms under one card. The PRIMARY action is
+ * one-click Composio OAuth (the outbound connector: post a message on undo,
+ * delete one it posted). The SECONDARY action opens the approvals setup drawer
+ * (inbound: Approve/Deny cards), which needs a signing secret Composio does not
+ * grant. Both share the same "slack" provider row and coexist.
+ */
 export const SLACK_CARD: CatalogCard = {
-  name: "Slack",
-  category: "Communication",
-  description: "Post approval cards to a channel; one click decides a held action.",
-  status: "configurable",
-  labels: [CAPABILITY_LABEL["routes-approvals"]],
-  drawer: "slack",
+  ...native(
+    "slack",
+    "Slack",
+    "Post a notice on undo, delete a message it posted, or route approvals to a channel.",
+    "slack",
+  ),
+  secondaryLabel: "Approvals setup",
 };
 
 /**

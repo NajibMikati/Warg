@@ -305,6 +305,14 @@ function ConnectorsView() {
                     manage = {
                       items: [
                         { label: "Reconnect", onClick: () => connectOAuth(card.connectorId!) },
+                        ...(card.drawer
+                          ? [
+                              {
+                                label: card.secondaryLabel ?? "Configure",
+                                onClick: () => setDrawer(card.drawer!),
+                              },
+                            ]
+                          : []),
                         ...(rec
                           ? [
                               {
@@ -325,7 +333,10 @@ function ConnectorsView() {
                   primaryLabel = "Connect";
                   onAction = () => connectOAuth(card.connectorId!);
                   if (card.drawer)
-                    secondary = { label: "Use API key", onClick: () => setDrawer(card.drawer!) };
+                    secondary = {
+                      label: card.secondaryLabel ?? "Use API key",
+                      onClick: () => setDrawer(card.drawer!),
+                    };
                 } else if (card.drawer) {
                   onAction = () => setDrawer(card.drawer!);
                 }

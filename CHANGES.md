@@ -1108,3 +1108,62 @@ Composio keeps live and refreshed. This is an additive `composio` field on
 | `apps/web/app/console/settings/brand-marks.tsx` | Gmail brand mark. |
 | `apps/web/test/connectors.test.ts` | Tests: registry ownership, sheet/gmail inverse building + declines, Composio-execute perform() success/failure/unconfigured. |
 | `apps/web/pages/docs/connectors.mdx`, `.env.example` | Document the Composio-executed connectors, verification, and the two new auth config ids. |
+
+# Phase 21 - Slack one-click connect + connect-flow honesty
+
+**Branch:** `main`
+
+Clicking "Connect" on Slack and Gmail did nothing. Two distinct causes, both
+fixed:
+
+1. **Env, not code.** Gmail/Sheets/Slack were correct, but the runtime was missing
+   their Composio auth config ids. Production had only the GitHub/Shopify ids, so
+   `isConnectableViaComposio()` returned false and the connect route fell back. The
+   three missing ids (`COMPOSIO_GMAIL_AUTH_CONFIG_ID`,
+   `COMPOSIO_GOOGLESHEETS_AUTH_CONFIG_ID`, `COMPOSIO_SLACK_AUTH_CONFIG_ID`) were
+   added to Vercel Production. Local dev now loads the root `.env` via a gitignored
+   `apps/web/.env.local` symlink.
+2. **Slack had no connector.** It was a hand-built approvals-only card; the
+   Composio Slack auth config the account created was never wired to anything, so
+   the connect route returned `unknown_connector`. This phase adds the Slack
+   connector and makes the card one-click OAuth, while keeping approvals intact.
+
+## What changed
+
+- **Slack connector (Composio-executed, genuinely reversible).** A posted message
+  carries a `ts` that, with its channel, identifies it exactly, so
+  `delete_slack_message` deletes it (`SLACK_DELETES_A_MESSAGE_FROM_A_CHAT`). It also
+  owns `post_slack_message`, a forward notice on undo (`SLACK_CHAT_POST_MESSAGE`).
+  Like Sheets it declines without the channel + ts rather than guess. No
+  credentialKeys; executes via Composio scoped to `warg:<accountId>`.
+- **One card, two arms.** The Slack card is now primary one-click **Connect**
+  (Composio OAuth) with a secondary **Approvals setup** drawer (the signing secret
+  + channel its Approve/Deny cards need, which Composio does not grant). Both share
+  the same `slack` connection row.
+- **No clobbering.** The OAuth callback no longer overwrites a richer existing
+  provider row (e.g. Slack's approvals blob) with the empty Composio marker; the
+  OAuth connection still works (execution uses the Composio entity).
+- **No silent dead-ends.** When one-click OAuth is unconfigured/unavailable, an
+  OAuth-only connector now redirects with `?error=oauth_unconfigured` (a visible
+  message) instead of a no-op paste path.
+- **Reversibility defaults** gain `post_slack_message -> delete_slack_message` and
+  `send_slack_message -> delete_slack_message` (both reversible).
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/slack.ts` | Slack connector: delete a posted message (channel + ts) or post a notice on undo, via Composio; refuses to delete without the ts. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/lib/connectors/registry.ts` | Register the Slack connector. |
+| `apps/web/lib/connectors/catalog.ts` | Slack card is now native OAuth (Connect) + `secondaryLabel` "Approvals setup"; added `secondaryLabel` to CatalogCard. |
+| `apps/web/lib/reversibility.ts` | Default rules for Slack post -> delete inverses. |
+| `apps/web/app/api/connectors/[id]/connect/route.ts` | OAuth-only connectors surface `oauth_unconfigured` instead of a dead paste redirect. |
+| `apps/web/app/api/connectors/[id]/callback/route.ts` | Do not overwrite a richer existing row with the empty Composio marker. |
+| `apps/web/app/console/settings/connectors/page.tsx` | Honor `card.secondaryLabel`; connected OAuth cards keep a drawer item (Approvals setup); accurate `oauth_unconfigured` copy. |
+| `apps/web/test/connectors.test.ts` | Tests: Slack registry ownership, delete/post inverse building + declines, Composio-execute perform(). |
+| `apps/web/pages/docs/connectors.mdx`, `.env.example` | Document the Slack connector and `COMPOSIO_SLACK_AUTH_CONFIG_ID`. |

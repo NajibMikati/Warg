@@ -19,6 +19,7 @@ import { shopifyConnector } from "../lib/connectors/shopify";
 import { postgresConnector } from "../lib/connectors/postgres";
 import { googleSheetsConnector } from "../lib/connectors/googlesheets";
 import { gmailConnector } from "../lib/connectors/gmail";
+import { slackConnector } from "../lib/connectors/slack";
 import { NATIVE_CARDS, SOON_CARDS, capabilityLabels, CAPABILITY_LABEL } from "../lib/connectors/catalog";
 
 function ctx(
@@ -52,6 +53,8 @@ describe("registry: action ownership", () => {
     expect(connectorForAction("clear_sheet_values")?.id).toBe("googlesheets");
     expect(connectorForAction("restore_sheet_values")?.id).toBe("googlesheets");
     expect(connectorForAction("send_correction_email")?.id).toBe("gmail");
+    expect(connectorForAction("delete_slack_message")?.id).toBe("slack");
+    expect(connectorForAction("post_slack_message")?.id).toBe("slack");
     expect(connectorForAction("nonexistent")).toBeNull();
   });
 
@@ -299,6 +302,44 @@ describe("gmail inverse (compensable correction)", () => {
   });
 });
 
+describe("slack inverses (reversible, refuses to guess)", () => {
+  it("deletes the exact message it posted (channel + ts)", () => {
+    const out = resolveInverse(
+      "delete_slack_message",
+      ctx("delete_slack_message", { channel: "C123", ts: "1700000000.000100" }),
+    );
+    expect(out?.connector.id).toBe("slack");
+    const p = plan(out);
+    expect((p.request as { tool: string }).tool).toBe("SLACK_DELETES_A_MESSAGE_FROM_A_CHAT");
+    const args = (p.request as { args: Record<string, unknown> }).args;
+    expect(args.channel).toBe("C123");
+    expect(args.ts).toBe("1700000000.000100");
+  });
+
+  it("declines a delete without the message ts", () => {
+    const out = resolveInverse("delete_slack_message", ctx("delete_slack_message", { channel: "C123" }));
+    expect(isDecline(out!.outcome)).toBe(true);
+  });
+
+  it("posts a notice to a channel as a forward compensation", () => {
+    const out = resolveInverse(
+      "post_slack_message",
+      ctx("post_slack_message", { channel: "C123", note: "Reversed the refund." }),
+    );
+    expect(out?.connector.id).toBe("slack");
+    const p = plan(out);
+    expect((p.request as { tool: string }).tool).toBe("SLACK_CHAT_POST_MESSAGE");
+    const args = (p.request as { args: Record<string, unknown> }).args;
+    expect(args.channel).toBe("C123");
+    expect(args.markdown_text).toBe("Reversed the refund.");
+  });
+
+  it("declines a post without a channel", () => {
+    const out = resolveInverse("post_slack_message", ctx("post_slack_message", { note: "x" }));
+    expect(isDecline(out!.outcome)).toBe(true);
+  });
+});
+
 describe("composio-executed connectors run through the tool API", () => {
   afterEach(() => {
     delete process.env.COMPOSIO_API_KEY;
@@ -359,6 +400,32 @@ describe("composio-executed connectors run through the tool API", () => {
     );
     expect(result.executed).toBe(false);
     expect(String(result.outcome.reason)).toContain("unavailable");
+  });
+
+  it("executes a Slack delete via Composio and reports executed", async () => {
+    process.env.COMPOSIO_API_KEY = "composio-test-key";
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchImpl = (async (url: unknown, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? "{}")) });
+      return new Response(JSON.stringify({ successful: true, data: { ok: true } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    const exec = buildConnectorExecutor(slackConnector, {
+      credentials: {},
+      apiBase: "",
+      composio: { userId: "warg:default" },
+      fetchImpl,
+    });
+    const result = await exec.execute(
+      ctx("delete_slack_message", { channel: "C123", ts: "1700000000.000100" }),
+    );
+    expect(result.executed).toBe(true);
+    expect(result.outcome.composio).toBe("SLACK_DELETES_A_MESSAGE_FROM_A_CHAT");
+    expect(calls[0]!.url).toContain("/api/v3/tools/execute/SLACK_DELETES_A_MESSAGE_FROM_A_CHAT");
+    expect((calls[0]!.body as { user_id: string }).user_id).toBe("warg:default");
   });
 });
 

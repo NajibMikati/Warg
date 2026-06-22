@@ -76,6 +76,9 @@ export const DEFAULT_RULES: ReversibilityRule[] = [
   // Google Sheets (executed through the connected account via Composio).
   { action_type: "append_sheet_row", classification: "reversible", inverse_action: "clear_sheet_values", note: "Clear the range that was appended to the sheet." },
   { action_type: "update_sheet_values", classification: "reversible", inverse_action: "restore_sheet_values", note: "Restore the captured prior cell values. Refuses without them." },
+  // Slack (executed through the connected workspace via Composio).
+  { action_type: "post_slack_message", classification: "reversible", inverse_action: "delete_slack_message", note: "Delete the message that was posted. Refuses without the channel and ts." },
+  { action_type: "send_slack_message", classification: "reversible", inverse_action: "delete_slack_message", note: "Delete the message that was posted. Refuses without the channel and ts." },
   // Compensable (K) — externally observable; undo runs a forward inverse.
   { action_type: "issue_refund", classification: "compensable", inverse_action: "charge", note: "Re-charge the customer to reverse the refund." },
   { action_type: "charge", classification: "compensable", inverse_action: "issue_refund", note: "Refund the charge." },
