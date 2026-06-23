@@ -1,3 +1,27 @@
+# Phase: Docs shell fixes — restore the sidebar, flatten the navbar (Composio decisions)
+
+The nested HomeLayout + DocsLayout shell was rendering with no visible sidebar and
+a skinny floating navbar on desktop. Both are Fumadocs 14 defaults that Composio's
+docs override; ported those overrides to warg tokens.
+
+## Fixed
+
+| Area | Cause | Fix |
+| --- | --- | --- |
+| No sidebar on desktop | Two issues: in the nested HomeLayout/DocsLayout, Fumadocs never computes the sidebar height (it collapses to zero), and an unconditional `#nd-sidebar > div:first-child { display:none }` could eat the page tree itself. | Pin the rail with `#nd-sidebar { position:sticky; top:3.5rem; height:calc(100dvh - 3.5rem) }` plus `#nd-home-layout { --fd-layout-width:100% }` (Composio's exact decision), give it a distinct surface + right hairline, and only hide the header when it does NOT contain the scroll viewport. |
+| Redundant "..." links menu in the sidebar | `links[]` passed to `DocsLayout` collapsed into a `MoreHorizontal` menu in the sidebar header. | Stopped passing `links` to `DocsLayout` (the top `HomeLayout` already carries the nav); set `nav={{ title:null }}` and `disableThemeSwitch` so the sidebar header and a duplicate theme toggle drop out, matching Composio's `DocsLayout` config. |
+| Skinny navbar on desktop | Fumadocs 14's HomeLayout navbar becomes a floating, rounded, max-width pill (`lg:rounded-2xl`, `lg:w-[calc(100%-1rem)]`, `lg:h-12`, `lg:mt-2`) on large screens. | Flattened `#nd-nav` to a full-width, square, hairline-bottom bar with a fixed 3.5rem row at every width. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/docs/docs-theme.css` | Added the nested-layout sidebar pin (sticky/height/surface/border), the guarded header hide, and the full-width flat navbar overrides. |
+| `apps/web/app/docs/layout.tsx` | `DocsLayout` no longer receives `links`; `nav={{ title:null, url:"/" }}` and `disableThemeSwitch` so the sidebar header and duplicate theme toggle are gone. |
+| `session-the-undo-that-runs-once.md` | Reframed so it reads as a session log, with no meta note about being captured after the fact. |
+
+---
+
 # Phase: Docs chrome on Fumadocs' real shell (Composio shell decisions)
 
 Replaced the hand-rolled docs header with Fumadocs' real chrome, the same nesting

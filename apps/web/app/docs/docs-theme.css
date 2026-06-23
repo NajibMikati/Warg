@@ -19,13 +19,53 @@
 }
 
 /* ==========================================================================
+   Nested HomeLayout + DocsLayout (Composio's structure). HomeLayout owns the
+   top navbar; DocsLayout owns the sidebar. In this nesting Fumadocs does not
+   compute the sidebar height, so the rail collapses to zero (the "no sidebar"
+   bug). Pin it under the 3.5rem header, give it a distinct surface + hairline
+   so it reads as a real sidebar, and let docs run full width.
+   ========================================================================== */
+#nd-home-layout {
+  --fd-layout-width: 100%;
+}
+
+#nd-sidebar {
+  position: sticky;
+  top: 3.5rem;
+  height: calc(100dvh - 3.5rem);
+  border-right: 1px solid rgb(var(--border));
+  background-color: rgb(var(--inset) / 0.35);
+}
+
+/* ==========================================================================
    Header — Fumadocs navbar, warg tokens. 3.5rem tall, 2rem rhythm, 36px
    controls. Links read muted with an accent-only active state; the wordmark,
    search, Ask AI, theme toggle, and console CTA all sit on one balanced row.
    ========================================================================== */
+/* Fumadocs 14's HomeLayout navbar defaults to a floating, rounded, max-width
+   "pill" on large screens (lg:rounded-2xl, lg:w-[calc(100%-1rem)], lg:h-12,
+   lg:mt-2, max-w-fd-container). That is the "skinny navbar". Composio's docs
+   run a full-width flat bar, so flatten it: span the viewport, square corners,
+   a single hairline bottom, a 3.5rem row at every width. */
 #nd-nav {
-  height: 3.5rem;
+  left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-top: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid rgb(var(--border)) !important;
   gap: 1.5rem;
+  box-shadow: none !important;
+}
+
+/* The inner row carries the height; pin it to 3.5rem so lg:h-12 can't shrink it. */
+#nd-nav > nav {
+  height: 3.5rem !important;
+  padding-inline: 1.25rem;
 }
 
 /* Section tab links */
@@ -107,9 +147,11 @@
    ========================================================================== */
 
 /* The top navbar (HomeLayout) already carries the wordmark and the section
-   tabs, so the sidebar's own header (a duplicate wordmark + the bare "..."
-   links menu) is redundant. Hide it; the page tree leads the sidebar. */
-#nd-sidebar > div:first-child {
+   tabs, so the sidebar's own header (the bare "..." links menu) is redundant.
+   Hide it, but ONLY when that first child is not the scroll area that holds the
+   page tree, so the rail can never collapse (the earlier "no sidebar" bug came
+   from an unconditional first-child hide eating the tree). */
+#nd-sidebar > div:first-child:not(:has([data-radix-scroll-area-viewport])) {
   display: none;
 }
 

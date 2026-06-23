@@ -1,18 +1,10 @@
 # Session: the undo that runs exactly once
 
-A Cursor agent session, captured in the moment.
-
----
-
-**Task given to me:**
-
-> warg can already map any agent action to its inverse. But pressing "reverse"
-> only records the intention. Nothing moves on the real system. Make reversal
-> actually execute the inverse, with the customer's own credentials, as a new
-> governed event linked to the original. Do not let it ever fire the same
-> compensation twice.
-
----
+**The task:** warg can already map any agent action to its inverse, but pressing
+"reverse" only records the intention. Nothing moves on the real system. Make
+reversal actually execute the inverse, with the customer's own credentials, as a
+new governed event linked to the original. And never let it fire the same
+compensation twice.
 
 ## Reading the ground first
 

@@ -59,8 +59,8 @@ export default function DocsRootLayout({ children }: { children: ReactNode }) {
       >
         <DocsLayout
           tree={buildDocsTree(source.pageTree)}
-          nav={{ title: Wordmark, url: "/" }}
-          links={links}
+          nav={{ title: null, url: "/" }}
+          disableThemeSwitch
           sidebar={{ collapsible: false, tabs: false, footer: null, hideSearch: true }}
         >
           {children}
