@@ -71,7 +71,7 @@ export default function ConnectorDocsPage({ params }: { params: { slug: string }
   ];
 
   return (
-    <DocsPage toc={buildToc(entry)}>
+    <DocsPage toc={buildToc(entry)} footer={{ enabled: false }}>
       <div className="not-prose mb-5 flex items-center gap-4">
         <ConnectorLogo name={entry.name} size={56} />
         <div className="flex flex-wrap items-center gap-2">

@@ -1,3 +1,35 @@
+# Phase: Docs chrome on Fumadocs' real shell (Composio shell decisions)
+
+Replaced the hand-rolled docs header with Fumadocs' real chrome, the same nesting
+Composio's docs use (HomeLayout top navbar wrapping a DocsLayout sidebar), and
+adopted their shell decisions in warg's tokens/content: a full-height top navbar
+with section tabs + search + Ask AI + theme + console CTA, a dense
+non-collapsible sidebar with no tabs/footer, no prev/next, and no GitHub link.
+The reference (a different stack: Fumadocs 16 / Next 16 / React 19 / Tailwind 4)
+can't compile here, so the decisions were ported to our Fumadocs 14 / Next 14 /
+React 18 stack with warg-original components.
+
+## Created
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/docs/nav-extras.tsx` | warg `AskAI` nav control (custom Fumadocs link item): opens the search dialog and binds Cmd/Ctrl+I, the same shortcut Composio uses. |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/docs/layout.tsx` | Switched to Fumadocs' real chrome: `HomeLayout` (full top navbar) wrapping `DocsLayout` (sidebar), with `links[]` carrying the section tabs, Ask AI, and the console CTA. Wordmark is plain inline content with `nav.url="/"` (Fumadocs' Title wraps it in its own anchor; a nested link broke hydration). Sidebar set `collapsible:false, tabs:false, footer:null, hideSearch:true` (Composio's configuration). Console URL read from env directly so the server module never imports the client-only icons in `lib/site`. |
+| `apps/web/app/docs/[[...slug]]/page.tsx` | `footer={{ enabled: false }}` to remove prev/next, matching Composio. |
+| `apps/web/app/docs/integrations/[slug]/page.tsx` | `footer={{ enabled: false }}` to remove prev/next on connector pages. |
+| `apps/web/app/docs/docs-theme.css` | Ported Composio's navbar + sidebar proportions to warg tokens: 3.5rem header with 36px controls and accent-only active tabs, dense sidebar rows, on-page rail offset; hid the now-duplicate desktop sidebar header (wordmark + "..." menu) since the top navbar carries it. |
+
+## Removed
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/docs/docs-navbar.tsx` | The hand-rolled header (skinny, no GitHub) is replaced by Fumadocs' real navbar. |
+
 # Phase: Docs home layout + density pass (Composio proportions)
 
 Layout/spacing/positioning fix for the /docs home and chrome to match Composio's

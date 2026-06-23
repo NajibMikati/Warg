@@ -6,13 +6,65 @@
  * accent on links. Scoped under #nd-docs-layout (the docs <main>) so nothing
  * leaks to the rest of the app.
  *
- * We also publish --fd-nav-height here: the custom DocsNavbar is a 3.5rem
- * sticky header, so the sidebar and on-page rail (which stick to
- * top: banner + nav-height) must sit beneath it.
+ * The docs now run on Fumadocs' real navbar + sidebar (the same framework
+ * Composio's docs use). The blocks below are the warg-token port of Composio's
+ * chrome decisions: a 3.5rem header with a 2rem rhythm and 36px controls, dense
+ * accent-only sidebar rows, and accent-only active states. Everything is scoped
+ * to the Fumadocs IDs (#nd-nav / #nd-sidebar / #nd-toc / #nd-page) so nothing
+ * leaks to the marketing or console layouts.
  */
 #nd-docs-layout {
   --fd-nav-height: 3.5rem;
   letter-spacing: -0.011em;
+}
+
+/* ==========================================================================
+   Header — Fumadocs navbar, warg tokens. 3.5rem tall, 2rem rhythm, 36px
+   controls. Links read muted with an accent-only active state; the wordmark,
+   search, Ask AI, theme toggle, and console CTA all sit on one balanced row.
+   ========================================================================== */
+#nd-nav {
+  height: 3.5rem;
+  gap: 1.5rem;
+}
+
+/* Section tab links */
+#nd-nav nav {
+  gap: 0.125rem;
+}
+
+#nd-nav nav > a {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(var(--muted-foreground));
+  border-radius: 0.5rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+#nd-nav nav > a:hover {
+  color: rgb(var(--foreground));
+  background: rgb(var(--inset) / 0.7);
+}
+
+#nd-nav nav > a[data-active="true"] {
+  color: rgb(var(--accent));
+  background: transparent;
+}
+
+/* Right-side controls share a consistent gap */
+#nd-nav > div:last-child {
+  gap: 0.5rem;
+}
+
+/* Console CTA (links[].type === "button") — accent fill, 36px */
+#nd-nav a[data-active="false"][href^="http"],
+#nd-nav a.bg-fd-primary {
+  background: rgb(var(--accent));
+  color: #fff;
 }
 
 #nd-docs-layout .prose code,
@@ -37,6 +89,16 @@
   color: rgb(var(--accent));
 }
 
+/* On-page rail sits clear of the 3.5rem header. */
+#nd-toc {
+  top: 4rem;
+  --color-fd-primary: rgb(var(--accent));
+}
+
+#nd-page {
+  padding-top: 1.5rem;
+}
+
 /* ==========================================================================
    Sidebar — the landing-docs nav rhythm: uppercase group separators with
    generous top margin, calm text rows with a soft hover and an accent-only
@@ -44,15 +106,22 @@
    the docs layout, so nothing leaks to the rest of the app.
    ========================================================================== */
 
+/* The top navbar (HomeLayout) already carries the wordmark and the section
+   tabs, so the sidebar's own header (a duplicate wordmark + the bare "..."
+   links menu) is redundant. Hide it; the page tree leads the sidebar. */
+#nd-sidebar > div:first-child {
+  display: none;
+}
+
 /* Section separators (e.g. "Get started", "Governance") */
 #nd-sidebar p.inline-flex,
 #nd-sidebar-mobile p.inline-flex {
-  margin-top: 1.25rem;
-  margin-bottom: 0.25rem;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: rgb(var(--muted-foreground));
 }
 
@@ -61,24 +130,17 @@
   margin-top: 0.25rem;
 }
 
-/* Nav rows: links and collapsible folder buttons - dense, packed close */
+/* Nav rows: links and collapsible folder buttons */
 #nd-sidebar [data-radix-scroll-area-viewport] a,
 #nd-sidebar [data-radix-scroll-area-viewport] button,
 #nd-sidebar-mobile a,
 #nd-sidebar-mobile button {
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
-  font-size: 13px;
-  line-height: 1.35;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 13.5px;
+  line-height: 1.4;
   color: rgb(var(--secondary-foreground));
   transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-/* Pull sibling rows tight together */
-#nd-sidebar [data-radix-scroll-area-viewport] a + a,
-#nd-sidebar [data-radix-scroll-area-viewport] a + div,
-#nd-sidebar [data-radix-scroll-area-viewport] div + a {
-  margin-top: 1px;
 }
 
 #nd-sidebar [data-radix-scroll-area-viewport] a:hover,
