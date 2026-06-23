@@ -3,29 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/react";
+import { ArrowUpRight, ChatCircleDots, MagnifyingGlass } from "@phosphor-icons/react";
 import { ThemeToggle } from "fumadocs-ui/components/layout/theme-toggle";
-import {
-  LargeSearchToggle,
-  SearchToggle,
-} from "fumadocs-ui/components/layout/search-toggle";
 import { NavbarSidebarTrigger } from "fumadocs-ui/layouts/docs.client";
+import { useSearchContext } from "fumadocs-ui/provider";
 import { DASHBOARD_URL } from "@/lib/site";
 
 /*
  * The full top header for the docs surface, modeled on Composio's docs header
- * (logo, nav tabs, prominent search, theme toggle, a primary CTA), in warg's
- * brand and content. It replaces Fumadocs' default chrome (which on desktop
- * tucks the wordmark, a bare "..." menu, and search into the sidebar) via
- * DocsLayout's nav.component. Search and theme are Fumadocs' real widgets, so
- * the ⌘K dialog and next-themes toggle keep working. The bar is 3.5rem tall;
- * the layout offsets the sidebar and on-page rail beneath it via
- * --fd-nav-height (set in docs-theme.css).
+ * composition (logo, nav tabs, a wide search button, a separate Ask AI button,
+ * theme toggle, primary CTA) in warg's brand and content. It replaces Fumadocs'
+ * default chrome via DocsLayout's nav.component.
  *
- * The Fumadocs search and theme widgets resolve their icons from client-only
- * state, so SSR'ing them causes a hydration mismatch. We render same-size
- * placeholders until mounted, then swap in the live widgets, no layout shift
- * and no mismatch.
+ * Search and Ask AI both open Fumadocs' real search dialog through the search
+ * context, so the same ⌘K dialog powers both. Ask AI is bound to ⌘I to match
+ * the Composio shortcut; until a docs answer model is wired it routes to the
+ * same searchable index. Theme + sidebar trigger are Fumadocs widgets whose
+ * icons resolve from client-only state, so they are gated behind `mounted` with
+ * same-size placeholders to avoid a hydration mismatch.
  */
 const NAV: { label: string; href: string; match: (p: string) => boolean }[] = [
   { label: "Docs", href: "/docs", match: (p) => p === "/docs" },
@@ -41,6 +36,80 @@ const NAV: { label: string; href: string; match: (p: string) => boolean }[] = [
     match: (p) => p === "/docs/api-reference",
   },
 ];
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted">
+      {children}
+    </kbd>
+  );
+}
+
+function SearchControls() {
+  const { setOpenSearch } = useSearchContext();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        setOpenSearch(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [setOpenSearch]);
+
+  return (
+    <>
+      {/* Wide search button (desktop) */}
+      <button
+        type="button"
+        onClick={() => setOpenSearch(true)}
+        className="hidden h-9 w-52 items-center gap-2 rounded-lg border border-border/80 bg-card px-3 text-[13px] text-muted transition-colors duration-150 hover:border-accent/40 hover:text-foreground lg:!flex"
+      >
+        <MagnifyingGlass size={15} />
+        Search docs
+        <span className="ml-auto inline-flex items-center gap-0.5">
+          <Kbd>⌘</Kbd>
+          <Kbd>K</Kbd>
+        </span>
+      </button>
+
+      {/* Compact search (mobile/tablet) */}
+      <button
+        type="button"
+        aria-label="Search docs"
+        onClick={() => setOpenSearch(true)}
+        className="grid h-9 w-9 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-inset hover:text-foreground lg:!hidden"
+      >
+        <MagnifyingGlass size={17} />
+      </button>
+
+      {/* Ask AI (desktop) */}
+      <button
+        type="button"
+        onClick={() => setOpenSearch(true)}
+        className="hidden h-9 items-center gap-2 rounded-lg border border-accent/25 bg-accent/[0.06] px-3 text-[13px] font-medium text-accent transition-colors duration-150 hover:bg-accent/[0.12] lg:!flex"
+      >
+        Ask AI
+        <span className="inline-flex items-center gap-0.5">
+          <Kbd>⌘</Kbd>
+          <Kbd>I</Kbd>
+        </span>
+      </button>
+
+      {/* Ask AI (mobile/tablet) */}
+      <button
+        type="button"
+        aria-label="Ask AI"
+        onClick={() => setOpenSearch(true)}
+        className="grid h-9 w-9 place-items-center rounded-md text-accent transition-colors duration-150 hover:bg-accent/[0.1] lg:!hidden"
+      >
+        <ChatCircleDots size={17} weight="duotone" />
+      </button>
+    </>
+  );
+}
 
 export function DocsNavbar() {
   const pathname = usePathname();
@@ -84,31 +153,7 @@ export function DocsNavbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
-          {mounted ? (
-            <>
-              <LargeSearchToggle
-                hideIfDisabled
-                className="hidden h-9 w-56 rounded-lg border-border/80 lg:!flex"
-              />
-              <SearchToggle hideIfDisabled className="lg:!hidden" />
-            </>
-          ) : (
-            <>
-              <span
-                className="hidden h-9 w-56 items-center gap-2 rounded-lg border border-border/80 px-3 text-[13px] text-faint lg:!flex"
-                aria-hidden
-              >
-                <MagnifyingGlass size={15} />
-                Search
-                <kbd className="ml-auto rounded border border-border bg-inset px-1.5 py-0.5 font-mono text-[10px]">
-                  ⌘K
-                </kbd>
-              </span>
-              <span className="grid h-9 w-9 place-items-center text-faint lg:!hidden" aria-hidden>
-                <MagnifyingGlass size={17} />
-              </span>
-            </>
-          )}
+          <SearchControls />
 
           {mounted ? (
             <ThemeToggle className="rounded-md" />

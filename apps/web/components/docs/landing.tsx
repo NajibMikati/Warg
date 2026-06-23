@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  ArrowUpRight,
   ArrowUUpLeft,
   ListChecks,
   Pulse,
@@ -146,39 +147,73 @@ export function EventFeed() {
 }
 
 /* ------------------------------------------------------------------ *
- * The hero: warg voice on the left, a live panel on the right. The
- * single most important moment: it should feel like watching warg work.
+ * Hero quickstart rows: full-width stacked entry rows, each an icon +
+ * accent label + one-line hint with a trailing arrow. The signature
+ * landing-docs entry pattern: three big doors stacked under the headline.
+ * ------------------------------------------------------------------ */
+const HERO_ROWS: { href: string; title: string; hint: string; icon: Icon }[] = [
+  {
+    href: "/docs/quickstart",
+    title: "Quickstart",
+    hint: "A captured, governed, reversible action in a few minutes.",
+    icon: RocketLaunch,
+  },
+  {
+    href: "/docs/gateway",
+    title: "Gateway",
+    hint: "Point your base URL at warg and capture every call, no code change.",
+    icon: ShieldCheck,
+  },
+  {
+    href: "/docs/api-reference",
+    title: "API reference",
+    hint: "Every endpoint and the event schema, with curl.",
+    icon: SealCheck,
+  },
+];
+
+function QuickstartRow({ href, title, hint, icon: Glyph }: (typeof HERO_ROWS)[number]) {
+  return (
+    <Link
+      href={href}
+      className="group flex items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-accent">
+        <Glyph size={18} weight="duotone" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[14.5px] font-semibold tracking-[-0.01em] text-accent">
+          {title}
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] text-muted">{hint}</span>
+      </span>
+      <ArrowRight
+        size={16}
+        className="ml-auto shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+      />
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * The hero: a confident headline, one-line intro, then the three entry
+ * doors stacked beneath, the landing-docs opening move.
  * ------------------------------------------------------------------ */
 export function DocsHero() {
   return (
-    <section className="not-prose mb-14 mt-2 grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
-      <div>
-        <Eyebrow>Documentation</Eyebrow>
-        <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.03em] text-foreground sm:text-[40px]">
-          Build accountable agents.
-        </h1>
-        <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-secondary-foreground">
-          Point your agent at warg and every action it takes is recorded, governed,
-          reversible, and provable, over one verifiable chain, with no changes to your
-          agent.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          <Link
-            href="/docs/quickstart"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2.5 text-[14px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:bg-accent-hover"
-          >
-            Read the quickstart
-            <ArrowRight size={15} weight="bold" />
-          </Link>
-          <Link
-            href="/docs/gateway"
-            className="inline-flex items-center gap-1.5 rounded-lg border px-4 py-2.5 text-[14px] font-medium text-foreground transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
-          >
-            Connect the gateway
-          </Link>
-        </div>
+    <section className="not-prose mb-16 mt-1">
+      <h1 className="max-w-3xl text-[40px] font-semibold leading-[1.04] tracking-[-0.035em] text-foreground sm:text-[52px]">
+        Build accountable agents.
+      </h1>
+      <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-secondary-foreground">
+        Point your agent at warg and every action it takes is recorded, governed,
+        reversible, and provable, over one verifiable chain, with no changes to your agent.
+      </p>
+      <div className="mt-8 grid max-w-2xl grid-cols-1 gap-2.5">
+        {HERO_ROWS.map((row) => (
+          <QuickstartRow key={row.href} {...row} />
+        ))}
       </div>
-      <MonitorFeed />
     </section>
   );
 }
@@ -331,30 +366,35 @@ function ReverseDemo({ play, delay, reduce }: DemoProps) {
 
 const PILLARS: {
   name: string;
+  href: string;
   desc: string;
   icon: Icon;
   Demo: (p: DemoProps) => React.ReactNode;
 }[] = [
   {
     name: "Record",
+    href: "/docs/concepts",
     desc: "Every action captured as a hash-chained, tamper-evident event.",
     icon: Pulse,
     Demo: RecordDemo,
   },
   {
     name: "Intercept",
+    href: "/docs/policies",
     desc: "Risky actions held at the boundary before they run.",
     icon: ShieldCheck,
     Demo: InterceptDemo,
   },
   {
     name: "Govern",
+    href: "/docs/approvals",
     desc: "Policies, trust tiers, and approvals decide what proceeds.",
     icon: ListChecks,
     Demo: GovernDemo,
   },
   {
     name: "Reverse",
+    href: "/docs/reversibility",
     desc: "Undo an action along its causal cone on the real system.",
     icon: ArrowUUpLeft,
     Demo: ReverseDemo,
@@ -373,10 +413,15 @@ export function CapabilityBento() {
         const Glyph = p.icon;
         const Demo = p.Demo;
         return (
-          <div
+          <Link
             key={p.name}
-            className="flex flex-col rounded-xl border bg-card p-4 transition-colors duration-150 hover:border-accent/30"
+            href={p.href}
+            className="group relative flex flex-col rounded-xl border bg-card p-4 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
           >
+            <ArrowUpRight
+              size={15}
+              className="absolute right-3.5 top-3.5 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+            />
             <div className="flex items-center gap-2.5">
               <span className="grid h-8 w-8 place-items-center rounded-lg border border-accent/30 text-accent">
                 <Glyph size={17} weight="duotone" />
@@ -385,13 +430,50 @@ export function CapabilityBento() {
                 {p.name}
               </span>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">{p.desc}</p>
+            <p className="mt-2 pr-5 text-[13px] leading-relaxed text-muted">{p.desc}</p>
             <div className="mt-4 h-[72px] rounded-lg border bg-background/60 px-3 py-2.5">
               <Demo play={!!play} delay={reduce ? 0 : 0.2 + i * 0.18} reduce={!!reduce} />
             </div>
-          </div>
+          </Link>
         );
       })}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * MoreLinks: the compact "reach for the rest" list at the foot of the
+ * home, a tight column of titled rows with a one-line description and a
+ * trailing arrow, for everything that does not need a full card.
+ * ------------------------------------------------------------------ */
+const MORE: { href: string; title: string; desc: string }[] = [
+  { href: "/docs/quickstart", title: "Quickstart", desc: "A working, accountable agent in a few steps." },
+  { href: "/docs/api-reference", title: "API reference", desc: "Every endpoint and the event schema." },
+  { href: "/docs/integrations", title: "Connectors", desc: "The systems warg captures, governs, and reverses." },
+  { href: "/docs/concepts", title: "How warg works", desc: "The chain, the verdicts, and the proof." },
+  { href: "/docs/reversibility", title: "Reversibility", desc: "How an action is undone on the real system." },
+  { href: "/docs/evidence-export", title: "Evidence export", desc: "Take the verifiable record anywhere." },
+];
+
+export function MoreLinks() {
+  return (
+    <div className="not-prose my-7 divide-y rounded-xl border bg-card">
+      {MORE.map((m) => (
+        <Link
+          key={m.href}
+          href={m.href}
+          className="group flex items-center gap-3 px-4 py-3 no-underline transition-colors duration-150 hover:bg-inset/60"
+        >
+          <span className="w-40 shrink-0 text-[14px] font-medium tracking-[-0.01em] text-foreground">
+            {m.title}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{m.desc}</span>
+          <ArrowRight
+            size={15}
+            className="ml-auto shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+          />
+        </Link>
+      ))}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   DocsHero,
   EventFeed,
   Eyebrow,
+  MoreLinks,
   QuickstartPanel,
 } from "@/components/docs/landing";
 import { ConnectorIndex } from "@/components/docs/connector-index";
@@ -35,6 +36,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     DocsHero,
     EventFeed,
     Eyebrow,
+    MoreLinks,
     QuickstartPanel,
     ConnectorIndex,
     ...components,
