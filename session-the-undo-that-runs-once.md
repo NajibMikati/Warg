@@ -1,107 +1,96 @@
-# Session: the undo that runs exactly once
+# Making "reverse" actually reverse
 
-**The task:** warg can already map any agent action to its inverse, but pressing
-"reverse" only records the intention. Nothing moves on the real system. Make
-reversal actually execute the inverse, with the customer's own credentials, as a
-new governed event linked to the original. And never let it fire the same
-compensation twice.
+Quick writeup of the reversibility work, while it's fresh.
 
-## Reading the ground first
+## Where we started
 
-Before writing anything, I traced what "reverse" does today. The cone builder
-(`deriveWorld` / `executeInverse` in the projection) already computes the inverse
-of an event correctly. The reversibility path validates it against policy and
-then writes a record. That is where the trail goes cold: it writes intent and
-returns. The outside world never hears about it.
+We'd been telling people warg can undo what an agent did. That was half true. We
+could already compute the inverse of any action correctly, the cone builder
+(`deriveWorld` / `executeInverse`) was solid. But when you hit "reverse" in the
+console, all that happened was we wrote down that you wanted to. We recorded the
+intention and returned. Nothing actually moved on Stripe, or anywhere else.
 
-So the shape of the work is clear. I do not need to touch the map. I need to add
-an act, slotted in after policy allows the inverse, that performs it for real and
-writes back how it went. The smaller I keep the footprint, the more the existing
-guarantees survive.
+So a refund you reversed in our UI was still sitting there in the real world. The
+demo looked great and the thing didn't work. I wanted to close that gap.
 
-## The part that actually scared me
+## The actual hard part
 
-The integration call (refund a charge, cancel a subscription) is the easy half.
-The dangerous half is everything around it.
+Doing the integration call is easy. Refunding a charge, cancelling a sub, that's
+a couple lines against an API. The scary part is doing it exactly once.
 
-A reversal can be triggered from the console, retried by a worker, polled by a
-customer runtime that died halfway through claiming it, and then triggered again.
-Every one of those is a path to running the same refund twice. And "twice" here
-means double-refunding a real customer's real money. I sat with this for a while.
-Comments like "the handler should be idempotent" are how you end up paged at 3am.
+Think about all the ways a single reversal can get triggered: someone clicks it
+in the console, a retry worker picks it up, a customer's SDK runtime claims it and
+then crashes mid-flight, a health check re-queues it, someone clicks again because
+the spinner looked stuck. Every one of those is a path to running the same refund
+twice. And twice isn't a rounding error here, it's refunding a real customer real
+money a second time. That's the kind of bug that ends up in a postmortem with your
+name on it.
 
-Then the realization that made the whole phase click:
+I went in assuming I'd write a careful idempotent handler. I sat with it for a bit
+and realized that's exactly the wrong instinct. "The handler should be idempotent"
+is a sentence in a design doc, not a guarantee. It relies on me, and every future
+person, never getting it wrong.
 
-**Do not defend against double execution in code. Make it unrepresentable in the
-database.**
+So I flipped it: don't try to be careful in code, make the bad state impossible in
+the database. If the queue physically can't hold two live jobs for the same logical
+undo, and claiming one is a single atomic flip, then no amount of retries or races
+or crashes can produce a double execution. It stops being something anyone has to
+remember.
 
-If the queue physically cannot hold two live jobs for the same logical undo, and
-claiming a job is a single atomic transition, then there is no sequence of
-retries, races, or crashes that produces two executions. The property stops being
-something I have to remember and becomes something the schema enforces.
+## What I built
 
-## What I built around that idea
+A `compensation_jobs` table with a unique index on the idempotency key. A second
+insert for the same undo just bounces off the database. Claiming is one atomic RPC
+(`claim_compensation_jobs`) that moves a job from pending to claimed in a single
+statement, so if two workers grab for the same job, exactly one wins and the other
+gets nothing. Failures reopen for retry without spawning a twin. Anything that
+times out settles to `compensation_failed` instead of hanging around forever.
 
-I created a `compensation_jobs` table with a UNIQUE index on the idempotency key,
-so a second insert for the same undo is rejected by the database, not by my code.
-Claiming is an atomic RPC (`claim_compensation_jobs`) that flips pending to
-claimed in one statement, so two workers racing for the same job cannot both win.
-Failed jobs reopen for retry without spawning a duplicate. Expired jobs settle to
-`compensation_failed` instead of hanging forever.
+On top of that I put four ways to actually execute the undo, tried in a fixed order
+so there's never ambiguity about which one ran:
 
-On top of that floor I put four executors behind one registry, matched in a fixed
-order so the outcome is never ambiguous:
-
-1. the customer's own SDK runtime (poll, claim, run their handler, report back)
+1. the customer's own SDK runtime (it polls, claims, runs their handler, reports back)
 2. a signed webhook (HMAC, idempotency key in the header, small retry budget)
-3. the built-in Stripe connector (refund, cancel, debit, Idempotency-Key on every
-   call)
-4. an honest recorded fallback when nothing can truly act, so warg never pretends
+3. our built-in Stripe connector (refund / cancel / debit, with an Idempotency-Key
+   on every call)
+4. an honest "recorded only" fallback for when nothing can truly act, so we never
+   pretend something happened that didn't
 
-The mode lookup is pure: given a rule, I can say in advance whether its inverse
-would execute or merely record. That same function drives the coverage panel and
-the mode labels in the console, which means the labels cannot lie. They are
-computed from the exact matching the executor uses.
+One detail I like: the function that decides which mode applies is pure. Given a
+rule, I can tell you up front whether its inverse will really execute or just get
+recorded. The console's coverage panel and the mode labels are computed from that
+same function, so the labels can't drift from reality, they're literally the thing
+the executor uses.
 
-The core types and the SDK poller went into `packages/core` so the SDK and the
-server share one definition instead of drifting. Reversal now inserts the
-compensation surgically after the policy allow, records `metadata.execution` so
-the world can see how the undo happened, and on failure writes
-`compensation_failed` and stops the cone rather than marching on.
+Shared types and the SDK poller live in `packages/core` so the SDK and server can't
+disagree about the contract. Reversal now drops the execution in right after policy
+allows it, stamps `metadata.execution` so you can see how the undo happened, and on
+failure writes `compensation_failed` and stops instead of marching down the cone.
 
-## What I refused to touch
+## What I didn't touch
 
-This is the discipline I am most pleased with. Hashing, canonicalization, the
-append path, the policy engine, the gateway forwarding, the projection internals,
-all untouched. The events table schema did not change. The new
-`compensation_failed` action type and the `metadata.execution` block ride the
-existing schema. `metadata.execution.mode` is the single source of truth for the
-executed-versus-recorded label.
+I'm honestly more proud of this part than the feature. The hashing,
+canonicalization, the append path, the policy engine, the gateway, the projection,
+all untouched. The events table didn't change shape. The new failure type and the
+execution metadata ride the schema we already had. I added a genuinely dangerous
+capability (it moves money) without widening the blast radius of anything that
+makes our record trustworthy.
 
-I added the ability to act on the real world and changed none of the properties
-that make the record believable. A phase that introduces a dangerous capability
-should shrink its blast radius, not widen it.
+## How I know it works
 
-## Proving it, not claiming it
+I wrote the tests as the argument before I trusted the code:
 
-I wrote the tests as the argument, and watched them go green:
+- fire the same undo a hundred times, the inverse runs once
+- two workers claim one job at the same time, one wins
+- a failed job retries without duplicating
+- expiry lands on `compensation_failed`, doesn't hang
+- the webhook signature round-trips, a tampered body is rejected
+- Stripe sends its idempotency header on every call, with the honest fallback
 
-- the same undo requested a hundred times runs the inverse once
-- two workers claim the same job concurrently, exactly one wins
-- a failed job reopens and retries without duplicating
-- expiry settles to `compensation_failed` instead of hanging
-- the webhook signature round-trips and a tampered body is rejected
-- Stripe carries its idempotency header on every call, with an honest fallback
+Then I ran the whole thing end to end through our support agent: it registers an SDK
+handler for the inverse of a refund and stays up long enough for a console undo to
+travel out to its runtime and back. I clicked reverse. Something moved on the other
+side. Once.
 
-Then I wired the whole path end to end through the support agent: it registers an
-SDK handler for the inverse of a refund and stays alive long enough for a console
-undo to travel out to its runtime and back. I pressed reverse. Something real
-happened on the other side. Once.
-
-## Why I am proud of this one
-
-When I started the session, "reversible" was a word in the marketing. When I
-finished, it was a button that moves money back and a database that will not let
-it move twice. That is the line between a system that watches agents and a system
-that can clean up after them. The clever part was not the code. It was deciding
-that the most important guarantee should not live in the code at all.
+That's the part that mattered to me. "Reversible" went from a word on the site to a
+button that moves money back and a database that won't let it move twice.

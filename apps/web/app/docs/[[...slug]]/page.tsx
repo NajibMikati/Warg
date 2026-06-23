@@ -18,7 +18,12 @@ export default function Page({ params }: PageParams) {
   const isHome = !params.slug || params.slug.length === 0;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full} footer={{ enabled: false }}>
+    <DocsPage
+      toc={page.data.toc}
+      full={isHome ? true : page.data.full}
+      footer={{ enabled: false }}
+      tableOfContentPopover={{ enabled: false }}
+    >
       {!isHome && <DocsTitle>{page.data.title}</DocsTitle>}
       {!isHome && <DocsDescription>{page.data.description}</DocsDescription>}
       <DocsBody>
