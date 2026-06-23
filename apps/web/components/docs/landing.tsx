@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { motion, useInView, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -15,33 +14,72 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 
-const EASE = [0.23, 1, 0.32, 1] as const;
-
 /* ------------------------------------------------------------------ *
- * Eyebrow: the small uppercase label that sits above section headlines,
- * the only place all-caps is allowed. Tracked out, accent-tinted.
+ * Presentation note. These components follow the Composio docs-home
+ * pattern: calm and dense, not flashy. Each card carries a small, mostly
+ * static snapshot of the real product (a ledger, a held action, a policy
+ * verdict) with at most one quiet live dot. Hover is a neutral 1px lift
+ * with a soft shadow, never a moving accent border. Eyebrows are quiet
+ * mono labels, headings are medium weight. The product does the talking.
  * ------------------------------------------------------------------ */
+
+/* The eyebrow that sits above a section headline: a quiet uppercase mono
+ * label (Composio's decision), not an accent shout. */
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fd-eyebrow not-prose text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+    <div className="fd-eyebrow not-prose font-mono text-[10.5px] font-medium uppercase tracking-[0.09em] text-muted">
+      {children}
+    </div>
+  );
+}
+
+/* A shared mini product panel: bordered, dense, mono. Header carries a
+ * label and an optional quiet live dot; the body holds the snapshot. */
+function MiniPanel({
+  label,
+  live = false,
+  meta,
+  children,
+}: {
+  label: string;
+  live?: boolean;
+  meta?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border bg-background/60 font-mono text-[11px]">
+      <div className="flex items-center gap-1.5 border-b px-2.5 py-1 text-faint">
+        {live && (
+          <span className="relative inline-flex">
+            <span
+              className="size-1.5 rounded-full"
+              style={{ background: "rgb(var(--verified))" }}
+            />
+            <span
+              className="absolute inset-0 animate-ping rounded-full opacity-60"
+              style={{ background: "rgb(var(--verified))" }}
+            />
+          </span>
+        )}
+        <span className="uppercase tracking-[0.05em]">{label}</span>
+        {meta && <span className="ml-auto tracking-[0.04em]">{meta}</span>}
+      </div>
       {children}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * The live Monitor feed. Honest sample actions, no invented metrics.
- * Rows stagger in, the newest settles from a pending state into its
- * verdict, then the whole sequence replays. The row count never changes,
- * so the panel reads alive without ever resizing.
+ * The live Monitor feed: a steady, honest snapshot of warg working. One
+ * quiet live dot in the header; the rows themselves hold still so the
+ * panel reads as a product surface, not a slideshow.
  * ------------------------------------------------------------------ */
-type Status = "Verified" | "Held" | "Reversed" | "Pending";
+type Status = "Verified" | "Held" | "Reversed";
 
 const STATUS_VAR: Record<Status, string> = {
   Verified: "--verified",
   Held: "--blocked",
   Reversed: "--accent",
-  Pending: "--muted-foreground",
 };
 
 const ROWS: { t: string; agent: string; action: string; status: Status }[] = [
@@ -55,58 +93,32 @@ const ROWS: { t: string; agent: string; action: string; status: Status }[] = [
 function StatusPill({ status }: { status: Status }) {
   return (
     <span
-      className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors duration-500"
+      className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
       style={{
         color: `rgb(var(${STATUS_VAR[status]}))`,
         background: `rgb(var(${STATUS_VAR[status]}) / 0.1)`,
       }}
     >
-      {status !== "Pending" && (
-        <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ background: `rgb(var(${STATUS_VAR[status]}))` }}
-        />
-      )}
+      <span
+        className="h-1.5 w-1.5 rounded-full"
+        style={{ background: `rgb(var(${STATUS_VAR[status]}))` }}
+      />
       {status}
     </span>
   );
 }
 
 function MonitorFeed({ className = "" }: { className?: string }) {
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: false, amount: 0.4 });
-  const [cycle, setCycle] = useState(0);
-  /* The last row arrives "Pending", then settles into its verdict. */
-  const [settled, setSettled] = useState(false);
-
-  useEffect(() => {
-    if (reduce || !inView) {
-      setSettled(true);
-      return;
-    }
-    setSettled(false);
-    const settle = setTimeout(() => setSettled(true), ROWS.length * 130 + 520);
-    const loop = setInterval(() => setCycle((c) => c + 1), 6200);
-    return () => {
-      clearTimeout(settle);
-      clearInterval(loop);
-    };
-  }, [reduce, inView, cycle]);
-
   return (
     <div
-      ref={ref}
-      className={`overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgb(0_0_0_/_0.04),0_12px_40px_-12px_rgb(0_0_0_/_0.12)] ${className}`}
+      className={`overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgb(0_0_0_/_0.04),0_12px_40px_-16px_rgb(0_0_0_/_0.12)] ${className}`}
     >
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
         <span className="relative flex h-2 w-2">
-          {!reduce && (
-            <span
-              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
-              style={{ background: "rgb(var(--verified))" }}
-            />
-          )}
+          <span
+            className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
+            style={{ background: "rgb(var(--verified))" }}
+          />
           <span
             className="relative inline-flex h-2 w-2 rounded-full"
             style={{ background: "rgb(var(--verified))" }}
@@ -116,40 +128,27 @@ function MonitorFeed({ className = "" }: { className?: string }) {
         <span className="ml-auto font-mono text-[11px] text-faint">gateway · live</span>
       </div>
       <div className="divide-y">
-        {ROWS.map((row, i) => {
-          const isLast = i === ROWS.length - 1;
-          const status: Status = isLast && !settled ? "Pending" : row.status;
-          return (
-            <motion.div
-              key={`${cycle}-${row.t}`}
-              initial={reduce || !inView ? false : { opacity: 0, transform: "translateY(6px)" }}
-              animate={{ opacity: 1, transform: "translateY(0px)" }}
-              transition={{ duration: 0.4, ease: EASE, delay: reduce ? 0 : i * 0.13 }}
-              className="flex items-center gap-3 px-4 py-2.5"
-            >
-              <span className="font-mono text-[12px] tabular-nums text-faint">{row.t}</span>
-              <span className="text-[13px] font-medium text-foreground">{row.agent}</span>
-              <span className="hidden font-mono text-[12px] text-muted sm:inline">
-                {row.action}
-              </span>
-              <StatusPill status={status} />
-            </motion.div>
-          );
-        })}
+        {ROWS.map((row) => (
+          <div key={row.t} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="font-mono text-[12px] tabular-nums text-faint">{row.t}</span>
+            <span className="text-[13px] font-medium text-foreground">{row.agent}</span>
+            <span className="hidden font-mono text-[12px] text-muted sm:inline">{row.action}</span>
+            <StatusPill status={row.status} />
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-/* Kept for MDX backward-compat; the home now leads with the hero feed. */
+/* Kept for MDX backward-compat; the home leads with the hero feed. */
 export function EventFeed() {
   return <MonitorFeed className="not-prose my-7" />;
 }
 
 /* ------------------------------------------------------------------ *
- * Hero quickstart rows: full-width stacked entry rows, each an icon +
- * accent label + one-line hint with a trailing arrow. The signature
- * landing-docs entry pattern: three big doors stacked under the headline.
+ * Hero entry rows: three doors stacked under the headline. Calm neutral
+ * hover lift, an accent label, a trailing arrow that nudges on hover.
  * ------------------------------------------------------------------ */
 const HERO_ROWS: { href: string; title: string; hint: string; icon: Icon }[] = [
   {
@@ -176,20 +175,20 @@ function QuickstartRow({ href, title, hint, icon: Glyph }: (typeof HERO_ROWS)[nu
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+      className="group flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 no-underline shadow-[0_1px_0_rgb(0_0_0_/_0.03)] transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-[0_8px_20px_-14px_rgb(0_0_0_/_0.25)]"
     >
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border text-accent">
         <Glyph size={15} weight="duotone" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-semibold tracking-[-0.01em] text-accent">
+        <span className="block text-[13px] font-medium tracking-[-0.01em] text-foreground">
           {title}
         </span>
         <span className="block truncate text-[12px] leading-snug text-muted">{hint}</span>
       </span>
       <ArrowRight
         size={14}
-        className="shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+        className="shrink-0 text-faint transition-transform duration-200 group-hover:translate-x-0.5"
       />
     </Link>
   );
@@ -197,21 +196,20 @@ function QuickstartRow({ href, title, hint, icon: Glyph }: (typeof HERO_ROWS)[nu
 
 /* ------------------------------------------------------------------ *
  * The hero: two columns, tight. Left holds the headline, one-line intro,
- * and the three compact entry doors; right holds the live Monitor panel.
- * They share one viewport, the landing-docs opening move.
+ * and three entry doors; right holds the live Monitor panel.
  * ------------------------------------------------------------------ */
 export function DocsHero() {
   return (
-    <section className="not-prose mb-12 mt-1 grid grid-cols-1 items-center gap-7 xl:grid-cols-[1.25fr_1fr] xl:gap-10">
+    <section className="not-prose mb-14 mt-1 grid grid-cols-1 items-center gap-8 xl:grid-cols-[1.2fr_1fr] xl:gap-12">
       <div>
-        <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground sm:text-[38px]">
+        <h1 className="text-[32px] font-medium leading-[1.05] tracking-[-0.03em] text-foreground sm:text-[38px]">
           Build accountable agents.
         </h1>
-        <p className="mt-3 max-w-md text-[14.5px] leading-relaxed text-secondary-foreground">
+        <p className="mt-3.5 max-w-md text-[14.5px] leading-relaxed text-secondary-foreground">
           Point your agent at warg and every action it takes is recorded, governed,
           reversible, and provable, over one verifiable chain, with no changes to your agent.
         </p>
-        <div className="mt-5 flex max-w-xl flex-col gap-2">
+        <div className="mt-6 flex max-w-xl flex-col gap-2">
           {HERO_ROWS.map((row) => (
             <QuickstartRow key={row.href} {...row} />
           ))}
@@ -223,148 +221,92 @@ export function DocsHero() {
 }
 
 /* ------------------------------------------------------------------ *
- * Capability bento: the four stages of an action's life, each with a
- * small live demo. The demos play once when the grid scrolls into view,
- * staggered across the cards. Every demo animates only transform/opacity
- * inside a fixed-height stage, so nothing reflows. Reduced motion shows
- * the resolved state.
+ * Capability bento: the four stages of an action's life. Each card holds
+ * a calm static snapshot of that stage, the way Composio's feature cards
+ * carry a small product visual. No scroll choreography, neutral hover.
  * ------------------------------------------------------------------ */
-type DemoProps = { play: boolean; delay: number; reduce: boolean };
-
 const MONO = "font-mono text-[11px]";
 
-/* Record: a new hash-chained event appends to the ledger. */
-function RecordDemo({ play, delay, reduce }: DemoProps) {
-  const hashes = ["a1f3·9c", "7c9e·2d", "4b08·f1"];
+function RecordVisual() {
+  const rows = ["a1f3·9c", "7c9e·2d", "4b08·f1"];
   return (
-    <div className="flex flex-col justify-center gap-1.5">
-      {hashes.map((h, i) => (
-        <div key={h} className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-faint-foreground/50" />
-          <span className={`${MONO} text-faint`}>{h}</span>
+    <MiniPanel label="ledger" live meta="append-only">
+      <div className="flex flex-col">
+        {rows.map((h) => (
+          <div key={h} className="flex items-center gap-2 px-2.5 py-1 text-faint">
+            <span className="h-1 w-1 rounded-full bg-faint-foreground/50" />
+            <span className={MONO}>{h}</span>
+          </div>
+        ))}
+        <div
+          className="flex items-center gap-2 px-2.5 py-1"
+          style={{ background: "rgb(var(--accent) / 0.06)" }}
+        >
+          <span className="h-1 w-1 rounded-full" style={{ background: "rgb(var(--accent))" }} />
+          <span className={MONO} style={{ color: "rgb(var(--accent))" }}>
+            e2d7·b4
+          </span>
+          <span className="ml-auto text-[10px] font-medium text-faint">appended</span>
         </div>
-      ))}
-      <motion.div
-        initial={reduce ? false : { opacity: 0, transform: "translateX(-6px)" }}
-        animate={play ? { opacity: 1, transform: "translateX(0px)" } : undefined}
-        transition={{ duration: 0.45, ease: EASE, delay }}
-        className="flex items-center gap-2"
-      >
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--accent))" }} />
-        <span className={`${MONO}`} style={{ color: "rgb(var(--accent))" }}>
-          e2d7·b4
+      </div>
+    </MiniPanel>
+  );
+}
+
+function InterceptVisual() {
+  return (
+    <MiniPanel label="gateway" meta="boundary">
+      <div className="flex items-center gap-2 px-2.5 py-2">
+        <span
+          className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-secondary-foreground"
+          style={{ fontFamily: "var(--font-mono)" }}
+        >
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--blocked))" }} />
+          stripe.refund
         </span>
-        <span className="ml-auto text-[10px] font-medium text-faint">appended</span>
-      </motion.div>
-    </div>
+        <span
+          className="ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
+          style={{ color: "rgb(var(--blocked))", background: "rgb(var(--blocked) / 0.1)" }}
+        >
+          held
+        </span>
+      </div>
+    </MiniPanel>
   );
 }
 
-/* Intercept: a risky action travels to the boundary and is held. */
-function InterceptDemo({ play, delay, reduce }: DemoProps) {
+function GovernVisual() {
   return (
-    <div className="relative flex items-center">
-      <div
-        className="absolute bottom-1 top-1 right-[34%] w-px"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(to bottom, rgb(var(--blocked) / 0.6) 0 4px, transparent 4px 8px)",
-        }}
-      />
-      <motion.span
-        initial={reduce ? false : { transform: "translateX(0px)" }}
-        animate={play ? { transform: "translateX(38%)" } : undefined}
-        transition={{ duration: 0.7, ease: EASE, delay }}
-        className={`${MONO} inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-secondary-foreground`}
-      >
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--blocked))" }} />
-        stripe.refund
-      </motion.span>
-      <motion.span
-        initial={reduce ? false : { opacity: 0 }}
-        animate={play ? { opacity: 1 } : undefined}
-        transition={{ duration: 0.3, ease: EASE, delay: delay + 0.6 }}
-        className="absolute right-0 text-[10px] font-medium"
-        style={{ color: "rgb(var(--blocked))" }}
-      >
-        held
-      </motion.span>
-    </div>
-  );
-}
-
-/* Govern: a policy clears the action with an accent pulse. */
-function GovernDemo({ play, delay, reduce }: DemoProps) {
-  return (
-    <div className="flex flex-col justify-center gap-2">
-      <div className="flex items-center gap-2">
+    <MiniPanel label="policy" meta="trust tier 2">
+      <div className="flex items-center gap-2 px-2.5 py-2">
         <ListChecks size={13} className="text-faint" />
         <span className="text-[11px] text-muted">refunds.over.500</span>
-      </div>
-      <div className="relative inline-flex w-fit">
-        <motion.span
-          initial={reduce ? false : { opacity: 0.35 }}
-          animate={play ? { opacity: [0.35, 1] } : undefined}
-          transition={{ duration: 0.5, ease: EASE, delay }}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-          style={{
-            color: "rgb(var(--verified))",
-            background: "rgb(var(--verified) / 0.1)",
-          }}
+        <span
+          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+          style={{ color: "rgb(var(--verified))", background: "rgb(var(--verified) / 0.1)" }}
         >
-          <SealCheck size={12} weight="fill" />
+          <SealCheck size={11} weight="fill" />
           approved
-        </motion.span>
-        {!reduce && (
-          <motion.span
-            initial={{ opacity: 0, transform: "scale(0.9)" }}
-            animate={play ? { opacity: [0, 0.5, 0], transform: "scale(1.25)" } : undefined}
-            transition={{ duration: 0.9, ease: EASE, delay }}
-            className="pointer-events-none absolute inset-0 rounded-full ring-2"
-            style={{ ["--tw-ring-color" as string]: "rgb(var(--verified) / 0.5)" }}
-          />
-        )}
+        </span>
       </div>
-    </div>
+    </MiniPanel>
   );
 }
 
-/* Reverse: a settled action flips to reversed along its cone. */
-function ReverseDemo({ play, delay, reduce }: DemoProps) {
+function ReverseVisual() {
   return (
-    <div className="flex items-center justify-center">
-      <div className="relative h-6 w-[150px] overflow-hidden">
-        <motion.div
-          initial={reduce ? false : { opacity: 1 }}
-          animate={play ? { opacity: 0 } : undefined}
-          transition={{ duration: 0.4, ease: EASE, delay }}
-          className="absolute inset-0 flex items-center gap-2"
+    <MiniPanel label="cone" meta="inverse">
+      <div className="flex items-center gap-2 px-2.5 py-2">
+        <ArrowUUpLeft size={13} style={{ color: "rgb(var(--accent))" }} />
+        <span className={`${MONO} text-muted line-through`}>stripe.refund</span>
+        <span
+          className="ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
+          style={{ color: "rgb(var(--accent))", background: "rgb(var(--accent) / 0.1)" }}
         >
-          <span className={`${MONO} text-muted`}>stripe.refund</span>
-          <span
-            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
-            style={{ color: "rgb(var(--verified))", background: "rgb(var(--verified) / 0.1)" }}
-          >
-            verified
-          </span>
-        </motion.div>
-        <motion.div
-          initial={reduce ? false : { opacity: 0, transform: "translateY(8px)" }}
-          animate={play ? { opacity: 1, transform: "translateY(0px)" } : undefined}
-          transition={{ duration: 0.4, ease: EASE, delay: delay + 0.35 }}
-          className="absolute inset-0 flex items-center gap-2"
-        >
-          <ArrowUUpLeft size={13} style={{ color: "rgb(var(--accent))" }} />
-          <span className={`${MONO} text-muted line-through`}>stripe.refund</span>
-          <span
-            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
-            style={{ color: "rgb(var(--accent))", background: "rgb(var(--accent) / 0.1)" }}
-          >
-            reversed
-          </span>
-        </motion.div>
+          reversed
+        </span>
       </div>
-    </div>
+    </MiniPanel>
   );
 }
 
@@ -373,71 +315,66 @@ const PILLARS: {
   href: string;
   desc: string;
   icon: Icon;
-  Demo: (p: DemoProps) => React.ReactNode;
+  Visual: () => React.ReactNode;
 }[] = [
   {
     name: "Record",
     href: "/docs/concepts",
     desc: "Every action captured as a hash-chained, tamper-evident event.",
     icon: Pulse,
-    Demo: RecordDemo,
+    Visual: RecordVisual,
   },
   {
     name: "Intercept",
     href: "/docs/policies",
     desc: "Risky actions held at the boundary before they run.",
     icon: ShieldCheck,
-    Demo: InterceptDemo,
+    Visual: InterceptVisual,
   },
   {
     name: "Govern",
     href: "/docs/approvals",
     desc: "Policies, trust tiers, and approvals decide what proceeds.",
     icon: ListChecks,
-    Demo: GovernDemo,
+    Visual: GovernVisual,
   },
   {
     name: "Reverse",
     href: "/docs/reversibility",
     desc: "Undo an action along its causal cone on the real system.",
     icon: ArrowUUpLeft,
-    Demo: ReverseDemo,
+    Visual: ReverseVisual,
   },
 ];
 
 export function CapabilityBento() {
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.3 });
-  const play = reduce || inView;
-
   return (
-    <div ref={ref} className="not-prose my-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-      {PILLARS.map((p, i) => {
+    <div className="not-prose my-6 grid grid-cols-1 gap-3 sm:auto-rows-fr sm:grid-cols-2">
+      {PILLARS.map((p) => {
         const Glyph = p.icon;
-        const Demo = p.Demo;
+        const Visual = p.Visual;
         return (
           <Link
             key={p.name}
             href={p.href}
-            className="group relative flex flex-col rounded-xl border bg-card p-3.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+            className="group relative flex flex-col justify-between gap-4 overflow-hidden rounded-xl border bg-card p-4 no-underline shadow-[0_1px_0_rgb(0_0_0_/_0.03)] transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-[0_12px_28px_-16px_rgb(0_0_0_/_0.2)]"
           >
             <ArrowUpRight
               size={14}
-              className="absolute right-3 top-3 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+              className="absolute right-3.5 top-3.5 text-faint transition-transform duration-200 group-hover:-translate-y-px group-hover:translate-x-px"
             />
-            <div className="flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-md border border-accent/30 text-accent">
-                <Glyph size={15} weight="duotone" />
-              </span>
-              <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                {p.name}
-              </span>
+            <div className="flex flex-col gap-1 pr-5">
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-md border text-accent">
+                  <Glyph size={15} weight="duotone" />
+                </span>
+                <span className="text-[15px] font-medium tracking-[-0.01em] text-foreground">
+                  {p.name}
+                </span>
+              </div>
+              <p className="text-[13px] leading-[1.5] text-muted">{p.desc}</p>
             </div>
-            <p className="mt-1.5 pr-5 text-[12.5px] leading-snug text-muted">{p.desc}</p>
-            <div className="mt-3 h-[60px] rounded-lg border bg-background/60 px-3 py-2">
-              <Demo play={!!play} delay={reduce ? 0 : 0.2 + i * 0.18} reduce={!!reduce} />
-            </div>
+            <Visual />
           </Link>
         );
       })}
@@ -447,8 +384,7 @@ export function CapabilityBento() {
 
 /* ------------------------------------------------------------------ *
  * MoreLinks: the compact "reach for the rest" list at the foot of the
- * home, a tight column of titled rows with a one-line description and a
- * trailing arrow, for everything that does not need a full card.
+ * home, a tight column of titled rows with a trailing arrow.
  * ------------------------------------------------------------------ */
 const MORE: { href: string; title: string; desc: string }[] = [
   { href: "/docs/quickstart", title: "Quickstart", desc: "A working, accountable agent in a few steps." },
@@ -461,7 +397,7 @@ const MORE: { href: string; title: string; desc: string }[] = [
 
 export function MoreLinks() {
   return (
-    <div className="not-prose my-7 divide-y rounded-xl border bg-card">
+    <div className="not-prose my-7 divide-y overflow-hidden rounded-xl border bg-card">
       {MORE.map((m) => (
         <Link
           key={m.href}
@@ -474,7 +410,7 @@ export function MoreLinks() {
           <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{m.desc}</span>
           <ArrowRight
             size={15}
-            className="ml-auto shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+            className="ml-auto shrink-0 text-faint transition-transform duration-200 group-hover:translate-x-0.5"
           />
         </Link>
       ))}
@@ -486,8 +422,7 @@ export function MoreLinks() {
 export const CapabilityGrid = CapabilityBento;
 
 /* ------------------------------------------------------------------ *
- * Quickstart panel: the one-line base_url swap, three SDKs. No build
- * step, no code change beyond the base URL.
+ * Quickstart panel: the one-line base_url swap, three SDKs.
  * ------------------------------------------------------------------ */
 const SNIPPETS: { id: string; label: string; lines: { text: string; accent?: boolean }[] }[] = [
   {
@@ -568,7 +503,8 @@ export function QuickstartPanel() {
 }
 
 /* ------------------------------------------------------------------ *
- * Entry cards: the quick-start tiles with hover-lift and arrow.
+ * Entry cards: the quick-start tiles used by <DocCards> in MDX. Calm
+ * neutral hover lift, accent label, trailing arrow.
  * ------------------------------------------------------------------ */
 const ENTRY_ICONS: Record<string, Icon> = {
   rocket: RocketLaunch,
@@ -578,7 +514,7 @@ const ENTRY_ICONS: Record<string, Icon> = {
 };
 
 export function DocCards({ children }: { children: React.ReactNode }) {
-  return <div className="not-prose my-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">{children}</div>;
+  return <div className="not-prose my-5 grid grid-cols-1 gap-3 sm:auto-rows-fr sm:grid-cols-2">{children}</div>;
 }
 
 export function DocCard({
@@ -596,19 +532,19 @@ export function DocCard({
   return (
     <Link
       href={href}
-      className="group flex flex-col rounded-xl border bg-card p-3.5 transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+      className="group relative flex flex-col gap-1 overflow-hidden rounded-xl border bg-card p-4 no-underline shadow-[0_1px_0_rgb(0_0_0_/_0.03)] transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-[0_12px_28px_-16px_rgb(0_0_0_/_0.2)]"
     >
-      <div className="flex items-center gap-2">
+      <ArrowUpRight
+        size={14}
+        className="absolute right-3.5 top-3.5 text-faint transition-transform duration-200 group-hover:-translate-y-px group-hover:translate-x-px"
+      />
+      <div className="flex items-center gap-2 pr-5">
         <span className="grid h-7 w-7 place-items-center rounded-md border text-accent">
           <Glyph size={15} weight="duotone" />
         </span>
-        <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</span>
-        <ArrowRight
-          size={14}
-          className="ml-auto text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
-        />
+        <span className="text-[15px] font-medium tracking-[-0.01em] text-foreground">{title}</span>
       </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">{description}</p>
+      <p className="text-[13px] leading-[1.5] text-muted">{description}</p>
     </Link>
   );
 }

@@ -118,6 +118,8 @@
 #nd-docs-layout h3,
 #nd-docs-layout h4 {
   letter-spacing: -0.02em;
+  /* Composio runs medium-weight headings, not heavy bold; calmer on the eye. */
+  font-weight: 600;
 }
 
 #nd-docs-layout a {

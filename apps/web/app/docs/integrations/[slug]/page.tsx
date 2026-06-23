@@ -76,6 +76,12 @@ export default function ConnectorDocsPage({ params }: { params: { slug: string }
       footer={{ enabled: false }}
       tableOfContentPopover={{ enabled: false }}
     >
+      <Link
+        href="/docs/integrations"
+        className="not-prose mb-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-accent no-underline"
+      >
+        App connectors
+      </Link>
       <div className="not-prose mb-5 flex items-center gap-4">
         <ConnectorLogo name={entry.name} size={56} />
         <div className="flex flex-wrap items-center gap-2">

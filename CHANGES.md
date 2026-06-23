@@ -1,3 +1,23 @@
+# Phase: Docs landing components — calm, product-forward, the Composio way
+
+The docs-home components were animating in the "look at me" way (scroll-triggered
+fly-ins, accent borders moving on hover), which read as generated, not crafted.
+Composio's docs-home does the opposite: every card holds a small, dense, mostly
+static snapshot of the real product with at most one quiet live dot, eyebrows are
+muted mono labels, headings are medium weight, and hover is a 1px neutral lift with
+a soft shadow. Rebuilt warg's components to that standard.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/docs/landing.tsx` | Full rewrite to Composio's calm pattern. Eyebrow is now muted mono uppercase (not accent). The capability bento's four cards each carry a static mini product panel (ledger append, action held, policy approved, action reversed) with one quiet live dot, instead of scroll-choreographed demos. Hover is a neutral 1px lift + soft shadow everywhere (no moving accent border). The hero Monitor feed holds still with a single live dot rather than replaying. Entry cards, MoreLinks, and quickstart panel retuned to the same medium-weight, trailing-arrow, dense rhythm. |
+| `apps/web/app/docs/docs-theme.css` | Prose headings set to medium weight (600) so titles read calmer, matching Composio's lighter headings. |
+| `apps/web/app/docs/integrations/[slug]/page.tsx` | Added a Lovable-style "App connectors" breadcrumb above each connector title. |
+| `session-the-undo-that-runs-once.md` | Rewritten as a plain engineering writeup: what existed, what we changed, how, and how it was verified. No "proud" framing or meta-notes. |
+
+---
+
 # Phase: Docs shell fixes — restore the sidebar, flatten the navbar (Composio decisions)
 
 The nested HomeLayout + DocsLayout shell was rendering with no visible sidebar and
