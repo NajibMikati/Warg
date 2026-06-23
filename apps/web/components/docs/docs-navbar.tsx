@@ -3,43 +3,38 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GithubLogo, ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/react";
+import { ArrowUpRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { ThemeToggle } from "fumadocs-ui/components/layout/theme-toggle";
 import {
   LargeSearchToggle,
   SearchToggle,
 } from "fumadocs-ui/components/layout/search-toggle";
 import { NavbarSidebarTrigger } from "fumadocs-ui/layouts/docs.client";
-
-const GITHUB_URL = "https://github.com/trywarg/warg";
+import { DASHBOARD_URL } from "@/lib/site";
 
 /*
- * The full top header for the docs surface. It replaces Fumadocs' default
- * navbar (which on desktop tucks the wordmark, a bare "..." menu, and search
- * into the sidebar) with a Composio-grade bar: wordmark left, inline nav,
- * prominent search with a visible shortcut, GitHub, and the theme toggle on
- * the right. Search and theme are Fumadocs' real components, so the search
- * dialog and next-themes toggle keep working. The bar is 3.5rem tall and the
- * layout offsets the sidebar and on-page rail beneath it via --fd-nav-height
- * (set in docs-theme.css).
+ * The full top header for the docs surface, modeled on Composio's docs header
+ * (logo, nav tabs, prominent search, theme toggle, a primary CTA), in warg's
+ * brand and content. It replaces Fumadocs' default chrome (which on desktop
+ * tucks the wordmark, a bare "..." menu, and search into the sidebar) via
+ * DocsLayout's nav.component. Search and theme are Fumadocs' real widgets, so
+ * the ⌘K dialog and next-themes toggle keep working. The bar is 3.5rem tall;
+ * the layout offsets the sidebar and on-page rail beneath it via
+ * --fd-nav-height (set in docs-theme.css).
  *
  * The Fumadocs search and theme widgets resolve their icons from client-only
- * state (search readiness, resolved theme), so rendering them during SSR
- * causes a hydration mismatch. We render same-size placeholders until mounted,
- * then swap in the live widgets, no layout shift and no mismatch.
+ * state, so SSR'ing them causes a hydration mismatch. We render same-size
+ * placeholders until mounted, then swap in the live widgets, no layout shift
+ * and no mismatch.
  */
 const NAV: { label: string; href: string; match: (p: string) => boolean }[] = [
   { label: "Docs", href: "/docs", match: (p) => p === "/docs" },
-  {
-    label: "Quickstart",
-    href: "/docs/quickstart",
-    match: (p) => p === "/docs/quickstart",
-  },
   {
     label: "Connectors",
     href: "/docs/integrations",
     match: (p) => p.startsWith("/docs/integrations"),
   },
+  { label: "SDK", href: "/docs/sdk", match: (p) => p === "/docs/sdk" },
   {
     label: "Reference",
     href: "/docs/api-reference",
@@ -115,32 +110,21 @@ export function DocsNavbar() {
             </>
           )}
 
-          <Link
-            href="/"
-            className="hidden items-center gap-1 rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted transition-colors duration-150 hover:text-foreground sm:!inline-flex"
-          >
-            Main site
-            <ArrowUpRight size={14} weight="bold" className="text-faint" />
-          </Link>
-
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            aria-label="warg on GitHub"
-            className="grid h-9 w-9 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-inset hover:text-foreground"
-          >
-            <GithubLogo size={18} weight="fill" />
-          </a>
-
           {mounted ? (
-            <>
-              <ThemeToggle className="rounded-md" />
-              <NavbarSidebarTrigger className="-me-1 md:!hidden" />
-            </>
+            <ThemeToggle className="rounded-md" />
           ) : (
             <span className="grid h-9 w-9 place-items-center" aria-hidden />
           )}
+
+          <a
+            href={DASHBOARD_URL}
+            className="ml-0.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13.5px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:bg-accent-hover"
+          >
+            Open console
+            <ArrowUpRight size={14} weight="bold" />
+          </a>
+
+          {mounted && <NavbarSidebarTrigger className="-me-1 md:!hidden" />}
         </div>
       </div>
     </header>

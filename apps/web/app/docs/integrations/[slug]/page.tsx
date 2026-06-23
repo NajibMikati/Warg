@@ -74,16 +74,26 @@ export default function ConnectorDocsPage({ params }: { params: { slug: string }
     <DocsPage toc={buildToc(entry)}>
       <div className="not-prose mb-5 flex items-center gap-4">
         <ConnectorLogo name={entry.name} size={56} />
-        <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium"
-          style={
-            live
-              ? { color: "rgb(var(--verified))", background: "rgb(var(--verified) / 0.1)" }
-              : { color: "rgb(var(--muted-foreground))", background: "rgb(var(--inset))" }
-          }
-        >
-          {live ? "Live" : "Coming soon"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium"
+            style={
+              live
+                ? { color: "rgb(var(--verified))", background: "rgb(var(--verified) / 0.1)" }
+                : { color: "rgb(var(--muted-foreground))", background: "rgb(var(--inset))" }
+            }
+          >
+            {live ? "Live" : "Coming soon"}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-inset px-2.5 py-1 text-[12px] font-medium text-secondary">
+            {entry.category}
+          </span>
+          {live && (
+            <span className="inline-flex items-center rounded-full border px-2.5 py-1 text-[12px] font-medium text-muted">
+              {entry.oauth ? "OAuth" : "API key"}
+            </span>
+          )}
+        </div>
       </div>
 
       <DocsTitle>{entry.name}</DocsTitle>

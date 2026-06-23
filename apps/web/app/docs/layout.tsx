@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { RootProvider } from "fumadocs-ui/provider";
 import { source } from "@/lib/source";
+import { buildDocsTree } from "@/lib/docs-tree";
 import { DocsNavbar } from "@/components/docs/docs-navbar";
 import "fumadocs-ui/style.css";
 import "./docs-theme.css";
@@ -21,7 +22,7 @@ export default function DocsRootLayout({ children }: { children: ReactNode }) {
   return (
     <RootProvider theme={{ enabled: false }}>
       <DocsLayout
-        tree={source.pageTree}
+        tree={buildDocsTree(source.pageTree)}
         nav={{ component: <DocsNavbar /> }}
         sidebar={{ hideSearch: true }}
         disableThemeSwitch
