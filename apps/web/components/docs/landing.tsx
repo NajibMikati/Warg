@@ -23,7 +23,7 @@ const EASE = [0.23, 1, 0.32, 1] as const;
  * ------------------------------------------------------------------ */
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="not-prose mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+    <div className="fd-eyebrow not-prose text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
       {children}
     </div>
   );
@@ -176,44 +176,48 @@ function QuickstartRow({ href, title, hint, icon: Glyph }: (typeof HERO_ROWS)[nu
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+      className="group flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border text-accent">
-        <Glyph size={18} weight="duotone" />
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border text-accent">
+        <Glyph size={15} weight="duotone" />
       </span>
-      <span className="min-w-0">
-        <span className="block text-[14.5px] font-semibold tracking-[-0.01em] text-accent">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold tracking-[-0.01em] text-accent">
           {title}
         </span>
-        <span className="mt-0.5 block truncate text-[13px] text-muted">{hint}</span>
+        <span className="block truncate text-[12px] leading-snug text-muted">{hint}</span>
       </span>
       <ArrowRight
-        size={16}
-        className="ml-auto shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+        size={14}
+        className="shrink-0 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
       />
     </Link>
   );
 }
 
 /* ------------------------------------------------------------------ *
- * The hero: a confident headline, one-line intro, then the three entry
- * doors stacked beneath, the landing-docs opening move.
+ * The hero: two columns, tight. Left holds the headline, one-line intro,
+ * and the three compact entry doors; right holds the live Monitor panel.
+ * They share one viewport, the landing-docs opening move.
  * ------------------------------------------------------------------ */
 export function DocsHero() {
   return (
-    <section className="not-prose mb-16 mt-1">
-      <h1 className="max-w-3xl text-[40px] font-semibold leading-[1.04] tracking-[-0.035em] text-foreground sm:text-[52px]">
-        Build accountable agents.
-      </h1>
-      <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-secondary-foreground">
-        Point your agent at warg and every action it takes is recorded, governed,
-        reversible, and provable, over one verifiable chain, with no changes to your agent.
-      </p>
-      <div className="mt-8 grid max-w-2xl grid-cols-1 gap-2.5">
-        {HERO_ROWS.map((row) => (
-          <QuickstartRow key={row.href} {...row} />
-        ))}
+    <section className="not-prose mb-12 mt-1 grid grid-cols-1 items-center gap-7 xl:grid-cols-[1.25fr_1fr] xl:gap-10">
+      <div>
+        <h1 className="text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground sm:text-[38px]">
+          Build accountable agents.
+        </h1>
+        <p className="mt-3 max-w-md text-[14.5px] leading-relaxed text-secondary-foreground">
+          Point your agent at warg and every action it takes is recorded, governed,
+          reversible, and provable, over one verifiable chain, with no changes to your agent.
+        </p>
+        <div className="mt-5 flex max-w-xl flex-col gap-2">
+          {HERO_ROWS.map((row) => (
+            <QuickstartRow key={row.href} {...row} />
+          ))}
+        </div>
       </div>
+      <MonitorFeed className="w-full max-w-xl xl:justify-self-end" />
     </section>
   );
 }
@@ -408,7 +412,7 @@ export function CapabilityBento() {
   const play = reduce || inView;
 
   return (
-    <div ref={ref} className="not-prose my-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div ref={ref} className="not-prose my-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {PILLARS.map((p, i) => {
         const Glyph = p.icon;
         const Demo = p.Demo;
@@ -416,22 +420,22 @@ export function CapabilityBento() {
           <Link
             key={p.name}
             href={p.href}
-            className="group relative flex flex-col rounded-xl border bg-card p-4 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+            className="group relative flex flex-col rounded-xl border bg-card p-3.5 no-underline transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
           >
             <ArrowUpRight
-              size={15}
-              className="absolute right-3.5 top-3.5 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+              size={14}
+              className="absolute right-3 top-3 text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
             />
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 place-items-center rounded-lg border border-accent/30 text-accent">
-                <Glyph size={17} weight="duotone" />
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-md border border-accent/30 text-accent">
+                <Glyph size={15} weight="duotone" />
               </span>
-              <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+              <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
                 {p.name}
               </span>
             </div>
-            <p className="mt-2 pr-5 text-[13px] leading-relaxed text-muted">{p.desc}</p>
-            <div className="mt-4 h-[72px] rounded-lg border bg-background/60 px-3 py-2.5">
+            <p className="mt-1.5 pr-5 text-[12.5px] leading-snug text-muted">{p.desc}</p>
+            <div className="mt-3 h-[60px] rounded-lg border bg-background/60 px-3 py-2">
               <Demo play={!!play} delay={reduce ? 0 : 0.2 + i * 0.18} reduce={!!reduce} />
             </div>
           </Link>
@@ -574,7 +578,7 @@ const ENTRY_ICONS: Record<string, Icon> = {
 };
 
 export function DocCards({ children }: { children: React.ReactNode }) {
-  return <div className="not-prose my-6 grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div>;
+  return <div className="not-prose my-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">{children}</div>;
 }
 
 export function DocCard({
@@ -592,19 +596,19 @@ export function DocCard({
   return (
     <Link
       href={href}
-      className="group flex flex-col rounded-xl border bg-card p-4 transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
+      className="group flex flex-col rounded-xl border bg-card p-3.5 transition-[border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-accent/40"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="grid h-8 w-8 place-items-center rounded-lg border text-accent">
-          <Glyph size={17} weight="duotone" />
+      <div className="flex items-center gap-2">
+        <span className="grid h-7 w-7 place-items-center rounded-md border text-accent">
+          <Glyph size={15} weight="duotone" />
         </span>
-        <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">{title}</span>
+        <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</span>
         <ArrowRight
-          size={15}
+          size={14}
           className="ml-auto text-faint transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
         />
       </div>
-      <p className="mt-2 text-[13px] leading-relaxed text-muted">{description}</p>
+      <p className="mt-1.5 text-[12.5px] leading-snug text-muted">{description}</p>
     </Link>
   );
 }

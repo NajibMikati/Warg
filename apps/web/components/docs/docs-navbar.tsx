@@ -117,8 +117,8 @@ export function DocsNavbar() {
   useEffect(() => setMounted(true), []);
 
   return (
-    <header className="sticky top-0 z-40 h-14 border-b border-border/80 bg-background/85 backdrop-blur-md">
-      <div className="flex h-full items-center gap-3 px-4 sm:px-5">
+    <header className="sticky top-0 z-40 h-14 border-b border-border/80 bg-background/90 backdrop-blur-md">
+      <div className="flex h-full items-center gap-2 overflow-hidden px-3 sm:gap-3 sm:px-5">
         <Link
           href="/"
           className="inline-flex shrink-0 items-baseline gap-1.5 text-[15px] font-semibold tracking-[-0.02em] text-foreground"
@@ -152,7 +152,7 @@ export function DocsNavbar() {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
           <SearchControls />
 
           {mounted ? (
@@ -163,7 +163,7 @@ export function DocsNavbar() {
 
           <a
             href={DASHBOARD_URL}
-            className="ml-0.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13.5px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:bg-accent-hover"
+            className="ml-0.5 hidden h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13.5px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:bg-accent-hover sm:!inline-flex"
           >
             Open console
             <ArrowUpRight size={14} weight="bold" />

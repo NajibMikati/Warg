@@ -1,3 +1,17 @@
+# Phase: Docs home layout + density pass (Composio proportions)
+
+Layout/spacing/positioning fix for the /docs home and chrome to match Composio's
+density and composition, keeping warg's fonts and colors.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/components/docs/landing.tsx` | Hero rebuilt as a tight two-column layout (left: headline + intro + three compact entry cards; right: live Monitor panel) that shares one viewport, two columns from `xl`, stacked below. Entry cards (`QuickstartRow`), bento cards, and `DocCard` compacted: smaller icons, tighter padding, one-line descriptions, shorter demo stages. `Eyebrow` tagged `fd-eyebrow` for section rhythm. |
+| `apps/web/content/docs/index.mdx` | Dropped the separate "See it live" feed section (the feed now lives in the hero right column); tightened the section flow. |
+| `apps/web/app/docs/docs-theme.css` | Denser sidebar (smaller item text, tight line-height, packed rows, smaller separator margins) and home section rhythm (break above the eyebrow, eyebrow hugs its heading, intro hugs the heading) so sections read tight, not as canyons. |
+| `apps/web/components/docs/docs-navbar.tsx` | Fixed mobile navbar overflow on scroll: container clips overflow with tighter gaps, the right cluster never shrinks, and the "Open console" CTA hides below `sm`; header background made more opaque. |
+
 # Phase 1: The Compensation Executor
 
 Every file created or modified in this phase, with the reason.
