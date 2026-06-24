@@ -1,3 +1,32 @@
+# Phase: Docs shell — port Composio's chrome decisions (global.css → warg tokens)
+
+Audited our docs shell line-by-line against the Composio reference's `app/global.css`,
+`lib/layout.shared.tsx`, and the nested `HomeLayout`/`DocsLayout` config, then ported the
+structural decisions to warg's Fumadocs 14 stack. The reference runs Fumadocs 16 (which has
+`searchToggle.components` and a full-width navbar by default); 14 has neither, so the
+search bar is the framework's built-in `LargeSearchToggle` and the navbar still needs the
+flatten override — everything else is now a faithful token-for-token port.
+
+## Matched to Composio
+
+| Detail | Composio | Now |
+| --- | --- | --- |
+| Sidebar surface | seamless — same bg as the page, no right border | bg = `--background`, border removed (was a distinct inset panel + hairline) |
+| Sidebar row hover | neutral 5% wash (rgba black/white) | `rgb(var(--foreground) / 0.05)`, one rule for both themes |
+| Mobile sidebar | page background | bg = `--background` |
+| Heading weight | `font-weight: 500` (medium) | 500 (was 600) |
+| Nav rhythm | `#nd-nav { gap: 2rem }`, links `gap: 0.25rem` | 2rem / 0.25rem |
+| Page padding | `1.5rem`, `2rem` ≥768px | responsive padding added |
+| Search control | visible 36px bar with ⌘K, 36px icon/theme controls | `[data-search-full]` sized to 36px + border + accent focus ring; `[data-search]` / `[data-theme-toggle]` squared to 36px |
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/web/app/docs/docs-theme.css` | Ported Composio's `global.css` shell sections (sidebar, header, page, search) to warg tokens; seamless sidebar, neutral hover, medium headings, 2rem nav rhythm, sized search bar. Kept the Fumadocs-14 navbar flatten (the reference's 16 navbar is full-width by default). |
+
+---
+
 # Phase: Docs landing components — calm, product-forward, the Composio way
 
 The docs-home components were animating in the "look at me" way (scroll-triggered
