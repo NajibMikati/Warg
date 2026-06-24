@@ -1,0 +1,13 @@
+{
+  "title": "Connectors",
+  "pages": [
+    "...",
+    "stripe",
+    "github",
+    "shopify",
+    "postgres",
+    "slack",
+    "gmail",
+    "googlesheets"
+  ]
+}

@@ -1,4 +1,155 @@
 ---
 title: Quickstart
-description: Shell only. One left tab to verify the structure.
+description: Route an agent's model calls through the warg gateway and watch the first governed, hash-chained event land, with no changes to your agent code.
+keywords: [quickstart, gateway, base url, getting started]
 ---
+
+The fastest way to see warg work is the gateway. You change one thing, the base
+URL your LLM client points at, and warg captures every model call and tool call
+your agent makes. No SDK, no rewrite.
+
+By the end of this page you will have a warg API key, a provider key stored in
+warg, and your first hash-chained event in the ledger.
+
+<Callout type="info">
+The gateway only needs a base URL change. If you would rather wrap individual
+tool calls in your own code, jump to the [SDK](/sdk). If you govern tools over
+MCP, see the [MCP proxy](/mcp-proxy).
+</Callout>
+
+<Steps>
+
+<Step>
+### Get a warg API key
+
+Create a key in the console under Settings, or with the keys endpoint. Keys are
+shown once and only their SHA-256 hash is stored, so copy it somewhere safe.
+
+```bash title="terminal"
+# Keys look like this. Treat them like a password.
+warg_sk_3f9a...c21d
+```
+
+Send it as a bearer token on every request:
+
+```bash
+Authorization: Bearer warg_sk_3f9a...c21d
+```
+</Step>
+
+<Step>
+### Store your provider key
+
+The gateway forwards to OpenAI or Anthropic on your behalf, so warg needs your
+provider key. It is encrypted at rest with AES-256-GCM and never returned.
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/provider-keys \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "provider": "openai", "key": "sk-..." }'
+```
+</Step>
+
+<Step>
+### Point your client at the gateway
+
+Swap the base URL. Use your warg key as the client API key. Everything else in
+your code stays the same.
+
+<Tabs groupId="language" items={["Python", "TypeScript", "curl"]} persist>
+
+<Tab value="Python">
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://trywarg.vercel.app/api/gateway/v1",
+    api_key="warg_sk_...",          # your warg key, not your OpenAI key
+)
+
+resp = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Refund order 1042"}],
+)
+```
+</Tab>
+
+<Tab value="TypeScript">
+```typescript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://trywarg.vercel.app/api/gateway/v1",
+  apiKey: "warg_sk_...",            // your warg key, not your OpenAI key
+});
+
+const resp = await client.chat.completions.create({
+  model: "gpt-4o",
+  messages: [{ role: "user", content: "Refund order 1042" }],
+});
+```
+</Tab>
+
+<Tab value="curl">
+```bash
+curl https://trywarg.vercel.app/api/gateway/v1/chat/completions \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o",
+    "messages": [{ "role": "user", "content": "Refund order 1042" }]
+  }'
+```
+</Tab>
+
+</Tabs>
+</Step>
+
+<Step>
+### Identify the agent and session (optional, recommended)
+
+Headers let warg attribute actions to the right agent, group them into a session
+(one hash chain per session), and score intent drift against a declared goal.
+
+```bash
+x-warg-agent-id: billing-agent
+x-warg-session-id: 7b1f...            # stable per run; defaults to a new UUID
+x-warg-authority: user:ops@acme.com   # who the agent acts for
+x-warg-intent: "Resolve billing tickets for July"
+```
+</Step>
+
+<Step>
+### Watch the event land
+
+Each call now produces an `llm_completion` event, plus an event for any tool
+call the model emitted. Read the chain back and verify it:
+
+```bash
+curl "https://trywarg.vercel.app/api/verify?session_id=7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+A valid chain returns `{ "valid": true, "brokenAt": null }`.
+</Step>
+
+</Steps>
+
+## What just happened
+
+- Your model call was forwarded to the provider unchanged, and recorded as a
+  hash-chained event linked to the previous event in the session.
+- If the model emitted a tool call that a policy or trust tier flagged, warg
+  could have blocked it (403) or held it for approval (202) before it ran.
+- The whole session is now verifiable and, where the action is reversible,
+  undoable.
+
+## Next steps
+
+<Cards>
+  <Card icon={<Workflow />} title="How warg works" href="/how-warg-works" description="The full capture, govern, verify, reverse loop." />
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Write rules that block or hold risky actions before they run." />
+  <Card icon={<Undo2 />} title="Reversibility" href="/reversibility" description="Turn a recorded action into a governed undo." />
+  <Card icon={<Code />} title="SDK" href="/sdk" description="Prefer wrapping tools in code? Use @accountability/core." />
+</Cards>

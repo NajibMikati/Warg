@@ -1,0 +1,76 @@
+---
+title: Environment variables
+description: Every environment variable a warg deployment and SDK integration uses, grouped by what it configures.
+keywords: [environment variables, configuration, deployment, env]
+---
+
+This is the full set of environment variables warg reads, grouped by purpose. The
+three under "required" are the minimum for a production deployment.
+
+## Required
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Postgres backend. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes (bypasses RLS). |
+| `APP_ENCRYPTION_KEY` | AES-256-GCM for provider keys, connector credentials, and the signing seed. |
+
+<Callout type="warn">
+Without a Supabase configuration, warg falls back to a local file store at
+`.local-store/events.json`. That is for development only, not production.
+</Callout>
+
+## Console (browser)
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Client Supabase URL. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon read, scoped by RLS. |
+| `NEXT_PUBLIC_CONSOLE_ACCOUNT` | Default account slug in the UI. |
+
+## SDK integration
+
+| Variable | Purpose |
+| --- | --- |
+| `ACCOUNTABILITY_API_URL` | Default ingest endpoint for `track()`. |
+
+## Gateway and providers
+
+| Variable | Purpose |
+| --- | --- |
+| `WARG_OPENAI_UPSTREAM` | Override the OpenAI upstream URL. |
+| `WARG_ANTHROPIC_UPSTREAM` | Override the Anthropic upstream URL. |
+| `WARG_STRIPE_API_BASE` | Point the Stripe connector at a sandbox. |
+
+## Integrity and signing
+
+| Variable | Purpose |
+| --- | --- |
+| `WARG_SIGNING_KEY` | Base64 Ed25519 seed; overrides the DB-stored key. |
+| `WARG_ANCHOR_URL` | External endpoint to anchor checkpoints. |
+
+## Intent drift
+
+| Variable | Purpose |
+| --- | --- |
+| `WARG_DRIFT_MODEL_OPENAI` | Drift model for OpenAI (default `gpt-4o-mini`). |
+| `WARG_DRIFT_MODEL_ANTHROPIC` | Drift model for Anthropic (default `claude-3-5-haiku-latest`). |
+
+## Composio OAuth connectors
+
+| Variable | Purpose |
+| --- | --- |
+| `COMPOSIO_API_KEY` | Composio API key. |
+| `COMPOSIO_BASE_URL` | Composio base (default `https://backend.composio.dev`). |
+| `COMPOSIO_GITHUB_AUTH_CONFIG_ID` | GitHub OAuth config. |
+| `COMPOSIO_SHOPIFY_AUTH_CONFIG_ID` | Shopify OAuth config. |
+| `COMPOSIO_SLACK_AUTH_CONFIG_ID` | Slack OAuth config. |
+| `COMPOSIO_GMAIL_AUTH_CONFIG_ID` | Gmail OAuth config. |
+| `COMPOSIO_GOOGLESHEETS_AUTH_CONFIG_ID` | Google Sheets OAuth config. |
+
+## Legacy and development
+
+| Variable | Purpose |
+| --- | --- |
+| `INGEST_SECRET` | Legacy shared secret; gates admin endpoints when set. |
+| `WARG_ALLOW_NON_ATOMIC_APPEND` | Dev fallback if the `append_batch` RPC is missing. |

@@ -1,0 +1,93 @@
+---
+title: Errors
+description: How warg signals blocked and held actions through each door, the error shapes it returns, and what to do about them.
+keywords: [errors, blocked, held, policy block, status codes]
+---
+
+warg returns errors in the shape each door's clients already expect, so your
+existing error handling keeps working. The common case is a governed action that
+was blocked or held.
+
+## Gateway errors
+
+The gateway mirrors the provider's error shape.
+
+### OpenAI
+
+```json title="blocked (HTTP 403)"
+{
+  "error": {
+    "type": "warg_policy_block",
+    "code": "policy_block",
+    "message": "Action blocked by policy",
+    "warg": { "decision": "block", "policy_id": "..." }
+  }
+}
+```
+
+```json title="held (HTTP 202)"
+{
+  "warg": { "decision": "require_approval", "approval_id": "evt_..." }
+}
+```
+
+### Anthropic
+
+```json title="blocked"
+{
+  "type": "error",
+  "error": { "type": "warg_policy_block", "message": "Action blocked by policy" },
+  "warg": { "decision": "block", "policy_id": "..." }
+}
+```
+
+## MCP proxy errors
+
+The proxy returns a JSON-RPC tool result with `isError: true` so MCP clients
+surface it as a normal tool error.
+
+```json
+{
+  "isError": true,
+  "content": [{ "type": "text", "text": "Held for approval" }],
+  "warg": { "decision": "require_approval", "approval_id": "..." }
+}
+```
+
+## SDK errors
+
+Instrumented tools throw on a block and record `pending` on a hold.
+
+```typescript
+try {
+  await tools.issue_refund({ order_id: "pi_123" });
+} catch (err) {
+  if (err.name === "PolicyBlockedError") {
+    // refused by policy; nothing executed
+  }
+}
+```
+
+## Status reference
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| `200` | Allowed and forwarded. | Nothing. |
+| `202` | Held for approval. | Get it [approved](/approvals), then retry the identical call. |
+| `403` | Blocked by policy. | The action will not run; adjust the request or the [policy](/policies). |
+| `401` | Bad or missing warg key. | Check the `Authorization` header. |
+| `409` | Append conflict (fork). | Retry; the SDK handles this automatically. |
+
+## Compensation failures
+
+If an [executor](/executors) errors while running an undo, warg records a
+`compensation_failed` event with the reason. Because compensation is idempotent
+(`compensate:<event_id>`), it is safe to retry once the underlying issue is
+fixed.
+
+## What to read next
+
+<Cards>
+  <Card icon={<CircleCheck />} title="Approvals" href="/approvals" description="Resolve a held (202) action." />
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Understand a block (403)." />
+</Cards>

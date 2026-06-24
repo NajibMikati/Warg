@@ -1,0 +1,79 @@
+---
+title: Run-level undo
+description: Undo a whole run, not just one action. warg builds the causal graph, walks the dependent actions, and compensates in reverse order, stopping at any point of no return.
+keywords: [run undo, causal graph, cone, reverse run, pivot, ordering]
+---
+
+A single action rarely stands alone. A bad refund might have triggered a
+notification, a ledger update, and a status change. Reversing the refund alone
+leaves the rest inconsistent. Run-level undo solves this by reversing an action
+and everything that causally depends on it, in the correct order.
+
+## The causal graph
+
+warg builds a causal graph over a session's events: which actions led to which.
+From any event you can compute its causal cone, the set of downstream actions
+that depend on it.
+
+```bash title="terminal"
+# inspect the graph and a cone before undoing anything
+curl "https://trywarg.vercel.app/api/reversibility/graph?session_id=7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+
+curl "https://trywarg.vercel.app/api/reversibility/cone?event_id=evt_..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Plan before you undo
+
+A run plan shows exactly what would be compensated, in what order, and where the
+undo would stop, without changing anything.
+
+```bash
+curl "https://trywarg.vercel.app/api/reversibility/run-plan?session_id=7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Reverse in causal order
+
+To undo, warg walks the cone in reverse causal order, compensating the most
+downstream actions first so nothing is undone before its dependents.
+
+```bash title="terminal"
+# reverse everything downstream of one event
+curl -X POST https://trywarg.vercel.app/api/reversibility/reverse-cone \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "account_id": "acme", "event_id": "evt_..." }'
+
+# reverse an entire run
+curl -X POST https://trywarg.vercel.app/api/reversibility/reverse-run \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "account_id": "acme", "session_id": "7b1f..." }'
+```
+
+## Stopping at pivots
+
+A [pivot](/reversibility) is a point of no return. When run undo reaches a pivot,
+it stops: it will not pretend to reverse something irreversible. The plan tells
+you in advance where that boundary is, so there are no surprises.
+
+<Callout type="warn">
+Run undo never crosses a pivot or an irreversible action. Everything up to that
+boundary is compensated; the boundary and beyond are left intact and clearly
+reported.
+</Callout>
+
+## Each step is a real compensation
+
+Every step in a run undo is an ordinary [compensation](/compensation): built as
+an inverse, governed, executed by an [executor](/executors), recorded, and
+idempotent. Run undo is the orchestration; compensation is the unit.
+
+## What to read next
+
+<Cards>
+  <Card icon={<Undo2 />} title="Compensation" href="/compensation" description="The single-event unit run undo is built from." />
+  <Card icon={<Workflow />} title="Executors" href="/executors" description="What performs each step." />
+</Cards>

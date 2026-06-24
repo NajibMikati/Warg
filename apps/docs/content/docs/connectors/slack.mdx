@@ -1,0 +1,64 @@
+---
+title: Slack
+description: How the Slack connector deletes posted messages, posts reversal notices, and separately routes held actions to Slack approval cards.
+keywords: [slack, connector, message, delete, approvals, oauth, compensation]
+---
+
+The Slack connector has two orthogonal jobs under one `slack` provider:
+
+1. An outbound [executor](/executors) that reverses or announces actions in your
+   workspace (this page).
+2. An inbound [approvals](/approvals) router that posts Approve/Deny cards
+   (covered below).
+
+Outbound execution runs through Composio's tool API against your connected
+workspace, so warg stores no long-lived Slack token.
+
+## Compensating actions
+
+| Compensating action | Slack tool | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `delete_slack_message` | delete message | posting a message | `channel` and message `ts` |
+| `post_slack_message` | post message | (forward notice on undo) | `channel` |
+
+A posted message carries a timestamp (`ts`) that, with its channel, identifies it
+exactly, so deleting it restores the prior state. `post_slack_message` is the
+saga-correct way to announce that something was undone.
+
+<Callout type="warn">
+The connector refuses to guess. It deletes only when it has both the channel and
+the `ts` (preferring the `ts` the original post reported in its outcome).
+Otherwise it declines to [recorded mode](/executors).
+</Callout>
+
+## Authentication
+
+| Setting | Value |
+| --- | --- |
+| Credentials | none stored; the Composio connection is the credential |
+| OAuth app (Composio) | `slack`, scope `chat:write` |
+| Deployment config | `COMPOSIO_API_KEY`, `COMPOSIO_SLACK_AUTH_CONFIG_ID` |
+
+```bash title="one-click OAuth"
+curl "https://trywarg.vercel.app/api/connectors/slack/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Approval routing
+
+Posting Approve/Deny cards and verifying button clicks needs a signing secret
+that OAuth does not grant, so inbound approvals are configured separately from the
+outbound connector. When a policy or trust tier holds an action, warg posts a
+card; an operator's click comes back through the Slack interactions endpoint and
+arms the [grant](/approvals). The agent's identical retry then passes once.
+
+```text
+held action ─▶ Slack card ─▶ operator approves ─▶ grant armed ─▶ agent retries
+```
+
+Test your Slack wiring with `POST /api/slack/test`.
+
+## Related
+
+- [Approvals](/approvals) — the approve-then-retry model Slack drives.
+- [Compensation](/compensation) — how message deletion is dispatched.

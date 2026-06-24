@@ -1,0 +1,67 @@
+---
+title: Intent drift
+description: Score how far an action has strayed from a session's declared goal, and use that score as a governance signal in policies.
+keywords: [intent, drift, governance, policy, session goal]
+---
+
+Intent drift measures how far an action is from what the agent was asked to do.
+You declare a session's goal in plain language, and warg scores each action
+against it on a scale from 0 (on task) to 1 (unrelated). That score is available
+as a policy condition, so you can hold or block actions that wander.
+
+## Declare intent
+
+Set the goal when the session starts. On the gateway it is a header; in the SDK
+it is part of session intent.
+
+```bash
+x-warg-intent: "Resolve billing tickets opened in July"
+```
+
+A `delete_production_database` call in a session about billing tickets scores
+high drift. A refund scores low.
+
+## Scoring
+
+Drift is scored lazily, only when a rule needs it, using a small, fast model.
+The defaults are configurable:
+
+| Provider | Default model | Override |
+| --- | --- | --- |
+| OpenAI | `gpt-4o-mini` | `WARG_DRIFT_MODEL_OPENAI` |
+| Anthropic | `claude-3-5-haiku-latest` | `WARG_DRIFT_MODEL_ANTHROPIC` |
+
+The computed score is attached to the event's decision trace, so you can see why
+an action was flagged.
+
+## Use it in a policy
+
+`intent_drift` is a reserved [policy](/policies) field with a numeric value from
+0 to 1.
+
+```json
+{
+  "action_type": "*",
+  "field": "intent_drift",
+  "operator": ">",
+  "threshold": 0.7,
+  "outcome": "require_approval",
+  "priority": 8
+}
+```
+
+This holds any action that drifts more than 0.7 from the declared goal, no matter
+which tool it is.
+
+<Callout type="info">
+Drift is a signal, not a verdict on its own. Combine it with reversibility and
+amount thresholds so only risky and off-task actions are held, not every
+tangent.
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Combine drift with other conditions." />
+  <Card icon={<Layers />} title="Sessions and authority" href="/sessions-and-authority" description="Where intent is declared." />
+</Cards>

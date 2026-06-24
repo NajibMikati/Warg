@@ -1,0 +1,54 @@
+---
+title: Universal connector (MCP)
+description: When no native connector exists, the MCP proxy is the universal one. Capture and govern any tool reachable over MCP, and reverse it with an inverse tool.
+keywords: [mcp, universal connector, any tool, inverse tool, capture]
+---
+
+Native [connectors](/connectors) cover common systems. For everything else there
+is the universal connector: the [MCP proxy](/mcp-proxy). Any tool reachable over
+the Model Context Protocol can be captured, governed, and reversed through it,
+without warg shipping a bespoke integration for it.
+
+## When to reach for it
+
+| You want to | Use |
+| --- | --- |
+| Govern a system with a native connector | The [connector](/connectors). |
+| Govern any MCP-exposed tool | The MCP proxy (this page). |
+| Undo handlers in your own process | The [SDK](/sdk). |
+| Undo via your own HTTPS endpoint | A [webhook executor](/executors). |
+
+## Capture and govern
+
+Register the upstream MCP server and point your client at warg's proxy. Every
+`tools/call` runs through the same policies and trust tiers as the gateway. See
+[MCP proxy](/mcp-proxy) for the full setup.
+
+## Reverse with an inverse tool
+
+To make an MCP-captured action reversible, name an `inverse_tool` on its
+[reversibility rule](/reversibility). When warg dispatches the undo, it calls
+that tool on the upstream as the [executor](/executors), no SDK or webhook
+needed.
+
+```json title="reversibility rule with inverse tool"
+{
+  "action_type": "create_ticket",
+  "class": "compensable",
+  "inverse_tool": { "name": "close_ticket", "arg_map": { "ticket_id": "$.outcome.id" } }
+}
+```
+
+<Callout type="info">
+This is what makes warg open-ended: anything you can call over MCP, you can
+capture and govern today, and reverse as soon as the system exposes an inverse
+tool.
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<Network />} title="MCP proxy" href="/mcp-proxy" description="Full setup for the proxy door." />
+  <Card icon={<Workflow />} title="Executors" href="/executors" description="How the inverse tool is chosen and called." />
+  <Card icon={<Plug />} title="Connectors" href="/connectors" description="Native executors for common systems." />
+</Cards>

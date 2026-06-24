@@ -1,0 +1,75 @@
+---
+title: Observability
+description: Read what your agents did. The live monitor feed, runs grouped by session, per-agent activity, cost accounting, faceted filtering, and export.
+keywords: [observability, monitor, runs, agents, costs, export, facets]
+---
+
+Everything warg records is queryable. The same events that power governance and
+reversal also give you a live view of what your agents are doing, grouped into
+runs, attributed to agents, and costed.
+
+## The monitor feed
+
+The console's monitor is a live event feed: one row per action, with timestamp,
+agent, action type, a human summary, cost, status, and an integrity badge. It is
+the canonical view of the ledger as it grows. Programmatically, read events
+directly:
+
+```bash
+curl "https://trywarg.vercel.app/api/events?account_id=acme&limit=50" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Runs
+
+A run is one session's events in order. Run views show the timeline of a single
+agent execution, including held actions, blocks, and any compensations, with
+pivots marked where a rollback would stop.
+
+```bash
+curl "https://trywarg.vercel.app/api/runs?account_id=acme" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+
+curl "https://trywarg.vercel.app/api/runs/7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Agents and costs
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/agents` | The agents that have produced events, with activity. |
+| `GET /api/costs` | Cost accounting (USD and tokens) rolled up across events. |
+| `GET /api/governance/activity` | The governance decision feed (allows, holds, blocks). |
+
+## Filtering and facets
+
+Facets give you the distinct values to filter the feed by, agent, action type,
+status, without scanning every event.
+
+```bash
+curl "https://trywarg.vercel.app/api/events/facets?account_id=acme" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Export
+
+Export a slice of the ledger for an external system or an audit:
+
+```bash
+curl -X POST "https://trywarg.vercel.app/api/export" \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "account_id": "acme", "session_id": "7b1f..." }'
+```
+
+<Callout type="info">
+Exports carry the same hashes as the ledger, so a recipient can run
+[verification](/integrity) on the exported events independently.
+</Callout>
+
+## Related
+
+- [Events and the ledger](/events-and-the-ledger) — the records behind every view.
+- [Integrity](/integrity) — verify what you read.
+- [API reference](/api-reference) — the full endpoint list.

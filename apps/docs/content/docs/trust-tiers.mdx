@@ -1,0 +1,66 @@
+---
+title: Trust tiers
+description: Graduated autonomy per agent. A trust tier sets a baseline of how much an agent can do on its own, applied after policy and before execution.
+keywords: [trust, tiers, autonomy, governance, observed, supervised, trusted, principal]
+---
+
+A trust tier is the baseline autonomy of an agent. Where [policies](/policies)
+are rules about specific actions, a tier is a blanket posture: how much this
+agent is trusted to do without a human in the loop. Tiers are applied after
+policy, so a policy can always tighten a permissive tier.
+
+## The four tiers
+
+| Tier | Baseline behavior |
+| --- | --- |
+| `observed` | Everything requires approval. The agent is watched, not trusted to act. |
+| `supervised` | Compensable actions run; irreversible or pivot actions are held. |
+| `trusted` | Only irreversible or pivot actions are held; the rest run. |
+| `principal` | Actions run (still fully recorded). Maximum autonomy. |
+
+The tiers form a ladder. You typically start an agent at `observed`, watch it,
+and promote it as it earns trust.
+
+<Callout type="info">
+Tiers lean on [reversibility classes](/reversibility). "Irreversible or pivot" at
+the supervised and trusted tiers means actions warg cannot cleanly undo, those
+are the ones held back longest.
+</Callout>
+
+## How tiers are stored
+
+A tier assignment is itself an event, recorded under the governance agent
+`__governance__` with `action_type: "trust_assignment"`. That means promotions
+and demotions are part of the same tamper-evident ledger as everything else: you
+can prove when an agent's autonomy changed and who changed it.
+
+## Assigning a tier
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/governance/trust \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "agent_id": "billing-agent", "tier": "supervised" }'
+```
+
+Read the current assignment with `GET /api/governance/trust`.
+
+## Policy and tier together
+
+The decision spine evaluates policy first, then applies the tier baseline. The
+stricter of the two wins for held and blocked outcomes.
+
+```text
+action ─▶ policy decision ─▶ apply tier baseline ─▶ final verdict
+```
+
+So a `principal` agent can still be blocked by a policy, and a `supervised`
+agent's compensable action can still be held by a policy that targets it.
+
+## What to read next
+
+<Cards>
+  <Card icon={<Undo2 />} title="Reversibility" href="/reversibility" description="The classes that drive tier baselines." />
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Tighten or loosen a tier per action." />
+  <Card icon={<CircleCheck />} title="Approvals" href="/approvals" description="What a held action looks like in practice." />
+</Cards>

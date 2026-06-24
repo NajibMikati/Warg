@@ -1,0 +1,72 @@
+---
+title: Deployment
+description: "What a warg deployment needs: a Postgres backend, an encryption key, and a signing key, plus the local file store for development and the atomic append guarantees in production."
+keywords: [deployment, self-hosting, supabase, encryption, signing, local store]
+---
+
+warg runs as a Next.js app backed by Postgres. A production deployment needs
+three secrets; everything else has a sensible default. This page is the operator's
+view; the full variable list is on [environment variables](/environment-variables).
+
+## The three required secrets
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | The Postgres backend (Supabase). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes that bypass row-level security. |
+| `APP_ENCRYPTION_KEY` | AES-256-GCM for provider keys, connector credentials, and the signing seed. |
+
+```bash title=".env"
+SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=...
+APP_ENCRYPTION_KEY=...        # 32-byte key, base64
+```
+
+## Storage and the append guarantee
+
+In production, events append through an atomic Postgres function that takes a
+per-session advisory lock and checks the chain head inside the transaction, so
+concurrent writers cannot fork a session's chain. A unique index on the event
+hash makes duplicates impossible. See
+[events and the ledger](/events-and-the-ledger) for the append path.
+
+<Callout type="warn">
+If the atomic append function is missing (for example a partial migration), warg
+can fall back to a non-atomic append only when `WARG_ALLOW_NON_ATOMIC_APPEND` is
+set. This is a development convenience and is not safe under concurrency.
+</Callout>
+
+## Local development without Supabase
+
+With no Supabase configuration, warg uses a local file store at
+`.local-store/events.json`. This is for development only, single-process, no
+concurrency guarantees, but it lets you run the gateway, SDK, and verification
+end to end with zero setup.
+
+## Signing and integrity
+
+The Ed25519 signing key used for [receipts and checkpoints](/receipts-and-checkpoints)
+is generated and stored encrypted on first use. You can pin it explicitly with
+`WARG_SIGNING_KEY` (a base64 seed), and publish checkpoints to an external
+timestamp with `WARG_ANCHOR_URL`.
+
+## Console environment
+
+The browser console reads Supabase directly under row-level security:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+NEXT_PUBLIC_CONSOLE_ACCOUNT=default
+```
+
+## Admin gating
+
+When `INGEST_SECRET` is set, administrative endpoints (key management and some
+reversibility routes) require it as a bearer token. With it unset in development,
+writes are allowed to the `default` account for convenience.
+
+## Related
+
+- [Environment variables](/environment-variables) — every variable, grouped.
+- [Receipts and checkpoints](/receipts-and-checkpoints) — what the signing key powers.

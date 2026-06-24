@@ -1,0 +1,84 @@
+---
+title: Anthropic
+description: Route the Anthropic SDK through warg with a base URL change. Messages are captured, and tool use is governed before it runs.
+keywords: [anthropic, claude, gateway, messages, tool use]
+---
+
+warg exposes an Anthropic-compatible Messages endpoint. Point the Anthropic SDK
+at the gateway base, use your warg key, and every call is recorded.
+
+<Steps>
+
+<Step>
+### Swap the base URL
+
+<Tabs groupId="language" items={["Python", "TypeScript"]} persist>
+<Tab value="Python">
+```python
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://trywarg.vercel.app/api/gateway",
+    api_key="warg_sk_...",
+)
+```
+</Tab>
+<Tab value="TypeScript">
+```typescript
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: "https://trywarg.vercel.app/api/gateway",
+  apiKey: "warg_sk_...",
+});
+```
+</Tab>
+</Tabs>
+
+<Callout type="warn">
+The Anthropic base is `/api/gateway` (the SDK appends `/v1/messages`). The
+OpenAI base is `/api/gateway/v1`. They differ by design to match each SDK's path
+conventions.
+</Callout>
+</Step>
+
+<Step>
+### Call as usual
+
+```python
+resp = client.messages.create(
+    model="claude-3-5-sonnet-latest",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Cancel subscription sub_88"}],
+    tools=[{
+        "name": "cancel_subscription",
+        "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}},
+    }],
+)
+```
+</Step>
+
+</Steps>
+
+## Governing tool use
+
+Tool use blocks in the request are extracted and governed. When a call is
+blocked or held, warg returns an Anthropic-shaped error:
+
+```json title="blocked response"
+{
+  "type": "error",
+  "error": { "type": "warg_policy_block", "message": "Action blocked by policy" },
+  "warg": { "decision": "block", "policy_id": "..." }
+}
+```
+
+A held call returns HTTP 202 with an `approval_id`; approve it and retry the
+identical call to consume the [grant](/approvals).
+
+## What gets recorded
+
+| Event | When |
+| --- | --- |
+| `llm_completion` | Every forwarded message, with the response attached. |
+| Tool-use events | One per tool use the model emits, captured from the response. |

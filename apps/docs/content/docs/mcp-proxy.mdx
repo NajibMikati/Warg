@@ -1,0 +1,82 @@
+---
+title: MCP proxy
+description: Put warg in front of any MCP server to capture and govern tool calls where they execute, with optional inverse tools for reversal.
+keywords: [mcp, proxy, tools, model context protocol, capture, govern]
+---
+
+The MCP proxy is the universal door. Register an upstream MCP server with warg
+and point your client at warg's proxy URL instead. Every `tools/call` flows
+through the same governance spine as the gateway and the SDK, and every call is
+recorded.
+
+This is how you capture and govern tools that you do not control the code for,
+anything reachable over the Model Context Protocol.
+
+## Register a server
+
+Each registration gets a `slug` and an upstream URL. warg stores the upstream's
+auth encrypted and exposes a proxy at `/api/mcp/<slug>`.
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/mcp-servers \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "slug": "acme-tools",
+    "upstream_url": "https://mcp.acme.com",
+    "default_agent_id": "ops-agent",
+    "record_full_traffic": true,
+    "hold_window_seconds": 0
+  }'
+```
+
+| Field | Meaning |
+| --- | --- |
+| `slug` | Path segment for the proxy URL. |
+| `upstream_url` | The real MCP server warg forwards to. |
+| `default_agent_id` | Agent attributed when the client sends none. |
+| `record_full_traffic` | Record list/describe traffic, not just calls. |
+| `hold_window_seconds` | Optional delay window for review before execution. |
+| `enabled` | Toggle the proxy without deleting it. |
+
+## Point your client at the proxy
+
+```text
+https://trywarg.vercel.app/api/mcp/acme-tools
+```
+
+Your MCP client speaks to warg exactly as it would to the upstream. warg
+forwards list and describe calls, and governs `tools/call`.
+
+## Governing tool calls
+
+When a tool call is blocked or held, the proxy returns a JSON-RPC tool result
+with `isError: true` and a warg payload describing the decision, so MCP clients
+surface it as a normal tool error.
+
+```json title="held tool result"
+{
+  "isError": true,
+  "content": [{ "type": "text", "text": "Held for approval" }],
+  "warg": { "decision": "require_approval", "approval_id": "..." }
+}
+```
+
+## Reversal over MCP
+
+A reversibility rule can name an `inverse_tool`. When warg needs to undo an
+action that was executed over MCP, it can call that inverse tool on the upstream
+as the [executor](/executors), with no SDK or webhook required.
+
+<Callout type="info">
+The MCP proxy also ships as a local CLI in `packages/mcp-proxy`, so you can run
+the proxy next to a local MCP server during development.
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="The rules the proxy enforces on tool calls." />
+  <Card icon={<Undo2 />} title="Executors" href="/executors" description="Use an inverse tool to reverse MCP actions." />
+  <Card icon={<Plug />} title="Connectors" href="/connectors" description="Native connectors for common systems." />
+</Cards>

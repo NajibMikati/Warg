@@ -1,0 +1,115 @@
+---
+title: API reference
+description: The warg HTTP API. Authentication, the gateway, events and integrity, governance, approvals, reversibility, compensation executors, connectors, and account admin.
+keywords: [api, reference, endpoints, rest, http]
+---
+
+The warg API is organized by capability. All endpoints are under
+`https://trywarg.vercel.app/api`. Authenticate with a warg API key as a bearer
+token unless noted otherwise.
+
+## Authentication
+
+```bash
+Authorization: Bearer warg_sk_...
+```
+
+Keys have the form `warg_sk_<hex>`. Only the SHA-256 hash is stored, so a key is
+shown exactly once at creation. The same key authenticates the gateway, event
+ingest, and the compensation poller.
+
+## Events and integrity
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/events` | Append sealed events to a session chain. |
+| `GET` | `/events` | Read events. |
+| `GET` | `/events/facets` | Faceted counts for filtering. |
+| `GET` | `/verify?session_id=` | Verify a session's hash chain. |
+| `GET` | `/integrity/public-key` | The deployment's Ed25519 public key. |
+| `GET` `POST` | `/checkpoints` | List or create signed checkpoints. |
+| `GET` | `/cron/checkpoint` | Scheduled checkpoint job. |
+| `POST` | `/export` | Export events. |
+
+## Gateway
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/gateway/v1/chat/completions` | OpenAI-compatible completions. |
+| `POST` | `/gateway/v1/messages` | Anthropic-compatible messages. |
+
+## Governance
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` `POST` `PATCH` `DELETE` | `/policies` | Manage rules. |
+| `POST` | `/policies/reorder` | Reorder rule priorities. |
+| `GET` | `/governance/activity` | Governance activity feed. |
+| `GET` `POST` | `/governance/trust` | Read or set trust tiers. |
+
+## Approvals
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` `POST` | `/approvals` | List or decide held actions. |
+| `GET` | `/approvals/status?event_id=` | Long-poll a decision (SDK). |
+
+## Reversibility
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` `POST` `DELETE` | `/reversibility/rules` | Manage classification rules. |
+| `POST` | `/reversibility/compensate` | Compensate one event. |
+| `GET` | `/reversibility/status` | Reversal status. |
+| `GET` | `/reversibility/graph` | The causal graph for a session. |
+| `GET` | `/reversibility/cone` | The causal cone of an event. |
+| `GET` | `/reversibility/run-plan` | Plan a run undo without executing. |
+| `POST` | `/reversibility/reverse-cone` | Reverse a cone. |
+| `POST` | `/reversibility/reverse-run` | Reverse a whole run. |
+
+## Compensation executors
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/compensations/pending` | Claim pending jobs (SDK poller). |
+| `POST` | `/compensations/[id]/result` | Report a job result. |
+| `GET` | `/compensations/runtimes` | Live SDK runtimes. |
+| `GET` `POST` | `/compensation-endpoints` | Manage webhook executors. |
+| `POST` | `/compensation-endpoints/test` | Test a webhook executor. |
+
+## Connectors and MCP
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` `POST` | `/connectors` | List or add connectors. |
+| `GET` | `/connectors/[id]/connect` | Begin an OAuth connection. |
+| `GET` | `/connectors/[id]/callback` | OAuth callback. |
+| `GET` | `/connectors/[id]/status` | Connection status. |
+| `GET` `POST` | `/mcp-servers` | Manage MCP server registrations. |
+| `DELETE` | `/mcp-servers/[id]` | Remove a registration. |
+| `POST` | `/mcp/[slug]` | The MCP proxy endpoint. |
+
+## Account admin
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/accounts` | Accounts. |
+| `GET` `POST` `DELETE` | `/keys` | Manage warg API keys. |
+| `GET` `POST` | `/provider-keys` | Manage gateway provider keys. |
+| `GET` `PUT` | `/redaction` | Redaction config. |
+| `GET` | `/session-intent` | Declared session intent. |
+| `GET` | `/agents` `/runs` `/runs/[id]` `/costs` | Read agents, runs, costs. |
+| `POST` | `/slack/interactions` `/slack/test` | Slack approvals and test. |
+| `GET` | `/health` | Health check. |
+
+<Callout type="info">
+Some admin endpoints (key management and a few reversibility routes) can be gated
+behind a deployment secret. See [environment variables](/environment-variables).
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<Code />} title="SDK reference" href="/sdk-reference" description="The @accountability/core surface." />
+  <Card icon={<Key />} title="Environment variables" href="/environment-variables" description="Everything a deployment needs." />
+</Cards>

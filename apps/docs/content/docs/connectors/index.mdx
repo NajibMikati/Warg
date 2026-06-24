@@ -1,0 +1,80 @@
+---
+title: Connectors
+description: Native connectors are the executors that perform real undos against external systems. Each declares how to perform an action and how to reverse it, with your own credentials.
+keywords: [connectors, integrations, stripe, github, shopify, executors]
+---
+
+A connector is a native [executor](/executors): a declarative description of how
+to act on an external system and, crucially, how to reverse those actions. When a
+[compensation](/compensation) needs to undo a Stripe charge or a GitHub pull
+request, the matching connector performs it with your stored credentials.
+
+Connectors always act on your own credentials. warg never holds a shared key on
+your behalf.
+
+## Native connectors
+
+Each connector ships with the action types it can compensate.
+
+<Cards>
+  <Card icon={<CreditCard />} title="Stripe" href="/connectors/stripe" description="Refunds, subscription cancels, charges." />
+  <Card icon={<Github />} title="GitHub" href="/connectors/github" description="Pull requests, issues, refs." />
+  <Card icon={<ShoppingBag />} title="Shopify" href="/connectors/shopify" description="Order refunds and inventory restock." />
+  <Card icon={<Database />} title="Postgres" href="/connectors/postgres" description="Record create, update, delete." />
+  <Card icon={<Slack />} title="Slack" href="/connectors/slack" description="Messages, plus approval routing." />
+  <Card icon={<Mail />} title="Gmail" href="/connectors/gmail" description="Correction emails (Composio OAuth)." />
+  <Card icon={<Sheet />} title="Google Sheets" href="/connectors/googlesheets" description="Clear and restore values (Composio OAuth)." />
+</Cards>
+
+## How a connector works
+
+A connector descriptor defines two things per action:
+
+- **`perform`**, how to carry out a forward action against the system.
+- **`inverse`**, how to build the compensating action that offsets it.
+
+When warg dispatches an undo and the connector handles that action type, it calls
+the inverse with your credentials and records the result like any compensation.
+
+## Two ways to authenticate
+
+Connectors act with your own credentials, never a shared key, and authentication
+is orthogonal to what a connector reverses. There are two models.
+
+| Model | How | Connectors |
+| --- | --- | --- |
+| Pasted API key | You store the connector's credential keys, encrypted (AES-256-GCM) in `connector_credentials`. | Stripe (`restricted_key`), Postgres (`connection_string`) |
+| One-click OAuth | warg redirects through Composio and populates the credentials for you. | GitHub, Shopify (also accept a pasted key) |
+| Composio connection | No token is stored; execution runs through Composio's tool API against your connected account. | Gmail, Google Sheets, Slack |
+
+```bash title="begin an OAuth connection"
+curl "https://trywarg.vercel.app/api/connectors/github/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+
+# check status
+curl "https://trywarg.vercel.app/api/connectors/github/status" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+<Callout type="info">
+OAuth and Composio-backed connectors need `COMPOSIO_API_KEY` and the relevant
+`COMPOSIO_*_AUTH_CONFIG_ID` set on the deployment. When Composio is not
+configured, those connectors record the intended undo instead of executing it.
+See [environment variables](/environment-variables).
+</Callout>
+
+## Beyond native connectors
+
+Three platform primitives cover everything connectors do not:
+
+| Primitive | Use it for |
+| --- | --- |
+| [SDK runtime](/sdk) | Undo handlers that run in your own process. |
+| Webhook executor | An HTTPS endpoint warg signs and calls to undo. |
+| [MCP proxy](/mcp-proxy) | Capture and reverse any tool reachable over MCP. |
+
+<Callout type="info">
+More systems are on the catalog (Twilio, SendGrid, Linear, Jira, Notion, HubSpot,
+Salesforce, AWS, and others). Until a native connector ships, capture and govern
+them today through the [MCP proxy](/mcp-proxy) or a [webhook executor](/executors).
+</Callout>

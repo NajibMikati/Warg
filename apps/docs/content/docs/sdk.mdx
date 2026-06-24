@@ -1,0 +1,112 @@
+---
+title: SDK
+description: Wrap tool calls with @accountability/core for typed, in-process capture, governance, and undo handlers, with the same events and hash chain as the gateway.
+keywords: [sdk, track, instrument, compensation, node, typescript]
+---
+
+The SDK is the in-code door. Where the gateway captures at the network boundary,
+`@accountability/core` lets you wrap individual tool calls in your own process,
+so you get typed control and can register undo handlers that run in your runtime.
+
+It emits the same events and the same hash chain as the gateway, so the two mix
+freely.
+
+## Install
+
+```bash
+npm install @accountability/core
+```
+
+## Track an agent
+
+`track()` returns a handle you use to instrument tools and register undo
+handlers.
+
+```typescript
+import { track } from "@accountability/core";
+
+const t = track(agentClient, {
+  agentId: "billing-agent",
+  sessionId: runId,                       // stable per run
+  authority: "user:ops@acme.com",
+  endpoint: process.env.ACCOUNTABILITY_API_URL,  // .../api/events
+  apiKey: process.env.WARG_API_KEY,
+});
+```
+
+## Instrument tools
+
+Wrap your tool implementations so each call is governed before it runs and
+recorded after. A blocked call throws `PolicyBlockedError`; a held call is
+recorded as `pending`.
+
+```typescript
+const tools = t.instrumented.tools({
+  issue_refund: async ({ order_id }) => {
+    return stripe.refunds.create({ payment_intent: order_id });
+  },
+});
+
+try {
+  await tools.issue_refund({ order_id: "pi_123" });
+} catch (err) {
+  if (err.name === "PolicyBlockedError") {
+    // the action was refused by policy; nothing executed
+  }
+}
+```
+
+<Callout type="info">
+Capture is fire-and-forget, so recording never blocks your tool. Governance is
+the part that can throw or hold, because it must decide before the action runs.
+</Callout>
+
+## Register undo handlers
+
+For actions warg cannot reverse on its own, register a compensation handler. When
+a reversal is dispatched for that action type, warg hands your handler the
+context and you perform the real undo in your runtime. See
+[executors](/executors) for how warg chooses a handler.
+
+```typescript
+t.registerCompensation("issue_refund", async (ctx) => {
+  // ctx carries the original inputs and outcome
+  await stripe.refunds.cancel(ctx.outcome.refund_id);
+  return { executed: true, outcome: { reversed: true } };
+});
+```
+
+The SDK runs a poller that claims pending compensation jobs for the agent,
+executes the matching handler, and reports the result back. A runtime is
+considered live while it keeps polling.
+
+## Adapters
+
+The SDK ships adapters so instrumentation fits common stacks.
+
+| Adapter | For |
+| --- | --- |
+| `openaiAdapter` | OpenAI tool calls |
+| `anthropicAdapter` | Anthropic tool use |
+| `langchainAdapter` | LangChain tools |
+| `vercelAdapter` | Vercel AI SDK |
+| `genericAdapter` | Anything else |
+
+## Verify in code
+
+You can recompute and verify a chain client-side without trusting the server:
+
+```typescript
+import { verifyChain } from "@accountability/core";
+
+const result = verifyChain(events);
+// { valid: boolean, brokenAt: number | null }
+```
+
+## What to read next
+
+<Cards>
+  <Card icon={<Undo2 />} title="Executors" href="/executors" description="How warg routes an undo to your SDK handler, a webhook, MCP, or a connector." />
+  <Card icon={<CircleCheck />} title="Approvals" href="/approvals" description="Wait for an approval decision from code." />
+  <Card icon={<Fingerprint />} title="Integrity" href="/integrity" description="Verify chains yourself." />
+</Cards>

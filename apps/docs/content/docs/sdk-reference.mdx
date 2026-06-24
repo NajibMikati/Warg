@@ -1,0 +1,108 @@
+---
+title: SDK reference
+description: The @accountability/core surface. track(), instrumentation, compensation handlers, adapters, verification, and approval waiting.
+keywords: [sdk, reference, track, verifyChain, adapters, compensation]
+---
+
+`@accountability/core` is the client SDK. It emits the same events and hash chain
+as the gateway, and adds typed, in-process governance and undo.
+
+```bash
+npm install @accountability/core
+```
+
+## `track(client, options)`
+
+Returns a tracked handle for an agent.
+
+```typescript
+const t = track(client, {
+  agentId: "billing-agent",
+  sessionId: runId,
+  authority: "user:ops@acme.com",
+  endpoint: process.env.ACCOUNTABILITY_API_URL,
+  apiKey: process.env.WARG_API_KEY,
+});
+```
+
+| Option | Purpose |
+| --- | --- |
+| `agentId` | Stable actor id. |
+| `sessionId` | One hash chain per session. |
+| `authority` | Principal the agent acts for. |
+| `endpoint` | Ingest URL (`.../api/events`). |
+| `apiKey` | warg API key. |
+
+## Instrumentation
+
+```typescript
+const tools = t.instrumented.tools({
+  issue_refund: async (args) => { /* ... */ },
+});
+```
+
+Wrapped tools are governed before they run (throwing `PolicyBlockedError` on a
+block) and recorded after.
+
+## Compensation handlers
+
+```typescript
+t.registerCompensation("issue_refund", async (ctx) => {
+  // ctx has the original inputs and outcome
+  return { executed: true, outcome: { reversed: true } };
+});
+```
+
+The SDK runs a `CompensationPoller` that claims jobs for the agent, runs the
+matching handler, and reports the result. See [executors](/executors).
+
+## Verification
+
+```typescript
+import { verifyChain, computeHash, canonicalize } from "@accountability/core";
+
+const { valid, brokenAt } = verifyChain(events);
+```
+
+## Approval waiting
+
+```typescript
+import { waitForDecision } from "@accountability/core";
+
+const decision = await waitForDecision(eventId, { endpoint, apiKey });
+```
+
+## Adapters
+
+| Export | For |
+| --- | --- |
+| `openaiAdapter` | OpenAI tool calls |
+| `anthropicAdapter` | Anthropic tool use |
+| `langchainAdapter` | LangChain tools |
+| `vercelAdapter` | Vercel AI SDK |
+| `genericAdapter` | Anything else |
+
+## Key exports
+
+```typescript
+import {
+  track, Recorder, Transport,
+  PolicyEngine, PolicyBlockedError,
+  verifyChain, computeHash, canonicalize,
+  EventSchema, SealedEventSchema,
+  CompensationPoller, registerCompensation,
+  waitForDecision,
+} from "@accountability/core";
+```
+
+<Callout type="info">
+The npm package is published as `@accountability/core`. The product, keys
+(`warg_sk_*`), and headers (`x-warg-*`) use the warg name.
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<Code />} title="SDK" href="/sdk" description="The guide, with full examples." />
+  <Card icon={<FileCode />} title="API reference" href="/api-reference" description="The HTTP surface underneath." />
+</Cards>

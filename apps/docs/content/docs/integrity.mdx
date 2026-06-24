@@ -1,0 +1,80 @@
+---
+title: Integrity
+description: Recompute the SHA-256 hash chain yourself and trust no one. Verification confirms an event ledger is unbroken and pinpoints any tampering.
+keywords: [integrity, verify, hash chain, tamper-evident, sha-256]
+---
+
+The point of the hash chain is that you do not have to trust warg's word for it.
+Given a session's events, anyone can recompute the chain and confirm it is
+intact. If a single field of a single event changed, verification fails and tells
+you where.
+
+## Verify on the server
+
+```bash title="terminal"
+curl "https://trywarg.vercel.app/api/verify?session_id=7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+```json
+{ "valid": true, "brokenAt": null, "count": 42 }
+```
+
+The endpoint orders events by their chain links, not timestamps, then checks each
+event's content hash and its linkage to the previous event.
+
+## Verify in code
+
+The same check runs client-side with no server involved, which is the stronger
+guarantee, since you are not trusting the verifier either.
+
+```typescript
+import { verifyChain, computeHash } from "@accountability/core";
+
+const result = verifyChain(events);
+if (!result.valid) {
+  console.error("chain broken at index", result.brokenAt);
+}
+```
+
+`verifyChain` performs two checks per event:
+
+<Steps>
+
+<Step>
+### Content hash
+
+Recompute `computeHash(event, prev_hash)` over the canonical serialization and
+compare it to the stored `hash`. A mismatch means a field was altered.
+</Step>
+
+<Step>
+### Linkage
+
+Confirm each event's `prev_hash` equals the previous event's `hash`. A mismatch
+means an event was inserted, removed, or reordered.
+</Step>
+
+</Steps>
+
+## What `brokenAt` tells you
+
+`brokenAt` is the index of the first event that fails. Everything before it
+verified; everything from there is suspect, because a break early in the chain
+invalidates every hash after it.
+
+## Beyond the chain
+
+The hash chain proves a session's internal consistency. Two further mechanisms
+prove provenance and cover the whole ledger:
+
+<Cards>
+  <Card icon={<Lock />} title="Receipts and checkpoints" href="/receipts-and-checkpoints" description="Ed25519 signatures per event and signed Merkle snapshots over all sessions." />
+</Cards>
+
+## What to read next
+
+<Cards>
+  <Card icon={<ScrollText />} title="Events and the ledger" href="/events-and-the-ledger" description="What gets hashed and how appends stay safe." />
+  <Card icon={<Lock />} title="Receipts and checkpoints" href="/receipts-and-checkpoints" description="Signed proofs on top of the chain." />
+</Cards>

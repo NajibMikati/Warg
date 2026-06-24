@@ -1,0 +1,111 @@
+---
+title: Gateway
+description: Route an agent's LLM calls through warg with a base URL change. The gateway captures every completion, governs tool calls before they run, and forwards to OpenAI or Anthropic unchanged.
+keywords: [gateway, base url, openai, anthropic, proxy, capture]
+---
+
+The gateway is the zero-code door. You change the base URL your LLM client points
+at, and warg captures every model call and governs every tool call the model
+emits, then forwards the request to the provider unchanged.
+
+It is the fastest way to put an existing agent under accountability, because your
+agent code does not change at all.
+
+<Callout type="info">
+Provider-specific setup lives on the [OpenAI](/providers/openai) and
+[Anthropic](/providers/anthropic) pages. This page is the gateway's behavior end
+to end.
+</Callout>
+
+## Base URLs
+
+| Provider | Base URL | SDK appends |
+| --- | --- | --- |
+| OpenAI | `https://trywarg.vercel.app/api/gateway/v1` | `/chat/completions` |
+| Anthropic | `https://trywarg.vercel.app/api/gateway` | `/v1/messages` |
+
+Use your warg key as the client API key. warg stores your real provider key
+separately (see [environment variables](/environment-variables) and the
+`provider-keys` endpoint) and injects it server-side.
+
+## Request lifecycle
+
+<Steps>
+
+<Step>
+### Authenticate
+
+The warg API key in `Authorization` (or `x-api-key`) resolves to your account.
+Only the SHA-256 hash of the key is stored.
+</Step>
+
+<Step>
+### Read identity headers
+
+`x-warg-agent-id`, `x-warg-session-id`, `x-warg-authority`, and
+`x-warg-intent` attribute and group the action. All are optional with sensible
+defaults.
+</Step>
+
+<Step>
+### Extract governed actions
+
+Tool and function calls in the request body are pulled out. These, not the model
+text, are what governance acts on.
+</Step>
+
+<Step>
+### Decide
+
+Each call runs through [policy](/policies) and the agent's [trust tier](/trust-tiers).
+The verdict is `allow`, `block`, or `require_approval`. If a matching
+[approval grant](/approvals) exists, a held call can pass once.
+</Step>
+
+<Step>
+### Forward or refuse
+
+`allow` forwards the raw body upstream with your decrypted provider key. `block`
+returns 403 without calling the provider. `require_approval` returns 202 with an
+`approval_id`.
+</Step>
+
+<Step>
+### Record
+
+After the response, warg records an `llm_completion` event plus an event per
+tool call the model emitted. Streaming responses are tee'd so recording does not
+delay your client.
+</Step>
+
+</Steps>
+
+## Verdicts at a glance
+
+| Verdict | HTTP | Provider called? | Recorded status |
+| --- | --- | --- | --- |
+| allow | 200 | yes | `completed` |
+| block | 403 | no | `blocked` |
+| require approval | 202 | no | `pending` |
+
+## What gets intercepted vs recorded
+
+- **Intercepted (before forwarding):** tool and function calls present in the
+  request. Model text alone is not governed.
+- **Recorded (after forwarding):** the completion itself, and any tool calls the
+  model emitted in its response.
+
+## Failure behavior
+
+The gateway is designed to keep your agent moving. Recording is fire-and-forget.
+Policy evaluation fails open by default, allowing and noting the error on the
+decision trace; an agent can be configured to fail closed so engine errors
+become blocks.
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Write the rules the gateway enforces." />
+  <Card icon={<CircleCheck />} title="Approvals" href="/approvals" description="Approve a held call and let the agent retry." />
+  <Card icon={<Code />} title="SDK" href="/sdk" description="Govern in-process tool calls in code instead." />
+</Cards>

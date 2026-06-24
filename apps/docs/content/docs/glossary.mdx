@@ -1,0 +1,35 @@
+---
+title: Glossary
+description: The terms warg uses, defined. Doors, events, sessions, authority, policies, trust tiers, reversibility classes, executors, and more.
+keywords: [glossary, terms, definitions, concepts]
+---
+
+The vocabulary that runs through the rest of the docs, in one place.
+
+| Term | Meaning |
+| --- | --- |
+| **Door** | An interception boundary: the [gateway](/gateway), the [SDK](/sdk), or the [MCP proxy](/mcp-proxy). All three share one governance spine and one event schema. |
+| **Event** | The canonical record of one action. See [events and the ledger](/events-and-the-ledger). |
+| **Sealed event** | An event with a non-null `hash`, ready to append. |
+| **Session** | One run or conversation. warg keeps one hash chain per session. |
+| **Authority** | The principal an agent acts for, recorded on every event. |
+| **Intent** | A session's declared goal, used for [drift](/intent-drift) scoring. |
+| **Policy** | A rule that decides allow, block, or require approval. See [policies](/policies). |
+| **Outcome** | A policy verdict: `block`, `require_approval`, `allow`, `alert`, or `log`. |
+| **Decision trace** | The structured record of how a decision was reached, stored on `metadata.decision`. |
+| **Trust tier** | An agent's baseline autonomy: observed, supervised, trusted, or principal. See [trust tiers](/trust-tiers). |
+| **Reversibility class** | How undoable an action is: idempotent, reversible, compensable, pivot, irreversible. See [reversibility](/reversibility). |
+| **Compensation** | A forward action that offsets an earlier one. warg's form of undo. See [compensation](/compensation). |
+| **Pivot** | A point of no return; run undo stops here. |
+| **Cone** | The set of actions that causally depend on an event. See [run-level undo](/run-level-undo). |
+| **Executor** | What performs an undo: an SDK runtime, a webhook, an MCP inverse tool, or a connector. See [executors](/executors). |
+| **Recorded mode** | An undo recorded against the world-state projection with no external call. |
+| **Grant** | A one-shot bypass of `require_approval` armed by an approval and consumed by an identical retry. See [approvals](/approvals). |
+| **Fingerprint** | A hash of `{ tool, arguments, agent }` used to match a grant to a retry. |
+| **Checkpoint** | A signed Merkle snapshot over all session heads. See [receipts and checkpoints](/receipts-and-checkpoints). |
+| **Receipt** | An Ed25519 signature over a single event. |
+| **Idempotency key** | `compensate:<event_id>`, the key that makes undo safe to retry. |
+| **Fail open / fail closed** | On a policy engine error, allow (open) or block (closed). |
+| **Connector** | A native executor for a system like Stripe or GitHub. See [connectors](/connectors). |
+| **Account slug** | The text tenant id on every event (for example `default`). |
+| **Warg key** | A `warg_sk_*` API key authenticating to warg. |

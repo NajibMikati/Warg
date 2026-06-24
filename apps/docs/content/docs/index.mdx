@@ -1,4 +1,28 @@
 ---
-title: Documentation
-description: Shell only. Content is rebuilt separately.
+title: Build accountable agents.
+description: warg captures every agent action as tamper-evident evidence, governs the risky ones before they run, reverses what should not have happened, and proves the whole history, with no changes to your agent.
+keywords: [warg, ai agents, accountability, governance, gateway, reversibility]
 ---
+
+<DocsHero />
+
+<HomeFeatures />
+
+## Three doors, one ledger
+
+warg captures through three entry points. They share the same event schema, the
+same governance spine, and the same hash chain, so you can mix them freely.
+
+<Cards>
+  <Card icon={<Shield />} title="Gateway" href="/gateway" description="Point your OpenAI or Anthropic base URL at warg to capture and govern every model call with no code changes." />
+  <Card icon={<Code />} title="SDK" href="/sdk" description="Wrap tool calls with @accountability/core for typed, in-process capture, governance, and undo handlers." />
+  <Card icon={<Network />} title="MCP proxy" href="/mcp-proxy" description="Put warg in front of any MCP server to govern tool calls where they execute." />
+</Cards>
+
+## Start here
+
+<Cards>
+  <Card icon={<Zap />} title="Quickstart" href="/quickstart" description="Swap your base URL and watch the first governed event land." />
+  <Card icon={<Workflow />} title="How warg works" href="/how-warg-works" description="The capture, govern, verify, reverse loop, end to end." />
+  <Card icon={<Plug />} title="Connectors" href="/connectors" description="The systems warg captures, governs, and reverses." />
+</Cards>

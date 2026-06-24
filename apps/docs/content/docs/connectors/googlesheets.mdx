@@ -1,0 +1,57 @@
+---
+title: Google Sheets
+description: How the Google Sheets connector clears appended ranges and restores captured prior cell values, why it refuses to guess, and how to authenticate it.
+keywords: [google sheets, connector, spreadsheet, values, restore, oauth, compensation]
+---
+
+The Google Sheets connector is a clean reversibility demo. A spreadsheet append
+can be cleared, and an update can be restored to the exact prior values warg
+captured before the write. Like Postgres, it refuses to guess: it acts only when
+it has the coordinates and, for a restore, the captured prior values.
+
+## Compensating actions
+
+| Compensating action | Sheets tool | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `clear_sheet_values` | clear values | an append/write | `spreadsheet_id` and the written range |
+| `restore_sheet_values` | update values | an update | `spreadsheet_id` and captured prior values |
+
+The written range is taken from the original write's reported `updated_range`
+where possible, so a clear targets exactly what was written, never more.
+
+<Callout type="warn">
+`restore_sheet_values` will not invent cell contents. If no confirmed prior
+values were captured before the update, it declines to
+[recorded mode](/executors).
+</Callout>
+
+## How the inverse is built
+
+```text
+original: append → outcome { updated_range: "Sheet1!A5:C5" }, spreadsheet_id "1AbC…"
+inverse:  clear_sheet_values  { spreadsheet_id: "1AbC…", range: "Sheet1!A5:C5" }
+```
+
+For a restore, warg rewrites the captured 2D value matrix into the same cells.
+
+## Authentication
+
+Google Sheets declares no stored credentials. Composio holds and refreshes the
+Google connection (tokens expire hourly), and warg supplies the account's
+connection at call time.
+
+| Setting | Value |
+| --- | --- |
+| Credentials | none stored; the Composio connection is the credential |
+| OAuth app (Composio) | `googlesheets`, scope `spreadsheets` |
+| Deployment config | `COMPOSIO_API_KEY`, `COMPOSIO_GOOGLESHEETS_AUTH_CONFIG_ID` |
+
+```bash title="one-click OAuth"
+curl "https://trywarg.vercel.app/api/connectors/googlesheets/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Related
+
+- [Compensation](/compensation) — the undo flow for a single write.
+- [Postgres](/connectors/postgres) — the same capture-then-restore pattern, for SQL.

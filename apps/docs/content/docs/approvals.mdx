@@ -1,0 +1,93 @@
+---
+title: Approvals
+description: How a held action becomes an approved one. warg never re-executes a held call; approval arms a one-shot grant and the agent retries the identical call.
+keywords: [approvals, grants, approve-then-retry, human in the loop]
+---
+
+When a policy or trust tier holds an action, warg does not run it and does not
+queue it to run later. Instead it records the action as `pending` and waits.
+Approval does not execute the call either; it arms a grant. The agent then
+retries the identical call and the grant is consumed once.
+
+This approve-then-retry model keeps execution in the agent's hands, so warg never
+fires a side effect the agent did not ask for a second time.
+
+## The flow
+
+<Steps>
+
+<Step>
+### Action is held
+
+The gateway returns 202 with an `approval_id` (the MCP proxy returns a tool error
+carrying the same id). The event is recorded with `status: "pending"`.
+</Step>
+
+<Step>
+### A human decides
+
+An operator approves or denies, in the console or via the approvals endpoint.
+Approval creates a grant scoped to that exact call.
+</Step>
+
+<Step>
+### The agent retries
+
+The agent makes the same call again. warg matches it to the grant by
+fingerprint, consumes the grant atomically, and lets the call through once.
+</Step>
+
+</Steps>
+
+## Fingerprints
+
+A grant is bound to a fingerprint: a SHA-256 of the canonical
+`{ tool, arguments, agent }`. Only an identical retry, same tool, same arguments,
+same agent, matches. A different amount or a different agent will not consume the
+grant.
+
+## Time to live
+
+Grants expire. The default window is ten minutes, after which an unused grant is
+gone and the action must be held and approved again.
+
+## Approving
+
+```bash title="terminal"
+# approve a held action
+curl -X POST https://trywarg.vercel.app/api/approvals \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "event_id": "evt_...", "decision": "approve" }'
+```
+
+## Waiting from the SDK
+
+An SDK agent can long-poll for the decision instead of failing immediately:
+
+```typescript
+import { waitForDecision } from "@accountability/core";
+
+const decision = await waitForDecision(eventId, {
+  endpoint: process.env.ACCOUNTABILITY_API_URL,
+  apiKey: process.env.WARG_API_KEY,
+});
+
+if (decision === "approve") {
+  await tools.issue_refund({ order_id: "pi_123" }); // identical retry
+}
+```
+
+## Slack
+
+Held actions can be routed to Slack as interactive approval cards, so operators
+approve or deny from chat. Approvals come back through the Slack interactions
+endpoint and arm the grant the same way.
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Policies" href="/policies" description="Decide which actions get held." />
+  <Card icon={<ShieldCheck />} title="Trust tiers" href="/trust-tiers" description="Hold whole classes of action by baseline." />
+  <Card icon={<Slack />} title="Slack connector" href="/connectors/slack" description="Route approvals into Slack." />
+</Cards>

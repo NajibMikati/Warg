@@ -1,0 +1,99 @@
+---
+title: Compensation
+description: Reverse a single recorded action with a compensating event. warg builds the inverse, governs it like any other action, runs it, and records the undo, all idempotently.
+keywords: [compensation, undo, inverse, idempotency, reverse single event]
+---
+
+Compensation is how warg undoes one action. It takes a recorded event, builds the
+inverse, runs that inverse through the same governance as any action, executes it,
+and records a compensating event linked back to the original. The original is
+never deleted; the undo is added to the ledger.
+
+## Compensate one event
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/reversibility/compensate \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "account_id": "acme", "event_id": "evt_...", "note": "wrong customer" }'
+```
+
+## What happens
+
+<Steps>
+
+<Step>
+### Load and classify
+
+The original event is loaded and classified by its
+[reversibility class](/reversibility). An irreversible action cannot be
+compensated; a compensable one gets an offsetting inverse.
+</Step>
+
+<Step>
+### Check idempotency
+
+The undo uses the idempotency key `compensate:<original_event_id>`. If a
+completed or in-flight compensation already exists for that event, warg returns
+it instead of running a second one. You cannot accidentally double-refund.
+</Step>
+
+<Step>
+### Build the inverse
+
+warg constructs the inverse action from the original's inputs and outcome, an
+`issue_refund` becomes a refund cancel, an `update_record` becomes a write back
+to the prior value, and so on.
+</Step>
+
+<Step>
+### Govern the inverse
+
+The inverse runs through the [policy engine](/policies) exactly like a normal
+action. An undo can be blocked or held too; reversing is not a backdoor around
+governance.
+</Step>
+
+<Step>
+### Dispatch and execute
+
+warg picks an [executor](/executors), the SDK runtime, a webhook, an MCP inverse
+tool, or a native connector, and runs the inverse against the real system.
+</Step>
+
+<Step>
+### Record
+
+A compensation event is appended with `metadata.reverses` pointing at the
+original and `metadata.compensation: true`. It is hash-chained and verifiable
+like everything else.
+</Step>
+
+</Steps>
+
+## Idempotency in depth
+
+The idempotency key is deterministic: `compensate:<original_event_id>`. Two
+requests to reverse the same event collapse to one compensation. This is what
+makes undo safe to retry, in a poller, after a crash, or from a nervous operator
+clicking twice.
+
+```text
+reverse evt_42  ─▶ key = compensate:evt_42  ─▶ first time: run + record
+reverse evt_42  ─▶ key = compensate:evt_42  ─▶ again: return existing, no-op
+```
+
+## Recorded vs executed
+
+Not every compensation touches an external system. If no executor is configured
+for an action, the undo is still recorded against the world-state projection,
+recorded mode, so your ledger and projected state stay correct even when there is
+nothing external to call. With an executor, the undo is actually performed.
+
+## What to read next
+
+<Cards>
+  <Card icon={<GitBranch />} title="Run-level undo" href="/run-level-undo" description="Compensate a whole run, not just one event." />
+  <Card icon={<Workflow />} title="Executors" href="/executors" description="How the inverse gets performed." />
+  <Card icon={<Undo2 />} title="Reversibility" href="/reversibility" description="Which actions can be compensated." />
+</Cards>

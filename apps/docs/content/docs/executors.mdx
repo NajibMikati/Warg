@@ -1,0 +1,105 @@
+---
+title: Executors
+description: An executor is what actually performs an undo in the real world. warg matches a compensation to an SDK runtime, a webhook, an MCP inverse tool, or a native connector, in that order.
+keywords: [executors, compensation, sdk runtime, webhook, mcp, connectors, dispatch]
+---
+
+Building an inverse and governing it is only half of an undo. Something has to
+perform it against the real system. That something is an executor. When a
+[compensation](/compensation) is dispatched, warg chooses an executor by a fixed
+matching order and runs the inverse through it.
+
+## The matching order
+
+warg checks for a capable executor in this order and uses the first match.
+
+<Steps>
+
+<Step>
+### SDK runtime
+
+If a live SDK runtime is polling for this agent and has a handler registered for
+the action type, the undo is enqueued as a job and the runtime executes it in
+your process. A runtime is live while it keeps polling (a recent heartbeat).
+</Step>
+
+<Step>
+### Webhook
+
+Otherwise, if a compensation endpoint is configured, warg POSTs the inverse to
+your HTTPS endpoint, signed with an HMAC in `x-warg-signature` so you can verify
+it came from warg.
+</Step>
+
+<Step>
+### MCP inverse tool
+
+Otherwise, if the action's [reversibility rule](/reversibility) names an
+`inverse_tool`, warg calls that tool on the upstream [MCP server](/mcp-proxy).
+</Step>
+
+<Step>
+### Native connector
+
+Otherwise, if a [connector](/connectors) handles the action type (Stripe,
+GitHub, Shopify, and so on), the connector performs the undo with your stored
+credentials.
+</Step>
+
+</Steps>
+
+If none match, the compensation is recorded against the world-state projection
+only, recorded mode, so the ledger stays correct even with nothing external to
+call.
+
+## Dispatch results
+
+Every dispatch returns one of four results, recorded on the compensation:
+
+| Result | Meaning |
+| --- | --- |
+| `recorded` | No executor; projection-only undo. |
+| `executed` | A synchronous executor (webhook, MCP, connector) ran. |
+| `failed` | An executor errored; a `compensation_failed` event is recorded. |
+| `waiting` | An SDK job was enqueued for an async runtime to run. |
+
+## SDK runtime jobs
+
+When the executor is an SDK runtime, the undo becomes a job in the
+`compensation_jobs` queue with the idempotency key
+`compensate:<original_event_id>`. The runtime claims jobs atomically (so two
+runtimes never run the same job), executes the registered handler, and reports
+the result.
+
+```typescript
+t.registerCompensation("issue_refund", async (ctx) => {
+  await stripe.refunds.cancel(ctx.outcome.refund_id);
+  return { executed: true, outcome: { reversed: true } };
+});
+```
+
+Jobs have a time to live. If no runtime claims a job in time, it expires and is
+swept, so a dead runtime never leaves an undo silently stuck.
+
+## Webhook executors
+
+A compensation endpoint receives the inverse over HTTPS. Verify the signature,
+perform the undo, and respond:
+
+```http
+POST /warg/compensate
+x-warg-signature: sha256=...
+Content-Type: application/json
+
+{ "action_type": "issue_refund", "inputs": { ... }, "original": { ... } }
+```
+
+Test an endpoint before relying on it with `POST /api/compensation-endpoints/test`.
+
+## What to read next
+
+<Cards>
+  <Card icon={<Undo2 />} title="Compensation" href="/compensation" description="What an executor receives and runs." />
+  <Card icon={<Plug />} title="Connectors" href="/connectors" description="The native executors warg ships." />
+  <Card icon={<Code />} title="SDK" href="/sdk" description="Register in-process undo handlers." />
+</Cards>

@@ -1,0 +1,71 @@
+---
+title: Reversibility
+description: warg classifies every action by how hard it is to undo, from idempotent to irreversible, and uses that class to drive governance and run the right kind of compensation.
+keywords: [reversibility, undo, compensation, classes, pivot, irreversible]
+---
+
+Reversing an action in warg is not a database rollback. It is a forward
+compensating action: a new, governed, recorded event that undoes the effect of
+the original in the real world. The first step is knowing how reversible an
+action is, and that is what reversibility classes capture.
+
+## The classes
+
+Every action type is classified into one of five classes. The class decides
+whether warg can undo it automatically, and how it is treated by
+[trust tiers](/trust-tiers) and [policies](/policies).
+
+| Class | Meaning | Example |
+| --- | --- | --- |
+| `idempotent` | Re-running has no additional effect; effectively self-correcting. | Setting a flag to a known value. |
+| `reversible` | A clean inverse exists and restores the prior state exactly. | Updating a record you can set back. |
+| `compensable` | No exact inverse, but a forward action offsets the effect. | A refund offsets a charge. |
+| `pivot` | A point of no return; downstream undo must stop here. | Publishing to an external audience. |
+| `irreversible` | No undo is possible. | Sending a one-way external notification. |
+
+<Callout type="info">
+"Compensable" is the heart of the model. Most real-world actions cannot be
+literally undone, but they can be offset by a compensating action. A refund does
+not delete a charge; it cancels its effect.
+</Callout>
+
+## How an action is classified
+
+Classification comes from `reversibility_rules` for your account, with a built-in
+set of defaults as a fallback. A rule maps an `action_type` to a class and,
+optionally, the information warg needs to build the inverse, including an
+`inverse_tool` for [MCP-based reversal](/executors).
+
+```bash title="terminal"
+# list classification rules
+curl "https://trywarg.vercel.app/api/reversibility/rules?account_id=acme" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Using class in governance
+
+Because `reversibility_class` is a reserved [policy](/policies) field, you can
+make reversibility a gate. A common posture: let reversible work flow, hold
+anything that cannot be cleanly undone.
+
+```json
+{
+  "action_type": "*",
+  "field": "reversibility_class",
+  "operator": "==",
+  "value": "irreversible",
+  "outcome": "require_approval",
+  "priority": 5
+}
+```
+
+Trust tiers use the same classes: `supervised` and `trusted` agents have their
+irreversible and pivot actions held by default.
+
+## What to read next
+
+<Cards>
+  <Card icon={<Undo2 />} title="Compensation" href="/compensation" description="Reverse a single action with a compensating event." />
+  <Card icon={<GitBranch />} title="Run-level undo" href="/run-level-undo" description="Undo a whole run in correct causal order." />
+  <Card icon={<Workflow />} title="Executors" href="/executors" description="Who actually performs the undo." />
+</Cards>

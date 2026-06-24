@@ -1,0 +1,95 @@
+---
+title: Sessions and authority
+description: How warg groups actions into sessions (one hash chain each) and records the authority an agent acts under, plus the declared intent used for drift scoring.
+keywords: [sessions, authority, intent, agent id, identity]
+---
+
+Three identifiers give every action its context: which agent took it, which
+session it belongs to, and whose authority it was taken under. The gateway reads
+them from headers; the SDK takes them as options.
+
+## Agent
+
+The agent is the actor. It is a stable string you choose, like `billing-agent`
+or `support-bot`. Trust tiers and many policies are scoped per agent, so use
+consistent ids.
+
+```bash
+x-warg-agent-id: billing-agent
+```
+
+## Session
+
+A session is one run or conversation. warg keeps a separate hash chain per
+`session_id`, so all the events of a run link together and verify as a unit.
+
+```bash
+x-warg-session-id: 7b1f9c20-...   # stable for the whole run
+```
+
+<Callout type="info">
+If you do not supply a session id, the gateway generates a new one per request,
+which means each call becomes its own one-event chain. For multi-step runs, pass
+a stable id so the steps chain together.
+</Callout>
+
+## Authority
+
+Authority is the principal the agent acts for, the human or system on whose
+behalf the action is taken. It is recorded on every event and is often the thing
+policies care about most.
+
+```bash
+x-warg-authority: user:ops@acme.com
+```
+
+Common forms:
+
+| Form | Meaning |
+| --- | --- |
+| `user:ops@acme.com` | Acting for a specific user. |
+| `account:acme` | Acting for an account or tenant. |
+| `system:scheduler` | Acting autonomously on a system's behalf. |
+
+## Intent
+
+Intent is the declared goal of a session in plain language. warg can score how
+far an action has drifted from that goal and treat large drift as a governance
+signal. See [intent drift](/intent-drift).
+
+```bash
+x-warg-intent: "Resolve billing tickets opened in July"
+```
+
+## Putting it together
+
+<Tabs groupId="entry" items={["Gateway headers", "SDK options"]}>
+<Tab value="Gateway headers">
+```bash
+x-warg-agent-id: billing-agent
+x-warg-session-id: 7b1f9c20-...
+x-warg-authority: user:ops@acme.com
+x-warg-intent: "Resolve billing tickets opened in July"
+```
+</Tab>
+<Tab value="SDK options">
+```typescript
+import { track } from "@accountability/core";
+
+const t = track(openai, {
+  agentId: "billing-agent",
+  sessionId: runId,                 // stable per run
+  authority: "user:ops@acme.com",
+  endpoint: process.env.ACCOUNTABILITY_API_URL,
+  apiKey: process.env.WARG_API_KEY,
+});
+```
+</Tab>
+</Tabs>
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Trust tiers" href="/trust-tiers" description="Graduated autonomy, scoped per agent." />
+  <Card icon={<Route />} title="Intent drift" href="/intent-drift" description="Score actions against the declared goal." />
+</Cards>

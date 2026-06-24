@@ -1,0 +1,88 @@
+---
+title: Receipts and checkpoints
+description: Ed25519 receipts sign individual events, and signed Merkle checkpoints commit to the whole ledger, optionally anchored to an external system.
+keywords: [receipts, checkpoints, ed25519, merkle, signing, provenance]
+---
+
+The hash chain proves a session was not altered after the fact. Receipts and
+checkpoints add provenance: cryptographic proof of who recorded an event and a
+periodic, signed commitment over the entire ledger.
+
+## Receipts
+
+A receipt is an Ed25519 signature over an event, stored in the event's
+`metadata.receipt`. It proves the event was recorded by the holder of the
+deployment's signing key, not just that the chain is internally consistent.
+
+```typescript
+import { verifyEventReceipt } from "@accountability/core";
+
+const ok = verifyEventReceipt(event, publicKey);
+```
+
+Fetch the deployment's public key to verify receipts anywhere:
+
+```bash
+curl https://trywarg.vercel.app/api/integrity/public-key
+```
+
+The signing seed is stored encrypted and can be overridden with the
+`WARG_SIGNING_KEY` environment variable. See
+[environment variables](/environment-variables).
+
+## Checkpoints
+
+A checkpoint is a signed snapshot over every session's head hash, combined into a
+Merkle root. It commits, at a point in time, to the exact state of the whole
+ledger. Because it is one small signed value, it is cheap to publish and compare.
+
+<Steps>
+
+<Step>
+### Collect session heads
+
+The current head hash of every session is gathered.
+</Step>
+
+<Step>
+### Build a Merkle root
+
+The heads are combined into a single Merkle root that commits to all of them.
+</Step>
+
+<Step>
+### Sign and store
+
+The root is signed with the deployment key and stored as an
+`integrity_checkpoint`.
+</Step>
+
+</Steps>
+
+Checkpoints are produced on a schedule via a cron endpoint, and can be requested
+or listed through the checkpoints endpoint.
+
+```bash
+curl "https://trywarg.vercel.app/api/checkpoints" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## External anchoring
+
+A checkpoint can be posted to an external system for an independent timestamp, by
+setting `WARG_ANCHOR_URL`. Anchoring means even warg cannot backdate the ledger:
+the external record fixes the checkpoint in time.
+
+<Callout type="info">
+Receipts answer "who recorded this event." Checkpoints answer "what did the
+entire ledger look like at this moment." Together with the
+[hash chain](/integrity), they make history both internally consistent and
+externally provable.
+</Callout>
+
+## What to read next
+
+<Cards>
+  <Card icon={<Fingerprint />} title="Integrity" href="/integrity" description="The chain that receipts and checkpoints build on." />
+  <Card icon={<ScrollText />} title="Events and the ledger" href="/events-and-the-ledger" description="Where receipts live on the event." />
+</Cards>

@@ -1,0 +1,119 @@
+---
+title: Events and the ledger
+description: The canonical event schema, how events are hash-chained per session, and the append-only guarantees that make the ledger tamper-evident.
+keywords: [events, schema, hash chain, ledger, append-only, integrity]
+---
+
+Everything warg records is an event. The gateway, the SDK, and the MCP proxy all
+produce the same shape, and every event commits to the previous one in its
+session through a SHA-256 hash chain.
+
+## The event shape
+
+An event is a canonical record of one action. The fields below are stable and
+participate in the hash (except `hash` itself).
+
+```typescript
+interface AgentEvent {
+  id: string;
+  timestamp: string;
+  agent_id: string;
+  session_id: string;
+  action_type: string;        // e.g. "llm_completion", "issue_refund"
+  tool_name?: string;
+  inputs?: unknown;           // arguments to the action
+  reasoning?: string;
+  authority?: string;         // who the agent acts for
+  outcome?: unknown;          // result, attached after execution
+  status: "completed" | "failed" | "pending" | "blocked";
+  metadata?: Record<string, unknown>;
+  prev_hash: string | null;   // hash of the previous event in the session
+  hash: string | null;        // SHA-256 over the canonical event
+}
+```
+
+<Callout type="info">
+`status` tells you what happened to the action. `completed` and `failed` are
+outcomes of execution; `blocked` means a policy refused it; `pending` means it
+is held for approval.
+</Callout>
+
+## The hash chain
+
+Each event is hashed over a canonical JSON serialization of its fields in a fixed
+key order, including `prev_hash`. The first event in a session has
+`prev_hash: null`. Every later event sets `prev_hash` to the previous event's
+`hash`.
+
+```text
+event_1 (prev_hash=null)   hash=H1
+event_2 (prev_hash=H1)     hash=H2
+event_3 (prev_hash=H2)     hash=H3
+```
+
+Because each hash covers the previous hash, changing any field of any event
+breaks every hash after it. That is what makes the ledger tamper-evident: you
+cannot quietly edit history without the chain failing verification.
+
+## Appending an event
+
+On ingest, the server validates the event, checks that its `prev_hash` matches
+the current head of the session, recomputes the hash, and appends atomically.
+
+<Steps>
+
+<Step>
+### Validate
+
+The event is checked against a strict schema. A sealed event (one ready to
+append) must have a non-null `hash`.
+</Step>
+
+<Step>
+### Check linkage
+
+`prev_hash` must equal the session's current head hash. If it does not, the
+write is a fork and is rejected, then retried against the new head.
+</Step>
+
+<Step>
+### Append atomically
+
+The write takes a per-session advisory lock and inserts in one transaction. A
+unique index on `hash` guarantees no duplicate event can land.
+</Step>
+
+</Steps>
+
+## Append-only guarantees
+
+| Guarantee | How |
+| --- | --- |
+| No duplicates | Unique index on `events.hash`. |
+| No forks | Per-session advisory lock plus head check inside the append transaction. |
+| No edits | Events are never updated in place; corrections are new events. |
+| Ordered reads | Verification orders by chain links, not timestamps. |
+
+## Reading and verifying
+
+Read a session's chain and verify it in one call:
+
+```bash
+curl "https://trywarg.vercel.app/api/verify?session_id=7b1f..." \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+```json
+{ "valid": true, "brokenAt": null, "count": 42 }
+```
+
+If a chain is broken, `brokenAt` points at the first event whose hash or linkage
+fails. See [integrity](/integrity) for client-side verification and
+[receipts and checkpoints](/receipts-and-checkpoints) for signed proofs.
+
+## What to read next
+
+<Cards>
+  <Card icon={<Fingerprint />} title="Integrity" href="/integrity" description="Recompute the chain yourself and trust no one." />
+  <Card icon={<Layers />} title="Sessions and authority" href="/sessions-and-authority" description="How events are grouped and attributed." />
+</Cards>

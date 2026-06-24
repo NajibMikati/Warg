@@ -1,0 +1,61 @@
+---
+title: World state
+description: The deterministic projection warg folds from the event log, the surface every inverse is applied against, with real preconditions that can fail so undo is never theatrical.
+keywords: [world state, projection, fold, preconditions, recorded mode, reverse]
+---
+
+warg observes an agent's actions; it does not own your database. So executing an
+inverse cannot reach into someone else's system on its own. What warg always
+maintains is the authoritative append-only ledger and a deterministic projection
+of the entity state that ledger implies. Every inverse is applied against that
+projection, with real preconditions that can fail.
+
+This is what keeps undo honest: a compensation either really changes the derived
+state, verifiable by re-folding the log, or it fails and stops the rollback. It
+is never a no-op pretending to be an undo.
+
+## The projection
+
+World state is a fold over a session's events. Only effective (completed) actions
+change it; blocked, pending, and failed events never happened, so they are
+skipped. Compensations apply through the same handlers, so the projection always
+reflects net reality.
+
+It tracks two things:
+
+| Surface | Meaning |
+| --- | --- |
+| Present entities | Records and list items keyed by a stable id derived from the action's inputs (for example `record:orders:1042`). |
+| Ledger | A net balance per customer: charges add, refunds subtract. |
+
+```text
+charge   cus_1 +4200   ┐
+refund   cus_1 -4200   ├─ fold ─▶ ledger { cus_1: 0 }, present { ... }
+update   orders:1042   ┘
+```
+
+## Preconditions that can fail
+
+Because the inverse runs against the projection, it has preconditions. You cannot
+delete a record that no longer exists, or refund beyond the net balance. When a
+precondition fails, the compensation fails and a run undo stops there rather than
+marching past an impossible step.
+
+<Callout type="info">
+This is why [run-level undo](/run-level-undo) is safe to trust. Each step is a
+real state change against the projection, and a failed precondition halts the
+rollback instead of silently continuing.
+</Callout>
+
+## Recorded mode applies here too
+
+When no external [executor](/executors) is available, the compensation is still
+applied to the projection (recorded mode). The ledger and derived state stay
+correct even when there is no external system to call, and the same fold proves
+it after the fact.
+
+## Related
+
+- [Compensation](/compensation) — what runs against the projection.
+- [Run-level undo](/run-level-undo) — ordered rollback over the projection.
+- [Executors](/executors) — recorded mode versus a real external call.

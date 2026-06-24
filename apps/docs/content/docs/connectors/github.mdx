@@ -1,0 +1,77 @@
+---
+title: GitHub
+description: How the GitHub connector reverses repository actions with naturally idempotent inverses, the fields each needs, and one-click OAuth or a pasted token.
+keywords: [github, connector, pull request, issue, ref, oauth, compensation]
+---
+
+The GitHub connector is a native [executor](/executors). It performs the inverse
+of a repository action with your own GitHub token. Its inverses are naturally
+idempotent: re-closing an already-closed pull request, or re-deleting a missing
+ref, is a no-op on GitHub's side, so undos are safe to repeat.
+
+## Compensating actions
+
+| Compensating action | API call | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `close_pull_request` | `PATCH /repos/{owner}/{repo}/pulls/{n}` (`state: closed`) | opening a pull request | `owner`, `repo`, `number` |
+| `close_issue` | `PATCH /repos/{owner}/{repo}/issues/{n}` (`state: closed`) | opening an issue | `owner`, `repo`, `number` |
+| `delete_ref` | `DELETE /repos/{owner}/{repo}/git/refs/heads/{ref}` | creating a branch or ref | `owner`, `repo`, `branch`/`ref` |
+
+<Callout type="info">
+These inverses only remove what the agent added. Closing a PR or deleting a ref
+the agent created does not touch prior state, so none of them are destructive of
+your existing history.
+</Callout>
+
+## How the inverse is built
+
+Coordinates come from the original event's `inputs` (with the compensation
+request able to override them). `owner` and `repo` are read together; `delete_ref`
+strips a leading `refs/heads/` so either form of the ref works.
+
+```text
+original: { action_type: "open_pull_request",
+            inputs: { owner: "acme", repo: "api", number: 482 } }
+inverse:  PATCH /repos/acme/api/pulls/482  { state: "closed" }
+```
+
+## Authentication
+
+GitHub supports one-click OAuth (through Composio) or a pasted token. Both write
+the same `token` credential, so the execute path is identical.
+
+| Setting | Value |
+| --- | --- |
+| Credential key | `token` |
+| OAuth app (Composio) | `github`, scope `repo` |
+| Deployment config | `COMPOSIO_API_KEY`, `COMPOSIO_GITHUB_AUTH_CONFIG_ID` |
+| Sandbox override | `WARG_GITHUB_API_BASE` |
+
+```bash title="one-click OAuth"
+curl "https://trywarg.vercel.app/api/connectors/github/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+To use a personal access token instead, store it as the `token` credential via
+`POST /api/connectors`.
+
+## Example
+
+```json title="compensation event"
+{
+  "action_type": "close_pull_request",
+  "status": "completed",
+  "metadata": {
+    "compensation": true,
+    "reverses": "evt_pr_482",
+    "execution": { "executor": "github" },
+    "outcome": { "github_resource": "acme/api#482" }
+  }
+}
+```
+
+## Related
+
+- [Executors](/executors) — how warg picks the GitHub connector for an undo.
+- [Policies](/policies) — hold risky repository actions before they run.
+- [Reversibility](/reversibility) — classify which repo actions are reversible.

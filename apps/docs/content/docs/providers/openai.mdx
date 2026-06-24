@@ -1,0 +1,102 @@
+---
+title: OpenAI
+description: Route the OpenAI SDK through warg with a base URL change. Chat Completions are captured, and tool calls are governed before they run.
+keywords: [openai, gateway, chat completions, tool calls]
+---
+
+warg exposes an OpenAI-compatible Chat Completions endpoint at
+`/api/gateway/v1`. Point the OpenAI SDK (or any OpenAI-compatible client) at it,
+use your warg key as the API key, and every call is recorded.
+
+<Steps>
+
+<Step>
+### Swap the base URL
+
+<Tabs groupId="language" items={["Python", "TypeScript"]} persist>
+<Tab value="Python">
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://trywarg.vercel.app/api/gateway/v1",
+    api_key="warg_sk_...",
+)
+```
+</Tab>
+<Tab value="TypeScript">
+```typescript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://trywarg.vercel.app/api/gateway/v1",
+  apiKey: "warg_sk_...",
+});
+```
+</Tab>
+</Tabs>
+</Step>
+
+<Step>
+### Call as usual
+
+The request body is forwarded to OpenAI unchanged. Tool definitions and tool
+calls are read so warg can govern them.
+
+```python
+resp = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Refund order 1042"}],
+    tools=[{
+        "type": "function",
+        "function": {
+            "name": "issue_refund",
+            "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}},
+        },
+    }],
+)
+```
+</Step>
+
+</Steps>
+
+## What gets recorded
+
+| Event | When |
+| --- | --- |
+| `llm_completion` | Every forwarded completion, with the response attached. |
+| Tool-call events | One per tool/function call the model emits, captured from the response. |
+
+## Governing tool calls
+
+If a tool call in the request matches a [policy](/policies) or is held by the
+agent's [trust tier](/trust-tiers), warg responds before forwarding:
+
+- **Blocked**: HTTP 403 with an OpenAI-shaped error, `type: "warg_policy_block"`.
+- **Held for approval**: HTTP 202 with an `approval_id`. Approve it, then the
+  agent retries the identical call and the [grant](/approvals) is consumed once.
+
+```json title="blocked response"
+{
+  "error": {
+    "type": "warg_policy_block",
+    "code": "policy_block",
+    "message": "Action blocked by policy",
+    "warg": { "decision": "block", "policy_id": "..." }
+  }
+}
+```
+
+## Identity headers
+
+```bash
+x-warg-agent-id: billing-agent
+x-warg-session-id: 7b1f...
+x-warg-authority: user:ops@acme.com
+x-warg-intent: "Resolve billing tickets for July"
+```
+
+<Callout type="info">
+Streaming works. warg tees the SSE stream so the response reaches your client in
+real time while the completion is recorded.
+</Callout>

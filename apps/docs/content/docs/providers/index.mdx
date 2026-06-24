@@ -1,0 +1,41 @@
+---
+title: Providers
+description: The gateway speaks OpenAI and Anthropic. Point either client at warg with a base URL change and your model calls are captured and governed.
+keywords: [providers, openai, anthropic, gateway]
+---
+
+The warg gateway is provider-shaped. It accepts the same request bodies your
+provider SDK already sends, forwards them upstream unchanged, and returns the
+same response, including streaming. The only difference is that every call is
+recorded, and risky tool calls can be held or blocked before they run.
+
+Two providers are supported today.
+
+<Cards>
+  <Card icon={<Zap />} title="OpenAI" href="/providers/openai" description="Chat Completions at /api/gateway/v1. Works with the OpenAI SDK and anything OpenAI-compatible." />
+  <Card icon={<MessageSquare />} title="Anthropic" href="/providers/anthropic" description="Messages at /api/gateway. Works with the Anthropic SDK." />
+</Cards>
+
+## How forwarding works
+
+When a request arrives, warg authenticates your warg API key, extracts any tool
+or function calls from the request body, runs them through policy and trust
+tiers, and only then forwards the raw body to the provider using your stored
+provider key. Errors shaped like the provider's own are returned when a call is
+blocked or held, so your existing client error handling keeps working.
+
+<Callout type="info">
+Blocked and held responses use provider-shaped error objects. On OpenAI the
+error `type` is `warg_policy_block`; on Anthropic the response is an `error`
+object with the same type. See [errors](/errors) for the full shapes.
+</Callout>
+
+## Upstream overrides
+
+Both providers default to the public API. You can point the gateway at a
+compatible upstream (for example a sandbox or proxy) with environment variables.
+
+| Provider | Default upstream | Override |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1/chat/completions` | `WARG_OPENAI_UPSTREAM` |
+| Anthropic | `https://api.anthropic.com/v1/messages` | `WARG_ANTHROPIC_UPSTREAM` |

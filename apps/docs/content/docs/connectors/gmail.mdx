@@ -1,0 +1,67 @@
+---
+title: Gmail
+description: How the Gmail connector compensates an irreversible send with a correction email, why email stays irreversible by default, and how to opt in.
+keywords: [gmail, connector, email, correction, irreversible, oauth, compensation]
+---
+
+A sent email cannot be unsent, and the Gmail connector never claims otherwise.
+What it can do, when you opt in, is the saga-correct compensation: send a
+follow-up correction to the same recipient, recorded on the chain and linked to
+the original.
+
+## Compensating action
+
+| Compensating action | Gmail tool | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `send_correction_email` | send email | a previous send | original `recipient` |
+
+The correction subject becomes `Correction: <original subject>`, and the body is
+a default retraction unless the compensation supplies `correction_body` or
+`note`.
+
+## Email is irreversible by default
+
+warg does not presume every send is correctable, so `send_email` stays
+[`irreversible`](/reversibility) by default. To make a send compensable, set a
+reversibility rule that maps it to this inverse:
+
+```json title="reversibility rule"
+{
+  "action_type": "send_email",
+  "class": "compensable",
+  "inverse": "send_correction_email"
+}
+```
+
+With that rule in place, an undo of a send fires the correction.
+
+<Callout type="info">
+Because a send cannot be recalled, the stronger posture is to govern it up front:
+hold outbound email for [approval](/approvals) so a human signs off before it
+leaves.
+</Callout>
+
+## Authentication
+
+Gmail declares no stored credentials. Composio holds and refreshes the Google
+connection (access tokens expire hourly), and warg supplies the account's
+connection at call time.
+
+| Setting | Value |
+| --- | --- |
+| Credentials | none stored; the Composio connection is the credential |
+| OAuth app (Composio) | `gmail`, scope `gmail.send` |
+| Deployment config | `COMPOSIO_API_KEY`, `COMPOSIO_GMAIL_AUTH_CONFIG_ID` |
+
+```bash title="one-click OAuth"
+curl "https://trywarg.vercel.app/api/connectors/gmail/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+If Composio is not configured, the connector records the intended correction
+without sending it.
+
+## Related
+
+- [Reversibility](/reversibility) — why email is irreversible and how to opt in.
+- [Approvals](/approvals) — hold outbound mail before it sends.

@@ -1,0 +1,74 @@
+---
+title: Shopify
+description: How the Shopify connector reverses commerce actions against your shop's Admin API, the fields each inverse needs, and one-click OAuth or pasted credentials.
+keywords: [shopify, connector, order, refund, inventory, oauth, compensation]
+---
+
+The Shopify connector is a native [executor](/executors). It performs the inverse
+of a commerce action against your own shop's Admin API. The API base is built
+per shop from your connector config (or overridden by `WARG_SHOPIFY_API_BASE`
+for a sandbox).
+
+## Compensating actions
+
+| Compensating action | API call | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `refund_order` | `POST /orders/{id}/refunds.json` (`notify: false`) | an order charge | `order_id` |
+| `restock_inventory` | `POST /inventory_levels/adjust.json` | an inventory decrement | `inventory_item_id`, `location_id`, `quantity` |
+
+The refund is sent silently (`notify: false`) so the compensation does not email
+the customer; restocking is a separate inverse so the two can be governed
+independently.
+
+## How the inverse is built
+
+Identifiers and quantity are read from the original event's `inputs`, with the
+compensation request able to override them. `restock_inventory` adjusts the level
+back up by the same quantity that was removed.
+
+```text
+original: { action_type: "decrement_inventory",
+            inputs: { inventory_item_id: "id_99", location_id: "loc_1", quantity: 3 } }
+inverse:  POST /inventory_levels/adjust.json
+          { inventory_item_id: "id_99", location_id: "loc_1", available_adjustment: 3 }
+```
+
+## Authentication
+
+Shopify supports one-click OAuth (through Composio) or pasted credentials. Both
+write the same `shop` and `access_token` credentials.
+
+| Setting | Value |
+| --- | --- |
+| Credential keys | `shop`, `access_token` |
+| OAuth app (Composio) | `shopify`, scopes `read_orders`, `write_orders`, `write_inventory` |
+| Deployment config | `COMPOSIO_API_KEY`, `COMPOSIO_SHOPIFY_AUTH_CONFIG_ID` |
+| Sandbox override | `WARG_SHOPIFY_API_BASE` |
+
+```bash title="one-click OAuth"
+curl "https://trywarg.vercel.app/api/connectors/shopify/connect" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+A bare shop slug is normalized to `slug.myshopify.com`, so either form works.
+
+## Example
+
+```json title="compensation event"
+{
+  "action_type": "refund_order",
+  "status": "completed",
+  "metadata": {
+    "compensation": true,
+    "reverses": "evt_order_1042",
+    "execution": { "executor": "shopify" },
+    "outcome": { "shopify_order_id": "1042", "shopify_refund_id": "ref_77" }
+  }
+}
+```
+
+## Related
+
+- [Compensation](/compensation) — the undo flow for a single action.
+- [Run-level undo](/run-level-undo) — reverse an order and everything it triggered.
+- [Executors](/executors) — connector matching order.

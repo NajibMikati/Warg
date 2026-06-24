@@ -1,0 +1,160 @@
+---
+title: Policies
+description: Write rules that allow, block, or hold agent actions before they run. Policies are evaluated first-match-wins and apply across the gateway, SDK, and MCP proxy.
+keywords: [policies, rules, guardrails, block, require approval, governance]
+---
+
+A policy is a rule that decides what happens to an action before it runs. Rules
+are evaluated in priority order, first match wins, and the decision is recorded
+on the event's decision trace. Because every door shares the governance spine, a
+rule you write once applies whether the action came through the gateway, the
+SDK, or the MCP proxy.
+
+## Anatomy of a rule
+
+```json
+{
+  "action_type": "issue_refund",
+  "field": "amount",
+  "operator": ">",
+  "threshold": 500,
+  "outcome": "require_approval",
+  "priority": 10,
+  "agent_id": "billing-agent",
+  "on_error": "allow"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `action_type` | The action the rule applies to. |
+| `field` | The input field to test (supports nested paths), or a reserved field. |
+| `operator` | The comparison (see below). |
+| `threshold` | The numeric value to compare against. |
+| `value` | The string value to compare against (for string fields like `reversibility_class`). |
+| `outcome` / `mode` | What to do on a match. |
+| `priority` | Lower numbers are evaluated first. |
+| `agent_id` | Optional, scope the rule to one agent. |
+| `all` | Optional, an array of conditions that must all hold. |
+| `on_error` | What to do if the condition cannot be evaluated. |
+
+### Operators
+
+| Operator | Meaning | Use with |
+| --- | --- | --- |
+| `>` `>=` `<` `<=` | Numeric comparison | numeric fields, `threshold` |
+| `==` `!=` | Equality | numeric or string fields (`value` for strings) |
+
+## Outcomes
+
+Outcomes split into two groups: those that change execution and those that only
+observe.
+
+| Outcome | Effect |
+| --- | --- |
+| `block` | Refuse the action. It never runs. Recorded as `blocked`. |
+| `require_approval` | Hold the action for a human decision. Recorded as `pending`. |
+| `allow` | Permit the action explicitly (useful to short-circuit later rules). |
+| `alert` | Observe only, raise a signal, do not change execution. |
+| `log` | Observe only, record that the rule matched. |
+
+<Callout type="warn">
+Only `block`, `require_approval`, and `allow` change what executes. `alert` and
+`log` are observational, they never stop an action.
+</Callout>
+
+## First match wins
+
+Rules are sorted by `priority` and the first one whose condition matches decides
+the outcome. Put specific, high-stakes rules at low priority numbers so they are
+evaluated first, and broad allows last.
+
+```text
+priority 10  block   action_type=delete_ref                  ← evaluated first
+priority 20  hold    action_type=issue_refund amount>500
+priority 99  allow   *                                        ← catch-all last
+```
+
+## Reserved condition fields
+
+Two fields are computed by warg rather than read from inputs:
+
+| Field | Type | Source |
+| --- | --- | --- |
+| `reversibility_class` | string | The action's [reversibility class](/reversibility). |
+| `intent_drift` | number 0..1 | The action's [drift](/intent-drift) from declared intent. |
+
+For example, hold anything that is not cleanly reversible:
+
+```json
+{
+  "action_type": "*",
+  "field": "reversibility_class",
+  "operator": "==",
+  "value": "irreversible",
+  "outcome": "require_approval",
+  "priority": 5
+}
+```
+
+## Managing rules
+
+```bash title="terminal"
+# list
+curl "https://trywarg.vercel.app/api/policies?account_id=acme" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+
+# create
+curl -X POST https://trywarg.vercel.app/api/policies \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "action_type": "issue_refund", "field": "amount", "operator": ">", "threshold": 500, "outcome": "require_approval" }'
+```
+
+Reorder priorities with `POST /api/policies/reorder`. The engine refreshes rules
+in the background, so changes take effect within the refresh window.
+
+<Callout type="info">
+Policies can also be authored visually in the console's Governance Canvas. The
+canvas compiles down to the same rules the engine enforces.
+</Callout>
+
+## The decision trace
+
+Every governed action records how its verdict was reached, on
+`metadata.decision`. The trace shows the classification, the matched policy, the
+trust-tier layer, and the final verdict, plus flags for fail-open, fail-closed,
+an approval grant, and an intent-drift score when one was evaluated.
+
+```json title="metadata.decision"
+{
+  "classified": "compensable",
+  "policy": {
+    "matched": "refund > 500",
+    "decision": "require_approval",
+    "rule_id": "pol_7c1"
+  },
+  "tier": { "agentTier": "supervised", "baselineApplied": true },
+  "final": "require_approval",
+  "drift": { "score": 0.12, "reason": "on task: refunding a billing charge" }
+}
+```
+
+This is what makes a verdict auditable after the fact: you can see exactly which
+rule fired, what the agent's tier was, and whether a grant or a drift score was
+involved, never the judge prompt, only the resulting score and reason.
+
+## Failure behavior
+
+If a rule's condition cannot be evaluated, `on_error` decides the outcome for
+that rule. If the engine itself errors, warg fails open by default (allow and
+note `fail_open` on the trace); an agent set to fail closed turns engine errors
+into blocks (`fail_closed`).
+
+## What to read next
+
+<Cards>
+  <Card icon={<ShieldCheck />} title="Trust tiers" href="/trust-tiers" description="Graduated autonomy applied after policy." />
+  <Card icon={<CircleCheck />} title="Approvals" href="/approvals" description="What happens when a rule holds an action." />
+  <Card icon={<Route />} title="Intent drift" href="/intent-drift" description="Use drift as a policy condition." />
+</Cards>

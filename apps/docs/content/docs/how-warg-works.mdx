@@ -1,0 +1,120 @@
+---
+title: How warg works
+description: The accountability loop, end to end. Every agent action is captured, governed, verified, and where possible reversed, through one of three doors.
+keywords: [architecture, capture, govern, verify, reverse, doors]
+---
+
+warg is an accountability layer, not an agent framework. Your agent runs wherever
+it already runs. warg sits on the path of what the agent does and turns each
+action into something recorded, governable, verifiable, and reversible.
+
+Five things happen to an action, in order.
+
+<Steps>
+
+<Step>
+### Capture
+
+Every action becomes a canonical event with a fixed shape (agent, session,
+action type, inputs, outcome, authority, and more). Events are hash-chained per
+session, so each event commits to the one before it.
+</Step>
+
+<Step>
+### Govern
+
+Before an action runs, warg evaluates [policies](/policies) and the agent's
+[trust tier](/trust-tiers). The result is `allow`, `block`, or
+`require_approval`. The decision is recorded on the event itself as a decision
+trace.
+</Step>
+
+<Step>
+### Store
+
+Allowed (and blocked, and held) events append to an append-only ledger with an
+atomic, fork-detecting write. Nothing is updated in place; the history only
+grows.
+</Step>
+
+<Step>
+### Verify
+
+Anyone with the events can recompute the SHA-256 chain and confirm it is
+unbroken. Deployments can also sign events with Ed25519 and publish signed
+[checkpoints](/receipts-and-checkpoints) over the whole ledger.
+</Step>
+
+<Step>
+### Reverse
+
+When an action should not have happened, warg runs a compensating action, a new,
+governed, recorded event, not a database rollback. Run-level undo walks the
+[causal graph](/run-level-undo) and compensates in reverse order, stopping at any
+point of no return.
+</Step>
+
+</Steps>
+
+## Three doors, one ledger
+
+warg captures through three entry points. They share the same event schema, the
+same governance spine, and the same hash chain, so you can mix them freely.
+
+<Cards>
+  <Card icon={<Shield />} title="Gateway" href="/gateway" description="LLM agents route model and tool calls through a base URL swap." />
+  <Card icon={<Code />} title="SDK" href="/sdk" description="In-process tool calls are wrapped with @accountability/core." />
+  <Card icon={<Network />} title="MCP proxy" href="/mcp-proxy" description="MCP tool calls are governed where they execute." />
+</Cards>
+
+## The decision spine
+
+Every door funnels into the same three functions: resolve the decision (policy
+plus trust tier), record the event, and append it to the session chain. Because
+the spine is shared, a rule you write once applies no matter how the action
+arrived.
+
+```text
+action ─▶ resolve decision ─▶ allow ─▶ forward / execute ─▶ record
+                           ├─ block ─▶ refuse (recorded as blocked)
+                           └─ hold  ─▶ wait for approval (recorded as pending)
+```
+
+## Design invariants
+
+These hold across the whole system and are worth internalizing early.
+
+<Accordions>
+
+<Accordion title="Capture never blocks the agent">
+Recording is fire-and-forget on the capture path. If the ledger is briefly
+unavailable, your agent keeps running. Governance, which must decide before an
+action, is the part that can hold or block.
+</Accordion>
+
+<Accordion title="Policy fails open by default">
+If the policy engine errors, the default is to allow and record the failure on
+the decision trace. An agent can be set to fail closed, which upgrades engine
+errors to a block.
+</Accordion>
+
+<Accordion title="Undo is a new event, not a rollback">
+Reversing an action appends a compensating event linked to the original. The
+original is never deleted or edited. The ledger remains append-only, and the
+undo is itself governed and verifiable.
+</Accordion>
+
+<Accordion title="One hash chain per session">
+Events are chained by `session_id`. A session is one run or conversation.
+Cross-session ordering is by causal links, not wall-clock time.
+</Accordion>
+
+</Accordions>
+
+## What to read next
+
+<Cards>
+  <Card icon={<ScrollText />} title="Events and the ledger" href="/events-and-the-ledger" description="The event schema, hashing, and append-only guarantees." />
+  <Card icon={<Layers />} title="Sessions and authority" href="/sessions-and-authority" description="How runs are grouped and who an agent acts for." />
+  <Card icon={<Zap />} title="Quickstart" href="/quickstart" description="See the loop run in five minutes." />
+</Cards>

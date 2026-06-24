@@ -1,0 +1,102 @@
+---
+title: Stripe
+description: How the Stripe connector executes compensating actions against the Stripe REST API, what each inverse does, the fields it needs, and how to authenticate it.
+keywords: [stripe, connector, refund, subscription, balance, compensation, idempotency]
+---
+
+The Stripe connector is a native [executor](/executors). It does not capture or
+govern on its own; it performs the inverse of a Stripe action when warg
+dispatches a [compensation](/compensation). Every call runs against the Stripe
+REST API with your own restricted key and a Stripe `Idempotency-Key`, so a
+repeated undo can never double-act.
+
+## Compensating actions
+
+Each row is a compensating action the connector can execute. The reversibility
+rule for the original action names which inverse to run.
+
+| Compensating action | API call | Offsets | Required fields |
+| --- | --- | --- | --- |
+| `issue_refund` / `refund` | `POST /v1/refunds` | a `charge` | `payment_intent` or `charge` on the original event |
+| `cancel_subscription` | `DELETE /v1/subscriptions/{id}` | a subscription creation | `subscription` id |
+| `charge` | `POST /v1/customers/{id}/balance_transactions` | a `refund` | a `cus_…` customer id and an amount |
+
+## How the inverse is built
+
+The connector reads identifiers from the original event's `inputs` (falling back
+to fields on the compensation request). For a refund it needs the charge or
+payment intent; an optional `amount` (integer cents, or `amount_usd` in dollars)
+produces a partial refund.
+
+```text
+original: { action_type: "charge", inputs: { payment_intent: "pi_3Q…", amount: 4200 } }
+inverse:  POST /v1/refunds  form { payment_intent: "pi_3Q…", amount: 4200 }
+```
+
+<Callout type="warn">
+Stripe cannot reverse a refund. When the original action was itself a refund, the
+`charge` inverse attempts a customer balance debit, which needs a `cus_…` id and
+an amount. If those are missing it declines to [recorded mode](/executors)
+instead of guessing.
+</Callout>
+
+## Authentication
+
+Stripe authenticates with a pasted API key, no OAuth.
+
+| Setting | Value |
+| --- | --- |
+| Credential key | `restricted_key` |
+| Recommended | a Stripe restricted key with refund and subscription write scopes |
+| Sandbox override | `WARG_STRIPE_API_BASE` |
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/connectors \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "provider": "stripe", "credentials": { "restricted_key": "rk_live_..." } }'
+```
+
+The key is encrypted at rest (AES-256-GCM) and is only ever read inside the
+connector's `perform` step. warg never logs or returns it.
+
+## Example
+
+Reversing a recorded charge is a normal [compensation](/compensation):
+
+```bash
+curl -X POST https://trywarg.vercel.app/api/reversibility/compensate \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "account_id": "acme", "event_id": "evt_charge_88" }'
+```
+
+warg builds the refund, runs it through the [policy engine](/policies), calls
+Stripe with the idempotency key `compensate:evt_charge_88`, and appends a
+compensation event:
+
+```json
+{
+  "action_type": "issue_refund",
+  "status": "completed",
+  "metadata": {
+    "compensation": true,
+    "reverses": "evt_charge_88",
+    "execution": { "executor": "stripe" },
+    "outcome": { "stripe_refund_id": "re_3Q…" }
+  }
+}
+```
+
+## Caveats
+
+- Repeating the same undo is safe: the Stripe `Idempotency-Key` plus warg's
+  `compensate:<event_id>` key collapse retries to one refund.
+- Partial refunds require the amount on the original event; without it, Stripe
+  refunds the full charge.
+
+## Related
+
+- [Compensation](/compensation) — the undo flow this connector plugs into.
+- [Executors](/executors) — where connectors sit in the matching order.
+- [Reversibility](/reversibility) — how an action becomes compensable.

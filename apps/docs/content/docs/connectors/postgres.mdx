@@ -1,0 +1,74 @@
+---
+title: Postgres
+description: How the Postgres connector restores rows from captured prior state inside a transaction, why it refuses to act without that state, and how identifiers and values are kept safe.
+keywords: [postgres, connector, database, restore, transaction, prior state, compensation]
+---
+
+The Postgres connector is the careful native [executor](/executors). It reverses
+a database write by restoring the prior row state warg captured before the write,
+inside a single transaction. It never imports a database driver itself; execution
+runs through a transactional runner the host wires to your own database.
+
+## Compensating actions
+
+| Compensating action | SQL | Offsets | Requires |
+| --- | --- | --- | --- |
+| `update_record` | `UPDATE … SET <prior cols> WHERE <pk>` | a row update | captured prior values |
+| `create_record` | `INSERT INTO … (…) VALUES (…)` | a row delete | captured prior row |
+| `delete_record` | `DELETE FROM … WHERE <pk>` | a row create | the row id |
+
+## The hard rule: never guess
+
+Postgres refuses to act destructively without a confirmed prior state captured
+before the write. If nothing was captured, every inverse declines to
+[recorded mode](/executors) rather than fabricate an undo. This is the safest
+default for a database, where a wrong guess is worse than no action.
+
+<Callout type="warn">
+Capture the prior row state on the original write (warg stores it on the event),
+or make the action [require approval](/approvals) instead. An inverse with no
+captured prior state will not run.
+</Callout>
+
+## Safety of identifiers and values
+
+- Table and primary-key names are validated as Postgres identifiers (optionally
+  schema-qualified) and quoted. Anything else is rejected.
+- Every value is bound as a positional parameter (`$1`, `$2`, …), never
+  interpolated into SQL, so a restore cannot become an injection.
+
+```text
+original: update_record on "public"."orders" pk id=1042, prior { status: "open" }
+inverse:  UPDATE "public"."orders" SET "status" = $1 WHERE "id" = $2   params ["open", 1042]
+```
+
+## Authentication
+
+| Setting | Value |
+| --- | --- |
+| Credential key | `connection_string` |
+| Test override | `WARG_POSTGRES_URL` |
+
+```bash title="terminal"
+curl -X POST https://trywarg.vercel.app/api/connectors \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "provider": "postgres", "credentials": { "connection_string": "postgres://..." } }'
+```
+
+If no transactional runner is configured for the account, the connector records
+the intended undo without executing it, so the ledger stays correct even when the
+database is not wired.
+
+## Why inverse writes, not rollback
+
+A transaction rollback only works inside a still-open transaction. By the time an
+action is recorded, its transaction is long committed. warg captures prior values
+at write time, so the inverse reconstructs the earlier state as a new, governed,
+recorded action.
+
+## Related
+
+- [Compensation](/compensation) — how warg builds the inverse write.
+- [Events and the ledger](/events-and-the-ledger) — where prior values are captured.
+- [Connectors](/connectors) — the connector model overview.

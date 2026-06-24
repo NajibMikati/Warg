@@ -1,0 +1,76 @@
+---
+title: FAQ
+description: Common questions about how warg captures, governs, verifies, and reverses agent actions, and what it does and does not do.
+keywords: [faq, questions, accountability, undo, governance]
+---
+
+<Accordions>
+
+<Accordion title="Does warg run my agents?">
+No. warg is an accountability layer, not an agent framework. Your agent runs
+wherever it already runs. warg sits on the path of what it does, through the
+[gateway](/gateway), the [SDK](/sdk), or the [MCP proxy](/mcp-proxy).
+</Accordion>
+
+<Accordion title="Do I have to change my agent code?">
+Not for the gateway. You change one base URL and warg captures and governs every
+model and tool call. The SDK is for when you want typed, in-process control and
+undo handlers.
+</Accordion>
+
+<Accordion title="Will warg slow my agent down?">
+Capture is fire-and-forget, so recording never blocks your agent. Governance does
+run before an action, because it must decide whether to allow, block, or hold,
+but it is on the same request, not a separate round trip.
+</Accordion>
+
+<Accordion title="How is 'undo' possible for things like refunds or emails?">
+warg does not roll back a database. It runs a forward compensating action: a
+refund cancel offsets a refund, a correction email offsets a wrong one. Actions
+warg cannot offset are classified [irreversible](/reversibility) and are meant to
+be held for [approval](/approvals) before they run.
+</Accordion>
+
+<Accordion title="Can an undo run twice by accident?">
+No. Every compensation is keyed by `compensate:<event_id>`, so reversing the same
+action twice collapses to one undo. Retries are safe by design.
+</Accordion>
+
+<Accordion title="Whose credentials do connectors use?">
+Yours. Connector credentials are stored encrypted and scoped to your account.
+warg never holds a shared key on your behalf.
+</Accordion>
+
+<Accordion title="What if I want to govern a tool warg has no connector for?">
+Use the [MCP proxy](/mcp-proxy) (the universal connector) to capture and govern
+any MCP-exposed tool today, and add an `inverse_tool` to make it reversible. Or
+register a [webhook executor](/executors) to run undos on your own endpoint.
+</Accordion>
+
+<Accordion title="How do I prove the history was not tampered with?">
+Recompute the SHA-256 [hash chain](/integrity) yourself, client-side, and check
+the per-event Ed25519 [receipts](/receipts-and-checkpoints) and signed
+checkpoints. You do not have to trust warg's word for it.
+</Accordion>
+
+<Accordion title="What happens if the policy engine errors?">
+warg fails open by default: it allows the action and notes the failure on the
+decision trace. An agent can be set to fail closed, turning engine errors into
+blocks.
+</Accordion>
+
+<Accordion title="Which providers and systems are supported?">
+The gateway supports OpenAI and Anthropic. Native [connectors](/connectors) cover
+Stripe, GitHub, Shopify, Postgres, Slack, Gmail, and Google Sheets. Everything
+else is reachable through the [MCP proxy](/mcp-proxy).
+</Accordion>
+
+</Accordions>
+
+## Still stuck?
+
+<Cards>
+  <Card icon={<Workflow />} title="How warg works" href="/how-warg-works" description="The whole loop in one page." />
+  <Card icon={<FileCode />} title="API reference" href="/api-reference" description="Every endpoint." />
+  <Card icon={<Boxes />} title="Glossary" href="/glossary" description="Every term, defined." />
+</Cards>

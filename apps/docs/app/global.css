@@ -308,3 +308,122 @@ a:focus-visible {
 [data-theme-toggle] > * {
   border-radius: 0 !important;
 }
+
+/* ==========================================================================
+   Landing — console tokens + motion
+
+   The docs home shows a faithful mini-console (the "fake console" pattern from
+   the marketing site). These tokens mirror the REAL console palette from
+   apps/web/app/globals.css so the panel reads as warg's actual product, not a
+   docs mock. Motion follows Emil Kowalski's standards: transform + opacity only,
+   custom ease-out curve, short stagger, reduced-motion drops the movement.
+   ========================================================================== */
+
+:root {
+  --wc-bg: #fcfcfd;
+  --wc-surface: #f7f8f9;
+  --wc-card: #ffffff;
+  --wc-border: #e8e9ec;
+  --wc-fg: #16181d;
+  --wc-secondary: #494f59;
+  --wc-muted: #8a909a;
+  --wc-faint: #b4b9c2;
+  --wc-verified: #2e9e5b;
+  --wc-failed: #da3838;
+  --wc-blocked: #c77a1b;
+  --wc-pending: #6b7280;
+  --wc-accent: #5b5bd6;
+  --wc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark {
+  --wc-bg: #0c0d0f;
+  --wc-surface: #141619;
+  --wc-card: #141619;
+  --wc-border: rgba(255, 255, 255, 0.08);
+  --wc-fg: #f5f6f8;
+  --wc-secondary: #c3c7cf;
+  --wc-muted: #8a909a;
+  --wc-faint: #5b616b;
+  --wc-accent: #8a8af0;
+}
+
+@keyframes wc-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wc-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes wc-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Rows stream in once on load: opacity + 6px lift, strong ease-out, ~90ms
+   stagger so the feed reads as live without feeling slow. */
+.wc-row {
+  opacity: 0;
+  animation: wc-row-in 0.45s var(--wc-ease-out) forwards;
+}
+
+.wc-live-dot {
+  animation: wc-live-pulse 2s ease-in-out infinite;
+}
+
+.wc-caret {
+  animation: wc-caret 1.1s steps(1) infinite;
+}
+
+/* Entry cards + bento: 1px lift on hover, gated to real pointers. */
+@media (hover: hover) and (pointer: fine) {
+  .wc-lift {
+    transition:
+      transform 0.18s var(--wc-ease-out),
+      border-color 0.18s var(--wc-ease-out),
+      background-color 0.18s var(--wc-ease-out);
+  }
+  .wc-lift:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--warg-accent) 45%, var(--wc-border));
+  }
+  .wc-lift:hover .wc-arrow {
+    transform: translateX(2px);
+  }
+  .wc-arrow {
+    transition: transform 0.18s var(--wc-ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc-row {
+    opacity: 1;
+    animation: none;
+  }
+  .wc-live-dot,
+  .wc-caret {
+    animation: none;
+  }
+  .wc-lift:hover {
+    transform: none;
+  }
+}

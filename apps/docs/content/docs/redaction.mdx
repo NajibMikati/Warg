@@ -1,0 +1,90 @@
+---
+title: Redaction
+description: Strip secrets from evidence before it is hashed and stored. Redaction replaces sensitive values with typed placeholders so the raw value never enters the chain or the database.
+keywords: [redaction, secrets, pii, compliance, hashing, evidence]
+---
+
+Arbitrary tool arguments flow through warg's doors and would otherwise be
+hash-chained verbatim into storage forever. Redaction replaces sensitive values
+with typed placeholders before the event is canonicalized and hashed. There is no
+unredacted copy anywhere, so warg cannot reveal what it never stored.
+
+## What redaction does and does not touch
+
+Redaction affects only what warg records as evidence. The payload your agent
+actually sends to a provider or tool is never modified.
+
+| Touched | Not touched |
+| --- | --- |
+| The `inputs`, `outcome`, and `reasoning` recorded on the event | The request body forwarded upstream |
+| The hashed, stored evidence | The provider or tool response your agent receives |
+
+Because redaction runs before the hash, the chain covers the redacted form, and
+the raw value never enters the hash or the database.
+
+## Built-in detectors
+
+| Detector | Catches | Default |
+| --- | --- | --- |
+| `credit_card` | 13 to 19 digit card numbers (Luhn-checked) | on |
+| `ssn` | US Social Security numbers (`###-##-####`) | on |
+| `secret` | API keys and tokens (`sk_`, `rk_`, `xoxb-`, `ghp_`, `AKIA`, bearer) | on |
+| `email` | `name@domain.tld` | off |
+| `phone` | North American phone numbers | off |
+
+<Callout type="info">
+Email and phone default off on purpose. A false positive that blanks a refund
+amount is worse than a missed email, so the conservative defaults catch only
+high-confidence secrets. Turn them on per account when you need them.
+</Callout>
+
+## Custom rules
+
+A custom rule matches by key path, by value pattern, or both.
+
+```json
+{
+  "name": "internal-token",
+  "target": "inputs.*.token",
+  "pattern": "wrk_[a-z0-9]+"
+}
+```
+
+- `target` is a dotted key-path glob over `inputs`/`outcome`/`reasoning`. `*`
+  matches one segment, `**` matches any depth. A matched path has its whole value
+  replaced.
+- `pattern` is a regex matched against string values anywhere; matches are
+  substring-replaced.
+
+## Paths, not values, are recorded
+
+When a value is redacted, warg records the path that was redacted, never the
+value, so the console can show "N fields redacted" without storing anything
+sensitive.
+
+## Configuring
+
+The SDK redacts client-side before sealing an event:
+
+```typescript
+const t = track(client, {
+  agentId: "billing-agent",
+  redaction: {
+    detectors: { email: true },
+    custom: [{ name: "internal-token", pattern: "wrk_[a-z0-9]+" }],
+  },
+});
+```
+
+Pass `redaction: false` to disable it. Server-side doors (gateway, MCP) read the
+account's `redaction_config`, managed through the redaction endpoint:
+
+```bash
+curl "https://trywarg.vercel.app/api/redaction" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+## Related
+
+- [Events and the ledger](/events-and-the-ledger) — where redaction runs in the append path.
+- [Integrity](/integrity) — the chain covers the redacted evidence.
