@@ -1,3 +1,26 @@
+# Phase: Connector brand logos in the docs sidebar
+
+Connector pages now show their real brand logo in the left nav (Stripe, GitHub,
+Shopify, Postgres, Slack, Gmail, Google Sheets), rendered as warg's small white
+app-icon tile so a near-black mark like GitHub stays visible in dark mode. The
+logo appears in the nav only, never on the page body.
+
+## What changed
+
+- `apps/docs`: added `@icons-pack/react-simple-icons` (same pack the marketing
+  ConnectorLogo uses), pinned to `^13`.
+- `apps/docs/components/connector-icons.tsx`: a slug -> tiled brand mark registry
+  (Simple Icons marks, plus Slack's official multi-color SVG since Simple Icons
+  drops it). Exposes `connectorIcon(name)`.
+- `apps/docs/lib/source.ts`: the Fumadocs `loader` now resolves icons via
+  `connectorIcon` (replacing the unused lucide-icons plugin; nothing else in the
+  docs declared an icon).
+- Each `content/docs/connectors/*.mdx` gained an `icon:` frontmatter slug.
+
+The page template renders only the title, so the mark stays out of the article.
+
+---
+
 # Phase: Docs "Copy page" actions + density refinement (Composio parity)
 
 Added the one thing the docs were missing versus Composio: the per-page "Copy
