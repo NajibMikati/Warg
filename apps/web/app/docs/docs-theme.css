@@ -29,19 +29,43 @@
   --fd-layout-width: 100%;
 }
 
-/* Composio's sidebar is SEAMLESS: the same surface as the page, no right
-   border. The rail reads as a column of nav text on the background, not a
-   boxed panel. (Composio: #nd-sidebar { background-color: var(--composio-sidebar) }
-   where --composio-sidebar equals the page background.) */
+/* One uniform surface across the whole docs shell, and NO rail border.
+   Two separate facts created the "seam":
+   1. Fumadocs paints #nd-sidebar with bg-fd-card (#fff) while the content runs
+      on --fd-background (cream) — different whites. Force one token.
+   2. Fumadocs 14 also draws a hairline on the sidebar's inline-end. Composio
+      runs Fumadocs 16, whose sidebar has no border, so theirs is seamless.
+      Remove ours to match. */
+#nd-docs-layout,
+#nd-page,
+#nd-sidebar,
+#nd-sidebar-mobile {
+  background-color: hsl(var(--fd-background)) !important;
+}
+
+#nd-sidebar,
+#nd-sidebar > *,
+#nd-page,
+#nd-docs-layout > * {
+  border-inline-start-width: 0 !important;
+  border-inline-end-width: 0 !important;
+}
+
+/* Composio's #nd-sidebar (global.css): seamless — its background equals the
+   page background and there is NO border between the rail and the content.
+   The column reads as nav text on the page, not a boxed panel. */
 #nd-sidebar {
   position: sticky;
   top: 3.5rem;
   height: calc(100dvh - 3.5rem);
-  background-color: rgb(var(--background));
+  /* Match the content surface (Fumadocs' --fd-background), NOT warg's cooler
+     --background. Using --background made the rail a different white from the
+     page and read as a seam. Composio keeps both on one token (#fbfbfb). */
+  background-color: hsl(var(--fd-background));
 }
 
 #nd-sidebar-mobile {
-  background-color: rgb(var(--background));
+  background-color: hsl(var(--fd-background));
 }
 
 /* ==========================================================================
@@ -88,7 +112,7 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: rgb(var(--muted-foreground));
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -122,7 +146,7 @@
   height: 2.25rem;
   width: 100%;
   max-width: 260px;
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
   border: 1px solid rgb(var(--border));
   background: rgb(var(--inset) / 0.5);
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -142,7 +166,7 @@
 #nd-nav [data-theme-toggle] {
   height: 2.25rem;
   width: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
 }
 
 #nd-docs-layout .prose code,
@@ -160,6 +184,11 @@
      headings are medium, not bold, which is a big part of the calm feel. */
   font-weight: 500;
 }
+
+/* DocsTitle ships as text-3xl/font-bold. Composio leaves the regular-page title
+   at text-3xl and only drops the weight to 500 (the big home headline is a
+   custom landing component, not DocsTitle). The h1–h4 rule above already sets
+   weight 500 + -0.01em, so no size override here. */
 
 #nd-docs-layout a {
   text-underline-offset: 2px;

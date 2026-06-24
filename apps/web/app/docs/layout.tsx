@@ -4,7 +4,6 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import type { LinkItemType } from "fumadocs-ui/layouts/links";
 import { RootProvider } from "fumadocs-ui/provider";
 import { source } from "@/lib/source";
-import { buildDocsTree } from "@/lib/docs-tree";
 import { AskAI } from "@/components/docs/nav-extras";
 import "fumadocs-ui/style.css";
 import "./docs-theme.css";
@@ -58,7 +57,7 @@ export default function DocsRootLayout({ children }: { children: ReactNode }) {
         links={links}
       >
         <DocsLayout
-          tree={buildDocsTree(source.pageTree)}
+          tree={source.pageTree}
           nav={{ title: null, url: "/" }}
           disableThemeSwitch
           sidebar={{ collapsible: false, tabs: false, footer: null, hideSearch: true }}

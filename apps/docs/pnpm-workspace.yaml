@@ -1,0 +1,10 @@
+allowBuilds:
+  esbuild: set this to true or false
+  sharp: set this to true or false
+# apps/docs is its own isolated pnpm root (installed with --ignore-workspace) so
+# its Next 16 / React 19 / Fumadocs 16 stack never shares dependency resolution
+# with the React 18 web/console app. esbuild and sharp ship prebuilt binaries;
+# allow their build scripts so pnpm doesn't flag "ignored builds".
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

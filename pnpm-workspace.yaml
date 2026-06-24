@@ -1,8 +1,17 @@
 packages:
   - "packages/*"
   - "apps/*"
+  # apps/docs runs its own stack (Next 16 / React 19 / Fumadocs 16) and is
+  # deliberately excluded from this workspace so its React 19 types never share
+  # resolution with the React 18 web/console app. It installs standalone via its
+  # own .npmrc (ignore-workspace=true) and deploys as its own Vercel project.
+  - "!apps/docs"
   - "examples"
   - "test-agents"
+
+allowBuilds:
+  esbuild: set this to true or false
+  sharp: set this to true or false
 
 # esbuild (pulled in transitively by vitest/tsx, and now fumadocs-mdx) ships
 # prebuilt binaries; its
