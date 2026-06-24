@@ -1,0 +1,132 @@
+{
+  "capturedAt": "2026-06-24T21:41:12.112Z",
+  "totals": {
+    "images": 258,
+    "consoleRoutes": 24
+  },
+  "widths": [
+    390,
+    768,
+    1440
+  ],
+  "drawerWidths": [
+    1280
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "drawerStates": {
+    "/console": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/governance": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/governance/activity": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/governance/rules": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/governance/tiers": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/integrity": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor": [
+      "agent",
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/agents": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/approvals": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/costs": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/events": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/reversibility": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/monitor/runs": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/reversibility": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/appearance": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/billing": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/connect": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/connectors": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/keys": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/members": [
+      "command-menu",
+      "loom-co"
+    ],
+    "/console/settings/security": [
+      "command-menu",
+      "loom-co"
+    ]
+  },
+  "skipped": [
+    {
+      "area": "marketing",
+      "route": "/integrations/stripe",
+      "reason": "HTTP 404"
+    },
+    {
+      "area": "marketing",
+      "route": "/integrations/github",
+      "reason": "HTTP 404"
+    },
+    {
+      "area": "marketing",
+      "route": "/pricing",
+      "reason": "HTTP 404"
+    },
+    {
+      "area": "marketing",
+      "route": "/blog",
+      "reason": "HTTP 404"
+    }
+  ]
+}

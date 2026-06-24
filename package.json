@@ -10,9 +10,12 @@
     "web": "pnpm --filter web dev",
     "demo:openai": "pnpm --filter @accountability/examples demo:openai",
     "demo:langchain": "pnpm --filter @accountability/examples demo:langchain",
-    "test-agents": "pnpm --filter @accountability/test-agents start"
+    "test-agents": "pnpm --filter @accountability/test-agents start",
+    "audit:visual": "tsx scripts/visual-audit.ts"
   },
   "devDependencies": {
+    "playwright": "^1.50.0",
+    "tsx": "^4.19.0",
     "typescript": "^5.5.4"
   }
 }
