@@ -33,8 +33,11 @@ type Spec = {
 const SPECS: Spec[] = [
   { id: "sess_a91", agent_id: "billing-agent", startedSecAgo: 95, endedSecAgo: 7, events: 24, status: "active", blocked: 0, failed: 0, cost: 0.142 },
   { id: "sess_77c", agent_id: "support-bot", startedSecAgo: 640, endedSecAgo: 120, events: 51, status: "completed", blocked: 0, failed: 0, cost: 0.318 },
+  { id: "sess_b3e", agent_id: "fraud-watch", startedSecAgo: 210, endedSecAgo: 30, events: 19, status: "completed", blocked: 2, failed: 0, cost: 0.118 },
   { id: "sess_4d2", agent_id: "ops-agent", startedSecAgo: 1320, endedSecAgo: 900, events: 12, status: "completed", blocked: 1, failed: 0, cost: 0.041 },
+  { id: "sess_9a4", agent_id: "inventory-sync", startedSecAgo: 480, endedSecAgo: 360, events: 27, status: "active", blocked: 0, failed: 0, cost: 0.164 },
   { id: "sess_18f", agent_id: "data-sync", startedSecAgo: 3600, endedSecAgo: 3100, events: 8, status: "failed", blocked: 0, failed: 1, cost: 0.0 },
+  { id: "sess_6c1", agent_id: "outreach-agent", startedSecAgo: 5400, endedSecAgo: 5000, events: 15, status: "completed", blocked: 0, failed: 0, cost: 0.092 },
   { id: "sess_2b0", agent_id: "research-agent", startedSecAgo: 7200, endedSecAgo: 6600, events: 33, status: "completed", blocked: 0, failed: 0, cost: 0.207 },
 ];
 
@@ -93,8 +96,9 @@ function buildRuns(): Run[] {
 export function RunsShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  // Each phase verifies one more run, top to bottom, then holds and loops.
-  const phase = useLoopedPhases(inView, [700, 600, 600, 600, 600, 2400], reduce);
+  // Each phase verifies one more run, top to bottom, then holds and loops. One
+  // phase per row (phase > idx resolves that run) plus a final hold.
+  const phase = useLoopedPhases(inView, [700, 500, 500, 500, 500, 500, 500, 500, 2400], reduce);
   const runs = useMemo(buildRuns, []);
 
   // Map every event id to its run's display index, so integrityOf can resolve a

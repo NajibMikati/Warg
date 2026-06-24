@@ -22,14 +22,18 @@ const BASE: Omit<AgentRow, "integrity">[] = [
   { agent_id: "support-bot", sessions: 96, last_active: iso(14), total: 2417, completed: 2402, failed: 9, blocked: 0, pending: 6 },
   { agent_id: "ops-agent", sessions: 28, last_active: iso(22), total: 643, completed: 631, failed: 5, blocked: 7, pending: 0 },
   { agent_id: "data-sync", sessions: 51, last_active: iso(40), total: 988, completed: 974, failed: 14, blocked: 0, pending: 0 },
-  { agent_id: "research-agent", sessions: 17, last_active: iso(120), total: 312, completed: 309, failed: 3, blocked: 0, pending: 0 },
+  { agent_id: "fraud-watch", sessions: 33, last_active: iso(58), total: 1456, completed: 1431, failed: 8, blocked: 17, pending: 0 },
+  { agent_id: "inventory-sync", sessions: 64, last_active: iso(83), total: 1789, completed: 1777, failed: 12, blocked: 0, pending: 0 },
+  { agent_id: "outreach-agent", sessions: 22, last_active: iso(140), total: 408, completed: 401, failed: 4, blocked: 3, pending: 0 },
+  { agent_id: "research-agent", sessions: 17, last_active: iso(210), total: 312, completed: 309, failed: 3, blocked: 0, pending: 0 },
 ];
 
 export function AgentsShowcase() {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  // Each phase verifies one more agent, top to bottom, then loops.
-  const phase = useLoopedPhases(inView, [700, 600, 600, 600, 600, 2400], reduce);
+  // Each phase verifies one more agent, top to bottom, then loops. One phase per
+  // row (so phase > i resolves row i) plus a final hold.
+  const phase = useLoopedPhases(inView, [600, 460, 460, 460, 460, 460, 460, 460, 2400], reduce);
 
   const agents = useMemo<AgentRow[]>(
     () =>

@@ -82,7 +82,7 @@ export function ProductHero({
   // thread, never gets stuck behind a busy thread on load, and matches the
   // landing hero. Each item rises with an 80ms stagger; reduced-motion fades.
   const delay = (ms: number) => ({ ["--hero-delay" as string]: `${ms}ms` });
-  const maxWidth = preview === "narrow" ? "560px" : "1120px";
+  const maxWidth = preview === "narrow" ? "560px" : "1040px";
 
   return (
     <section className="relative overflow-hidden px-5 pb-14 pt-28 sm:pb-20 sm:pt-32 lg:pt-40">
@@ -232,6 +232,7 @@ export function FeatureBand({
   visual,
   alt = false,
   align = "center",
+  visualMaxWidth = "960px",
 }: {
   eyebrow: string;
   eyebrowIcon?: PhosphorIcon;
@@ -241,6 +242,13 @@ export function FeatureBand({
   visual: React.ReactNode;
   alt?: boolean;
   align?: "center" | "split";
+  /**
+   * Cap the visual's width so a few-row console table reads as a contained,
+   * upright-ish rectangle instead of a full-bleed wide strip. The heading still
+   * spans the column (Stripe/Linear pattern). Pass "100%" for a genuinely wide
+   * surface (e.g. the multi-table Costs view).
+   */
+  visualMaxWidth?: string;
 }) {
   return (
     <section className={cn("px-5 py-20 sm:py-28", alt && "border-y border-border bg-surface/40")}>
@@ -266,7 +274,9 @@ export function FeatureBand({
             <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted sm:text-[16px]">{body}</p>
           </div>
         )}
-        <div className="mt-12">{visual}</div>
+        <div className="mx-auto mt-12 w-full" style={{ maxWidth: visualMaxWidth }}>
+          {visual}
+        </div>
       </Reveal>
     </section>
   );

@@ -49,6 +49,7 @@ export default function MonitorProductPage() {
           eyebrow="Costs"
           eyebrowIcon={Coins}
           alt
+          visualMaxWidth="100%"
           title="Know the cost of every decision."
           body="Token usage and spend are derived at read time from the usage the gateway already records. No extra column, no extra write, zero overhead on the agent's path. Attributed per agent, per model, per run, so you roll spend up the way you reason about it."
           visual={<CostsShowcase />}

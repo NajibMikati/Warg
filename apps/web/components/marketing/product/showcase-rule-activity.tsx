@@ -20,14 +20,14 @@ const POOL: Omit<Firing, "event_id" | "timestamp">[] = [
   { rule_id: "r6", rule_label: "send_email", field: null, operator: null, threshold: null, agent_id: "support-bot", action: "send_email", outcome: "alert" },
 ];
 
-const SEED = [2, 6, 22, 36, 54, 71];
+const SEED = [2, 6, 22, 36, 54, 71, 92];
 const CHIPS = [
   { label: "All", n: 24, active: true, dot: undefined as string | undefined },
   { label: "Block", n: 6, active: false, dot: "bg-tampered" },
   { label: "Require approval", n: 14, active: false, dot: "bg-pending" },
   { label: "Alert", n: 4, active: false, dot: "bg-accent" },
 ];
-const VISIBLE = 6;
+const VISIBLE = 7;
 
 function iso(minsAgo: number) {
   return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();

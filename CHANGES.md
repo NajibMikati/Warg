@@ -1,3 +1,33 @@
+# Phase: Product-page proportions (no more wide-and-short showcases)
+
+Applied a standing design rule to the marketing product pages: console-table
+showcases should read as contained, taller rectangles, not thin full-width strips.
+Reviewed motion against the `skills-main` standards (Emil Kowalski) and left it
+as-is, the showcases already animate transform/opacity only, with custom curves,
+viewport-gated loops, and reduced-motion handling, so the strongest move was not
+to add gratuitous motion.
+
+## What changed
+
+- `components/marketing/product/sections.tsx`: `FeatureBand` now caps its visual at
+  a contained `visualMaxWidth` (default `960px`) and centers it, so a few-row table
+  no longer stretches edge to edge. The heading still spans the column. `ProductHero`
+  wide preview narrowed `1120px → 1040px`.
+- `showcase-agents.tsx`: 5 → 8 agent rows (plus a matching per-row verify clock), so
+  the table stands as a ~2.2:1 rectangle instead of a strip.
+- `showcase-runs.tsx`: 5 → 8 runs (plus matching clock).
+- `showcase-rule-activity.tsx`: 6 → 7 visible rows.
+- `app/product/monitor/page.tsx`: the Costs band keeps full width
+  (`visualMaxWidth="100%"`) since its multi-table layout is already tall and needs
+  the room.
+
+Integrity and Reversibility pages were already correct (narrow heroes + two-column
+`FeatureRow` visuals), so they were left untouched. Verified on desktop: Runs,
+Agents, Costs, and Rule activity render as contained rectangles with no column
+clipping or horizontal scroll.
+
+---
+
 # Phase: Docs brand alignment (marketing bg + warg icon set) + content depth
 
 Three corrections on the docs (`apps/docs`): the page now uses the marketing/console
