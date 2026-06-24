@@ -1,3 +1,48 @@
+# Phase: Docs brand alignment (marketing bg + warg icon set) + content depth
+
+Three corrections on the docs (`apps/docs`): the page now uses the marketing/console
+background instead of a warm off-white, the icon set is warg's own Phosphor set
+(same as `apps/web`) instead of Lucide, and the highest-traffic pages were expanded
+with concrete request/response examples, field references, and edge cases. Any
+motion continues to follow the `review-animations` standards (transform/opacity,
+custom ease-out, reduced-motion safe); no new animations were added in this pass.
+
+## Background
+
+- `apps/docs/app/global.css` light tokens switched from warm off-white (`#fcfbf9`,
+  `#f1f0ec`, `#e7e5df`) to the marketing cool palette mirrored from
+  `apps/web/app/globals.css`: `--color-fd-background: #fcfcfd`, muted `#f0f1f3`,
+  border `#e8e9ec`, and `--warg-sidebar: #fcfcfd` so the sidebar stays seamless.
+  Dark tokens already matched `#0c0d0f` and were left as-is.
+
+## Icons
+
+- Installed `@phosphor-icons/react` in `apps/docs` (pinned to `apps/web`'s `^2.1.10`).
+- `mdx-components.tsx`, `components/docs-landing.tsx`, and
+  `components/scenes/console-scene.tsx` now import from
+  `@phosphor-icons/react/dist/ssr` (RSC-safe entry; the regular entry's
+  `createContext` breaks in server components), aliased to the names the MDX and
+  TSX already use so no content/JSX changed. Fumadocs Cards force icons to 16px
+  (`[&_svg]:size-4`), so MDX card icons size automatically.
+
+## Content depth
+
+- `gateway.mdx`: full worked OpenAI/Anthropic/curl example, identity-header table,
+  blocked (403) and held (202) response bodies, streaming, tool-call governance,
+  expanded failure behavior.
+- `events-and-the-ledger.mdx`: complete field reference table, a full example event,
+  the `HASHABLE_EVENT_KEYS` order and how the SHA-256 is computed, common metadata keys.
+- `api-reference.mdx`: worked request/response examples for read/append/verify
+  events, create policy, decide approval, and compensate one event.
+- `sdk.mdx`: `track()` options table, wait-for-approval-from-code, concrete OpenAI
+  adapter example.
+- `policies.mdx`: compound `all` conditions and a worked first-match-wins pipeline.
+- `providers/openai.mdx` + `anthropic.mdx`: streaming examples, recorded-event
+  samples, identity headers.
+- `quickstart.mdx`: troubleshooting table.
+
+---
+
 # Phase: Rive-ready docs hero + console-accurate animated fallback
 
 Stood up the Rive runtime integration for the docs hero per the "Rive from zero"

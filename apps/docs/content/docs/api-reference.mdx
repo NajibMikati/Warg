@@ -31,6 +31,54 @@ ingest, and the compensation poller.
 | `GET` | `/cron/checkpoint` | Scheduled checkpoint job. |
 | `POST` | `/export` | Export events. |
 
+#### Read events
+
+`GET /events` filters by `agent_id`, `session_id`, `status`, and a time range,
+returns newest first, and paginates with `limit` and `offset`.
+
+```bash
+curl "https://trywarg.vercel.app/api/events?session_id=run_7b1f&status=blocked&limit=20" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+```json
+{
+  "events": [
+    {
+      "id": "e2b1...",
+      "timestamp": "2026-01-14T14:03:11.004Z",
+      "agent_id": "data-agent",
+      "session_id": "run_7b1f",
+      "action_type": "tool_call",
+      "tool_name": "db.delete_record",
+      "status": "blocked",
+      "metadata": { "decision": { "verdict": "block", "matched_rule": "no-prod-deletes" } },
+      "prev_hash": "8f2c...", "hash": "a17b..."
+    }
+  ],
+  "count": 1,
+  "next_offset": null
+}
+```
+
+#### Append events
+
+`POST /events` accepts a single sealed event or a `{ "events": [...] }` batch. Each
+event is validated, its hash is recomputed, and its `prev_hash` must link to the
+session head, otherwise the write is rejected `409`. You rarely call this directly;
+the gateway and SDK seal and append for you.
+
+#### Verify a chain
+
+```bash
+curl "https://trywarg.vercel.app/api/verify?session_id=run_7b1f" \
+  -H "Authorization: Bearer $WARG_API_KEY"
+```
+
+```json
+{ "valid": true, "brokenAt": null, "count": 42 }
+```
+
 ## Gateway
 
 | Method | Path | Purpose |
@@ -47,12 +95,46 @@ ingest, and the compensation poller.
 | `GET` | `/governance/activity` | Governance activity feed. |
 | `GET` `POST` | `/governance/trust` | Read or set trust tiers. |
 
+#### Create a policy
+
+```bash
+curl -X POST https://trywarg.vercel.app/api/policies \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "high-value-refunds",
+    "effect": "require_approval",
+    "match": { "tool_name": "issue_refund" },
+    "conditions": [{ "field": "inputs.amount", "operator": ">", "value": 1000 }]
+  }'
+```
+
+```json
+{ "id": "pol_3a9c", "name": "high-value-refunds", "priority": 4, "enabled": true }
+```
+
 ## Approvals
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` `POST` | `/approvals` | List or decide held actions. |
 | `GET` | `/approvals/status?event_id=` | Long-poll a decision (SDK). |
+
+#### Decide a held action
+
+```bash
+curl -X POST https://trywarg.vercel.app/api/approvals \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "approval_id": "apr_8f2c", "decision": "approve", "actor": "ops@acme.com" }'
+```
+
+```json
+{ "approval_id": "apr_8f2c", "decision": "approve", "grant_id": "grant_5d1e" }
+```
+
+The returned grant lets the identical request pass exactly once. Retry the original
+call to proceed. See [approvals](/approvals).
 
 ## Reversibility
 
@@ -66,6 +148,31 @@ ingest, and the compensation poller.
 | `GET` | `/reversibility/run-plan` | Plan a run undo without executing. |
 | `POST` | `/reversibility/reverse-cone` | Reverse a cone. |
 | `POST` | `/reversibility/reverse-run` | Reverse a whole run. |
+
+#### Compensate one event
+
+Idempotent and retryable: a completed or in-flight compensation short-circuits. The
+reversal itself runs through the policy engine and is appended as a linked event.
+
+```bash
+curl -X POST https://trywarg.vercel.app/api/reversibility/compensate \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "event_id": "e2b1c0f4-9a77-4f0e-bd2a-1c2d3e4f5a6b" }'
+```
+
+```json
+{
+  "status": "compensated",
+  "compensation_event_id": "c91a...",
+  "reverses": "e2b1c0f4-9a77-4f0e-bd2a-1c2d3e4f5a6b"
+}
+```
+
+`status` is one of `compensated`, `pending` (dispatched to an executor),
+`not_found` (404), or `not_compensable` (400, the action is irreversible, pass a
+`note` to record a manual compensation). Add `"note": "..."` for irreversible
+actions you reconciled by hand.
 
 ## Compensation executors
 

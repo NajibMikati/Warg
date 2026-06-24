@@ -8,7 +8,7 @@
  * swaps to it automatically (inView + hover inputs), no changes here.
  */
 
-import { Check, Undo2 } from "lucide-react";
+import { Check, ArrowUUpLeft as Undo2 } from "@phosphor-icons/react/dist/ssr";
 import { RiveScene, type RiveSceneState } from "@/components/rive-scene";
 
 /** Set to "/rive/console.riv" once the asset is authored. Undefined ⇒ fallback. */

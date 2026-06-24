@@ -60,12 +60,39 @@ resp = client.chat.completions.create(
 
 </Steps>
 
+### Streaming
+
+```python
+stream = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Summarize ticket 88"}],
+    stream=True,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="")
+```
+
+warg tees the SSE stream: every chunk reaches your client with no added latency
+while the completion is assembled and recorded after the stream closes.
+
 ## What gets recorded
 
 | Event | When |
 | --- | --- |
 | `llm_completion` | Every forwarded completion, with the response attached. |
 | Tool-call events | One per tool/function call the model emits, captured from the response. |
+
+```json title="recorded llm_completion (trimmed)"
+{
+  "action_type": "llm_completion",
+  "tool_name": null,
+  "inputs": { "model": "gpt-4o", "messages": [{ "role": "user", "content": "Refund order 1042" }] },
+  "outcome": { "id": "chatcmpl_...", "usage": { "total_tokens": 412 } },
+  "status": "completed",
+  "agent_id": "billing-agent",
+  "session_id": "run_7b1f"
+}
+```
 
 ## Governing tool calls
 

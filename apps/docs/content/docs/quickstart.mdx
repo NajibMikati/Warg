@@ -145,6 +145,17 @@ A valid chain returns `{ "valid": true, "brokenAt": null }`.
 - The whole session is now verifiable and, where the action is reversible,
   undoable.
 
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| `401 unauthorized` | Missing, wrong, or revoked warg key | Send `Authorization: Bearer warg_sk_...`. Keys are shown once; rotate if lost. |
+| `provider key` errors | No provider key stored for the account | `POST /api/provider-keys` with your OpenAI/Anthropic key. |
+| `404` on completions | Wrong base URL | OpenAI uses `/api/gateway/v1`; Anthropic uses `/api/gateway`. |
+| `403 warg_blocked` | A policy refused the action | Expected; inspect `decision` in the body or loosen the rule in [policies](/policies). |
+| `202 pending_approval` | A rule held the action | Approve it via [approvals](/approvals), then retry the identical request. |
+| No events in the console | Identity headers omitted | Set `x-warg-agent-id` and a stable `x-warg-session-id` so events group correctly. |
+
 ## Next steps
 
 <Cards>

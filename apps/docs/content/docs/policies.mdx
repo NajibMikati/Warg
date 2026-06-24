@@ -97,6 +97,42 @@ For example, hold anything that is not cleanly reversible:
 }
 ```
 
+## Compound conditions
+
+Use `all` to require several conditions at once. Every condition in the array must
+hold for the rule to match. This is how you express "high-value refunds by the
+billing agent for enterprise customers", without writing three overlapping rules.
+
+```json
+{
+  "name": "enterprise-high-value-refunds",
+  "action_type": "issue_refund",
+  "agent_id": "billing-agent",
+  "all": [
+    { "field": "inputs.amount", "operator": ">", "threshold": 1000 },
+    { "field": "inputs.tier", "operator": "==", "value": "enterprise" }
+  ],
+  "outcome": "require_approval",
+  "priority": 8
+}
+```
+
+## A worked example
+
+A refund pipeline that blocks the clearly-wrong, holds the risky, and lets the
+routine through, evaluated top to bottom:
+
+```text
+priority 5   block   reversibility_class == irreversible   ← never auto-run the unrecoverable
+priority 8   hold    issue_refund  amount > 1000           ← human-check large refunds
+priority 12  hold    intent_drift  > 0.6                   ← stop off-task actions
+priority 99  allow   *                                     ← everything else proceeds
+```
+
+A `$200` refund that is on-task and reversible falls through to the catch-all and
+runs. A `$4200` refund is held at priority 8. A `db.drop_table` classified
+irreversible is blocked at priority 5 before anything else is even considered.
+
 ## Managing rules
 
 ```bash title="terminal"

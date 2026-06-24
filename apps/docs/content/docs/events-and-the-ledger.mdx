@@ -38,6 +38,56 @@ outcomes of execution; `blocked` means a policy refused it; `pending` means it
 is held for approval.
 </Callout>
 
+### Field reference
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string (uuid v4) | Globally unique event id. |
+| `timestamp` | ISO-8601 UTC | When the action was recorded. |
+| `agent_id` | string | Stable id of the agent (a deployment or persona), not one run. |
+| `session_id` | string | One continuous run or conversation. Hash chains are per session. |
+| `action_type` | string | Coarse, framework-neutral class: `llm_completion`, `tool_call`, `http_request`, `db_write`. |
+| `tool_name` | string \| null | The specific tool or function, if any: `issue_refund`, `send_email`. |
+| `inputs` | json object | The arguments passed to the action. |
+| `reasoning` | string \| null | The agent's stated reason for the action, if captured. |
+| `authority` | string | The principal the agent acts for: a user, org, service account, or role. |
+| `outcome` | json object | The result, attached after execution (return value, response, or error payload). |
+| `status` | enum | `completed` \| `failed` \| `pending` \| `blocked`. |
+| `metadata` | json object | Free-form, per-integration detail. Never promoted to a top-level column. |
+| `prev_hash` | string \| null | Hash of the previous event in the session, or `null` for the first. |
+| `hash` | string \| null | SHA-256 over the canonical event. Filled in by the recorder before append. |
+
+### A complete event
+
+```json
+{
+  "id": "e2b1c0f4-9a77-4f0e-bd2a-1c2d3e4f5a6b",
+  "timestamp": "2026-01-14T14:03:05.182Z",
+  "agent_id": "billing-agent",
+  "session_id": "run_7b1f",
+  "action_type": "tool_call",
+  "tool_name": "stripe.refund",
+  "inputs": { "charge": "ch_3PQ...", "amount": 4200 },
+  "reasoning": "Customer requested a refund for duplicate charge.",
+  "authority": "user_42",
+  "outcome": { "id": "re_1PR...", "status": "succeeded" },
+  "status": "completed",
+  "metadata": {
+    "decision": { "verdict": "allow", "matched_rule": null },
+    "reversibility_class": "reversible",
+    "redactions": ["inputs.card.number"]
+  },
+  "prev_hash": "8f2c9a...e41",
+  "hash": "a17b30...9cd"
+}
+```
+
+Common `metadata` keys you will see: `decision` (the governance verdict and matched
+rule, see [policies](/policies)), `reversibility_class`, `redactions` (which paths
+were masked, see [redaction](/redaction)), `compensation` and `reverses` (set on
+compensating events, see [compensation](/compensation)), and `execution` (which
+executor ran an undo).
+
 ## The hash chain
 
 Each event is hashed over a canonical JSON serialization of its fields in a fixed
@@ -54,6 +104,22 @@ event_3 (prev_hash=H2)     hash=H3
 Because each hash covers the previous hash, changing any field of any event
 breaks every hash after it. That is what makes the ledger tamper-evident: you
 cannot quietly edit history without the chain failing verification.
+
+### How the hash is computed
+
+The hash is a SHA-256 over a canonical JSON serialization of a fixed set of keys
+in a fixed order. The order is part of the cross-language contract, so a Python or
+Go SDK produces a byte-identical hash for the same event.
+
+```text title="HASHABLE_EVENT_KEYS (in order)"
+id, timestamp, agent_id, session_id, action_type, tool_name,
+inputs, reasoning, authority, outcome, status, metadata, prev_hash
+```
+
+`hash` is excluded (a value cannot hash itself); `prev_hash` is included (that is
+the chain linkage). Object keys inside `inputs`, `outcome`, and `metadata` are
+serialized deterministically, and inputs are coerced to JSON-serializable values at
+record time so the canonical form is reproducible across runtimes.
 
 ## Appending an event
 

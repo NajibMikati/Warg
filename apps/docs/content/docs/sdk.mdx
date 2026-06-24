@@ -34,6 +34,22 @@ const t = track(agentClient, {
 });
 ```
 
+| Option | Required | Purpose |
+| --- | --- | --- |
+| `agentId` | yes | Stable id of the agent (deployment/persona). |
+| `endpoint` | yes | The events endpoint, `.../api/events`. |
+| `apiKey` | yes | Your warg API key. |
+| `sessionId` | no | Groups one run into one hash chain. Defaults to a new id. |
+| `authority` | no | The principal the agent acts for. |
+| `intent` | no | Declared goal for [intent drift](/intent-drift). |
+| `failClosed` | no | Turn engine errors into blocks instead of allows. |
+
+<Callout type="info">
+Keep `sessionId` stable for the lifetime of one run so all of its events chain
+together. Use a fresh id per run; reusing one across unrelated runs mixes their
+chains.
+</Callout>
+
 ## Instrument tools
 
 Wrap your tool implementations so each call is governed before it runs and
@@ -80,9 +96,28 @@ The SDK runs a poller that claims pending compensation jobs for the agent,
 executes the matching handler, and reports the result back. A runtime is
 considered live while it keeps polling.
 
+## Wait for an approval from code
+
+When a call is held, you can block until a human decides, then proceed or abort.
+Under the hood this long-polls `/approvals/status`.
+
+```typescript
+try {
+  await tools.issue_refund({ order_id: "pi_123", amount: 4200 });
+} catch (err) {
+  if (err.name === "ApprovalRequiredError") {
+    const decision = await t.waitForApproval(err.approvalId, { timeoutMs: 300_000 });
+    if (decision === "approve") {
+      await tools.issue_refund({ order_id: "pi_123", amount: 4200 }); // retry once
+    }
+  }
+}
+```
+
 ## Adapters
 
-The SDK ships adapters so instrumentation fits common stacks.
+The SDK ships adapters so instrumentation fits common stacks. An adapter maps a
+framework's tool-call shape onto warg events, so you do not hand-write the mapping.
 
 | Adapter | For |
 | --- | --- |
@@ -91,6 +126,19 @@ The SDK ships adapters so instrumentation fits common stacks.
 | `langchainAdapter` | LangChain tools |
 | `vercelAdapter` | Vercel AI SDK |
 | `genericAdapter` | Anything else |
+
+```typescript title="OpenAI tool calls, governed"
+import { track, openaiAdapter } from "@accountability/core";
+
+const t = track(openaiAdapter(openai), {
+  agentId: "billing-agent",
+  endpoint: process.env.ACCOUNTABILITY_API_URL,
+  apiKey: process.env.WARG_API_KEY,
+});
+
+// Tool calls the model emits are now captured and governed automatically,
+// with the same events and hash chain as the gateway.
+```
 
 ## Verify in code
 

@@ -76,6 +76,20 @@ blocked or held, warg returns an Anthropic-shaped error:
 A held call returns HTTP 202 with an `approval_id`; approve it and retry the
 identical call to consume the [grant](/approvals).
 
+## Identity headers
+
+```bash
+x-warg-agent-id: billing-agent
+x-warg-session-id: 7b1f...
+x-warg-authority: user:ops@acme.com
+x-warg-intent: "Resolve billing tickets for July"
+```
+
+<Callout type="info">
+Streaming works. Set `stream=True` and warg tees the SSE stream so the response
+reaches your client in real time while the message is recorded.
+</Callout>
+
 ## What gets recorded
 
 | Event | When |

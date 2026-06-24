@@ -26,7 +26,92 @@ to end.
 
 Use your warg key as the client API key. warg stores your real provider key
 separately (see [environment variables](/environment-variables) and the
-`provider-keys` endpoint) and injects it server-side.
+`provider-keys` endpoint) and injects it server-side, so the upstream key never
+leaves the server and never appears in your agent's environment.
+
+```bash title="store your provider key once"
+curl -X POST https://trywarg.vercel.app/api/provider-keys \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "provider": "openai", "key": "sk-..." }'
+```
+
+## A complete call
+
+The only change from a normal OpenAI call is `base_url`. Everything else, request
+shape, streaming, tools, is forwarded unchanged.
+
+<Tabs groupId="language" items={["OpenAI", "Anthropic", "curl"]} persist>
+
+<Tab value="OpenAI">
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://trywarg.vercel.app/api/gateway/v1",
+    api_key="warg_...",          # your warg key, not your OpenAI key
+    default_headers={
+        "x-warg-agent-id": "billing-agent",
+        "x-warg-session-id": "run_7b1f",
+        "x-warg-authority": "user_42",
+    },
+)
+
+resp = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "Refund order 1042"}],
+)
+```
+</Tab>
+
+<Tab value="Anthropic">
+```python
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url="https://trywarg.vercel.app/api/gateway",
+    api_key="warg_...",
+    default_headers={"x-warg-agent-id": "billing-agent"},
+)
+
+resp = client.messages.create(
+    model="claude-sonnet-4-20250514",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "Refund order 1042"}],
+)
+```
+</Tab>
+
+<Tab value="curl">
+```bash
+curl https://trywarg.vercel.app/api/gateway/v1/chat/completions \
+  -H "Authorization: Bearer $WARG_API_KEY" \
+  -H "x-warg-agent-id: billing-agent" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o",
+    "messages": [{ "role": "user", "content": "Refund order 1042" }]
+  }'
+```
+</Tab>
+
+</Tabs>
+
+On an allowed call you get the provider's response verbatim (same status, same
+body, same streaming), so the gateway is a drop-in. The accountability happens
+out of band: a `llm_completion` event is recorded, plus one event per tool call.
+
+## Identity headers
+
+All headers are optional and have sensible defaults, but setting them makes the
+ledger far more useful.
+
+| Header | Purpose | Default |
+| --- | --- | --- |
+| `x-warg-agent-id` | Which agent (deployment/persona) acted | `default` |
+| `x-warg-session-id` | Groups a run into one hash chain | a new id per request |
+| `x-warg-authority` | The principal the agent acts for | `unknown` |
+| `x-warg-intent` | The declared goal, used for [intent drift](/intent-drift) | none |
 
 ## Request lifecycle
 
@@ -88,6 +173,71 @@ delay your client.
 | block | 403 | no | `blocked` |
 | require approval | 202 | no | `pending` |
 
+### A blocked call (403)
+
+When a policy or trust tier blocks an action, the provider is never called and the
+response carries the decision so your agent can react.
+
+```json
+{
+  "error": {
+    "type": "warg_blocked",
+    "message": "Blocked by policy 'no-prod-deletes'",
+    "decision": {
+      "verdict": "block",
+      "matched_rule": "no-prod-deletes",
+      "reason": "db.delete_record on production is not permitted",
+      "policy_id": "pol_3a9c"
+    }
+  }
+}
+```
+
+### A held call (202)
+
+`require_approval` returns an `approval_id`. Resolve it through the
+[approvals](/approvals) flow, then retry the identical request; the matching grant
+lets it pass once.
+
+```json
+{
+  "status": "pending_approval",
+  "approval_id": "apr_8f2c",
+  "decision": {
+    "verdict": "require_approval",
+    "matched_rule": "high-value-refunds",
+    "reason": "refund amount 4200 exceeds auto-approve threshold"
+  }
+}
+```
+
+## Streaming
+
+Streaming works unchanged. Set `stream: true` and the gateway tees the SSE stream:
+your client receives every chunk with no added latency while warg assembles the
+final completion for the ledger after the stream closes. Tool calls that arrive in
+the stream are governed as they are assembled.
+
+## Tool-call governance
+
+The model's text is never blocked; the *actions* it asks for are. When a response
+contains a tool call, the gateway extracts it, runs it through policy and the trust
+tier, and records one event per call. A held or blocked tool call is recorded with
+the matching status even though the surrounding completion succeeded, so the ledger
+shows exactly which action was stopped and why.
+
+```json title="recorded tool-call event (held)"
+{
+  "action_type": "tool_call",
+  "tool_name": "issue_refund",
+  "inputs": { "order_id": "1042", "amount": 4200 },
+  "status": "pending",
+  "metadata": {
+    "decision": { "verdict": "require_approval", "matched_rule": "high-value-refunds" }
+  }
+}
+```
+
 ## What gets intercepted vs recorded
 
 - **Intercepted (before forwarding):** tool and function calls present in the
@@ -97,10 +247,18 @@ delay your client.
 
 ## Failure behavior
 
-The gateway is designed to keep your agent moving. Recording is fire-and-forget.
-Policy evaluation fails open by default, allowing and noting the error on the
-decision trace; an agent can be configured to fail closed so engine errors
-become blocks.
+The gateway is designed to keep your agent moving.
+
+- **Recording is fire-and-forget.** A failure to persist an event never blocks or
+  delays your client's response.
+- **Policy evaluation fails open by default.** If the engine errors, the call is
+  allowed and the error is noted on the decision trace, so a bug in a rule cannot
+  take your agent down.
+- **Fail-closed is opt-in.** An agent can be configured so that engine errors
+  become blocks instead, for high-stakes deployments that prefer to stop on
+  uncertainty.
+- **Upstream errors pass through.** A 4xx/5xx from OpenAI or Anthropic is returned
+  to your client unchanged and recorded with status `failed`.
 
 ## What to read next
 

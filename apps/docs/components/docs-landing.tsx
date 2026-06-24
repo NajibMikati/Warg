@@ -2,15 +2,15 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
-  CornerDownLeft,
-  FileCode,
+  ArrowBendDownLeft as CornerDownLeft,
+  FileText as FileCode,
   Fingerprint,
   Plug,
-  ScrollText,
+  Scroll as ScrollText,
   ShieldCheck,
-  Undo2,
-  Zap,
-} from "lucide-react";
+  ArrowUUpLeft as Undo2,
+  Lightning as Zap,
+} from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 import { Badge, DocsConsole, type BadgeKind } from "@/components/scenes/console-scene";
 

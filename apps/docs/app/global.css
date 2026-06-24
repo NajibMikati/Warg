@@ -24,23 +24,25 @@
 :root {
   /* warg accent — single indigo */
   --warg-accent: #5b5bd6;
-  --warg-sidebar: #fcfbf9;
+  /* Sidebar is seamless with the page; both use the marketing base (#FCFCFD),
+     matching apps/web --background, not a warm off-white. */
+  --warg-sidebar: #fcfcfd;
 
-  /* Fumadocs overrides — Light */
-  --color-fd-background: #fcfbf9;
+  /* Fumadocs overrides — Light (mirrors apps/web globals.css surfaces) */
+  --color-fd-background: #fcfcfd;
   --color-fd-foreground: #16181d;
-  --color-fd-muted: #f1f0ec;
+  --color-fd-muted: #f0f1f3;
   --color-fd-muted-foreground: #5b5f66;
-  --color-fd-border: #e7e5df;
+  --color-fd-border: #e8e9ec;
   --color-fd-card: #ffffff;
   --color-fd-card-foreground: #16181d;
   --color-fd-popover: #ffffff;
   --color-fd-popover-foreground: #16181d;
   --color-fd-primary: #16181d;
-  --color-fd-primary-foreground: #fcfbf9;
-  --color-fd-secondary: #f1f0ec;
+  --color-fd-primary-foreground: #fcfcfd;
+  --color-fd-secondary: #f0f1f3;
   --color-fd-secondary-foreground: #16181d;
-  --color-fd-accent: #f1f0ec;
+  --color-fd-accent: #f0f1f3;
   --color-fd-accent-foreground: #16181d;
   --color-fd-ring: var(--warg-accent);
 }
