@@ -21,6 +21,9 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "sharp"]
+  },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",
     "@types/mdx": "^2.0.13",

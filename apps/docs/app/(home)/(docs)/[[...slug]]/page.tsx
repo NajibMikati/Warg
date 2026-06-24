@@ -3,6 +3,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layo
 import { notFound } from "next/navigation";
 import { getMDXComponents } from "@/mdx-components";
 import { createRelativeLink } from "fumadocs-ui/mdx";
+import { PageActions } from "@/components/page-actions";
 import type { Metadata } from "next";
 
 export default async function Page(props: PageProps<"/[[...slug]]">) {
@@ -23,7 +24,10 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
       {!isLanding && (
         <>
           <DocsTitle>{page.data.title}</DocsTitle>
-          <DocsDescription>{page.data.description}</DocsDescription>
+          <PageActions path={`/docs${page.url}`} />
+          <DocsDescription className="mb-6 text-base">
+            {page.data.description}
+          </DocsDescription>
         </>
       )}
       <DocsBody>

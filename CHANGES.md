@@ -1,3 +1,43 @@
+# Phase: Docs "Copy page" actions + density refinement (Composio parity)
+
+Added the one thing the docs were missing versus Composio: the per-page "Copy
+page" dropdown (copy as Markdown, view raw Markdown, open in ChatGPT, open in
+Claude), wired to a real per-page `.md` endpoint. Then tightened the page header
+density so body text sits closer to the description, matching Composio's docs.
+
+## Copy page
+
+- `apps/docs/lib/get-llm-text.ts`: renders a docs page to clean Markdown
+  (`getText('processed')` + an MDX/JSX stripper for Callout, Card/Cards, Tabs/Tab,
+  Steps/Step, Accordion, and the landing-only components), prefixed with an H1.
+  Mirrors Composio's `getLLMText` on the same Fumadocs 16 stack.
+- `apps/docs/app/llms.mdx/[[...slug]]/route.ts`: serves that Markdown for one page.
+- `apps/docs/next.config.mjs`: `/:path*.md` rewrite (basePath-aware) so every page
+  is reachable as `/docs/<path>.md`, which the actions fetch.
+- `apps/docs/components/page-actions.tsx`: warg-styled dropdown (rounded hairline
+  control, indigo focus ring, Phosphor icons, monochrome ChatGPT + Claude marks).
+  Copy fetches `<path>.md` to the clipboard; the other three deep-link out. Closes
+  on outside-click/Escape.
+- `apps/docs/app/(home)/(docs)/[[...slug]]/page.tsx`: mounts `<PageActions>` right
+  after `<DocsTitle>` (overlap-title placement, exactly where Composio puts it).
+
+## Density
+
+- `DocsDescription` switched from the default `text-lg mb-8` lede to `text-base
+  mb-6`, so the description reads like documentation (not a marketing subhead) and
+  the first paragraph sits closer to it.
+
+## Local dev
+
+- `apps/docs/.npmrc` + `package.json` (`pnpm.onlyBuiltDependencies`): stop pnpm's
+  pre-run dep check from failing `pnpm dev` on the esbuild/sharp ignored-build gate.
+
+Verified live (`localhost:3066/docs/gateway`): the `.md` endpoint returns clean
+markdown (200), the button sits beside the title, and the menu shows all four
+actions with the correct marks.
+
+---
+
 # Phase: Product-page proportions (no more wide-and-short showcases)
 
 Applied a standing design rule to the marketing product pages: console-table
