@@ -1,15 +1,21 @@
 {
-  "capturedAt": "2026-06-24T21:41:12.112Z",
+  "capturedAt": "2026-06-24T22:06:36.099Z",
   "totals": {
-    "images": 258,
+    "images": 904,
     "consoleRoutes": 24
   },
   "widths": [
+    360,
     390,
+    414,
     768,
+    1024,
+    1280,
     1440
   ],
   "drawerWidths": [
+    390,
+    768,
     1280
   ],
   "themes": [

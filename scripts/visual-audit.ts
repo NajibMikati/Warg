@@ -32,10 +32,10 @@ const WEB = (process.env.BASE_URL ?? "http://localhost:3210").replace(/\/$/, "")
 const DOCS = (process.env.DOCS_URL ?? "http://localhost:3066").replace(/\/$/, "");
 const OUT = path.resolve(process.cwd(), "visual-audit");
 
-// Breakpoints + scale are tunable via env so the run can be fast (default) or
-// exhaustive. Defaults: mobile / tablet / desktop, 1x — quick and shareable.
-const WIDTHS = (process.env.WIDTHS ?? "390,768,1440").split(",").map(Number);
-const DRAWER_WIDTHS = (process.env.DRAWER_WIDTHS ?? "1280").split(",").map(Number);
+// Breakpoints + scale are tunable via env. Default to the full set so every
+// size is covered; run against prod (compiled) keeps it fast.
+const WIDTHS = (process.env.WIDTHS ?? "360,390,414,768,1024,1280,1440").split(",").map(Number);
+const DRAWER_WIDTHS = (process.env.DRAWER_WIDTHS ?? "390,768,1280").split(",").map(Number);
 const SCALE = Number(process.env.SCALE ?? "1");
 const NAV_TIMEOUT = 30_000;
 
@@ -154,15 +154,28 @@ async function settle(page: Page) {
   } catch {
     /* ignore */
   }
-  // Quick scroll to the bottom and back so IntersectionObserver reveals fire.
+  // Step through the whole page so every IntersectionObserver reveal fires
+  // (a single jump misses thresholded observers), then return to the top.
   await page
     .evaluate(async () => {
-      window.scrollTo(0, document.body.scrollHeight);
-      await new Promise((r) => setTimeout(r, 120));
-      window.scrollTo(0, 0);
+      await new Promise<void>((resolve) => {
+        let y = 0;
+        const step = Math.max(280, Math.floor(window.innerHeight * 0.8));
+        const tick = () => {
+          window.scrollTo(0, y);
+          y += step;
+          if (y < document.body.scrollHeight + window.innerHeight) {
+            setTimeout(tick, 40);
+          } else {
+            window.scrollTo(0, 0);
+            setTimeout(resolve, 120);
+          }
+        };
+        tick();
+      });
     })
     .catch(() => {});
-  await page.waitForTimeout(120);
+  await page.waitForTimeout(150);
 }
 
 async function goto(page: Page, url: string): Promise<number> {
@@ -236,6 +249,69 @@ async function captureBase(
         }
       } catch (e) {
         recordSkip(area, route, `error: ${(e as Error).message.split("\n")[0]}`);
+      }
+    }
+    await ctx.close();
+  }
+}
+
+// ── Per-section capture (marketing) ───────────────────────────────────────────
+
+/**
+ * Shoot each top-level section of a page individually. Element screenshots scroll
+ * the section into view first (firing its reveal) and capture its full height even
+ * when taller than the viewport, so nothing scroll-revealed is missed.
+ */
+async function captureSections(
+  area: Shot["area"],
+  base: string,
+  routes: string[],
+  themes: Theme[],
+  widths: number[],
+) {
+  for (const theme of themes) {
+    const ctx = await newCtx(widths[0], theme);
+    const page = await ctx.newPage();
+    for (const route of routes) {
+      const url = base + route;
+      try {
+        const status = await goto(page, url);
+        if (status >= 400) continue;
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 900 });
+          await settle(page);
+          // Outermost sections only (not sections nested inside other sections).
+          let handles = await page.$$("main section:not(section section), main > section");
+          if (handles.length < 2) handles = await page.$$("section:not(section section)");
+          if (handles.length < 2) handles = await page.$$("main > div > *");
+          const dir = path.join(OUT, area, slug(route), "sections");
+          let i = 0;
+          for (const h of handles) {
+            try {
+              const box = await h.boundingBox();
+              if (!box || box.height < 120 || box.width < 80) continue;
+              await h.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
+              await page.waitForTimeout(150);
+              ensureDir(dir);
+              const file = path.join(dir, `${String(i).padStart(2, "0")}-${width}-${theme}.png`);
+              await h.screenshot({ path: file });
+              shots.push({
+                area,
+                group: route,
+                state: `section ${String(i).padStart(2, "0")}`,
+                width,
+                theme,
+                file: path.relative(OUT, file),
+              });
+              i++;
+            } catch {
+              /* skip a single section, keep going */
+            }
+          }
+          log(`✓ sections ${area} ${route} ${width}-${theme} (${i})`);
+        }
+      } catch (e) {
+        recordSkip(area, route, `sections error: ${(e as Error).message.split("\n")[0]}`);
       }
     }
     await ctx.close();
@@ -461,11 +537,12 @@ function scanShots(): Shot[] {
       const route = routeBySlug.get(groupSlug) ?? "/" + groupSlug.replace(/-/g, "/");
       for (const entry of fs.readdirSync(gdir)) {
         const ep = path.join(gdir, entry);
-        if (fs.statSync(ep).isDirectory() && entry === "states") {
+        if (fs.statSync(ep).isDirectory() && (entry === "states" || entry === "sections")) {
           for (const f of fs.readdirSync(ep)) {
             const m = f.match(/^(.*)-(\d+)-(light|dark)\.png$/);
             if (!m) continue;
-            out.push({ area, group: route, state: m[1], width: +m[2], theme: m[3] as Theme, file: path.relative(OUT, path.join(ep, f)) });
+            const state = entry === "sections" ? `section ${m[1]}` : m[1];
+            out.push({ area, group: route, state, width: +m[2], theme: m[3] as Theme, file: path.relative(OUT, path.join(ep, f)) });
           }
         } else if (entry.endsWith(".png")) {
           const m = entry.match(/^(\d+)-(light|dark)\.png$/);
@@ -583,7 +660,7 @@ let browser: import("playwright").Browser;
 async function main() {
   // Comma list, default all: marketing,docs,console,drawers,references.
   const areas = new Set(
-    (process.env.AUDIT_AREAS ?? "marketing,docs,console,drawers,references")
+    (process.env.AUDIT_AREAS ?? "marketing,sections,docs,console,drawers,references")
       .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
@@ -599,6 +676,11 @@ async function main() {
   if (areas.has("marketing")) {
     // Marketing — default theme (no toggle on marketing), all widths.
     await captureBase("marketing", WEB, MARKETING_ROUTES, ["light"], WIDTHS);
+  }
+
+  if (areas.has("sections")) {
+    // Marketing — per-section detail shots so nothing scroll-revealed is missed.
+    await captureSections("marketing", WEB, MARKETING_ROUTES, ["light"], WIDTHS);
   }
 
   if (areas.has("docs")) {
