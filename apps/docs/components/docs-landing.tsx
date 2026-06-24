@@ -12,160 +12,19 @@ import {
   Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { Badge, DocsConsole, type BadgeKind } from "@/components/scenes/console-scene";
 
 /* ==========================================================================
    Docs home — the "fake console" landing.
 
    Composio's docs home is a thin MDX shell mounting custom React sections. This
    is warg's version: a two-column hero (left: headline + compact entry cards;
-   right: an animated mini-console) plus a four-pillar bento. The console mirrors
-   the REAL console palette and event-row layout (see apps/web events-table.tsx)
-   so it reads as the product, not a mock. All motion is CSS (off main thread),
-   transform + opacity only, custom ease-out, short stagger, reduced-motion safe.
+   right: the animated, Rive-ready console scene) plus a four-pillar bento. The
+   console mirrors the REAL console palette and event-row layout (see apps/web
+   events-table.tsx) so it reads as the product, not a mock. Motion is CSS
+   (off main thread), transform + opacity only, custom ease-out, short stagger,
+   reduced-motion safe.
    ========================================================================== */
-
-type BadgeKind = "verified" | "held" | "blocked";
-
-const BADGE: Record<
-  BadgeKind,
-  { label: string; color: string; dot: boolean; check: boolean }
-> = {
-  verified: { label: "Verified", color: "var(--wc-verified)", dot: false, check: true },
-  held: { label: "Held", color: "var(--wc-pending)", dot: true, check: false },
-  blocked: { label: "Blocked", color: "var(--wc-blocked)", dot: true, check: false },
-};
-
-function Badge({ kind }: { kind: BadgeKind }) {
-  const b = BADGE[kind];
-  return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium"
-      style={{
-        color: b.color,
-        borderColor: `color-mix(in srgb, ${b.color} 32%, transparent)`,
-        backgroundColor: `color-mix(in srgb, ${b.color} 10%, transparent)`,
-      }}
-    >
-      {b.dot && (
-        <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ backgroundColor: b.color }}
-        />
-      )}
-      {b.check && <Check size={11} strokeWidth={2.5} />}
-      {b.label}
-    </span>
-  );
-}
-
-type Row = {
-  time: string;
-  agent: string;
-  action: string;
-  kind: BadgeKind;
-  reversal?: boolean;
-};
-
-const ROWS: Row[] = [
-  { time: "14:03:02", agent: "billing-agent", action: "stripe.charge", kind: "verified" },
-  { time: "14:03:05", agent: "billing-agent", action: "stripe.refund", kind: "held" },
-  { time: "14:03:09", agent: "support-agent", action: "slack.post_message", kind: "verified" },
-  { time: "14:03:11", agent: "data-agent", action: "db.delete_record", kind: "blocked" },
-  { time: "14:03:14", agent: "billing-agent", action: "refund.reverse", kind: "verified", reversal: true },
-];
-
-function ConsolePanel() {
-  return (
-    <div
-      className="not-prose overflow-hidden rounded-xl border shadow-sm"
-      style={{
-        backgroundColor: "var(--wc-card)",
-        borderColor: "var(--wc-border)",
-      }}
-    >
-      {/* window chrome */}
-      <div
-        className="flex h-9 items-center justify-between border-b px-3"
-        style={{ backgroundColor: "var(--wc-surface)", borderColor: "var(--wc-border)" }}
-      >
-        <span
-          className="font-mono text-[12px] font-semibold"
-          style={{ color: "var(--wc-fg)" }}
-        >
-          warg <span style={{ color: "var(--wc-accent)" }}>//</span> monitor
-        </span>
-        <span
-          className="inline-flex items-center gap-1.5 font-mono text-[11px]"
-          style={{ color: "var(--wc-muted)" }}
-        >
-          <span
-            className="wc-live-dot h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: "var(--wc-verified)" }}
-          />
-          Live
-        </span>
-      </div>
-
-      {/* column header */}
-      <div
-        className="grid grid-cols-[60px_88px_1fr_auto] items-center gap-2 border-b px-3 py-1.5 font-mono text-[10px] lowercase"
-        style={{ borderColor: "var(--wc-border)", color: "var(--wc-faint)" }}
-      >
-        <span>time</span>
-        <span>agent</span>
-        <span>action</span>
-        <span>status</span>
-      </div>
-
-      {/* rows */}
-      <div>
-        {ROWS.map((r, i) => (
-          <div
-            key={r.time}
-            className="wc-row grid grid-cols-[60px_88px_1fr_auto] items-center gap-2 border-b px-3 py-2 last:border-b-0"
-            style={{ borderColor: "var(--wc-border)", animationDelay: `${i * 90 + 120}ms` }}
-          >
-            <span className="font-mono text-[11px]" style={{ color: "var(--wc-faint)" }}>
-              {r.time}
-            </span>
-            <span
-              className="truncate font-mono text-[11px]"
-              style={{ color: "var(--wc-muted)" }}
-            >
-              {r.agent}
-            </span>
-            <span
-              className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[11.5px]"
-              style={{ color: r.reversal ? "var(--wc-accent)" : "var(--wc-secondary)" }}
-            >
-              {r.reversal && <Undo2 size={11} strokeWidth={2.25} />}
-              <span className="truncate">{r.action}</span>
-            </span>
-            <Badge kind={r.kind} />
-          </div>
-        ))}
-      </div>
-
-      {/* footer: reversal receipt */}
-      <div
-        className="wc-row flex items-center gap-1.5 border-t px-3 py-2 font-mono text-[10.5px]"
-        style={{
-          backgroundColor: "var(--wc-surface)",
-          borderColor: "var(--wc-border)",
-          color: "var(--wc-muted)",
-          animationDelay: `${ROWS.length * 90 + 220}ms`,
-        }}
-      >
-        <Check size={12} strokeWidth={2.5} style={{ color: "var(--wc-verified)" }} />
-        <span>compensate:evt_8f2c</span>
-        <span style={{ color: "var(--wc-faint)" }}>· hash verified</span>
-        <span className="wc-caret ml-0.5" style={{ color: "var(--wc-accent)" }}>
-          ▍
-        </span>
-      </div>
-    </div>
-  );
-}
 
 type Entry = { href: string; title: string; desc: string; icon: ReactNode };
 
@@ -259,7 +118,7 @@ export function DocsHero() {
           ))}
         </div>
       </div>
-      <ConsolePanel />
+      <DocsConsole />
     </section>
   );
 }

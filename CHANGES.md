@@ -1,3 +1,50 @@
+# Phase: Rive-ready docs hero + console-accurate animated fallback
+
+Stood up the Rive runtime integration for the docs hero per the "Rive from zero"
+brief, then upgraded the console scene's look and motion toward the real console.
+No `.riv` asset exists yet, so the deliverable is the runtime shell plus a premium
+fallback that ships today; dropping a `.riv` at the path lights up Rive with no
+scene changes.
+
+## Added
+
+| File | Purpose |
+| --- | --- |
+| `apps/docs/components/rive-canvas.tsx` | Isolated `useRive` canvas, dynamically imported so the ~78KB WASM is its own chunk. Drives the `inView` / `hover` input convention, `Fit.Layout`, null-checked inputs, `rive.cleanup()` on unmount. |
+| `apps/docs/components/rive-scene.tsx` | Reusable `<RiveScene>`: lazy + SSR-safe (`next/dynamic`, `ssr:false`), explicit-size box (fallback defines size, canvas overlays — never 0x0), `IntersectionObserver → active` (once), hover wiring, `prefers-reduced-motion` static, REQUIRED fallback shown until/unless Rive loads. `src` omitted ⇒ fallback only, no WASM, no fetch. |
+| `apps/docs/components/scenes/console-scene.tsx` | The docs-hero console scene + its upgraded fallback. `CONSOLE_RIVE_SRC` is the single switch to enable a future `.riv`. |
+
+## Console fallback — closer to the real console
+
+| Detail | Before | After |
+| --- | --- | --- |
+| Columns | time · agent · action · status | `#` index · time · `agent · action` · cost · status (mirrors `apps/web/app/console/events-table.tsx`) |
+| Entrance | runs on mount | gated to viewport entry (`.wc-stream` on `inView`), ~80ms stagger |
+| Motion idea | rows stream in | one coherent idea — "warg captures live": rows stream in, a single indigo capture-scan sweeps the feed once on enter, live dot pulses, reversal receipt caret blinks |
+| Hover | none on the panel | 2px lift + indigo hairline + soft indigo shadow (gated to fine pointers) |
+| Reduced motion | static rows | static composed frame, scan/stream/hover all disabled |
+
+Motion follows the `skills-main` standards: transform + opacity only, custom
+`cubic-bezier(0.23, 1, 0.32, 1)` ease-out, `will-change: transform`, CSS off the
+main thread, durations restrained.
+
+## Modified
+
+| File | Reason |
+| --- | --- |
+| `apps/docs/components/docs-landing.tsx` | Hero now renders `<DocsConsole />`; shares the `Badge` primitive from the console scene. |
+| `apps/docs/app/global.css` | Added `--wc-*` console tokens (mirroring the real palette) and the gated stream / capture-scan / panel-hover motion, all reduced-motion safe. |
+| `apps/docs/package.json` | Added `@rive-app/react-canvas` (React 19 supported since 4.17.10). |
+
+## Notes
+
+- Build green (43 static pages). Existing web/core suites untouched (only
+  `apps/docs` changed).
+- The `warg-docs` Vercel project is CLI-deployed, not git-triggered, so it is
+  shipped with `cd apps/docs && vercel --prod`.
+
+---
+
 # Phase: Docs shell — port Composio's chrome decisions (global.css → warg tokens)
 
 Audited our docs shell line-by-line against the Composio reference's `app/global.css`,
