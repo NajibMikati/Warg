@@ -172,7 +172,7 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
           {/* Rules affecting this agent */}
           <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <SectionLabel>Rules affecting this agent</SectionLabel>
               <Link
                 href="/console/governance/rules"
@@ -214,7 +214,7 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
           {/* Trust tier */}
           <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <SectionLabel>Trust tier</SectionLabel>
               <Link
                 href="/console/governance/tiers"
@@ -257,7 +257,7 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
           {/* Recent runs */}
           <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <SectionLabel>Recent runs</SectionLabel>
               <Link
                 href={eventsHref}
@@ -315,7 +315,7 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
           {/* Recent activity */}
           <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <SectionLabel>Recent activity</SectionLabel>
               <Link
                 href={eventsHref}

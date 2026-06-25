@@ -29,8 +29,6 @@ import { CostTable, SectionHeader, Stat, fmtInt, type CostRow } from "./cost-tab
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 10000;
-// Mirrors TOP_RUNS in /api/costs — used only to title the list when it's capped.
-const TOP_RUNS = 20;
 
 const RANGES = [
   { key: "1h", label: "1h", ms: 60 * 60_000 },
@@ -187,7 +185,7 @@ export default function CostsPage() {
     ),
     bucket: r,
   }));
-  const runsTitle = (data?.runs.length ?? 0) >= TOP_RUNS ? `Top ${TOP_RUNS} by cost` : "Top runs by cost";
+  const runsTitle = "Top runs by cost";
 
   return (
     <div className="flex h-full flex-col">
@@ -230,9 +228,7 @@ export default function CostsPage() {
           <section>
             <SectionHeader
               right={
-                windowText ? (
-                  <span className="font-mono text-[11px] tabular-nums text-faint">{windowText}</span>
-                ) : undefined
+                windowText ? <span className="text-[12px] text-faint">{windowText}</span> : undefined
               }
             >
               Spend over time

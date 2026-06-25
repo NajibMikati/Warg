@@ -94,8 +94,10 @@ status colors only on status; nothing else gets color.
 
 - **Sans:** Inter (`--font-sans`, loaded via `next/font`). **`tabular-nums` is ALWAYS
   ON** (set on `body`) so digits align and never jitter on live updates.
-- **Mono:** Geist Mono / JetBrains Mono (`--font-mono`) for **ALL data**: ids,
-  hashes, `agent_id`s, amounts, timestamps, counts, code.
+- **Mono:** Geist Mono / JetBrains Mono (`--font-mono`) for **machine values only**:
+  ids, hashes, `agent_id`s, keys, costs, token counts, model strings, code, and raw
+  timestamps inside log rows. Human-readable prose (date ranges, sentence labels,
+  window summaries) is Inter — see "Mono is for machine values only" below.
 - Inter is tuned: `font-feature-settings: "cv02","cv03","cv04","cv11"`, negative base
   tracking. Max **3 font sizes per component**.
 
@@ -108,11 +110,26 @@ status colors only on status; nothing else gets color.
 | h2        | 16 / 22 / 600 / -0.011em   | Section / card heading                |
 | body      | 14 / 21 / 400              | Default reading text                  |
 | body-med  | 14 / 21 / 500              | Emphasized body, labels-in-row        |
-| label     | 12 / 16 / 500 / +0.04em    | UPPERCASE section labels, muted       |
+| section   | 13 / 18 / 400              | Section labels (sentence-case, quiet) |
 | meta      | 12 / 16 / 400              | Timestamps, captions, hints           |
 | mono-data | 13 / 20 / 450              | All technical/data values (mono)      |
 
 Always use four emphasis tiers per screen — never a flat single grey.
+
+### Section labels — quiet, never stamped
+
+Section headers are sentence-case Inter, 13px, weight 400, `text-secondary`, no
+letter-spacing, no background, no filled bar. They sit on the page ground above
+their content. A label names the section; it does not announce it. NEVER all-caps
++ tracked + filled-grey-bar — that is the canonical AI-dashboard slop pattern and
+is banned. Use the `SectionLabel` primitive; do not hand-roll header bars.
+
+### Mono is for machine values only
+
+JetBrains Mono renders ONLY machine values: hashes, IDs, keys, costs, token
+counts, model strings, raw timestamps inside log rows. Human-readable prose — date
+ranges, sentence labels, descriptions, window summaries like "Jun 8, 01:09–01:22" —
+is ALWAYS Inter. If a human reads it as a sentence, it is not mono.
 
 ---
 
@@ -184,8 +201,12 @@ neutral shadow because they genuinely float above the application.
 - Use skeleton screens (content-shaped grey placeholders), never spinners.
 - Use optimistic UI for toggles/approve-deny/theme; reconcile after.
 - Show keyboard hints in `text-faint` next to actions that have shortcuts.
+- ✅ Use quiet sentence-case `SectionLabel` text sitting on the page ground.
+- ✅ Reserve mono for hashes, IDs, costs, tokens, keys, model strings.
 
 **Don't (FORBIDDEN anti-patterns)**
+- ❌ Section labels in ALL-CAPS, letter-spaced, on a filled grey bar.
+- ❌ Human-readable dates or prose rendered in JetBrains Mono.
 - ❌ Gradients · glassmorphism / backdrop-blur · glow / colored shadows
 - ❌ Box-shadow used for elevation (use borders + surface contrast)
 - ❌ Scale-on-hover or bounce (press `scale(0.98)` only)

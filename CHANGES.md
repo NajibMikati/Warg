@@ -1,3 +1,63 @@
+# Phase: Kill the all-caps "stamp" section labels; codify the rule
+
+The most AI-slop pattern in the console was the section header: ALL-CAPS,
+letter-spaced labels on a filled grey bar ("SPEND OVER TIME", "BY AGENT"). Fixed
+at the root so every page inherits it, de-mono'd human-readable dates, and wrote
+both rules into DESIGN.md as contract.
+
+## What changed
+
+- `components/ui/typography.tsx` — `SectionLabel` rewritten: sentence-case
+  (caller passes "Spend over time", not caps), `text-[13px]`, `font-normal`,
+  `text-secondary`, no letter-spacing, no background, no bar. Same name/API, so
+  the change cascades to every caller (costs, console home, agent detail, rule
+  drawer) at once.
+- `costs/cost-table.tsx` — `SectionHeader` is now a plain label on the page
+  ground (no `bg-surface` bar). `CostTable` restructured: label sits ABOVE a
+  single bordered table (one level of containment, no filled header strip). This
+  also flows to the marketing product showcase that reuses it.
+- `costs/page.tsx` — the spend window ("Jun 8, 01:09–01:22") is now Inter
+  (`text-faint`, 12px), not mono — it is prose, not a machine value. Runs title
+  dropped the count ("Top runs by cost").
+- `console/page.tsx` (4) + `agents/[agentId]/agent-detail.tsx` (4) — removed the
+  `bg-surface` fill from every section header bar; labels are now quiet text with
+  a hairline, no grey stamp.
+- `DESIGN.md` §3 + §7 — two rules codified (below), and the stale lines that said
+  "mono for timestamps" and "UPPERCASE section labels" were corrected.
+
+Out of scope (flagged for a follow-up): hand-rolled `<h2 uppercase tracking>`
+headings that don't use `SectionLabel` (evidence-panel, runs, reversibility,
+tiers, integrity) and the sidebar nav group eyebrows — the new DESIGN.md rule now
+makes them non-compliant, but they're outside this task's `SectionLabel` steps.
+
+## Before / After
+
+| Area | Before | After |
+| --- | --- | --- |
+| `SectionLabel` primitive | `text-[11px] font-medium uppercase tracking-[0.05em] text-muted` | `text-[13px] font-normal text-secondary` (sentence-case, no tracking, no bar) |
+| cost-table `SectionHeader` | label on a filled `bg-surface` bar with `border-b` | plain label on page ground, no bar |
+| cost-table `CostTable` | header bar inside the bordered card (frame + bar) | label above + one bordered table beneath |
+| costs/page chart label | "SPEND OVER TIME" (caps via primitive) | "Spend over time" (quiet) |
+| costs/page window subline | `font-mono text-[11px]` "Jun 8, 01:09–01:22" | `text-faint text-[12px]` Inter (prose) |
+| costs/page runs title | "Top 20 by cost" | "Top runs by cost" (count dropped) |
+| console/page "Recent activity" | filled grey bar header | hairline header, no fill |
+| console/page "Activity" | filled grey bar header | hairline header, no fill |
+| console/page "By action" | filled grey bar header | hairline header, no fill |
+| console/page "By outcome" | filled grey bar header | hairline header, no fill |
+| agent-detail "Rules affecting this agent" | filled grey bar header | hairline header, no fill |
+| agent-detail "Trust tier" | filled grey bar header | hairline header, no fill |
+| agent-detail "Recent runs" | filled grey bar header | hairline header, no fill |
+| agent-detail "Recent activity" | filled grey bar header | hairline header, no fill |
+| rule-drawer "When"/"Then"/"On evaluation error" | caps via primitive | quiet sentence-case (root fix) |
+| agent-detail/console/cost-table callers | already sentence-case strings | render sentence-case (caps was the primitive) |
+| DESIGN.md §3 mono bullet | "mono for ... timestamps, counts" | "machine values only; prose is Inter" |
+| DESIGN.md §3 scale table | "label · UPPERCASE section labels" | "section · sentence-case, quiet" |
+| DESIGN.md §3 | — | + "Section labels — quiet, never stamped" |
+| DESIGN.md §3 | — | + "Mono is for machine values only" |
+| DESIGN.md §7 | — | + 2 do's / 2 don'ts on labels + mono |
+
+---
+
 # Phase: Console Costs page to A+ (resolve, consolidate, Stripe-grade)
 
 A focused pass to take the Costs page from "good redesign" to resolved. The big

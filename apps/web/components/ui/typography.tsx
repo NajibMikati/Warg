@@ -20,6 +20,13 @@ export function PageTitle({
   );
 }
 
+/*
+ * Section label — quiet, never stamped. Sentence-case Inter, 13px, weight 400,
+ * text-secondary, NO letter-spacing, NO background, NO filled bar. It names a
+ * section; it does not announce it. Callers pass sentence case ("Spend over
+ * time"), not caps. The all-caps + tracked + filled-grey-bar treatment is the
+ * canonical AI-dashboard slop pattern and is banned — see DESIGN.md §3/§7.
+ */
 export function SectionLabel({
   children,
   className,
@@ -28,14 +35,7 @@ export function SectionLabel({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "text-[11px] font-medium uppercase tracking-[0.05em] text-muted",
-        className,
-      )}
-    >
-      {children}
-    </div>
+    <div className={cn("text-[13px] font-normal text-secondary", className)}>{children}</div>
   );
 }
 
