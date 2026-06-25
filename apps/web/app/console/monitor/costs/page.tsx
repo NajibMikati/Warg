@@ -30,10 +30,13 @@ import { cn } from "@/lib/utils";
 
 const POLL_MS = 10000;
 
+// 24h / 7d / 30d only. Each maps to a server-side window + coupled bucket
+// granularity (see /api/costs). No 1y / all-time: not enough data to populate
+// them, and a control that renders a flat line is worse than no control.
 const RANGES = [
-  { key: "1h", label: "1h", ms: 60 * 60_000 },
-  { key: "24h", label: "24h", ms: 24 * 60 * 60_000 },
-  { key: "7d", label: "7d", ms: 7 * 24 * 60 * 60_000 },
+  { key: "24h", label: "24h" },
+  { key: "7d", label: "7d" },
+  { key: "30d", label: "30d" },
 ] as const;
 type RangeKey = (typeof RANGES)[number]["key"];
 
@@ -48,7 +51,6 @@ interface SeriesPoint {
   t: string;
   costUsd: number;
   calls: number;
-  totalTokens: number;
 }
 interface CostData {
   totals: Bucket;
@@ -56,26 +58,27 @@ interface CostData {
   models: (Bucket & { model: string })[];
   runs: (Bucket & { session_id: string; agent_id: string; started: string })[];
   series: SeriesPoint[];
+  range: RangeKey;
   from: string | null;
   to: string | null;
-  granularity: string | null;
-  spanMs: number;
+  bucketMs: number;
   scanned: number;
 }
 
-function fmtWindow(from: string | null, to: string | null): string {
-  if (!from || !to) return "";
-  const f = new Date(from);
-  const t = new Date(to);
-  const day = (x: Date) => x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const p = (n: number) => String(n).padStart(2, "0");
-  const hm = (x: Date) => `${p(x.getHours())}:${p(x.getMinutes())}`;
-  return f.toDateString() === t.toDateString() ? `${day(f)}, ${hm(f)}–${hm(t)}` : `${day(f)} – ${day(t)}`;
+/** Human window summary — Inter prose, never a mono timestamp range. */
+function windowSummary(range: RangeKey, to: string | null): string {
+  if (range === "7d") return "Last 7 days";
+  if (range === "30d") return "Last 30 days";
+  const d = to ? new Date(to) : new Date();
+  return `Last 24 hours · ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
+// One hairline-bordered track wrapping the three segments; gap-px reveals the
+// border between them. Press feedback is transform-only (occasional action,
+// minimal motion), gated by motion-safe for reduced-motion users.
 function RangeControl({ value, onChange }: { value: RangeKey; onChange: (k: RangeKey) => void }) {
   return (
-    <div className="inline-flex h-[26px] items-center rounded-md border border-border bg-surface p-0.5">
+    <div className="inline-flex h-[26px] items-center gap-px overflow-hidden rounded-md border border-border bg-border">
       {RANGES.map((r) => {
         const active = r.key === value;
         return (
@@ -85,10 +88,8 @@ function RangeControl({ value, onChange }: { value: RangeKey; onChange: (k: Rang
             aria-pressed={active}
             onClick={() => onChange(r.key)}
             className={cn(
-              "ui-press rounded px-2 py-0.5 font-mono text-[11.5px] leading-none tabular-nums outline-none",
-              active
-                ? "border border-border bg-card text-foreground"
-                : "border border-transparent text-muted hover:text-foreground",
+              "inline-flex h-full items-center px-2.5 font-mono text-[11.5px] leading-none tabular-nums outline-none transition-transform duration-[120ms] ease-out motion-safe:active:scale-[0.98]",
+              active ? "bg-card text-foreground" : "bg-surface text-muted hover:text-foreground",
             )}
           >
             {r.label}
@@ -105,13 +106,17 @@ export default function CostsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" });
+      const res = await fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}&range=${range}`, {
+        cache: "no-store",
+      });
       setData((await res.json()) as CostData);
     } catch {
       /* keep last good */
     }
-  }, []);
+  }, [range]);
 
+  // Refetch (and reset the poll) whenever the range changes — the server re-windows
+  // and re-buckets, so the chart visibly changes per range. Real filtering, no fakes.
   useEffect(() => {
     void load();
     const id = setInterval(() => void load(), POLL_MS);
@@ -121,44 +126,34 @@ export default function CostsPage() {
   const loading = data === null;
   const t = data?.totals;
   const avg = t && t.calls > 0 ? t.costUsd / t.calls : 0;
+  const emptyRange = !loading && t != null && t.calls === 0;
 
-  // A range control is only honest when more than one range shows a different
-  // view; with all data inside the smallest range, render the window as plain
-  // text and omit the control entirely.
-  const spanMs = data?.spanMs ?? 0;
-  const multiRange = spanMs >= RANGES[0].ms;
-  const toMs = data?.to ? Date.parse(data.to) : null;
-  const cutoff = multiRange && toMs != null ? toMs - (RANGES.find((r) => r.key === range)?.ms ?? 0) : null;
-
-  const visibleSeries = useMemo(() => {
-    const s = data?.series ?? [];
-    return cutoff == null ? s : s.filter((p) => Date.parse(p.t) >= cutoff);
-  }, [data?.series, cutoff]);
-
+  // Plot the server's zero-filled series directly (no client-side rebucketing).
   const chartData: ChartPoint[] = useMemo(
     () =>
-      visibleSeries.map((s) => ({
+      (data?.series ?? []).map((s) => ({
         t: s.t,
         value: s.costUsd,
         meta: [{ label: "calls", value: fmtInt(s.calls) }],
       })),
-    [visibleSeries],
+    [data?.series],
   );
 
-  const windowText =
-    cutoff != null && data?.to
-      ? fmtWindow(new Date(cutoff).toISOString(), data.to)
-      : fmtWindow(data?.from ?? null, data?.to ?? null);
+  const windowText = windowSummary(range, data?.to ?? null);
 
+  // Granularity-aware axis: derive the label format from the server bucket width.
+  const bucketMs = data?.bucketMs ?? 60 * 60_000;
   const fmtAxisX = useCallback(
     (iso: string) => {
       const x = new Date(iso);
-      const p = (n: number) => String(n).padStart(2, "0");
-      return spanMs < 36 * 60 * 60_000
-        ? `${p(x.getHours())}:${p(x.getMinutes())}`
-        : x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      if (bucketMs <= 60 * 60_000) {
+        const p = (n: number) => String(n).padStart(2, "0");
+        return `${p(x.getHours())}:${p(x.getMinutes())}`;
+      }
+      if (bucketMs < 24 * 60 * 60_000) return x.toLocaleDateString("en-US", { weekday: "short" });
+      return x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     },
-    [spanMs],
+    [bucketMs],
   );
 
   const agentRows: CostRow[] = (data?.agents ?? []).map((a) => ({
@@ -193,7 +188,7 @@ export default function CostsPage() {
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
         <span className="text-[13px] font-medium">Costs</span>
         <div className="ml-auto flex items-center gap-2">
-          {multiRange && <RangeControl value={range} onChange={setRange} />}
+          <RangeControl value={range} onChange={setRange} />
           <button
             onClick={() => void load()}
             aria-label="Refresh"
@@ -226,17 +221,12 @@ export default function CostsPage() {
 
           {/* 2 — Spend over time (borderless: breathes on the page) */}
           <section>
-            <SectionHeader
-              right={
-                windowText ? <span className="text-[12px] text-faint">{windowText}</span> : undefined
-              }
-            >
-              Spend over time
-            </SectionHeader>
+            <SectionHeader>Spend over time</SectionHeader>
+            <p className="mt-0.5 text-[12px] text-faint">{windowText}</p>
             <div className="pt-3">
               {loading ? (
                 <Skeleton className="h-[176px] w-full" />
-              ) : chartData.length >= 2 ? (
+              ) : (
                 <TrendChart
                   data={chartData}
                   variant="area"
@@ -244,10 +234,11 @@ export default function CostsPage() {
                   formatValue={fmtUsd}
                   ariaLabel="Cost over time"
                 />
-              ) : (
-                <div className="flex h-[176px] items-center justify-center text-center text-[12.5px] text-muted">
-                  Not enough time spread to chart a trend yet.
-                </div>
+              )}
+              {emptyRange && (
+                <p className="mt-2 text-center text-[12.5px] text-muted">
+                  No attributable spend in this range.
+                </p>
               )}
             </div>
           </section>
@@ -277,7 +268,7 @@ export default function CostsPage() {
 
           <p className="text-[11.5px] leading-relaxed text-faint">
             Derived at read time from recorded <span className="font-mono">llm_completion</span> token usage at
-            provider list prices. Scanned {data ? fmtInt(data.scanned) : "—"} recent events.
+            provider list prices. Scanned {data ? fmtInt(data.scanned) : "—"} events in the selected range.
           </p>
         </div>
       </div>

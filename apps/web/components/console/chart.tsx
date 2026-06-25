@@ -101,7 +101,10 @@ export function TrendChart({
     return <div style={{ height }} aria-hidden className="w-full" />;
   }
 
-  const axisTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-mono)" };
+  // Time axis labels are human-readable, so Inter (sans); the money axis is a
+  // machine value, so JBM mono. (DESIGN §3: axis time labels are Inter, not mono.)
+  const xTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-sans)" };
+  const yTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-mono)" };
   const common = (
     <>
       <CartesianGrid stroke={c.border} strokeDasharray="0" vertical={false} />
@@ -110,7 +113,7 @@ export function TrendChart({
         tickFormatter={formatX}
         tickLine={false}
         axisLine={false}
-        tick={axisTick}
+        tick={xTick}
         minTickGap={28}
         tickMargin={8}
       />
@@ -119,7 +122,7 @@ export function TrendChart({
         tickFormatter={formatValue}
         tickLine={false}
         axisLine={false}
-        tick={axisTick}
+        tick={yTick}
         tickMargin={6}
       />
       <Tooltip
@@ -186,9 +189,7 @@ function ChartTooltip({
   const point = payload[0].payload;
   return (
     <div className="pointer-events-none min-w-[120px] rounded-md border border-border-strong bg-card px-2.5 py-2">
-      <div className="mb-1 font-mono text-[10.5px] uppercase tracking-wide text-faint">
-        {formatX(label ?? point.t)}
-      </div>
+      <div className="mb-1 text-[11px] text-faint">{formatX(label ?? point.t)}</div>
       <div className="font-mono text-[13px] font-medium tabular-nums text-accent">
         {formatValue(point.value)}
       </div>

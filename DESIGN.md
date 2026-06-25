@@ -129,7 +129,9 @@ is banned. Use the `SectionLabel` primitive; do not hand-roll header bars.
 JetBrains Mono renders ONLY machine values: hashes, IDs, keys, costs, token
 counts, model strings, raw timestamps inside log rows. Human-readable prose — date
 ranges, sentence labels, descriptions, window summaries like "Jun 8, 01:09–01:22" —
-is ALWAYS Inter. If a human reads it as a sentence, it is not mono.
+is ALWAYS Inter. If a human reads it as a sentence, it is not mono. **Window summaries
+("Last 7 days") and chart axis time labels are Inter, not mono** — only the value axis
+(costs/tokens) stays mono.
 
 ---
 
@@ -207,6 +209,7 @@ neutral shadow because they genuinely float above the application.
 **Don't (FORBIDDEN anti-patterns)**
 - ❌ Section labels in ALL-CAPS, letter-spaced, on a filled grey bar.
 - ❌ Human-readable dates or prose rendered in JetBrains Mono.
+- ❌ Show a time-range option the backend can't filter — fake ranges are slop.
 - ❌ Gradients · glassmorphism / backdrop-blur · glow / colored shadows
 - ❌ Box-shadow used for elevation (use borders + surface contrast)
 - ❌ Scale-on-hover or bounce (press `scale(0.98)` only)
@@ -232,6 +235,24 @@ neutral shadow because they genuinely float above the application.
 - Sidebar collapses to the icon rail on narrow widths; panel is toggle-able.
 - Touch targets ≥ 36px. Tables scroll horizontally rather than reflow; key columns
   stay pinned where possible.
+
+### Time ranges & bucketing
+
+Any time-series view (Costs, Activity, Rule activity, Overview charts) uses a segmented
+range control (**24h / 7d / 30d**) in the toolbar right-cluster, paired with refresh so
+the right side reads as one cluster: `[ 24h · 7d · 30d ] [⟲]`. The track is one
+hairline-bordered container; segments divide with `gap-px`; selected = `bg-card` +
+`text-foreground`, unselected = `text-muted` hover `text-foreground`; mono 11.5px. Press
+feedback is `transition-transform 120ms` + `active:scale-[0.98]` only (occasional action,
+minimal motion), gated by `motion-safe`.
+
+Range and bucket granularity are **COUPLED and derived**, never independent:
+**24h → hourly, 7d → 6-hour, 30d → daily**. The series is **zero-filled** across the full
+window so axes stay stable with sparse data (no gaps, no NaN). The window summary is human
+prose in Inter ("Last 7 days"), never a mono timestamp range. A range control must always
+drive **real server-side filtering** (`/api/costs?range=…` → `EventQuery.from/.to`) — never
+render a range option the data/endpoint can't actually serve. No decorative ranges; ship
+only the ranges there's data to populate (architecture stays range-generic for later).
 
 ---
 

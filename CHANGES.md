@@ -1,3 +1,68 @@
+# Phase: Real time-range control on Costs (24h / 7d / 30d)
+
+The Costs page showed "spend over time" with no range control: the API scanned the
+most-recent 5000 events and the chart bucketed whatever window they happened to span,
+so the date subline ("Jun 8, 01:09–01:22") was just the min/max of demo data, not a
+selected range. Made the range real, end to end — the control now drives server-side
+`from`/`to` filtering and the series is bucketed at a granularity coupled to the range.
+
+## What changed
+
+- `api/costs/route.ts` — accepts `range` ("24h" | "7d" | "30d", default/unknown → "24h").
+  Computes an aligned `[from, to]` window and queries `getStore().query({ from, to, limit })`
+  (the store applies `.gte/.lte`); a defensive clamp keeps aggregates correct even if a
+  backend ignores the bounds. Range and bucket granularity are **coupled and derived**
+  (24h→hourly/24pts, 7d→6-hour/28pts, 30d→daily/30pts). Returns a **zero-filled**
+  `series: { t, costUsd, calls }[]` plus `range`, `from`, `to`, `bucketMs`. Totals/agents/
+  models/runs are computed over the same windowed events. Dropped the old adaptive
+  `buildSeries`/`SERIES_UNITS` and the `granularity`/`spanMs` fields.
+- `costs/page.tsx` — `range` state (default "24h"); refetch `?range=${range}` on change and
+  keep the 10s poll. The segmented control is always shown (no more "omit when one range
+  fits"): one hairline track, `gap-px` dividers, JBM 11.5px, selected `bg-card`+`text-foreground`,
+  unselected `text-muted` hover `text-foreground`, press = `transition-transform 120ms` +
+  `motion-safe:active:scale-[0.98]` only. The window subline now derives from the range as
+  human Inter prose ("Last 24 hours · Jun 25" / "Last 7 days" / "Last 30 days") under the
+  label. Chart plots the server `series` directly (no client rebucket); axis format is derived
+  from `bucketMs` (≤1h → HH:mm, <24h → weekday, else "Jun 8"). Empty range renders the flat
+  zero-filled $0 axis + "No attributable spend in this range."
+- `components/console/chart.tsx` — X-axis (time) ticks are now Inter (`var(--font-sans)`);
+  Y-axis (money) stays mono. Tooltip time label switched from mono-uppercase to Inter.
+- `DESIGN.md` §3 / §7 / §8 — codified the time-range + bucketing pattern (below).
+
+## Verified (chart re-buckets on switch — same console account)
+
+| Range | Buckets | Axis labels | Render |
+| --- | --- | --- | --- |
+| 24h | 24 × 1h | `17:00 … 13:00` (HH:mm) | flat $0 + "No attributable spend in this range." (data is older) |
+| 7d | 28 × 6h | weekday (`Mon`) | flat $0 + empty line (data is older) |
+| 30d | 30 × 1d | `May 28 … Jun 25` | $0.7621 spike at Jun 8; strip + breakdowns populate |
+
+API confirms real filtering: `range=24h` → `bucketMs 3600000, 24 pts`; `7d` →
+`21600000, 28 pts`; `30d` → `86400000, 30 pts, 337 calls, $0.7621`. eslint (no repo
+config — interactive setup prompt, same as prior phases) n/a; `web test` 151 passed;
+`web build` passed.
+
+## Before / After
+
+| Area | Before | After |
+| --- | --- | --- |
+| `/api/costs` window | most-recent 5000 events (no time bound) | time-windowed `[from,to]` from `range`, limit kept as safety cap |
+| `/api/costs` bucketing | adaptive width from observed span (~12–40 pts) | coupled to range: 24h→hourly, 7d→6h, 30d→daily |
+| `/api/costs` series | sparse, span-derived, could be empty | zero-filled across full window (stable axis, no NaN) |
+| `/api/costs` payload | `+granularity, spanMs` | `+range, from, to, bucketMs` (granularity/spanMs removed) |
+| Range control | omitted unless data spanned >1h (1h/24h/7d) | always shown, real 24h/7d/30d, server-filtered |
+| Control treatment | `p-0.5` track, `ui-press` (scale .97 + colors) | `gap-px` track, transform-only `120ms` + `motion-safe:active:scale-[0.98]` |
+| Window subline | client min/max of demo data ("Jun 8, 01:09–01:22") | derived prose ("Last 24 hours · Jun 25", "Last 7 days", "Last 30 days") |
+| Chart data | client-side rebucket/filter of raw series | server `series` plotted directly |
+| Chart X axis | mono ticks, span-derived format | Inter ticks, `bucketMs`-derived format |
+| Chart tooltip time | `font-mono uppercase tracking` | Inter, sentence case |
+| Empty range | "Not enough time spread to chart a trend yet." | flat $0 axis + "No attributable spend in this range." |
+| DESIGN.md §3 | — | + "window summaries & axis time labels are Inter, not mono" |
+| DESIGN.md §7 | — | + ❌ "don't show a time-range option the backend can't filter" |
+| DESIGN.md §8 | — | + "Time ranges & bucketing" subsection (coupled, zero-filled, real filtering) |
+
+---
+
 # Phase: Kill the all-caps "stamp" section labels; codify the rule
 
 The most AI-slop pattern in the console was the section header: ALL-CAPS,
