@@ -1,3 +1,81 @@
+# Phase: Approvals — notification stack → real triage queue
+
+Approvals is the live demo of warg's whole thesis (intercept before it reaches your tools).
+It was a flat vertical stack of 27 near-identical full cards, each raw-dumping
+`JSON.stringify(inputs)`, with Approve in off-system green. It gave nothing to *decide with*
+— no blast radius, no inverse, no actor trust — and no triage. Rebuilt it as a triage queue
+with a decide-with-context detail surface. (Audit gate: `APPROVALS-REDESIGN.md`, approved.)
+
+Decision semantics are untouched: approve → armed one-shot retry grant; deny → blocked; the
+held event is never rewritten; Realtime + 5s poll + the Slack-decided absorption all preserved.
+
+## What changed
+
+- `api/approvals/route.ts` — **one read-only enrichment**: each pending item now carries a
+  `reversibility` object (`classification`, `inverse_action`, `inverse_preview`, `note`),
+  computed by loading the account's reversibility rule map **once** (`loadRules`) and
+  classifying each held action in memory (`classifyEvent` + `buildInverse` + `previewCall`).
+  This lives only in the dashboard **GET** — never on the SDK/gateway/decision path — and
+  changes no decision semantics. It's what lets the reviewer see "compensable · inverse
+  charge(…)" vs "irreversible" before deciding.
+- `approvals/approval-card.tsx` — reworked into the shared decision pieces:
+  - `ApprovalRow` (new): compact triage row — age · agent · action · the trigger value · rule
+    summary · trust chip. Dense, scannable, whole queue visible.
+  - `ApprovalCard` (same `{item,busy,onDecide,decided}` contract — marketing showcase keeps
+    working): now a **decide-with-context** surface — matched rule, **If approved** blast-radius
+    key/value summary (raw JSON behind a collapsed `view raw`), **If it's wrong** reversibility/
+    inverse callout (irreversible shown prominently in red), **Agent trust** (tier + tampered),
+    reasoning. Optional `trust` / `groupCount` props degrade away for marketing.
+  - **Approve is now `bg-accent` (indigo), not `bg-verified` green** — the one-accent fix.
+- `approvals/page.tsx` — rebuilt as the triage shell: list rail + detail pane (inline
+  ≥1024px via `lg:grid-cols-[340px_1fr]`, dim-backdrop drawer below), **sort** (oldest /
+  highest-value), **group-identical** (same agent+action+inputs collapse to one `×N` row;
+  one decision applies to the whole group), agent filter kept, trust joined once from
+  `/api/governance/trust`. Right-sized: 0 = calm empty; 1 = single detail, no queue chrome;
+  many = full triage. `prefers-reduced-motion` respected (no row-select animation; drawer is
+  `motion-reduce:transition-none`).
+- `DESIGN.md` — added the **action-color spec** (§2: Approve=accent, Deny=blocked/tampered red,
+  no ad-hoc greens; green is a verdict, not a button) and the **decision-surface** note
+  (§4: show blast radius + inverse + actor trust, never just the trigger; raw collapses).
+
+## New API field (read-only, off the agent path)
+
+`approvals[].reversibility = { classification, inverse_action, inverse_preview, note }` on
+`GET /api/approvals`. Sourced from the existing reversibility rule map; one extra small read
+per GET; present only on the dashboard read path. No write path, gateway, or decision logic
+touches it. Trust context is **not** a new field — it's joined client-side from the existing
+`/api/governance/trust` (kept off the 5s poll because it runs `verifyChain`).
+
+## Verified
+
+- `web test` 151 passed; `web build` passed; lints clean.
+- Live against the console account (27 pending, agent `clothing-support`): rows render
+  "18 days · clothing-support · issue_refund · $110.00 · amount_usd >= 45 · trusted · 114
+  tampered"; detail shows blast radius (`reason / order_id / amount_usd`), "Compensable ·
+  inverse charge(amount_usd=110) · Re-charge the customer to reverse the refund.", trust
+  "114 tampered", reasoning; Approve renders indigo.
+
+## Before / After
+
+| Area | Before | After |
+| --- | --- | --- |
+| Layout | flat vertical stack of 27 full cards | triage list rail + decide-with-context detail (pane ≥1024px / drawer below) |
+| Inputs | raw `JSON.stringify(inputs)` in every card | readable key/value summary; raw behind collapsed `view raw` |
+| Decide-with | matched rule only | rule + blast radius + inverse/irreversibility + agent trust + reasoning |
+| Inverse / stakes | not shown | "Compensable · inverse charge(…)" / prominent "Irreversible" callout |
+| Agent trust | not shown | tier chip + "N tampered in recent window" (recent-window caveat stated) |
+| Triage | none | sort (oldest / highest-value) + group-identical (`×N`, one decision applies to group) |
+| Approve button | `bg-verified` green (off-system) | `bg-accent` indigo (one-accent) |
+| Deny button | red-on-hover outline | unchanged (already the sanctioned destructive treatment) |
+| Empty / single | heavy card chrome even for one | 0 = calm empty; 1 = single detail, no queue chrome; many = full triage |
+| `/api/approvals` GET | rule only per item | `+ reversibility` per item (read-only, off agent path) |
+| Trust source | — | joined client-side from existing `/api/governance/trust` (no new field) |
+| Shared card contract | `ApprovalCard{item,busy,onDecide,decided}` | same signature; enrichment optional → marketing showcase unchanged |
+| DESIGN.md §2 | — | + action-color spec (Approve=accent, Deny=red, no ad-hoc greens) |
+| DESIGN.md §4 | — | + decision-surface note (blast radius + inverse + trust; raw collapses) |
+
+---
+
 # Phase: Real time-range control on Costs (24h / 7d / 30d)
 
 The Costs page showed "spend over time" with no range control: the API scanned the

@@ -22,6 +22,14 @@ import { z } from "zod";
 import { getStore } from "@/lib/store";
 import { checkSecret } from "@/lib/auth";
 import { decideApproval } from "@/lib/approval-decision";
+import {
+  loadRules,
+  classifyEvent,
+  buildInverse,
+  previewCall,
+  actionKey,
+  isUndoableClass,
+} from "@/lib/reversibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,10 +59,22 @@ export async function GET(request: Request): Promise<NextResponse> {
       if (typeof pid === "string") resolved.add(pid);
     }
 
+    // Read-only enrichment: the cost-of-being-wrong for each held action. We load
+    // the account's reversibility rule map ONCE and classify each pending item in
+    // memory (no per-item query). This is purely the dashboard read path — it is
+    // never on the SDK/gateway path and changes no decision semantics. It lets the
+    // reviewer see "compensable · inverse charge(…)" vs "irreversible" before
+    // deciding, which is the whole point of an approval.
+    const rules = await loadRules(accountId);
+
     const approvals = pending
       .filter((e) => !resolved.has(e.id))
       .map((e) => {
         const policy = (e.outcome as { policy?: MatchedRule })?.policy ?? {};
+        const rule = classifyEvent(e, rules);
+        const inverse = isUndoableClass(rule.classification)
+          ? buildInverse(actionKey(e), e.inputs, rule)
+          : null;
         return {
           id: e.id,
           timestamp: e.timestamp,
@@ -66,6 +86,12 @@ export async function GET(request: Request): Promise<NextResponse> {
           reasoning: e.reasoning,
           authority: e.authority,
           rule: policy,
+          reversibility: {
+            classification: rule.classification,
+            inverse_action: rule.inverse_action,
+            inverse_preview: inverse ? previewCall(inverse.name, inverse.inputs) : null,
+            note: rule.note,
+          },
         };
       });
 

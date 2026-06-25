@@ -1,14 +1,39 @@
 "use client";
 
 /*
- * Approval card + decided row — the human-in-the-loop queue items. Extracted so
- * the console Approvals page and the marketing product page render the SAME
- * card. Behavior arrives via callbacks; the marketing surface passes a no-op
- * decide handler inside a non-interactive frame.
+ * Approvals queue pieces — shared so the console Approvals page and the
+ * marketing product showcase render the SAME decision card.
+ *
+ *   • ApprovalRow   — one compact, scannable triage row (age · agent · action ·
+ *     trigger value · rule · trust). Console-only, but lives here next to the card.
+ *   • ApprovalCard  — the "decide with context" surface: matched rule, blast
+ *     radius (readable key/value; raw JSON behind a disclosure), reversibility /
+ *     irreversibility callout, agent trust, reasoning, and the Approve/Deny
+ *     actions. Reused non-interactively by the marketing showcase.
+ *   • DecidedRow    — a resolved decision with its one-shot retry-grant state.
+ *
+ * Behavior arrives via callbacks; the marketing surface passes a no-op decide
+ * handler and omits the optional enrichment (trust / reversibility degrade away).
  */
 
-import { Check, X } from "@phosphor-icons/react";
+import { Fragment } from "react";
+import { ArrowUUpLeft, Check, Warning, X } from "@phosphor-icons/react";
 import { fmtTime } from "@/lib/event-format";
+import { cn } from "@/lib/utils";
+
+type ReversibilityClass =
+  | "idempotent"
+  | "reversible"
+  | "compensable"
+  | "pivot"
+  | "irreversible";
+
+export interface Reversibility {
+  classification: ReversibilityClass;
+  inverse_action: string | null;
+  inverse_preview: string | null;
+  note: string | null;
+}
 
 export interface Approval {
   id: string;
@@ -27,6 +52,17 @@ export interface Approval {
     mode?: string;
     observed?: number;
   };
+  /** Read-only enrichment from /api/approvals (cost of being wrong). Optional so
+   *  the marketing showcase can render without it. */
+  reversibility?: Reversibility;
+}
+
+/** Agent trust context, joined client-side from /api/governance/trust. */
+export interface TrustContext {
+  tier: string;
+  tampered: number;
+  checked?: number;
+  suspended?: boolean;
 }
 
 export interface Decided {
@@ -36,11 +72,137 @@ export interface Decided {
   via?: string;
 }
 
+/* ── shared derivations (row + card) ─────────────────────────────────────── */
+
+const TRIGGER_KEYS = ["amount_usd", "amount", "total", "value", "recipients", "quantity", "count"];
+const MONEY = /usd|amount|total|price|value|spend|cost/i;
+
+/** The one number that tripped the rule: the observed value, else a salient
+ *  numeric input. Returns the field it came from for formatting + labelling. */
+export function triggerValue(item: Approval): { field: string; value: number } | null {
+  if (typeof item.rule.observed === "number") {
+    return { field: item.rule.field ?? "value", value: item.rule.observed };
+  }
+  for (const k of TRIGGER_KEYS) {
+    const raw = item.inputs?.[k];
+    const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+    if (Number.isFinite(n)) return { field: k, value: n };
+  }
+  return null;
+}
+
+export function fmtTrigger(t: { field: string; value: number }): string {
+  if (MONEY.test(t.field)) {
+    return t.value.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  }
+  return t.value.toLocaleString("en-US");
+}
+
+/** "amount_usd > 50" — the matched rule as a compact machine string. */
+export function ruleSummary(item: Approval): string | null {
+  const r = item.rule;
+  if (!r.field || !r.operator) return null;
+  return `${r.field} ${r.operator}${r.threshold !== undefined ? ` ${r.threshold}` : ""}`;
+}
+
+/** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
+export function ageSince(ms: number): string {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"}`;
+}
+
+/* ── triage row ──────────────────────────────────────────────────────────── */
+
+export function ApprovalRow({
+  item,
+  count,
+  trust,
+  selected,
+  onSelect,
+}: {
+  item: Approval;
+  count?: number;
+  trust?: TrustContext;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const trig = triggerValue(item);
+  const rs = ruleSummary(item);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={selected}
+      className={cn(
+        "flex w-full flex-col gap-1 border-l-2 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        selected
+          ? "border-l-accent bg-accent/[0.06]"
+          : "border-l-transparent hover:bg-foreground/[0.03]",
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-[11px] tabular-nums text-faint">
+          {ageSince(new Date(item.timestamp).getTime())}
+        </span>
+        <span className="truncate font-mono text-[12px] text-muted">{item.agent_id}</span>
+        {count && count > 1 && (
+          <span className="ml-auto shrink-0 rounded-full border border-border px-1.5 text-[10px] tabular-nums text-muted">
+            ×{count}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="inline-flex shrink-0 items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
+          {item.tool_name ?? item.action_type}
+        </span>
+        {trig && (
+          <span className="truncate font-mono text-[12.5px] tabular-nums text-foreground">
+            {fmtTrigger(trig)}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {rs && <span className="truncate font-mono text-[11px] text-muted">{rs}</span>}
+        {trust && <TrustChip trust={trust} className="ml-auto shrink-0" />}
+      </div>
+    </button>
+  );
+}
+
+function TrustChip({ trust, className }: { trust: TrustContext; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px]",
+        trust.suspended
+          ? "border-tampered/40 text-tampered"
+          : trust.tampered > 0
+            ? "border-border text-tampered"
+            : "border-border text-muted",
+        className,
+      )}
+    >
+      {trust.tier}
+      {trust.tampered > 0 && <span className="tabular-nums">· {trust.tampered} tampered</span>}
+    </span>
+  );
+}
+
+/* ── decide-with-context card ────────────────────────────────────────────── */
+
 export function ApprovalCard({
   item,
   busy,
   onDecide,
   decided,
+  trust,
+  groupCount,
 }: {
   item: Approval;
   busy: boolean;
@@ -48,14 +210,19 @@ export function ApprovalCard({
   /** When set, the action buttons are replaced by the resolved decision in
    *  place — the card keeps its size and context instead of collapsing. */
   decided?: Decided;
+  /** Agent trust context (optional; omitted by the marketing showcase). */
+  trust?: TrustContext;
+  /** When >1, this decision applies to a group of identical held actions. */
+  groupCount?: number;
 }) {
+  const n = groupCount && groupCount > 1 ? groupCount : 1;
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
-              {item.action_type}
+              {item.tool_name ?? item.action_type}
             </span>
             <span className="font-mono text-[12px] text-muted">{item.agent_id}</span>
           </div>
@@ -72,53 +239,163 @@ export function ApprovalCard({
               disabled={busy}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
-              <X size={16} weight="bold" /> Deny
+              <X size={16} weight="bold" /> Deny{n > 1 ? ` ${n}` : ""}
             </button>
             <button
               onClick={() => onDecide("approve")}
               disabled={busy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-verified px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-verified/90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
-              <Check size={16} weight="bold" /> Approve
+              <Check size={16} weight="bold" /> Approve{n > 1 ? ` ${n}` : ""}
             </button>
           </div>
         )}
       </div>
 
-      {/* Matched rule */}
+      {n > 1 && !decided && (
+        <p className="mt-3 text-[12px] text-muted">
+          One decision applies to <span className="font-medium text-foreground">{n} identical</span>{" "}
+          held actions from this agent.
+        </p>
+      )}
+
+      {/* Matched rule + the observed value that tripped it. */}
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-blocked/30 bg-blocked/[0.08] px-2.5 py-2">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-blocked">Matched rule</span>
+        <span className="text-[11px] font-medium text-blocked">Matched rule</span>
         <code className="font-mono text-[12px] text-foreground">
           {item.rule.field} {item.rule.operator} {item.rule.threshold}
         </code>
         {item.rule.observed !== undefined && (
-          <span className="text-[12px] text-muted">observed {item.rule.observed}</span>
+          <span className="font-mono text-[12px] tabular-nums text-muted">
+            observed {item.rule.observed}
+          </span>
         )}
       </div>
 
-      {item.reasoning && <p className="mt-3 text-[13px] leading-relaxed">{item.reasoning}</p>}
+      {/* Blast radius — what executes if approved. */}
+      <Section label="If approved">
+        <div className="rounded-md border border-border bg-background p-2.5">
+          <div className="font-mono text-[12px] text-foreground">{item.tool_name ?? item.action_type}</div>
+          <InputsSummary inputs={item.inputs} />
+          <details className="group mt-2">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted outline-none hover:text-foreground">
+              <span className="transition-transform group-open:rotate-90">›</span> view raw
+            </summary>
+            <pre className="mt-1.5 overflow-x-auto rounded-md border border-border bg-card p-2.5 font-mono text-[11px] leading-relaxed">
+              {JSON.stringify(item.inputs, null, 2)}
+            </pre>
+          </details>
+        </div>
+        <p className="mt-1 text-[11px] text-faint">
+          Executes once if the agent retries the same call within the grant window.
+        </p>
+      </Section>
 
-      <div className="mt-3">
-        <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted">Inputs</div>
-        <pre className="overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11.5px] leading-relaxed">
-          {JSON.stringify(item.inputs, null, 2)}
-        </pre>
-      </div>
+      {/* Reversibility — the cost of being wrong. */}
+      {item.reversibility && <ReversibilityCallout r={item.reversibility} />}
+
+      {/* Agent trust context. */}
+      {trust && (
+        <Section label="Agent trust">
+          <div className="flex flex-wrap items-center gap-2">
+            <TrustChip trust={trust} />
+            <span className="text-[12px] text-muted">
+              {trust.tampered > 0
+                ? `${trust.tampered} tampered event${trust.tampered === 1 ? "" : "s"} in the recent window`
+                : "no tampered events in the recent window"}
+              {trust.suspended ? " · suspended" : ""}
+            </span>
+          </div>
+        </Section>
+      )}
+
+      {item.reasoning && (
+        <Section label="Reasoning">
+          <p className="text-[13px] leading-relaxed text-foreground">{item.reasoning}</p>
+        </Section>
+      )}
     </div>
   );
 }
 
-/** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
-export function ageSince(ms: number): string {
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
-  const d = Math.round(h / 24);
-  return `${d} day${d === 1 ? "" : "s"}`;
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-3">
+      <div className="mb-1 text-[11px] font-medium text-muted">{label}</div>
+      {children}
+    </div>
+  );
 }
+
+function InputsSummary({ inputs }: { inputs: Record<string, unknown> }) {
+  const entries = Object.entries(inputs ?? {}).filter(([k]) => k !== "account_id");
+  if (entries.length === 0) return <p className="mt-1.5 text-[12px] text-muted">No inputs.</p>;
+  return (
+    <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+      {entries.map(([k, v]) => (
+        <Fragment key={k}>
+          <dt className="font-mono text-[11.5px] text-muted">{k}</dt>
+          <dd className="truncate font-mono text-[11.5px] tabular-nums text-foreground">{fmtValue(v)}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+function fmtValue(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "object") return Array.isArray(v) ? `[${v.length} items]` : JSON.stringify(v);
+  return String(v);
+}
+
+const CLASS_LABEL: Record<ReversibilityClass, string> = {
+  idempotent: "Read-only",
+  reversible: "Reversible",
+  compensable: "Compensable",
+  pivot: "Point of no return",
+  irreversible: "Irreversible",
+};
+
+function ReversibilityCallout({ r }: { r: Reversibility }) {
+  const undoable = r.classification === "reversible" || r.classification === "compensable";
+  const hardStop = r.classification === "irreversible" || r.classification === "pivot";
+  return (
+    <Section label="If it's wrong">
+      <div
+        className={cn(
+          "flex items-start gap-2 rounded-md border px-2.5 py-2",
+          hardStop ? "border-tampered/30 bg-tampered/[0.06]" : "border-border bg-background",
+        )}
+      >
+        {hardStop ? (
+          <Warning size={15} className="mt-0.5 shrink-0 text-tampered" weight="fill" />
+        ) : (
+          <ArrowUUpLeft size={15} className="mt-0.5 shrink-0 text-muted" />
+        )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "text-[12px] font-medium",
+                hardStop ? "text-tampered" : "text-foreground",
+              )}
+            >
+              {CLASS_LABEL[r.classification]}
+            </span>
+            {undoable && r.inverse_action && (
+              <code className="font-mono text-[11.5px] text-muted">
+                inverse {r.inverse_preview ?? `${r.inverse_action}(…)`}
+              </code>
+            )}
+          </div>
+          {r.note && <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{r.note}</p>}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/* ── decided strip + in-place pill ───────────────────────────────────────── */
 
 /** Grant-state caption shared by the decided row and the in-place pill. */
 function grantCaption(d: Decided): string {
@@ -158,7 +435,6 @@ function DecisionPill({ d }: { d: Decided }) {
 /* One just-decided row: decision plus the retry-grant state. */
 export function DecidedRow({ d }: { d: Decided }) {
   const grantText = grantCaption(d);
-  const viaText = "";
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -178,7 +454,7 @@ export function DecidedRow({ d }: { d: Decided }) {
           {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
           {d.decision === "approved" ? "Approved" : "Denied"}
         </span>
-        <span className="font-mono text-[11px] text-faint">{grantText}{viaText}</span>
+        <span className="font-mono text-[11px] text-faint">{grantText}</span>
       </div>
     </div>
   );

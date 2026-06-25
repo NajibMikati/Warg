@@ -88,6 +88,23 @@ focus rings, and links. Nowhere else.
 **Color rule:** grey builds all structure; indigo only on active/primary/focus/link;
 status colors only on status; nothing else gets color.
 
+### Action colors — decisions, not status
+
+Buttons carry **intent**, not verdicts. Map them to one sanctioned spec; never invent
+ad-hoc greens/reds per screen:
+
+| Action | Treatment | Token |
+| --- | --- | --- |
+| **Primary / Approve / Confirm** | filled accent | `bg-accent text-white`, hover `bg-accent-hover`, focus `ring-accent/50` |
+| **Destructive / Deny / Delete** | quiet outline that intensifies to red on hover | `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered` |
+| **Secondary** | outline | `border-border text-foreground`, hover `bg-subtle` |
+
+**Approve is the accent, Deny is the blocked/tampered red — no ad-hoc greens.** Green
+(`verified`) is an **integrity verdict** ("the chain checks out"), shown as text/pills on a
+*resolved* state — never as an action button. Painting Approve green conflates "this is
+verified/good" (a status truth) with "I am approving" (an intent); the one-accent system
+already carries primary intent in indigo, so the primary action is indigo everywhere.
+
 ---
 
 ## 3. Typography Rules
@@ -150,6 +167,17 @@ bounce. Drive open/checked/active states off Radix **`data-state`**.
 **Card**: `bg-card border border-border rounded-[10px] p-6`. Elevation comes from the
 base/card contrast + 1px border — **no box-shadow**. Interactive card hover: `bg-base`
 tint + `border-border-strong`.
+
+**Decision surface** (human-in-the-loop: approvals, reversals, anything where a person
+commits an agent action): a list of held items + a **decide-with-context** detail (split
+pane ≥1024px, drawer below). The detail must show what the reviewer decides *with*, never
+just the trigger: the **matched rule**, the **blast radius** (the tool + concrete inputs as
+a readable key/value summary — raw `JSON.stringify` collapses behind a `view raw` disclosure,
+never leads), the **inverse / irreversibility** (name the inverse if reversible/compensable;
+say "irreversible" prominently if not — that raises the stakes), and the **actor's trust**
+(tier + recent integrity). Right-size: 0 = calm empty state; 1 = the single detail, no queue
+chrome; many = the full triage. Group identical held actions (same actor + action + inputs)
+into one row with a count and let one decision apply to the group.
 
 **Input**: `h-9 bg-inset border border-border rounded-[8px]`; focus-visible
 `border-accent ring-2 ring-accent/30`; error `border-tampered`; disabled `opacity-60`.
