@@ -101,8 +101,7 @@ export function TrendChart({
     return <div style={{ height }} aria-hidden className="w-full" />;
   }
 
-  const gridId = "chart-grid";
-  const axisTick = { fontSize: 10.5, fill: c.faint, fontFamily: "var(--font-mono)" };
+  const axisTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-mono)" };
   const common = (
     <>
       <CartesianGrid stroke={c.border} strokeDasharray="0" vertical={false} />
@@ -136,19 +135,14 @@ export function TrendChart({
       <ResponsiveContainer width="100%" height={height}>
         {variant === "area" ? (
           <AreaChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id={gridId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={c.accent} stopOpacity={0.16} />
-                <stop offset="100%" stopColor={c.accent} stopOpacity={0} />
-              </linearGradient>
-            </defs>
             {common}
             <Area
               type="monotone"
               dataKey="value"
               stroke={c.accent}
               strokeWidth={1.5}
-              fill={`url(#${gridId})`}
+              fill={c.accent}
+              fillOpacity={0.06}
               isAnimationActive={false}
               dot={false}
               activeDot={{ r: 3, fill: c.accent, stroke: c.card, strokeWidth: 2 }}

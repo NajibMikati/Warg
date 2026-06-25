@@ -1,3 +1,55 @@
+# Phase: Console Costs page to A+ (resolve, consolidate, Stripe-grade)
+
+A focused pass to take the Costs page from "good redesign" to resolved. The big
+move: consolidate back onto the SHARED `cost-table.tsx` (extend, don't fork) and
+delete the parallel `console/primitives.tsx` so the console and marketing product
+page render the same components again. The chart stays (a costs page wants a viz)
+but is now borderless and styled harder to tokens.
+
+## What changed
+
+- `cost-table.tsx` (shared, extended — not forked):
+  - `SectionHeader`: one section-label treatment (eyebrow on `bg-surface` + a
+    single hairline) now used by every block, chart included. No more mix of
+    filled caps-bars and plain labels.
+  - `collapseSingle`: a one-row breakdown renders a compact summary line
+    (label · calls · tokens · cost) with no column-header chrome. Header chrome is
+    earned at 2+ rows.
+  - Column-header row is no longer a second filled `bg-surface` bar; rows accept
+    two-line labels (`min-h` instead of fixed `h-10`).
+- `costs/page.tsx`:
+  - Removed the orphaned floating "per minute". Added a real range control
+    `[1h · 24h · 7d]` in the toolbar cluster with the refresh button; it sets the
+    chart window + the derived subline. Auto-omitted when the data fits one range
+    (today's case), shown when spend spans wider.
+  - Deleted the naked count badges. "Top runs" folds the cap into its title
+    ("Top 20 by cost") only because the list is actually capped at 20.
+  - Chart breathes directly on the page (no card frame); only tables get hairline
+    containment. Total cost stays the hero (leftmost, nothing larger).
+  - Tightened vertical rhythm to `gap-5`; removed dead space under the chart.
+- `components/console/chart.tsx`: area fill to accent at 0.06 alpha (flat, no
+  gradient), axis labels to 11px mono. Already monotone, no dots, no animation,
+  minimal hairline tooltip.
+- Deleted `components/console/primitives.tsx` (Panel/Metric/Glyph/MeterBar/
+  Breakdown) — its behavior is now the shared `cost-table.tsx`.
+
+## Before / After
+
+| Before | After | Why |
+| --- | --- | --- |
+| Floating "per minute" label on the chart (looks like a dead toggle) | Real `[1h · 24h · 7d]` range control in the toolbar; window derives from it; auto-omitted when only one range exists | Never show a control that controls nothing |
+| Naked count badges "1" / "20" in headers | No count on the few-row breakdowns; "Top 20 by cost" folded into the title only because it's capped | A count is shown only when it adds information |
+| Chart wrapped in its own bordered card (frame inside a frame) | Borderless chart breathing on the page; only tables get containment | One level of containment (Linear/Stripe) |
+| Area fill gradient 0.16 → 0 | Flat accent at 0.06 alpha | Restrained, on-token, not a dashboard gradient |
+| `By agent` / `By model` rendered as full tables for one row | `collapseSingle` summary line, no header chrome | Right-size to the data |
+| Two stacked `bg-surface` bars per table (title + column header) | One eyebrow header bar; column header is unfilled | Remove heavy filled caps-bars |
+| Mixed header styles (plain chart label vs filled table bars) | One `SectionHeader` treatment everywhere | Pick one system |
+| Parallel `primitives.tsx` forked from `cost-table.tsx` | Consolidated on the shared component | Extend, don't fork; console + marketing stay in sync |
+| `gap-6` between blocks | `gap-5`, no dead space under the chart | Dense-calm, not calm-sparse |
+| Custom `active:scale` on the range buttons | Existing `.ui-press` utility | Reduced-motion handled centrally; one curve |
+
+---
+
 # Phase: Console Costs page redesign — the flagship data pattern
 
 Rebuilt the console Costs page to Linear-level craft and extracted the reusable
