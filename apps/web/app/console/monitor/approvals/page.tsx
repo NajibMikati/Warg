@@ -20,7 +20,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CaretRight, Tray, X } from "@phosphor-icons/react";
-import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentFilter } from "../../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
@@ -468,47 +467,43 @@ export default function ApprovalsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
-              {/* Triage list rail — grouped by agent · action · rule */}
-              <ListView>
+              {/* Triage list — grouped by agent · action · rule, sitting on the
+                  page (no card box): a section header per group, then dense
+                  one-line rows under it. One group is always open; only when
+                  there are several groups does a group collapse. */}
+              <div className="flex flex-col gap-5">
                 {ruleGroups.map((g) => {
-                  const open = !collapsed.has(g.key);
+                  const multi = ruleGroups.length > 1;
+                  const open = !multi || !collapsed.has(g.key);
                   const solo = g.instances.length === 1 ? g.instances[0] : null;
                   return (
                     <div key={g.key}>
                       <GroupHeader
                         group={g}
+                        multi={multi}
                         open={open}
                         solo={solo}
                         selected={solo ? solo.key === activeKey : false}
                         onToggle={() => toggleGroup(g.key)}
                         onSelectSolo={solo ? () => select(solo) : undefined}
                       />
-                      {!solo && (
-                        <div
-                          className={cn(
-                            "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-                            open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-                          )}
-                        >
-                          <div className="overflow-hidden">
-                            <div className="divide-y divide-border border-t border-border">
-                              {g.instances.map((inst) => (
-                                <ApprovalRow
-                                  key={inst.key}
-                                  item={inst.rep}
-                                  count={inst.count}
-                                  selected={inst.key === activeKey}
-                                  onSelect={() => select(inst)}
-                                />
-                              ))}
-                            </div>
-                          </div>
+                      {!solo && open && (
+                        <div className="mt-1 divide-y divide-border/70">
+                          {g.instances.map((inst) => (
+                            <ApprovalRow
+                              key={inst.key}
+                              item={inst.rep}
+                              count={inst.count}
+                              selected={inst.key === activeKey}
+                              onSelect={() => select(inst)}
+                            />
+                          ))}
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </ListView>
+              </div>
 
               {/* Detail pane (inline >=1024px) */}
               <div className="hidden self-start lg:sticky lg:top-0 lg:block">
@@ -578,11 +573,15 @@ function fmtField(field: string, value: number): string {
   return fmtTrigger({ field, value });
 }
 
-/* The group header: states the shared globals ONCE (lead = action · agent;
- * support = count · value range · the rule; trust = a single header chip). A
- * single-instance group renders that lone instance inline (no collapsible). */
+/* The group header: a Linear-style section header that states the shared globals
+ * ONCE (lead = action · agent; support = count · value range · the rule) with the
+ * trust chip beside it. Sits on the page, no box. When there are several groups
+ * it's a collapsible button with a caret; with a single group it's a plain label
+ * (collapsing the only group would hide the whole queue). A single-instance group
+ * renders that lone instance inline as a tiny selectable row. */
 function GroupHeader({
   group,
+  multi,
   open,
   solo,
   selected,
@@ -590,6 +589,7 @@ function GroupHeader({
   onSelectSolo,
 }: {
   group: RuleGroup;
+  multi: boolean;
   open: boolean;
   solo: Instance | null;
   selected: boolean;
@@ -603,56 +603,57 @@ function GroupHeader({
         ? fmtField(group.field, group.min)
         : `${fmtField(group.field, group.min)}–${fmtField(group.field, group.max)}`;
 
+  // Single-instance group: render the lone instance inline as a tiny row.
   if (solo && onSelectSolo) {
     const trig = triggerValue(solo.rep);
     return (
-      <ListRow stack onClick={onSelectSolo} selected={selected} ariaCurrent={selected}>
-        <ListIdentity>
-          <div className="min-w-0">
-            <div className="truncate text-[13px] text-foreground">
-              {group.action} · {group.agentId}
-            </div>
-            {group.ruleExpr && (
-              <div className="truncate text-[12px] text-muted">
-                caught by <span className="font-mono">{group.ruleExpr}</span>
-              </div>
-            )}
-          </div>
-        </ListIdentity>
-        <ListProps>
-          {trig && (
-            <span className="font-mono text-[13px] tabular-nums text-foreground">
-              {fmtTrigger(trig)}
+      <button
+        type="button"
+        onClick={onSelectSolo}
+        aria-current={selected}
+        className={cn(
+          "flex w-full items-center justify-between gap-3 border-l-2 py-2 pl-2.5 pr-3 text-left outline-none transition-colors duration-100 ease-out",
+          selected
+            ? "border-l-accent bg-accent/[0.06]"
+            : "border-l-transparent hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
+        )}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] text-foreground">
+            {group.action} · {group.agentId}
+          </span>
+          {group.ruleExpr && (
+            <span className="block truncate text-[12px] text-muted">
+              caught by <span className="font-mono">{group.ruleExpr}</span>
             </span>
           )}
-          <Prop mono className="text-faint">
-            {ageSince(new Date(solo.rep.timestamp).getTime())}
-          </Prop>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {trig && (
+            <span className="font-mono text-[13px] tabular-nums text-foreground">{fmtTrigger(trig)}</span>
+          )}
           {group.trust && <TrustChip trust={group.trust} />}
-        </ListProps>
-      </ListRow>
+        </span>
+      </button>
     );
   }
 
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex w-full items-center gap-2 px-4 py-3 text-left outline-none transition-colors duration-100 ease-out hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.04]"
-    >
-      <CaretRight
-        size={14}
-        className={cn(
-          "shrink-0 text-faint transition-transform duration-150 ease-out motion-reduce:transition-none",
-          open && "rotate-90",
-        )}
-      />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] text-foreground">
+  const body = (
+    <>
+      {multi && (
+        <CaretRight
+          size={13}
+          className={cn(
+            "mt-0.5 shrink-0 text-faint transition-transform duration-150 ease-out motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-medium text-foreground">
           {group.action} · {group.agentId}
-        </div>
-        <div className="truncate text-[12px] text-muted">
+        </span>
+        <span className="block truncate text-[12px] text-muted">
           {group.count} held{rangeText ? ` · ${rangeText}` : ""}
           {group.ruleExpr && (
             <>
@@ -660,9 +661,22 @@ function GroupHeader({
               <span className="font-mono">{group.ruleExpr}</span>
             </>
           )}
-        </div>
-      </div>
-      {group.trust && <TrustChip trust={group.trust} className="shrink-0" />}
+        </span>
+      </span>
+      {group.trust && <TrustChip trust={group.trust} className="mt-0.5 shrink-0" />}
+    </>
+  );
+
+  return multi ? (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex w-full items-start gap-2 rounded-md px-1 py-1.5 text-left outline-none transition-opacity duration-100 hover:opacity-80 focus-visible:bg-foreground/[0.04]"
+    >
+      {body}
     </button>
+  ) : (
+    <div className="flex items-start gap-2 px-1 py-1.5">{body}</div>
   );
 }

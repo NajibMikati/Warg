@@ -1,3 +1,22 @@
+# Fix: Approvals grouping — single group must stay open, no card box
+
+The first grouping cut shipped a collapsible group inside a `<ListView>` card with a CSS
+`grid-template-rows: 0fr/1fr` expand animation. With a single group that resolved to zero height,
+so the queue rendered as a tall empty bordered box that hid all 27 rows — worse than before.
+
+- A single group no longer collapses (collapsing the only group hides the whole queue); its rows
+  are always open. Collapse is kept only when there are several groups, and now via plain
+  conditional render, not the fragile `0fr/1fr` height animation.
+- Dropped the `<ListView>` card. The triage list is now Linear-style: a section header on the page
+  ground, then dense one-line rows directly beneath it (hairline-separated, no boxed container, no
+  wasted vertical space).
+- Instance rows are tiny single-line buttons (`py-2`): the dollar amount + the age, nothing else.
+  Hover wash + accent left edge on select. The agent, rule, and "114 tampered" trust live once in
+  the group header, never per row.
+- Detail pane unchanged.
+
+---
+
 # Phase: Approvals de-repeat (grouping) + Costs empty states
 
 Two fixes that both come down to "say global facts once, right-size to data" (audit S7 + S8),

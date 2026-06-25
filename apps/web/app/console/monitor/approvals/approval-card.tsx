@@ -18,7 +18,6 @@
 
 import { Fragment } from "react";
 import { ArrowUUpLeft, Check, Warning, X } from "@phosphor-icons/react";
-import { ListIdentity, ListProps, ListRow, Prop } from "@/components/console/list";
 import { fmtTime } from "@/lib/event-format";
 import { cn } from "@/lib/utils";
 
@@ -119,9 +118,11 @@ export function ageSince(ms: number): string {
 }
 
 /* ── instance row ────────────────────────────────────────────────────────────
- * Stripped to ONLY what varies between siblings in a group: the trigger figure
- * (identity) and the age. The repeated globals (agent, action, rule, trust) live
- * once in the group header, never per row — "say global facts once" (DESIGN.md). */
+ * A tiny, dense, single-line row: ONLY what varies between siblings in a group —
+ * the trigger figure + age. The repeated globals (agent, action, rule, trust)
+ * live once in the group header, never per row ("say global facts once"). Linear
+ * issue-list density: thin rows on the page, hairline-separated, wash + left edge
+ * on select. No card, no boxed cell. */
 
 export function ApprovalRow({
   item,
@@ -136,23 +137,31 @@ export function ApprovalRow({
 }) {
   const trig = triggerValue(item);
   return (
-    <ListRow onClick={onSelect} selected={selected} ariaCurrent={selected}>
-      <ListIdentity>
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={selected}
+      className={cn(
+        "flex w-full items-center justify-between gap-3 border-l-2 py-2 pl-2.5 pr-3 text-left outline-none transition-colors duration-100 ease-out",
+        selected
+          ? "border-l-accent bg-accent/[0.06]"
+          : "border-l-transparent hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-1.5">
         <span className="font-mono text-[13px] tabular-nums text-foreground">
           {trig ? fmtTrigger(trig) : (item.tool_name ?? item.action_type)}
         </span>
         {count && count > 1 && (
-          <span className="shrink-0 rounded-full border border-border px-1.5 text-[10px] tabular-nums text-muted">
+          <span className="shrink-0 rounded-full border border-border px-1 text-[10px] tabular-nums text-muted">
             ×{count}
           </span>
         )}
-      </ListIdentity>
-      <ListProps>
-        <Prop mono className="text-faint">
-          {ageSince(new Date(item.timestamp).getTime())}
-        </Prop>
-      </ListProps>
-    </ListRow>
+      </span>
+      <span className="shrink-0 font-mono text-[12px] tabular-nums text-faint">
+        {ageSince(new Date(item.timestamp).getTime())}
+      </span>
+    </button>
   );
 }
 
