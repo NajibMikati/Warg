@@ -1,3 +1,62 @@
+# Phase: Console Costs page redesign — the flagship data pattern
+
+Rebuilt the console Costs page to Linear-level craft and extracted the reusable
+primitives every other console data page will inherit. Money is the story, so the
+page is built around it: a hero total, a restrained static cost-over-time chart,
+right-sized breakdowns, and a scannable runs list. Still and flat — depth from
+surface tokens + hairlines, never shadows; functional motion only; one accent.
+
+## What changed
+
+- `apps/web/app/api/costs/route.ts`: added an adaptive cost-over-time `series`
+  (plus `from` / `to` / `granularity` / `spanMs`). We don't store a time column,
+  so priced events are bucketed at read time; bucket width is chosen from the
+  observed span (per-minute → weekly) to yield ~12-40 points, empty buckets
+  filled with 0. Honest about gaps: <2 buckets renders a placeholder, not a fake
+  flat line.
+- `apps/web/components/console/chart.tsx` (new, reusable): `<TrendChart>` — a
+  Recharts area/line styled DOWN to warg tokens (colors resolved from CSS vars,
+  theme-aware; hairline horizontal grid only; mono faint ticks; a custom minimal
+  tooltip; **no animation**). The bar variant lands when a page needs it.
+- `apps/web/components/console/primitives.tsx` (new, reusable): `Panel` /
+  `PanelHeader` (surface-token figure-ground, light label headers not filled
+  caps-bars), `Metric` (hero vs supporting emphasis), `Glyph` (monogram row
+  anchor), `MeterBar` (relative magnitude), and `Breakdown` — the "right-size to
+  the data" pattern that collapses to compact summary rows for one/few entries
+  and only becomes a table when there are enough rows to earn header chrome.
+- `apps/web/app/console/monitor/costs/page.tsx`: recomposed into three
+  differentiated regions — spend overview (hero total + supporting stats +
+  chart + self-explaining helper), by-agent / by-model breakdowns (collapse to
+  stats since Loom & Co is single-agent/single-model today), and the top-runs
+  scannable list (glyph-anchored rows, magnitude meter, emphasized decimal-
+  aligned cost column).
+- `apps/web` deps: added `recharts`.
+
+Not touched: `cost-table.tsx` (still used by the marketing product showcase) and
+every other page. The marketing Costs showcase now lags the real console; a
+follow-up can re-sync it.
+
+## Before / After (design decisions)
+
+| Before | After | Why |
+| --- | --- | --- |
+| Single white metric strip floating on near-white (reads as a shadowed slab) | Surface-token figure-ground: base page, raised `bg-card` panels, inset chart well, hairlines | Depth without shadows (console-flat); kills the "floating card" read |
+| `By agent` / `By model` = full tables-with-headers for ONE row | One/few rows collapse to a compact summary row; table only with enough rows | A one-row table is header chrome with nothing to scan; right-size to the data |
+| Cost rendered identical grey mono to tokens/calls | Hero total + weighted, decimal-aligned cost column + magnitude meter | Money is the point of the page; emphasis encodes meaning |
+| Three identical grey rectangles stacked | Primary overview+chart / secondary breakdowns / tertiary runs list, distinct surfaces | Hierarchy + rhythm replaces monotony |
+| No sense of spend trend | Restrained static cost-over-time area chart (adaptive buckets, real data) | Answers "where is spend trending" at a glance |
+| Heavy filled `bg-surface` caps-bar section headers | Light uppercase labels on a hairline | Quieter chrome, Linear-restrained |
+| Recharts default look would scream "template" | Tokens-only colors, hairline grid, mono ticks, custom tooltip, no animation | Custom restrained look; a default Recharts demo is a fail |
+| `transition-colors duration-150` literals on controls | `.ui-tap` token class (140ms, `--ease-out`) | Reference tokens not literals; one curve |
+| Row index / no anchor | `Glyph` monogram anchors each run row | Read the row by shape before text |
+| Chart animating on every 10s poll | `isAnimationActive={false}` everywhere | Emil's frequency rule: never animate a constantly-refreshing data view |
+
+Motion review (review-animations): the page has no enter/scroll/Rive motion; the
+only movement is `.ui-tap` color feedback (gated, color-only under reduced motion)
+and the chart's instant hover crosshair/active dot. Clean.
+
+---
+
 # Phase: Connector brand logos in the docs sidebar
 
 Connector pages now show their real brand logo in the left nav (Stripe, GitHub,

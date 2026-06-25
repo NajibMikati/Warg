@@ -40,6 +40,72 @@ function add(b: Bucket, e: { inputTokens: number; outputTokens: number; totalTok
   b.costUsd += e.costUsd;
 }
 
+/* Adaptive cost-over-time series. We don't store a time column, so we bucket the
+ * priced events at read time. Bucket width is chosen from the observed span so
+ * the chart shows ~12-40 points whether the data covers minutes or weeks; empty
+ * buckets are filled with 0 to keep the trend continuous. When there isn't enough
+ * spread to draw a trend (<2 buckets) the UI shows an honest placeholder. */
+const SERIES_UNITS: { ms: number; label: string }[] = [
+  { ms: 60_000, label: "per minute" },
+  { ms: 5 * 60_000, label: "per 5 minutes" },
+  { ms: 15 * 60_000, label: "per 15 minutes" },
+  { ms: 60 * 60_000, label: "hourly" },
+  { ms: 6 * 60 * 60_000, label: "per 6 hours" },
+  { ms: 24 * 60 * 60_000, label: "daily" },
+  { ms: 7 * 24 * 60 * 60_000, label: "weekly" },
+];
+
+interface SeriesPoint {
+  t: string;
+  costUsd: number;
+  calls: number;
+  totalTokens: number;
+}
+
+function buildSeries(points: { t: number; cost: number; tokens: number }[]) {
+  if (points.length === 0) {
+    return { series: [] as SeriesPoint[], from: null, to: null, granularity: null, spanMs: 0 };
+  }
+  let from = Infinity;
+  let to = -Infinity;
+  for (const p of points) {
+    if (p.t < from) from = p.t;
+    if (p.t > to) to = p.t;
+  }
+  const span = to - from;
+  let unit = SERIES_UNITS[SERIES_UNITS.length - 1];
+  for (const u of SERIES_UNITS) {
+    if (span / u.ms <= 40) {
+      unit = u;
+      break;
+    }
+  }
+  const step = unit.ms;
+  const start = Math.floor(from / step) * step;
+  const end = Math.floor(to / step) * step;
+  const map = new Map<number, { costUsd: number; calls: number; totalTokens: number }>();
+  for (let t = start; t <= end; t += step) map.set(t, { costUsd: 0, calls: 0, totalTokens: 0 });
+  for (const p of points) {
+    const k = Math.floor(p.t / step) * step;
+    const b = map.get(k);
+    if (!b) continue;
+    b.costUsd += p.cost;
+    b.calls += 1;
+    b.totalTokens += p.tokens;
+  }
+  const series = Array.from(map.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([t, b]) => ({ t: new Date(t).toISOString(), ...b }))
+    .slice(-60);
+  return {
+    series,
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    granularity: unit.label,
+    spanMs: span,
+  };
+}
+
 export async function GET(request: Request): Promise<NextResponse> {
   const params = new URL(request.url).searchParams;
   const accountId = params.get("account_id") ?? "default";
@@ -57,12 +123,16 @@ export async function GET(request: Request): Promise<NextResponse> {
     const byAgent = new Map<string, Bucket>();
     const byModel = new Map<string, Bucket>();
     const byRun = new Map<string, Bucket & { agent_id: string; started: string }>();
+    const points: { t: number; cost: number; tokens: number }[] = [];
 
     for (const e of events as AgentEvent[]) {
       const c = eventCost(e);
       if (!c) continue;
 
       add(totals, c);
+
+      const ts = Date.parse(e.timestamp);
+      if (Number.isFinite(ts)) points.push({ t: ts, cost: c.costUsd, tokens: c.totalTokens });
 
       const a = byAgent.get(e.agent_id) ?? emptyBucket();
       add(a, c);
@@ -82,6 +152,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
 
     const byCost = (a: Bucket, b: Bucket) => b.costUsd - a.costUsd;
+    const timeline = buildSeries(points);
 
     return NextResponse.json({
       account: accountId,
@@ -89,6 +160,11 @@ export async function GET(request: Request): Promise<NextResponse> {
       scanned: events.length,
       window: COST_SCAN,
       totals,
+      series: timeline.series,
+      from: timeline.from,
+      to: timeline.to,
+      granularity: timeline.granularity,
+      spanMs: timeline.spanMs,
       agents: Array.from(byAgent.entries())
         .map(([agent_id, b]) => ({ agent_id, ...b }))
         .sort(byCost),
