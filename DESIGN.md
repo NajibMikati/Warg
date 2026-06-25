@@ -111,10 +111,13 @@ already carries primary intent in indigo, so the primary action is indigo everyw
 
 - **Sans:** Inter (`--font-sans`, loaded via `next/font`). **`tabular-nums` is ALWAYS
   ON** (set on `body`) so digits align and never jitter on live updates.
-- **Mono:** Geist Mono / JetBrains Mono (`--font-mono`) for **machine values only**:
-  ids, hashes, `agent_id`s, keys, costs, token counts, model strings, code, and raw
-  timestamps inside log rows. Human-readable prose (date ranges, sentence labels,
-  window summaries) is Inter — see "Mono is for machine values only" below.
+- **Mono:** Geist Mono / JetBrains Mono (`--font-mono`) for **literal code only**:
+  rule expressions (`amount_usd >= 45`), raw JSON, keys/field names, hashes,
+  filenames/commands, tool/function tokens (`issue_refund`, `vehicle_state`), and
+  versioned identifiers (model strings). **Everything a human reads — amounts,
+  dates, ages, counts, agent ids/names, prose — is Inter.** See "Mono is for code
+  only" below. This is one font for the product; mono is the exception, not the
+  default for data.
 - Inter is tuned: `font-feature-settings: "cv02","cv03","cv04","cv11"`, negative base
   tracking. Max **3 font sizes per component**.
 
@@ -129,7 +132,7 @@ already carries primary intent in indigo, so the primary action is indigo everyw
 | body-med  | 14 / 21 / 500              | Emphasized body, labels-in-row        |
 | section   | 13 / 18 / 400              | Section labels (sentence-case, quiet) |
 | meta      | 12 / 16 / 400              | Timestamps, captions, hints           |
-| mono-data | 13 / 20 / 450              | All technical/data values (mono)      |
+| mono-code | 11.5–13 / 450              | Literal code/keys/expressions (mono)  |
 
 Always use four emphasis tiers per screen — never a flat single grey.
 
@@ -141,14 +144,28 @@ their content. A label names the section; it does not announce it. NEVER all-cap
 + tracked + filled-grey-bar — that is the canonical AI-dashboard slop pattern and
 is banned. Use the `SectionLabel` primitive; do not hand-roll header bars.
 
-### Mono is for machine values only
+### Mono is for code only
 
-JetBrains Mono renders ONLY machine values: hashes, IDs, keys, costs, token
-counts, model strings, raw timestamps inside log rows. Human-readable prose — date
-ranges, sentence labels, descriptions, window summaries like "Jun 8, 01:09–01:22" —
-is ALWAYS Inter. If a human reads it as a sentence, it is not mono. **Window summaries
-("Last 7 days") and chart axis time labels are Inter, not mono** — only the value axis
-(costs/tokens) stays mono.
+JetBrains Mono renders ONLY things that are literally code: rule expressions
+(`amount_usd >= 45`), raw JSON, key/field names, hashes, filenames, commands,
+tool/function tokens, and versioned identifiers (model strings). **Dollar amounts,
+token/call counts, IDs, agent names, dates, ages, and all axis labels are normal
+text (Inter).** The old "mono = any machine value" rule is retired: putting mono on
+`$110.00`, `18 days`, or `clothing-support` is wrong — those are values a human
+reads, so they are Inter with `tabular-nums` for alignment. Test: *would this token
+appear inside a code block or be copy-pasted into a config?* If no, it is Inter.
+
+### Content sits on the page — hierarchy from type, not boxes
+
+The console reads like Linear's activity feed: rows, sections, and empty states sit
+directly on the page ground with **no border, no card, no divider lines**. Hierarchy
+comes from **size and text color** (a prominent title, foreground values, muted
+support, faint timestamps), and from **spacing** (lines tight within a section, real
+gap between sections) — never from chrome. A whole-row hover/selected **wash** is the
+only affordance a list row gets. Borders are reserved for genuine containers: a
+floating tooltip/menu, a side panel, an interactive control (segmented toggle), and
+a literal **code chip / diff block**. If a box is empty or merely groups text, delete
+the box.
 
 ---
 
@@ -192,16 +209,18 @@ with two zones, never a column grid. Use the shared `ListView / ListRow / ListPr
 primitive (`components/console/list`), which bakes in the rhythm, wash, and reflow.
 
 - **Identity (left)** — `flex-1 min-w-0`, the human-meaningful name; truncates when space is
-  tight. Dual register: a machine id (mono) can lead with a plain goal/summary (Inter) beside it.
+  tight. Dual register: a code token (mono — a tool/function name) can lead with a plain name/
+  summary (Inter) beside it. The name itself is Inter, not mono.
 - **Properties (right)** — `flex-shrink-0 flex-wrap` chips with a constant `gap-x-3 gap-y-1.5`.
   They hold firm and never squeeze; each chip is self-labelling ("6 steps", "$0.12", "step 6"),
-  so **no column header strip is needed**. Mono only for the machine value.
+  so **no column header strip is needed**. Values (amounts/counts/dates) are Inter; mono only
+  for literal code/keys.
 - **The wash IS the affordance.** Whole row is the click target (`cursor-pointer`). Hover =
-  `bg-foreground/[0.04]` (~4%). Selected (list-beside-pane pages) = `bg-accent/[0.06]` (~6%) +
-  a 2px accent left edge. No chevron, no per-row "enter" button, no dead index column.
-- **One density rhythm, everywhere:** `min-h-11` (44px), `py-3`, `px-4`, `text-[13px]`, identity↔
-  properties `gap-3`. The only separator is one bottom hairline (`divide-y divide-border` on the
-  container) — never `border-r` per cell.
+  `bg-foreground/[0.04]` (~4%). Selected (list-beside-pane pages) = `bg-accent/[0.08]` wash —
+  **no left edge, no border.** No chevron, no per-row "enter" button, no dead index column.
+- **One density rhythm:** tight `py-1.5` rows, `text-[13px]`, `rounded-md` on the wash so it
+  reads as a target. **No divider lines and no card around the list** — rows separate by spacing
+  and the hover/selected wash; sections separate by a real gap. Never `border-r` per cell.
 - **The row reflows itself.** Horizontal on `lg+`; stacks vertical below (identity on top,
   properties wrap beneath). Identity is never hidden; low-priority chips drop via `Prop`'s
   `priority` (`always` / `md` / `lg`). Fixed-narrow rails pass `stack` to stay vertical at all
@@ -270,13 +289,16 @@ neutral shadow because they genuinely float above the application.
 - Use optimistic UI for toggles/approve-deny/theme; reconcile after.
 - Show keyboard hints in `text-faint` next to actions that have shortcuts.
 - ✅ Use quiet sentence-case `SectionLabel` text sitting on the page ground.
-- ✅ Reserve mono for hashes, IDs, costs, tokens, keys, model strings.
+- ✅ Reserve mono for literal code: expressions, JSON, keys, hashes, filenames, tool/model tokens.
+- ✅ Render amounts, dates, ages, counts, IDs, and names as Inter with `tabular-nums`.
+- ✅ Let rows/sections/empty states sit on the page; hierarchy from size + color + spacing.
 - ✅ Show absence as quiet text on the page ground (label + a muted line).
 - ✅ Group rows that share globals; state the global once in a header, vary only the rows.
 
 **Don't (FORBIDDEN anti-patterns)**
 - ❌ Section labels in ALL-CAPS, letter-spaced, on a filled grey bar.
-- ❌ Human-readable dates or prose rendered in JetBrains Mono.
+- ❌ Mono on amounts, IDs, dates, counts, or any value a human reads as text.
+- ❌ Borders/cards/divider lines around rows, sections, or empty states (boxes that just group text).
 - ❌ Show a time-range option the backend can't filter — fake ranges are slop.
 - ❌ Rigid `grid-cols-[…]` box-per-cell tables, `border-r` cell dividers, or dead index columns.
 - ❌ Chevrons or "enter" buttons to open a row (the whole-row wash is the affordance).

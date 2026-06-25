@@ -88,7 +88,7 @@ function RangeControl({ value, onChange }: { value: RangeKey; onChange: (k: Rang
             aria-pressed={active}
             onClick={() => onChange(r.key)}
             className={cn(
-              "inline-flex h-full items-center px-2.5 font-mono text-[11.5px] leading-none tabular-nums outline-none transition-transform duration-[120ms] ease-out motion-safe:active:scale-[0.98]",
+              "inline-flex h-full items-center px-2.5 text-[12px] leading-none tabular-nums outline-none transition-transform duration-[120ms] ease-out motion-safe:active:scale-[0.98]",
               active ? "bg-card text-foreground" : "bg-surface text-muted hover:text-foreground",
             )}
           >
@@ -162,11 +162,12 @@ export default function CostsPage() {
   const agentRows: CostRow[] = (data?.agents ?? []).map((a) => ({
     key: a.agent_id,
     href: `/console/monitor/agents/${encodeURIComponent(a.agent_id)}`,
-    label: <span className="truncate font-mono text-[12.5px] text-foreground">{a.agent_id}</span>,
+    label: <span className="truncate text-[13px] text-foreground">{a.agent_id}</span>,
     bucket: a,
   }));
   const modelRows: CostRow[] = (data?.models ?? []).map((m) => ({
     key: m.model,
+    // A model id is a literal code token (versioned key) — mono is correct here.
     label: <span className="truncate font-mono text-[12.5px] text-foreground">{m.model}</span>,
     bucket: m,
   }));
@@ -174,9 +175,9 @@ export default function CostsPage() {
     key: r.session_id,
     href: `/console/monitor/agents/${encodeURIComponent(r.agent_id)}`,
     label: (
-      <div className="flex min-w-0 flex-col py-1.5">
-        <span className="truncate font-mono text-[12.5px] text-foreground">{r.agent_id}</span>
-        <span className="truncate font-mono text-[11px] tabular-nums text-faint">
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-[13px] text-foreground">{r.agent_id}</span>
+        <span className="truncate text-[11.5px] tabular-nums text-faint">
           {r.session_id.slice(0, 8)} · {fmtTime(r.started)}
         </span>
       </div>
@@ -204,8 +205,9 @@ export default function CostsPage() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-5 px-6 py-6">
-          {/* 1 — Metric strip (Total cost = hero, leftmost) */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+          {/* 1 — Metric strip (Total cost = hero, leftmost). Borderless: the
+              numbers sit on the page, hierarchy from size + color, not a box. */}
+          <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
             <Stat
               label="Total cost"
               loading={loading}

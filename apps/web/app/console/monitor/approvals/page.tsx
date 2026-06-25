@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CaretRight, Tray, X } from "@phosphor-icons/react";
+import { CaretRight, X } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentFilter } from "../../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
@@ -388,9 +388,7 @@ export default function ApprovalsPage() {
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
         <span className="text-[13px] font-medium">Approvals</span>
         {shown.length > 0 && (
-          <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-blocked">
-            {shown.length} pending
-          </span>
+          <span className="text-[12px] tabular-nums text-muted">{shown.length} pending</span>
         )}
         <div className="ml-auto flex items-center gap-2">
           {orderedInstances.length > 1 && <SortControl value={sort} onChange={setSort} />}
@@ -435,24 +433,23 @@ export default function ApprovalsPage() {
 
           {loading && shown.length === 0 ? (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
-              <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+              <div className="flex flex-col gap-2.5">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-12 w-full" />
+                  <Skeleton key={i} className="h-6 w-full" />
                 ))}
               </div>
               <Skeleton className="hidden h-64 w-full lg:block" />
             </div>
           ) : shown.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-20 text-center">
-              <span className="grid h-10 w-10 place-items-center rounded-md border border-border text-muted">
-                <Tray size={20} />
-              </span>
-              <p className="text-[14px] font-medium">
+            // Absence is quiet text on the page ground — no centered float, no
+            // bordered icon tile.
+            <div className="py-12">
+              <p className="text-[14px] font-medium text-foreground">
                 {agent ? "Nothing awaiting approval for this agent" : "Nothing awaiting approval"}
               </p>
-              <p className="max-w-sm text-[13px] text-muted">
-                Actions matching a <span className="font-medium">require approval</span> rule are held
-                here for a human decision.
+              <p className="mt-1 max-w-md text-[13px] text-muted">
+                Actions matching a <span className="font-medium text-foreground">require approval</span>{" "}
+                rule are held here for a human decision.
               </p>
             </div>
           ) : single ? (
@@ -488,7 +485,7 @@ export default function ApprovalsPage() {
                         onSelectSolo={solo ? () => select(solo) : undefined}
                       />
                       {!solo && open && (
-                        <div className="mt-1 divide-y divide-border/70">
+                        <div className="mt-1">
                           {g.instances.map((inst) => (
                             <ApprovalRow
                               key={inst.key}
@@ -612,15 +609,13 @@ function GroupHeader({
         onClick={onSelectSolo}
         aria-current={selected}
         className={cn(
-          "flex w-full items-center justify-between gap-3 border-l-2 py-2 pl-2.5 pr-3 text-left outline-none transition-colors duration-100 ease-out",
-          selected
-            ? "border-l-accent bg-accent/[0.06]"
-            : "border-l-transparent hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
+          "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left outline-none transition-colors duration-100 ease-out",
+          selected ? "bg-accent/[0.08]" : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
         )}
       >
         <span className="min-w-0">
           <span className="block truncate text-[13px] text-foreground">
-            {group.action} · {group.agentId}
+            <span className="font-mono">{group.action}</span> · {group.agentId}
           </span>
           {group.ruleExpr && (
             <span className="block truncate text-[12px] text-muted">
@@ -630,7 +625,7 @@ function GroupHeader({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {trig && (
-            <span className="font-mono text-[13px] tabular-nums text-foreground">{fmtTrigger(trig)}</span>
+            <span className="text-[13px] tabular-nums text-foreground">{fmtTrigger(trig)}</span>
           )}
           {group.trust && <TrustChip trust={group.trust} />}
         </span>
@@ -651,7 +646,7 @@ function GroupHeader({
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium text-foreground">
-          {group.action} · {group.agentId}
+          <span className="font-mono font-normal">{group.action}</span> · {group.agentId}
         </span>
         <span className="block truncate text-[12px] text-muted">
           {group.count} held{rangeText ? ` · ${rangeText}` : ""}
@@ -672,11 +667,11 @@ function GroupHeader({
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="flex w-full items-start gap-2 rounded-md px-1 py-1.5 text-left outline-none transition-opacity duration-100 hover:opacity-80 focus-visible:bg-foreground/[0.04]"
+      className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none transition-opacity duration-100 hover:opacity-80 focus-visible:bg-foreground/[0.04]"
     >
       {body}
     </button>
   ) : (
-    <div className="flex items-start gap-2 px-1 py-1.5">{body}</div>
+    <div className="flex items-start gap-2 px-2 py-1.5">{body}</div>
   );
 }

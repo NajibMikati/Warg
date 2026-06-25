@@ -142,44 +142,36 @@ export function ApprovalRow({
       onClick={onSelect}
       aria-current={selected}
       className={cn(
-        "flex w-full items-center justify-between gap-3 border-l-2 py-2 pl-2.5 pr-3 text-left outline-none transition-colors duration-100 ease-out",
+        "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left outline-none transition-colors duration-100 ease-out",
         selected
-          ? "border-l-accent bg-accent/[0.06]"
-          : "border-l-transparent hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
+          ? "bg-accent/[0.08]"
+          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="font-mono text-[13px] tabular-nums text-foreground">
+        <span className="text-[13px] tabular-nums text-foreground">
           {trig ? fmtTrigger(trig) : (item.tool_name ?? item.action_type)}
         </span>
         {count && count > 1 && (
-          <span className="shrink-0 rounded-full border border-border px-1 text-[10px] tabular-nums text-muted">
-            ×{count}
-          </span>
+          <span className="shrink-0 text-[11px] tabular-nums text-faint">×{count}</span>
         )}
       </span>
-      <span className="shrink-0 font-mono text-[12px] tabular-nums text-faint">
+      <span className="shrink-0 text-[12px] tabular-nums text-faint">
         {ageSince(new Date(item.timestamp).getTime())}
       </span>
     </button>
   );
 }
 
+/* Trust as plain text, not a bordered pill: tier in muted, the tampered count in
+ * danger color. Hierarchy from color, not a box. */
 export function TrustChip({ trust, className }: { trust: TrustContext; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px]",
-        trust.suspended
-          ? "border-tampered/40 text-tampered"
-          : trust.tampered > 0
-            ? "border-border text-tampered"
-            : "border-border text-muted",
-        className,
+    <span className={cn("inline-flex items-center gap-1 text-[12px]", className)}>
+      <span className={trust.suspended ? "text-tampered" : "text-muted"}>{trust.tier}</span>
+      {trust.tampered > 0 && (
+        <span className="tabular-nums text-tampered">· {trust.tampered} tampered</span>
       )}
-    >
-      {trust.tier}
-      {trust.tampered > 0 && <span className="tabular-nums">· {trust.tampered} tampered</span>}
     </span>
   );
 }
@@ -211,12 +203,12 @@ export function ApprovalCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
+            <span className="inline-flex items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
               {item.tool_name ?? item.action_type}
             </span>
-            <span className="font-mono text-[12px] text-muted">{item.agent_id}</span>
+            <span className="text-[12px] text-muted">{item.agent_id}</span>
           </div>
-          <div className="mt-1 font-mono text-[11.5px] text-muted">{fmtTime(item.timestamp)}</div>
+          <div className="mt-1 text-[11.5px] text-muted">{fmtTime(item.timestamp)}</div>
         </div>
         {decided ? (
           <div className="flex h-8 shrink-0 items-center">
@@ -260,18 +252,17 @@ export function ApprovalCard({
       {/* Blast radius — what executes if approved, in plain language first. */}
       <Section label="If approved">
         <p className="text-[13px] leading-relaxed text-foreground">{blastLead(item)}</p>
-        <div className="mt-2 rounded-md border border-border bg-background p-2.5">
-          <InputsSummary inputs={item.inputs} />
-          <details className="group mt-2">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted outline-none hover:text-foreground">
-              <span className="transition-transform group-open:rotate-90">›</span> view raw
-            </summary>
-            <pre className="mt-1.5 overflow-x-auto rounded-md border border-border bg-card p-2.5 font-mono text-[11px] leading-relaxed">
-              {JSON.stringify(item.inputs, null, 2)}
-            </pre>
-          </details>
-        </div>
-        <p className="mt-1 text-[11px] text-faint">
+        <InputsSummary inputs={item.inputs} />
+        <details className="group mt-2">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted outline-none hover:text-foreground">
+            <span className="transition-transform group-open:rotate-90">›</span> view raw
+          </summary>
+          {/* Raw JSON IS code — a code chip earns its hairline container. */}
+          <pre className="mt-1.5 overflow-x-auto rounded-md border border-border bg-background p-2.5 font-mono text-[11px] leading-relaxed">
+            {JSON.stringify(item.inputs, null, 2)}
+          </pre>
+        </details>
+        <p className="mt-2 text-[11px] text-faint">
           Executes once if the agent retries the same call within the grant window.
         </p>
       </Section>
@@ -312,7 +303,7 @@ function InputsSummary({ inputs }: { inputs: Record<string, unknown> }) {
       {entries.map(([k, v]) => (
         <Fragment key={k}>
           <dt className="font-mono text-[11.5px] text-muted">{k}</dt>
-          <dd className="truncate font-mono text-[11.5px] tabular-nums text-foreground">{fmtValue(v)}</dd>
+          <dd className="truncate text-[12px] tabular-nums text-foreground">{fmtValue(v)}</dd>
         </Fragment>
       ))}
     </dl>
@@ -393,12 +384,8 @@ function ReversibilityCallout({ r }: { r: Reversibility }) {
       : "It's a read-only action with no lasting effect.";
   return (
     <Section label="If it's wrong">
-      <div
-        className={cn(
-          "flex items-start gap-2 rounded-md border px-2.5 py-2",
-          hardStop ? "border-tampered/30 bg-tampered/[0.06]" : "border-border bg-background",
-        )}
-      >
+      {/* No box: the stakes read through color + an icon, not a tinted card. */}
+      <div className="flex items-start gap-2">
         {hardStop ? (
           <Warning size={15} className="mt-0.5 shrink-0 text-tampered" weight="fill" />
         ) : (
@@ -450,21 +437,22 @@ function DecisionPill({ d }: { d: Decided }) {
         {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
         {d.decision === "approved" ? "Approved" : "Denied"}
       </span>
-      <span className="font-mono text-[11px] text-faint">{grantCaption(d)}</span>
+      <span className="text-[11px] text-faint">{grantCaption(d)}</span>
     </span>
   );
 }
 
-/* One just-decided row: decision plus the retry-grant state. */
+/* One just-decided row: decision plus the retry-grant state. Sits on the page —
+ * no card; type and color carry it. */
 export function DecidedRow({ d }: { d: Decided }) {
   const grantText = grantCaption(d);
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5">
+    <div className="flex items-center justify-between gap-3 px-2 py-1.5">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
+        <span className="inline-flex items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
           {d.item.action_type}
         </span>
-        <span className="truncate font-mono text-[12px] text-muted">{d.item.agent_id}</span>
+        <span className="truncate text-[12px] text-muted">{d.item.agent_id}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <span
@@ -477,7 +465,7 @@ export function DecidedRow({ d }: { d: Decided }) {
           {d.decision === "approved" ? <Check size={13} weight="bold" /> : <X size={13} weight="bold" />}
           {d.decision === "approved" ? "Approved" : "Denied"}
         </span>
-        <span className="font-mono text-[11px] text-faint">{grantText}</span>
+        <span className="text-[11px] text-faint">{grantText}</span>
       </div>
     </div>
   );

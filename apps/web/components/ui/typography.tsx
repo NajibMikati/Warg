@@ -59,7 +59,9 @@ export function Secondary({
   return <span className={cn("text-[13px] text-muted", className)}>{children}</span>;
 }
 
-/** Mono wrapper for ALL technical values: ids, hashes, agent_ids, amounts, time. */
+/** Mono wrapper for LITERAL CODE ONLY: rule expressions, JSON, keys/field names,
+ *  hashes, filenames/commands, tool/function tokens, model strings. NOT for amounts,
+ *  IDs, dates, counts, or agent names — those are normal text (Inter). See DESIGN §3. */
 export function Mono({
   children,
   className,

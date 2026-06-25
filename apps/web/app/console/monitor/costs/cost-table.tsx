@@ -7,12 +7,13 @@
  * agent; the marketing surface renders them statically.
  *
  * Two console-doctrine details live here so every block stays consistent:
- *   - SectionHeader: ONE section-label treatment (an eyebrow on bg-surface with a
- *     single hairline under it) shared by the chart and every table — no filled
- *     caps-bars, no mix of header styles.
+ *   - SectionHeader: ONE quiet section-label treatment (sentence-case sans on the
+ *     page ground) shared by the chart and every table — no filled caps-bars, no
+ *     boxed cards. Hierarchy is type + spacing, not borders.
  *   - collapseSingle: a table with exactly one row is not a table. It renders a
- *     compact summary line (label · calls · tokens · cost) with no column-header
- *     chrome. Header chrome is earned only at 2+ rows.
+ *     compact summary line (label · calls · tokens · cost) with no column header.
+ *     Column labels are earned only at 2+ rows. All values are sans (one font);
+ *     mono is reserved for literal code/keys, not amounts/ids/dates.
  */
 
 import Link from "next/link";
@@ -77,95 +78,81 @@ export function CostTable({
   const single = collapseSingle && !loading && rows.length === 1;
   const isEmpty = !loading && rows.length === 0;
 
-  // One block = a quiet label on the page ground. An EMPTY block is just a muted
-  // line beneath that label — never a bordered box or centered float (the rest of
-  // the console signals absence with quiet text, not chrome). Rows earn the
-  // hairline container; emptiness does not.
+  // A block is a quiet label + its content sitting on the page ground — no card,
+  // no hairline container, no boxed cells. Hierarchy comes from type and spacing;
+  // a whole-row hover wash is the only chrome. Absence is a single muted line.
   return (
     <section className="flex flex-col gap-2">
       <SectionHeader>{title}</SectionHeader>
 
       {isEmpty ? (
         <p className="text-[13px] text-muted">{empty}</p>
+      ) : loading ? (
+        <div className="flex flex-col gap-2.5 py-1">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-3.5 w-full max-w-[280px]" />
+          ))}
+        </div>
+      ) : single ? (
+        <CompactSummary row={rows[0]} />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-          {loading ? (
-            <div className="divide-y divide-border">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className={cn(COST_GRID, "min-h-10")}>
-                  <div className="flex items-center px-3 py-2.5">
-                    <Skeleton className="h-3 w-32" />
-                  </div>
+        <div className="-mx-2">
+          <div className={cn(COST_GRID, "px-2 pb-1")}>
+            {[head, "calls", "tokens", "cost"].map((c, i) => (
+              <div key={c} className={cn("text-[11.5px] text-faint", i > 0 && "text-right")}>
+                {c}
+              </div>
+            ))}
+          </div>
+          {rows.map((r) => {
+            const cells = (
+              <>
+                <div className="min-w-0 truncate">{r.label}</div>
+                <div className="text-right text-[12.5px] tabular-nums text-muted">
+                  {fmtInt(r.bucket.calls)}
                 </div>
-              ))}
-            </div>
-          ) : single ? (
-            <CompactSummary row={rows[0]} />
-          ) : (
-            <>
-              <div className={cn(COST_GRID, "h-8 border-b border-border")}>
-                {[head, "calls", "tokens", "cost"].map((c, i) => (
-                  <div
-                    key={c}
-                    className={cn(
-                      "flex items-center px-3 font-mono text-[11.5px] font-medium text-muted",
-                      i > 0 && "justify-end",
-                    )}
-                  >
-                    {c}
-                  </div>
-                ))}
+                <div className="text-right text-[12.5px] tabular-nums text-muted">
+                  {fmtTokens(r.bucket.totalTokens)}
+                </div>
+                <div className="text-right text-[12.5px] tabular-nums text-foreground">
+                  {fmtUsd(r.bucket.costUsd)}
+                </div>
+              </>
+            );
+            return r.href ? (
+              <Link
+                key={r.key}
+                href={r.href}
+                className={cn(COST_GRID, "items-center rounded-md px-2 py-1.5", ROW_HOVER)}
+              >
+                {cells}
+              </Link>
+            ) : (
+              <div key={r.key} className={cn(COST_GRID, "items-center px-2 py-1.5")}>
+                {cells}
               </div>
-
-              <div className="divide-y divide-border">
-                {rows.map((r) => {
-                  const cells = (
-                    <>
-                      <div className="flex min-w-0 items-center px-3">{r.label}</div>
-                      <div className="flex items-center justify-end px-3 font-mono text-[12px] tabular-nums text-muted">
-                        {fmtInt(r.bucket.calls)}
-                      </div>
-                      <div className="flex items-center justify-end px-3 font-mono text-[12px] tabular-nums text-muted">
-                        {fmtTokens(r.bucket.totalTokens)}
-                      </div>
-                      <div className="flex items-center justify-end px-3 font-mono text-[12px] tabular-nums text-foreground">
-                        {fmtUsd(r.bucket.costUsd)}
-                      </div>
-                    </>
-                  );
-                  return r.href ? (
-                    <Link key={r.key} href={r.href} className={cn(COST_GRID, "min-h-10", ROW_HOVER)}>
-                      {cells}
-                    </Link>
-                  ) : (
-                    <div key={r.key} className={cn(COST_GRID, "min-h-10")}>
-                      {cells}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+            );
+          })}
         </div>
       )}
     </section>
   );
 }
 
-/* One-row breakdown → a summary line, not a table. Cost stays the story. */
+/* One-row breakdown → a summary line on the page, not a table. */
 function CompactSummary({ row }: { row: CostRow }) {
   const b = row.bucket;
   const inner = (
-    <div className="flex items-center gap-4 px-4 py-3.5">
+    <div className="flex items-center gap-4 py-1.5">
       <div className="min-w-0 flex-1">{row.label}</div>
-      <div className="hidden font-mono text-[12px] tabular-nums text-muted sm:block">
+      <div className="hidden text-[12.5px] tabular-nums text-muted sm:block">
         {fmtInt(b.calls)} calls · {fmtTokens(b.totalTokens)} tokens
       </div>
-      <div className="font-mono text-[13px] tabular-nums text-foreground">{fmtUsd(b.costUsd)}</div>
+      <div className="text-[13px] tabular-nums text-foreground">{fmtUsd(b.costUsd)}</div>
     </div>
   );
   return row.href ? (
-    <Link href={row.href} className={cn("block", ROW_HOVER)}>
+    <Link href={row.href} className={cn("-mx-2 block rounded-md px-2", ROW_HOVER)}>
       {inner}
     </Link>
   ) : (
@@ -185,12 +172,12 @@ export function Stat({
   loading?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 bg-card px-4 py-3.5">
+    <div className="flex flex-col gap-1.5">
       <span className="text-[12px] text-muted">{label}</span>
       {loading ? (
-        <Skeleton className="h-[26px] w-16" />
+        <Skeleton className="h-[28px] w-16" />
       ) : (
-        <span className="text-[26px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
+        <span className="text-[27px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
           {value}
         </span>
       )}

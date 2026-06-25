@@ -1,3 +1,46 @@
+# Phase: Linear feel — one font, code-only mono, content on the page (Approvals + Costs)
+
+Reference: two Linear screenshots where almost nothing has a border or a box — the activity feed is
+text sitting on the background, hierarchy comes from size + color + spacing, and mono shows up only on
+literal code (`vehicle_state`, a filename, a command). We were violating two rules: mono was stamped on
+dollar amounts, IDs, ages, and dates (machine-value doctrine, now retired), and lists/sections/empties
+were wrapped in cards, hairlines, and tinted boxes.
+
+**One font.** Mono is now reserved for literal code only — rule expressions (`amount_usd >= 45`), raw
+JSON, key/field names, the inverse preview (`charge(amount_usd=110)`), tool/function tokens
+(`issue_refund`), and versioned identifiers (model strings). Everything a human reads is Inter with
+`tabular-nums`:
+
+| Token                        | Before | After |
+| ---------------------------- | ------ | ----- |
+| Approval amounts / ages      | mono   | Inter |
+| Cost Y-axis + tooltip value  | mono   | Inter |
+| Cost agent id / session id   | mono   | Inter |
+| Run started date             | mono   | Inter |
+| Range control (24h/7d/30d)   | mono   | Inter |
+| Trust tier + tampered count  | mono   | Inter |
+| Rule expression / JSON / model id / tool token | mono | mono (kept — it's code) |
+
+**Content on the page.** Borders and boxes stripped from rows, sections, and empty states; hierarchy
+is now type + color + spacing.
+
+- Approvals rows: dropped the 2px accent left edge and the inter-row hairlines. Selection is a wash
+  (`bg-accent/[0.08]`), hover is `bg-foreground/[0.04]`, rounded so the wash reads as a target.
+- Trust is plain text (tier muted, tampered count red) — no bordered pill. "27 pending" is plain text,
+  not a filled badge. The empty state is quiet left-aligned text, not a centered float with an icon tile.
+- Decide pane (a real side panel, keeps its border): de-boxed the inputs/blast-radius wrapper and the
+  reversibility callout (stakes now read through color + an icon, not a tinted card); raw JSON keeps its
+  hairline because it is literally code.
+- Costs: the metric strip is borderless (numbers sit on the page), and By-agent / By-model / Top-runs
+  breakdowns dropped their card, boxed cells, and divider lines — quiet column labels at 2+ rows, then
+  rows on the page ground with a whole-row hover wash.
+
+DESIGN.md §3 rewritten ("Mono is for code only" + "Content sits on the page — hierarchy from type, not
+boxes"), §7 Do/Don'ts updated, and the `Mono` helper + list grammar notes brought in line. Runs still
+uses the older `<ListRow>` card/hairline grammar and is the next page to migrate.
+
+---
+
 # Fix: Approvals grouping — single group must stay open, no card box
 
 The first grouping cut shipped a collapsible group inside a `<ListView>` card with a CSS

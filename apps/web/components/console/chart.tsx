@@ -101,10 +101,11 @@ export function TrendChart({
     return <div style={{ height }} aria-hidden className="w-full" />;
   }
 
-  // Time axis labels are human-readable, so Inter (sans); the money axis is a
-  // machine value, so JBM mono. (DESIGN §3: axis time labels are Inter, not mono.)
+  // One font. Time labels and money values both read as normal text, so both
+  // axes are Inter (sans). Mono is reserved for literal code/keys/expressions,
+  // which an axis label is not. (DESIGN §3.)
   const xTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-sans)" };
-  const yTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-mono)" };
+  const yTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-sans)" };
   const common = (
     <>
       <CartesianGrid stroke={c.border} strokeDasharray="0" vertical={false} />
@@ -170,8 +171,8 @@ export function TrendChart({
   );
 }
 
-/* Minimal tooltip — a hairline card, mono numerics, accent value. Replaces the
- * boxed Recharts default so the chart stays on-system. */
+/* Minimal tooltip — a hairline card (a real floating container earns its border),
+ * accent value in sans. Replaces the boxed Recharts default so it stays on-system. */
 function ChartTooltip({
   active,
   payload,
@@ -190,13 +191,13 @@ function ChartTooltip({
   return (
     <div className="pointer-events-none min-w-[120px] rounded-md border border-border-strong bg-card px-2.5 py-2">
       <div className="mb-1 text-[11px] text-faint">{formatX(label ?? point.t)}</div>
-      <div className="font-mono text-[13px] font-medium tabular-nums text-accent">
+      <div className="text-[13px] font-medium tabular-nums text-accent">
         {formatValue(point.value)}
       </div>
       {point.meta?.map((m) => (
         <div key={m.label} className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
           <span>{m.label}</span>
-          <span className="ml-auto font-mono tabular-nums text-secondary">{m.value}</span>
+          <span className="ml-auto tabular-nums text-secondary">{m.value}</span>
         </div>
       ))}
     </div>
