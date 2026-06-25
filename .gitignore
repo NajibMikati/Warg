@@ -31,3 +31,7 @@ test-agents/.sandbox/
 *.log
 .DS_Store
 .vercel
+
+# local visual-audit artifacts (kept on disk, not tracked)
+visual-audit/
+visual-audit.zip
