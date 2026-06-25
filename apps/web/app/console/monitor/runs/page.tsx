@@ -5,35 +5,25 @@
  *
  * A run is a first-class, queryable OBSERVE entity: one agent execution, derived
  * from the event chain (never stored). This page reads /api/runs (which derives
- * runs via lib/run) and lists them — agent, when, duration, the action/approval/
- * undo counts, cost, integrity, and status — each row linking to its own run
- * page. Activity stays the flat feed; this is the forest.
+ * runs via lib/run) and lists them — agent, goal, when, duration, steps, cost,
+ * integrity, status — each row linking to its own run page.
+ *
+ * Composed in the console list & row grammar (components/console/list): a row is
+ * a flexing identity (agent_id + goal) plus firm property chips (status,
+ * integrity, started, cost, steps, held/undos), not a column grid. Whole row is
+ * the link target; the wash is the only affordance. See DESIGN.md.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowsClockwise, CaretRight, Path, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
-import { IntegrityBadge } from "@/components/badges";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { ArrowsClockwise, Path, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
+import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { fmtTime, fmtDuration } from "@/lib/event-format";
+import { fmtDuration } from "@/lib/event-format";
 import { fmtUsd } from "@/lib/cost";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 import type { RunStatus, RunSummary } from "@/lib/run";
-
-const RUNS_GRID =
-  "grid grid-cols-[44px_minmax(140px,1.2fr)_172px_84px_88px_92px_84px_96px_132px_104px]";
-const COLS = [
-  "agent_id",
-  "started",
-  "duration",
-  "actions",
-  "approvals",
-  "undos",
-  "cost",
-  "integrity",
-  "status",
-];
 
 const STATUS_FILTERS: { value: "" | RunStatus; label: string }[] = [
   { value: "", label: "All" },
@@ -41,6 +31,18 @@ const STATUS_FILTERS: { value: "" | RunStatus; label: string }[] = [
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
 ];
+
+/** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
+function relTime(iso: string): string {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"}`;
+}
 
 export default function RunsPage() {
   const [status, setStatus] = useState<"" | RunStatus>("");
@@ -134,62 +136,68 @@ export default function RunsPage() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="min-w-[980px]">
-          <div className={cn(RUNS_GRID, "h-9 bg-surface")}>
-            <div className="border-b border-r border-border" />
-            {COLS.map((c) => (
-              <div
-                key={c}
-                className="flex items-center border-b border-r border-border px-3 last:border-r-0"
-              >
-                <span className="truncate font-mono text-[12px] font-medium text-foreground">{c}</span>
-              </div>
-            ))}
-          </div>
-
+        <div className="mx-auto w-full max-w-[1100px] p-4">
           {loading && runs.length === 0 ? (
-            <SkeletonRows grid={RUNS_GRID} cols={COLS.length + 1} rows={10} />
+            <ListView>
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div key={i} className="flex min-h-11 items-center gap-3 px-4 py-3">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="ml-auto hidden h-3.5 w-16 lg:block" />
+                  <Skeleton className="hidden h-3.5 w-20 lg:block" />
+                </div>
+              ))}
+            </ListView>
           ) : runs.length === 0 ? (
             <EmptyState />
           ) : (
-            runs.map((run, i) => (
-              <Link
-                key={run.key}
-                href={`/console/monitor/runs/${encodeURIComponent(run.id)}`}
-                className={cn(
-                  RUNS_GRID,
-                  "h-10 outline-none transition-colors duration-100",
-                  "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.04]",
-                )}
-              >
-                <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-muted">
-                  {i + 1}
-                </div>
-                <div className="flex items-center gap-2 overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12.5px]">{run.agent_id}</span>
-                  {!run.by_session && (
-                    <span className="shrink-0 rounded bg-foreground/[0.06] px-1 py-px text-[9px] uppercase text-muted">
-                      grouped
+            <ListView>
+              {runs.map((run) => (
+                <ListRow
+                  key={run.key}
+                  href={`/console/monitor/runs/${encodeURIComponent(run.id)}`}
+                >
+                  <ListIdentity>
+                    <span className="truncate font-mono text-[12.5px] text-foreground">
+                      {run.agent_id}
                     </span>
-                  )}
-                </div>
-                <div className="flex items-center overflow-hidden border-b border-r border-border px-3">
-                  <span className="truncate font-mono text-[12px] text-muted">{fmtTime(run.started_at)}</span>
-                </div>
-                <Num>{fmtDuration(run.started_at, run.ended_at)}</Num>
-                <Num>{run.action_count}</Num>
-                <Num muted={run.approval_count === 0}>{run.approval_count}</Num>
-                <Num muted={run.undo_count === 0}>{run.undo_count}</Num>
-                <Num muted={run.cost_usd === 0}>{fmtUsd(run.cost_usd)}</Num>
-                <div className="flex items-center border-b border-r border-border px-3">
-                  <RunIntegrityCell integrity={run.integrity} />
-                </div>
-                <div className="flex items-center gap-2 border-b border-border px-3">
-                  <RunStatusPill status={run.status} />
-                  <CaretRight size={15} className="ml-auto shrink-0 text-muted" />
-                </div>
-              </Link>
-            ))
+                    {!run.by_session && (
+                      <span className="shrink-0 rounded bg-foreground/[0.06] px-1 py-px text-[9px] uppercase text-muted">
+                        grouped
+                      </span>
+                    )}
+                    {run.intent && (
+                      <span className="truncate text-[12.5px] text-muted">{run.intent}</span>
+                    )}
+                  </ListIdentity>
+                  <ListProps>
+                    <RunStatusPill status={run.status} />
+                    <RunIntegrityProp integrity={run.integrity} />
+                    <Prop mono priority="md" className="text-muted">
+                      {relTime(run.started_at)}
+                    </Prop>
+                    <Prop mono priority="lg" className="text-muted">
+                      {fmtDuration(run.started_at, run.ended_at)}
+                    </Prop>
+                    <Prop mono priority="lg" className="text-muted">
+                      {run.action_count} step{run.action_count === 1 ? "" : "s"}
+                    </Prop>
+                    {run.approval_count > 0 && (
+                      <Prop mono priority="lg" className="text-foreground">
+                        {run.approval_count} held
+                      </Prop>
+                    )}
+                    {run.undo_count > 0 && (
+                      <Prop mono priority="lg" className="text-foreground">
+                        {run.undo_count} undo{run.undo_count === 1 ? "" : "s"}
+                      </Prop>
+                    )}
+                    <Prop mono priority="md" className={run.cost_usd === 0 ? "text-faint" : "text-foreground"}>
+                      {fmtUsd(run.cost_usd)}
+                    </Prop>
+                  </ListProps>
+                </ListRow>
+              ))}
+            </ListView>
           )}
         </div>
       </div>
@@ -214,31 +222,15 @@ export default function RunsPage() {
   );
 }
 
-function Num({ children, muted }: { children: React.ReactNode; muted?: boolean }) {
+/** Integrity as a property chip: silent when clean (the quiet is what makes a
+ *  tampered row pop), loud red "step N" when the chain broke. */
+function RunIntegrityProp({ integrity }: { integrity: RunSummary["integrity"] }) {
+  if (integrity.state !== "tampered") return null;
   return (
-    <div
-      className={cn(
-        "flex items-center border-b border-r border-border px-3 font-mono text-[12px] tabular-nums",
-        muted ? "text-faint" : "text-foreground",
-      )}
-    >
-      {children}
-    </div>
+    <Prop className="font-medium text-tampered">
+      <ShieldWarning size={13} weight="fill" /> step {integrity.step}
+    </Prop>
   );
-}
-
-function RunIntegrityCell({ integrity }: { integrity: RunSummary["integrity"] }) {
-  if (integrity.state === "tampered") {
-    return (
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-tampered">
-        <ShieldWarning size={13} weight="fill" /> step {integrity.step}
-      </span>
-    );
-  }
-  if (integrity.state === "intact") {
-    return <IntegrityBadge valid={true} />;
-  }
-  return <IntegrityBadge valid={null} />;
 }
 
 function RunStatusPill({ status }: { status: RunStatus }) {

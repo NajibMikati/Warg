@@ -1,3 +1,60 @@
+# Phase: List & row spatial grammar (Plane-inspired feel, zero Plane code)
+
+The console had two contradictory list shapes: Runs was a rigid `grid-cols-[44px_…]`
+spreadsheet (boxed `border-r` cells, a dead 44px index column, a mono header strip, a
+`CaretRight` chevron, empty all-zero columns, `min-w-[980px]` so it never reflowed), while
+Approvals was a softer 3-line stack with its own ad-hoc spacing. Unified both onto one
+**identity + properties** row grammar: a row is a flex container (flexing identity that
+truncates + firm property chips that hold), the whisper **wash is the only affordance**, one
+density rhythm, self-reflowing breakpoints. Spatial feel learned from Plane; zero Plane code,
+class names, files, or color. (Audit gate: `ROW-GRAMMAR.md`, approved.)
+
+## What changed
+
+- `components/console/list.tsx` (**new**) — the shared primitive: `ListView` (flat card +
+  `divide-y` hairlines), `ListRow` (polymorphic — `href` navigates, `onClick` selects; wash
+  hover ~4% / selected ~6% accent + left edge; `stack` for fixed-narrow rails), `ListIdentity`
+  (`flex-1 min-w-0`, truncates), `ListProps` (`shrink-0 flex-wrap`), `Prop` (self-labelling
+  chip with `priority` always/md/lg visibility). A component, not a convention, so the grammar
+  can't drift and boxed cells/index/chevron are structurally impossible.
+- `runs/page.tsx` — recomposed from the grid into flowing rows. Identity = `agent_id` (mono)
+  + a `grouped` tag + the session `intent` goal (Inter, dual register). Properties = status
+  pill, the **"step N" integrity chip** (silent when clean — the quiet makes a tampered row
+  pop), relative time, duration, "N steps", "N held"/"N undos" (**non-zero only**), cost. The
+  index column, chevron, `border-r` cells, header strip, and `min-w-[980px]` are gone.
+- `approvals/approval-card.tsx` — `ApprovalRow` now uses the grammar (identity = action + the
+  trigger figure + agent; props = age, trust, rule). The decide pane gets **dual register**:
+  plain Inter leads, mono supports, with reversibility taxonomy removed.
+- `approvals/page.tsx` — triage rail switched to `ListView`.
+- `DESIGN.md` — new **List & row grammar** subsection (§4); §7 don'ts (boxed-cell tables,
+  border-r dividers, index columns, chevrons-to-enter, per-page spacing guesses, taxonomy at a
+  decision, standalone green buttons); dual-register reinforced on the decision surface.
+
+## Before / After
+
+| Area | Before | After |
+| --- | --- | --- |
+| Row model | `grid-cols-[44px_…]` box-per-cell + `border-r` | one flex container: identity (flex) + properties (firm chips) |
+| Index column | dead 44px `{i+1}` cell | gone |
+| Column headers | mono header strip | gone (chips self-label) |
+| Row affordance | `CaretRight` chevron | whole-row wash (hover ~4% / selected ~6% + left edge) |
+| Empty columns | all-zero approvals/undos always shown | non-zero only; blank otherwise |
+| Runs integrity (clean) | quiet verified badge | silent (only tampered "step N" speaks, in red) |
+| Reflow | `min-w-[980px]`, horizontal scroll | stacks vertical below `lg`; identity always visible |
+| Density | per-page guesses | one rhythm (`min-h-11`, `py-3`, `px-4`, `text-13`) |
+| Reversibility copy | "Compensable · inverse charge(amount_usd=110)" | "If this is wrong, it's fixable." + mono support |
+| Matched rule | filled blocked bar with `field op threshold` | "$110.00 is above your $45.00 approval limit." + mono support |
+| Agent trust | "114 tampered events in the recent window" | "This agent is trusted, but 114 of its recent events failed verification." |
+
+## Verification
+
+- `pnpm --filter web build` passes; Runs route bundle dropped (`9.84 kB`).
+- No `border-r` boxed cells or index columns remain on Runs; whole-row wash works on both pages.
+- Rows reflow to stacked at narrow widths (verified in-browser at ~784px).
+- No taxonomy words and no green Approve in Approvals (verified via DOM snapshot of the decide pane).
+
+---
+
 # Phase: Approvals — notification stack → real triage queue
 
 Approvals is the live demo of warg's whole thesis (intercept before it reaches your tools).

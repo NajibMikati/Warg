@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Tray, X } from "@phosphor-icons/react";
+import { ListView } from "@/components/console/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentFilter } from "../../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
@@ -355,7 +356,7 @@ export default function ApprovalsPage() {
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
               {/* Triage list rail */}
-              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              <ListView>
                 {groups.map((g) => (
                   <ApprovalRow
                     key={g.key}
@@ -369,7 +370,7 @@ export default function ApprovalsPage() {
                     }}
                   />
                 ))}
-              </div>
+              </ListView>
 
               {/* Detail pane (inline ≥1024px) */}
               <div className="hidden self-start lg:sticky lg:top-0 lg:block">

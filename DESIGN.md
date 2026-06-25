@@ -178,6 +178,35 @@ say "irreversible" prominently if not — that raises the stakes), and the **act
 (tier + recent integrity). Right-size: 0 = calm empty state; 1 = the single detail, no queue
 chrome; many = the full triage. Group identical held actions (same actor + action + inputs)
 into one row with a count and let one decision apply to the group.
+**Dual register at the decision moment:** plain-language Inter leads, mono supports. Each line
+states a self-contained consequence ("$110.00 is above your $45.00 approval limit." / "If this
+is wrong, it's fixable." / "This can't be undone.") with the machine value as quiet mono support
+beneath (`amount_usd >= 45 · observed 110`). **Never surface reversibility taxonomy** at the
+decision (no "Compensable / Pivot / Idempotent") and never link out to another tab to understand
+the consequence — the surface is self-contained.
+
+### List & row grammar
+
+**This is THE way lists and tables are composed in the console.** A row is one flex container
+with two zones, never a column grid. Use the shared `ListView / ListRow / ListProps / Prop`
+primitive (`components/console/list`), which bakes in the rhythm, wash, and reflow.
+
+- **Identity (left)** — `flex-1 min-w-0`, the human-meaningful name; truncates when space is
+  tight. Dual register: a machine id (mono) can lead with a plain goal/summary (Inter) beside it.
+- **Properties (right)** — `flex-shrink-0 flex-wrap` chips with a constant `gap-x-3 gap-y-1.5`.
+  They hold firm and never squeeze; each chip is self-labelling ("6 steps", "$0.12", "step 6"),
+  so **no column header strip is needed**. Mono only for the machine value.
+- **The wash IS the affordance.** Whole row is the click target (`cursor-pointer`). Hover =
+  `bg-foreground/[0.04]` (~4%). Selected (list-beside-pane pages) = `bg-accent/[0.06]` (~6%) +
+  a 2px accent left edge. No chevron, no per-row "enter" button, no dead index column.
+- **One density rhythm, everywhere:** `min-h-11` (44px), `py-3`, `px-4`, `text-[13px]`, identity↔
+  properties `gap-3`. The only separator is one bottom hairline (`divide-y divide-border` on the
+  container) — never `border-r` per cell.
+- **The row reflows itself.** Horizontal on `lg+`; stacks vertical below (identity on top,
+  properties wrap beneath). Identity is never hidden; low-priority chips drop via `Prop`'s
+  `priority` (`always` / `md` / `lg`). Fixed-narrow rails pass `stack` to stay vertical at all
+  widths. Wash transitions are a fast `ease-out` color change (fine under `prefers-reduced-motion`,
+  which only forbids transforms/entrance animation).
 
 **Input**: `h-9 bg-inset border border-border rounded-[8px]`; focus-visible
 `border-accent ring-2 ring-accent/30`; error `border-tampered`; disabled `opacity-60`.
@@ -189,8 +218,9 @@ leading dot + semantic text on `/10` background. Integrity badge high-contrast
 **Navigation**: two-tier sidebar (56px icon rail + 240px labeled panel). Active item =
 `text-accent` + `bg-accent/10`; inactive = `text-muted`, hover `bg-subtle`.
 
-**Table**: 1px grid lines, `bg-subtle` header, row hover `bg-foreground/[0.03]`,
-selected `bg-accent/[0.08]`, row numbers `text-faint`. Cells `13/20` mono for data.
+**Lists & tables** are composed in the **List & row grammar** below — flowing
+identity + property rows, not a rigid column grid. Do not build new boxed-cell
+tables (`grid-cols-[…]` + `border-r` per cell + an index column); see the grammar.
 
 **Modal / Sheet / Drawer**: Radix Dialog/Sheet; overlay = dim only (no blur). Drawer
 enters 260ms `cubic-bezier(0.32,0.72,0,1)`. A single soft shadow is allowed here only
@@ -238,6 +268,11 @@ neutral shadow because they genuinely float above the application.
 - ❌ Section labels in ALL-CAPS, letter-spaced, on a filled grey bar.
 - ❌ Human-readable dates or prose rendered in JetBrains Mono.
 - ❌ Show a time-range option the backend can't filter — fake ranges are slop.
+- ❌ Rigid `grid-cols-[…]` box-per-cell tables, `border-r` cell dividers, or dead index columns.
+- ❌ Chevrons or "enter" buttons to open a row (the whole-row wash is the affordance).
+- ❌ Per-page list spacing guesses — use the one row density rhythm (`min-h-11`, `py-3`, `px-4`).
+- ❌ Reversibility taxonomy ("Compensable / Pivot / Idempotent") at a decision moment.
+- ❌ Standalone green action buttons (Approve = indigo accent; status green is status only).
 - ❌ Gradients · glassmorphism / backdrop-blur · glow / colored shadows
 - ❌ Box-shadow used for elevation (use borders + surface contrast)
 - ❌ Scale-on-hover or bounce (press `scale(0.98)` only)

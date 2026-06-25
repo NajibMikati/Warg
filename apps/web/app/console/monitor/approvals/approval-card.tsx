@@ -18,6 +18,7 @@
 
 import { Fragment } from "react";
 import { ArrowUUpLeft, Check, Warning, X } from "@phosphor-icons/react";
+import { ListIdentity, ListProps, ListRow, Prop } from "@/components/console/list";
 import { fmtTime } from "@/lib/event-format";
 import { cn } from "@/lib/utils";
 
@@ -135,43 +136,35 @@ export function ApprovalRow({
   const trig = triggerValue(item);
   const rs = ruleSummary(item);
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-current={selected}
-      className={cn(
-        "flex w-full flex-col gap-1 border-l-2 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-        selected
-          ? "border-l-accent bg-accent/[0.06]"
-          : "border-l-transparent hover:bg-foreground/[0.03]",
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-[11px] tabular-nums text-faint">
-          {ageSince(new Date(item.timestamp).getTime())}
+    <ListRow stack onClick={onSelect} selected={selected} ariaCurrent={selected}>
+      <ListIdentity>
+        <span className="inline-flex shrink-0 items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
+          {item.tool_name ?? item.action_type}
         </span>
+        {trig && (
+          <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-foreground">
+            {fmtTrigger(trig)}
+          </span>
+        )}
         <span className="truncate font-mono text-[12px] text-muted">{item.agent_id}</span>
         {count && count > 1 && (
           <span className="ml-auto shrink-0 rounded-full border border-border px-1.5 text-[10px] tabular-nums text-muted">
             ×{count}
           </span>
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="inline-flex shrink-0 items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
-          {item.tool_name ?? item.action_type}
-        </span>
-        {trig && (
-          <span className="truncate font-mono text-[12.5px] tabular-nums text-foreground">
-            {fmtTrigger(trig)}
-          </span>
+      </ListIdentity>
+      <ListProps>
+        <Prop mono className="text-faint">
+          {ageSince(new Date(item.timestamp).getTime())}
+        </Prop>
+        {trust && <TrustChip trust={trust} />}
+        {rs && (
+          <Prop mono priority="lg" className="text-muted">
+            {rs}
+          </Prop>
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        {rs && <span className="truncate font-mono text-[11px] text-muted">{rs}</span>}
-        {trust && <TrustChip trust={trust} className="ml-auto shrink-0" />}
-      </div>
-    </button>
+      </ListProps>
+    </ListRow>
   );
 }
 
@@ -259,23 +252,18 @@ export function ApprovalCard({
         </p>
       )}
 
-      {/* Matched rule + the observed value that tripped it. */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-blocked/30 bg-blocked/[0.08] px-2.5 py-2">
-        <span className="text-[11px] font-medium text-blocked">Matched rule</span>
-        <code className="font-mono text-[12px] text-foreground">
-          {item.rule.field} {item.rule.operator} {item.rule.threshold}
-        </code>
-        {item.rule.observed !== undefined && (
-          <span className="font-mono text-[12px] tabular-nums text-muted">
-            observed {item.rule.observed}
-          </span>
+      {/* Matched rule — plain consequence leads; the machine condition supports. */}
+      <Section label="Why it stopped">
+        <p className="text-[13px] leading-relaxed text-foreground">{ruleLead(item)}</p>
+        {ruleSupport(item) && (
+          <p className="mt-0.5 font-mono text-[11.5px] tabular-nums text-muted">{ruleSupport(item)}</p>
         )}
-      </div>
+      </Section>
 
-      {/* Blast radius — what executes if approved. */}
+      {/* Blast radius — what executes if approved, in plain language first. */}
       <Section label="If approved">
-        <div className="rounded-md border border-border bg-background p-2.5">
-          <div className="font-mono text-[12px] text-foreground">{item.tool_name ?? item.action_type}</div>
+        <p className="text-[13px] leading-relaxed text-foreground">{blastLead(item)}</p>
+        <div className="mt-2 rounded-md border border-border bg-background p-2.5">
           <InputsSummary inputs={item.inputs} />
           <details className="group mt-2">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-muted outline-none hover:text-foreground">
@@ -291,21 +279,13 @@ export function ApprovalCard({
         </p>
       </Section>
 
-      {/* Reversibility — the cost of being wrong. */}
+      {/* Reversibility — the cost of being wrong, branched on consequence. */}
       {item.reversibility && <ReversibilityCallout r={item.reversibility} />}
 
-      {/* Agent trust context. */}
+      {/* Agent trust context — plain sentence. */}
       {trust && (
         <Section label="Agent trust">
-          <div className="flex flex-wrap items-center gap-2">
-            <TrustChip trust={trust} />
-            <span className="text-[12px] text-muted">
-              {trust.tampered > 0
-                ? `${trust.tampered} tampered event${trust.tampered === 1 ? "" : "s"} in the recent window`
-                : "no tampered events in the recent window"}
-              {trust.suspended ? " · suspended" : ""}
-            </span>
-          </div>
+          <p className="text-[13px] leading-relaxed text-foreground">{trustLead(trust)}</p>
         </Section>
       )}
 
@@ -348,17 +328,72 @@ function fmtValue(v: unknown): string {
   return String(v);
 }
 
-const CLASS_LABEL: Record<ReversibilityClass, string> = {
-  idempotent: "Read-only",
-  reversible: "Reversible",
-  compensable: "Compensable",
-  pivot: "Point of no return",
-  irreversible: "Irreversible",
-};
+/* ── plain-language decision copy (dual register: Inter leads, mono supports) ──
+ * Decision moments use no taxonomy vocabulary (no Compensable/Pivot/Idempotent)
+ * and no cross-links: each line is self-contained consequence in plain English. */
+
+/** Matched rule, plain: the observed figure measured against the human's limit. */
+function ruleLead(item: Approval): string {
+  const r = item.rule;
+  const obs = typeof r.observed === "number" ? r.observed : triggerValue(item)?.value;
+  const thr = r.threshold;
+  const money = MONEY.test(r.field ?? "");
+  const fmt = (n: number) =>
+    money ? n.toLocaleString("en-US", { style: "currency", currency: "USD" }) : n.toLocaleString("en-US");
+  const rel = r.operator?.startsWith(">")
+    ? "above"
+    : r.operator?.startsWith("<")
+      ? "below"
+      : "outside";
+  if (typeof obs === "number" && typeof thr === "number") {
+    return `${fmt(obs)} is ${rel} your ${fmt(thr)} approval limit.`;
+  }
+  return "This action matched a rule that requires your approval.";
+}
+
+/** The machine condition, kept as quiet mono support beneath the plain lead. */
+function ruleSupport(item: Approval): string | null {
+  const rs = ruleSummary(item);
+  if (!rs) return null;
+  return item.rule.observed !== undefined ? `${rs} · observed ${item.rule.observed}` : rs;
+}
+
+/** Blast radius, plain: what the agent does if you approve. */
+function blastLead(item: Approval): string {
+  const tool = item.tool_name ?? item.action_type;
+  const trig = triggerValue(item);
+  const amount =
+    trig && MONEY.test(trig.field)
+      ? trig.value.toLocaleString("en-US", { style: "currency", currency: "USD" })
+      : null;
+  return amount
+    ? `If approved, the agent runs ${tool} for ${amount}.`
+    : `If approved, the agent runs ${tool} once.`;
+}
+
+/** Agent trust, plain: the tier and whether its recent record is clean. */
+function trustLead(t: TrustContext): string {
+  const base = `This agent is ${t.tier}`;
+  if (t.suspended) return `${base}, but it is currently suspended.`;
+  if (t.tampered > 0) {
+    return `${base}, but ${t.tampered} of its recent events failed verification.`;
+  }
+  return `${base}, with a clean recent verification record.`;
+}
 
 function ReversibilityCallout({ r }: { r: Reversibility }) {
   const undoable = r.classification === "reversible" || r.classification === "compensable";
   const hardStop = r.classification === "irreversible" || r.classification === "pivot";
+  const lead = hardStop
+    ? "This can't be undone."
+    : undoable
+      ? "If this is wrong, it's fixable."
+      : "Re-running this changes nothing.";
+  const support = hardStop
+    ? "Once it runs, there's no automatic reversal."
+    : undoable
+      ? "warg can automatically reverse it."
+      : "It's a read-only action with no lasting effect.";
   return (
     <Section label="If it's wrong">
       <div
@@ -373,22 +408,13 @@ function ReversibilityCallout({ r }: { r: Reversibility }) {
           <ArrowUUpLeft size={15} className="mt-0.5 shrink-0 text-muted" />
         )}
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                "text-[12px] font-medium",
-                hardStop ? "text-tampered" : "text-foreground",
-              )}
-            >
-              {CLASS_LABEL[r.classification]}
-            </span>
-            {undoable && r.inverse_action && (
-              <code className="font-mono text-[11.5px] text-muted">
-                inverse {r.inverse_preview ?? `${r.inverse_action}(…)`}
-              </code>
-            )}
-          </div>
-          {r.note && <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{r.note}</p>}
+          <p className={cn("text-[13px] font-medium", hardStop ? "text-tampered" : "text-foreground")}>
+            {lead}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{support}</p>
+          {undoable && r.inverse_preview && (
+            <p className="mt-0.5 font-mono text-[11.5px] text-faint">{r.inverse_preview}</p>
+          )}
         </div>
       </div>
     </Section>
