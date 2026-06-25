@@ -102,7 +102,10 @@ function RangeControl({ value, onChange }: { value: RangeKey; onChange: (k: Rang
 
 export default function CostsPage() {
   const [data, setData] = useState<CostData | null>(null);
-  const [range, setRange] = useState<RangeKey>("24h");
+  // Open on the widest range so the page leads with the story (a recent burst),
+  // not an empty 24h. A time-ranged view defaults to the range most likely to
+  // hold data, never the narrowest. 24h / 7d remain selectable.
+  const [range, setRange] = useState<RangeKey>("30d");
 
   const load = useCallback(async () => {
     try {
@@ -236,9 +239,7 @@ export default function CostsPage() {
                 />
               )}
               {emptyRange && (
-                <p className="mt-2 text-center text-[12.5px] text-muted">
-                  No attributable spend in this range.
-                </p>
+                <p className="mt-2 text-[12.5px] text-muted">No attributable spend in this range.</p>
               )}
             </div>
           </section>
@@ -250,7 +251,7 @@ export default function CostsPage() {
               head="agent_id"
               loading={loading}
               collapseSingle
-              empty="No attributable LLM cost yet."
+              empty="No attributable cost in this range."
               rows={agentRows}
             />
             <CostTable
@@ -258,13 +259,13 @@ export default function CostsPage() {
               head="model"
               loading={loading}
               collapseSingle
-              empty="No model usage yet."
+              empty="No model usage in this range."
               rows={modelRows}
             />
           </div>
 
           {/* 4 — Top runs by cost (the scannable list) */}
-          <CostTable title={runsTitle} head="run" loading={loading} empty="No runs with cost yet." rows={runRows} />
+          <CostTable title={runsTitle} head="run" loading={loading} empty="No runs with cost in this range." rows={runRows} />
 
           <p className="text-[11.5px] leading-relaxed text-faint">
             Derived at read time from recorded <span className="font-mono">llm_completion</span> token usage at

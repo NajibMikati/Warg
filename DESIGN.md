@@ -207,6 +207,14 @@ primitive (`components/console/list`), which bakes in the rhythm, wash, and refl
   `priority` (`always` / `md` / `lg`). Fixed-narrow rails pass `stack` to stay vertical at all
   widths. Wash transitions are a fast `ease-out` color change (fine under `prefers-reduced-motion`,
   which only forbids transforms/entrance animation).
+- **Grouping — say global facts once.** When many rows share the same global facts (same agent,
+  rule, type), group them: state the globals **once** in a group header (lead = identity, e.g.
+  "issue_refund · clothing-support"; support = count, value range, the rule; one trust chip), and
+  strip the instance rows beneath to **only what varies** (e.g. the trigger figure + age). Never
+  stamp a global fact on every row. Groups collapse with a header caret (occasional action: fast
+  ease-out height, reduced-motion safe); a single-instance group renders its instance inline on
+  the header rather than as a heavy collapsible (right-size to data). The Approvals queue is the
+  reference: 27 near-identical cards became one group header + a scannable column of amounts.
 
 **Input**: `h-9 bg-inset border border-border rounded-[8px]`; focus-visible
 `border-accent ring-2 ring-accent/30`; error `border-tampered`; disabled `opacity-60`.
@@ -263,6 +271,8 @@ neutral shadow because they genuinely float above the application.
 - Show keyboard hints in `text-faint` next to actions that have shortcuts.
 - ✅ Use quiet sentence-case `SectionLabel` text sitting on the page ground.
 - ✅ Reserve mono for hashes, IDs, costs, tokens, keys, model strings.
+- ✅ Show absence as quiet text on the page ground (label + a muted line).
+- ✅ Group rows that share globals; state the global once in a header, vary only the rows.
 
 **Don't (FORBIDDEN anti-patterns)**
 - ❌ Section labels in ALL-CAPS, letter-spaced, on a filled grey bar.
@@ -273,6 +283,8 @@ neutral shadow because they genuinely float above the application.
 - ❌ Per-page list spacing guesses — use the one row density rhythm (`min-h-11`, `py-3`, `px-4`).
 - ❌ Reversibility taxonomy ("Compensable / Pivot / Idempotent") at a decision moment.
 - ❌ Standalone green action buttons (Approve = indigo accent; status green is status only).
+- ❌ Bordered-box or centered-float empty states (use quiet text on the page ground).
+- ❌ Stamping a global fact on every row when the rows could be grouped under one header.
 - ❌ Gradients · glassmorphism / backdrop-blur · glow / colored shadows
 - ❌ Box-shadow used for elevation (use borders + surface contrast)
 - ❌ Scale-on-hover or bounce (press `scale(0.98)` only)
@@ -316,6 +328,18 @@ prose in Inter ("Last 7 days"), never a mono timestamp range. A range control mu
 drive **real server-side filtering** (`/api/costs?range=…` → `EventQuery.from/.to`) — never
 render a range option the data/endpoint can't actually serve. No decorative ranges; ship
 only the ranges there's data to populate (architecture stays range-generic for later).
+
+**Default to the range most likely to contain data, not the narrowest.** Opening on an empty
+24h makes a live product look dead; open on the widest shipped range (30d) so the page leads
+with its story, and let the user narrow from there.
+
+### Empty states
+
+Absence is quiet text on the page ground: the section's sentence-case label + a single muted
+line beneath it ("By agent" / "No attributable cost in this range."). **Never a bordered box,
+rounded card, or centered-float container for emptiness** — chrome is earned by content. A
+zero-filled chart shows its flat baseline plus one muted line; a breakdown with no rows shows
+just the label + the muted line. This matches how the whole console signals absence.
 
 ---
 

@@ -1,3 +1,54 @@
+# Phase: Approvals de-repeat (grouping) + Costs empty states
+
+Two fixes that both come down to "say global facts once, right-size to data" (audit S7 + S8),
+built on the shipped `<ListRow>` grammar. The decide pane was already correct and is untouched.
+
+**Approvals (S7 — repetition without differentiation):** the queue was 27 near-identical rows, each
+re-stamping the same agent (clothing-support), the same rule (`amount_usd ≥ 45`), and the same
+"114 tampered" trust. Only the dollar figure and age varied. Now the queue groups by
+**(agent · action · matched rule)**: one **group header** states the globals once (lead
+"issue_refund · clothing-support"; support "27 held · $52.00–$110.00 · caught by `amount_usd ≥ 45`";
+a single danger-subtle trust chip), and each instance row is stripped to **only what varies** — the
+trigger figure + age. The eye now scans a column of amounts and catches the $110 outliers instantly.
+Groups collapse (header caret, fast ease-out height, reduced-motion safe); a single-instance group
+renders inline on its header instead of a heavy collapsible. Sort (Oldest / Highest value) reorders
+within and across groups; selecting an instance drives the decide pane exactly as before.
+
+**Costs (S8 — right-size to data):** empty breakdowns rendered as bordered rounded boxes with
+centered grey text (the boxed container the grammar bans), and the page opened on an empty 24h that
+made the product look dead. Empty states are now quiet text on the page ground (label + one muted
+line, no box), and the page defaults to **30d** so it opens on the range that holds the story.
+
+One deliberate refinement of the brief: A2 listed a per-row trust dot, but A1 says trust must not
+repeat per row. Since a group is keyed by agent, trust is constant within it, so a per-row dot would
+re-stamp the global on all 27 rows. I kept trust in the header only (A1 wins) and left instance rows
+to amount + age — the cleaner read, faithful to "say global facts once."
+
+## Before / After
+
+| Area | Before | After | Why |
+| --- | --- | --- | --- |
+| Approvals queue | 27 flat near-identical rows | grouped by agent · action · rule | the 27 shared 3 globals; grouping says them once (S7) |
+| Per-row agent / rule / trust | stamped on every row | stated once in the group header | a global fact belongs once, not 27× |
+| Instance row content | action chip + figure + agent + age + trust + rule | trigger figure + age only | strip to what varies; amounts become scannable |
+| Group header | none | lead + count · value range · rule + trust chip | the globals, said once, with the spread |
+| Group behavior | n/a | collapsible (caret, fast ease-out, reduced-motion safe); solo groups inline | occasional action animates; right-size solo (S8) |
+| Decide pane | decide-with-context | unchanged | it was already correct; do not touch |
+| Costs empty block | bordered rounded box + centered grey text | label + one muted line on the ground | absence is quiet text, never chrome (S8) |
+| Costs default range | 24h (often empty) | 30d (holds the burst) | open on the range most likely to have data |
+| Costs empty copy | "No … yet." | "No … in this range." | the absence is range-scoped, say so |
+
+## Verification
+
+- `pnpm --filter web build` passes; eslint clean.
+- Approvals: verified in-browser — one group header ("issue_refund · clothing-support · 27 held ·
+  $52.00–$110.00 · caught by `amount_usd ≥ 45`", trust chip once) over a column of amounts + ages;
+  no global repeats per row; selected row keeps the accent edge; decide pane unchanged.
+- Costs: defaults to 30d (leads with the Jun burst, $0.7621 total); By agent / By model still
+  collapse to summary lines; empty branch renders muted text with no box.
+
+---
+
 # Phase: List & row spatial grammar (Plane-inspired feel, zero Plane code)
 
 The console had two contradictory list shapes: Runs was a rigid `grid-cols-[44px_…]`

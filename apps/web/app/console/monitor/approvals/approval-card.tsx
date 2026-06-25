@@ -118,37 +118,31 @@ export function ageSince(ms: number): string {
   return `${d} day${d === 1 ? "" : "s"}`;
 }
 
-/* ── triage row ──────────────────────────────────────────────────────────── */
+/* ── instance row ────────────────────────────────────────────────────────────
+ * Stripped to ONLY what varies between siblings in a group: the trigger figure
+ * (identity) and the age. The repeated globals (agent, action, rule, trust) live
+ * once in the group header, never per row — "say global facts once" (DESIGN.md). */
 
 export function ApprovalRow({
   item,
   count,
-  trust,
   selected,
   onSelect,
 }: {
   item: Approval;
   count?: number;
-  trust?: TrustContext;
   selected: boolean;
   onSelect: () => void;
 }) {
   const trig = triggerValue(item);
-  const rs = ruleSummary(item);
   return (
-    <ListRow stack onClick={onSelect} selected={selected} ariaCurrent={selected}>
+    <ListRow onClick={onSelect} selected={selected} ariaCurrent={selected}>
       <ListIdentity>
-        <span className="inline-flex shrink-0 items-center rounded-md bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px]">
-          {item.tool_name ?? item.action_type}
+        <span className="font-mono text-[13px] tabular-nums text-foreground">
+          {trig ? fmtTrigger(trig) : (item.tool_name ?? item.action_type)}
         </span>
-        {trig && (
-          <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-foreground">
-            {fmtTrigger(trig)}
-          </span>
-        )}
-        <span className="truncate font-mono text-[12px] text-muted">{item.agent_id}</span>
         {count && count > 1 && (
-          <span className="ml-auto shrink-0 rounded-full border border-border px-1.5 text-[10px] tabular-nums text-muted">
+          <span className="shrink-0 rounded-full border border-border px-1.5 text-[10px] tabular-nums text-muted">
             ×{count}
           </span>
         )}
@@ -157,18 +151,12 @@ export function ApprovalRow({
         <Prop mono className="text-faint">
           {ageSince(new Date(item.timestamp).getTime())}
         </Prop>
-        {trust && <TrustChip trust={trust} />}
-        {rs && (
-          <Prop mono priority="lg" className="text-muted">
-            {rs}
-          </Prop>
-        )}
       </ListProps>
     </ListRow>
   );
 }
 
-function TrustChip({ trust, className }: { trust: TrustContext; className?: string }) {
+export function TrustChip({ trust, className }: { trust: TrustContext; className?: string }) {
   return (
     <span
       className={cn(

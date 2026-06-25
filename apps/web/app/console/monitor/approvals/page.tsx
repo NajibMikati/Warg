@@ -1,23 +1,26 @@
 "use client";
 
 /*
- * APPROVALS — human-in-the-loop TRIAGE QUEUE for require_approval rules. Lists
- * actions the SDK HELD (status='pending') as compact, scannable rows; selecting
- * one opens a "decide with context" detail (inline pane ≥1024px, drawer below)
- * that shows the matched rule, blast radius, reversibility/inverse, agent trust
- * and reasoning, then Approve/Deny.
+ * APPROVALS — human-in-the-loop TRIAGE QUEUE for require_approval rules.
  *
- * Identical held actions (same agent + action + inputs) collapse into one row
- * with a count; one decision applies to the whole group — the antidote to a wall
- * of near-identical cards. Decision semantics are unchanged: approve → armed
- * one-shot retry grant; deny → blocked; the held event is never rewritten.
+ * Held actions are grouped by (agent · action · matched rule). Each group states
+ * its global facts ONCE in a header — count, value range, the rule, the agent's
+ * trust — and the instance rows beneath are stripped to ONLY what varies (the
+ * trigger figure + age). The eye scans a column of amounts and catches outliers
+ * instantly, instead of re-reading the same agent/rule/trust 27 times. Selecting
+ * an instance opens a "decide with context" detail (inline pane >=1024px, drawer
+ * below) that carries the full matched rule, blast radius, reversibility and
+ * trust. The decide pane is intentionally verbose; the queue is intentionally not.
  *
- * Live: polls + Supabase Realtime so newly-held actions appear without refresh.
+ * Truly-identical held actions (same agent + action + inputs) still collapse into
+ * one instance row with a ×N count; one decision applies to that set. Decision
+ * semantics are unchanged: approve → armed one-shot retry grant; deny → blocked;
+ * the held event is never rewritten. Live: polls + Supabase Realtime.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Tray, X } from "@phosphor-icons/react";
-import { ListView } from "@/components/console/list";
+import { CaretRight, Tray, X } from "@phosphor-icons/react";
+import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentFilter } from "../../agent-filter";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
@@ -27,7 +30,10 @@ import {
   ApprovalCard,
   ApprovalRow,
   DecidedRow,
+  TrustChip,
   ageSince,
+  fmtTrigger,
+  ruleSummary,
   triggerValue,
   type Approval,
   type Decided,
@@ -42,11 +48,27 @@ const SORTS = [
 ] as const;
 type SortKey = (typeof SORTS)[number]["key"];
 
-interface Group {
+/** Identical held actions: one instance row with a ×N count, decided together. */
+interface Instance {
   key: string;
   items: Approval[];
   rep: Approval;
   count: number;
+}
+
+/** A cluster of instances that share their global facts (agent · action · rule).
+ *  The header states those globals once; instance rows show only what varies. */
+interface RuleGroup {
+  key: string;
+  agentId: string;
+  action: string;
+  ruleExpr: string | null;
+  trust?: TrustContext;
+  instances: Instance[];
+  count: number;
+  field: string;
+  min: number | null;
+  max: number | null;
 }
 
 /* Decision rows the server reports (decisions made elsewhere, e.g. Slack). */
@@ -58,7 +80,7 @@ interface ServerDecided {
 }
 
 /** Identical held actions group on agent + action + tool + canonical inputs. */
-function groupKey(item: Approval): string {
+function instanceKey(item: Approval): string {
   const inp = item.inputs ?? {};
   const stable = Object.keys(inp)
     .filter((k) => k !== "account_id")
@@ -66,6 +88,28 @@ function groupKey(item: Approval): string {
     .map((k) => `${k}:${JSON.stringify(inp[k])}`)
     .join("|");
   return `${item.agent_id}|${item.action_type}|${item.tool_name ?? ""}|${stable}`;
+}
+
+/** The visual cluster key: same agent, same action, same matched rule. */
+function ruleGroupKey(item: Approval): string {
+  return `${item.agent_id}|${item.tool_name ?? item.action_type}|${ruleSummary(item) ?? ""}`;
+}
+
+const OP_SYMBOL: Record<string, string> = {
+  ">=": "≥",
+  "<=": "≤",
+  "==": "=",
+  "!=": "≠",
+  ">": ">",
+  "<": "<",
+};
+
+/** The matched rule as a compact mono expression with a math operator glyph. */
+function prettyRule(item: Approval): string | null {
+  const r = item.rule;
+  if (!r.field || !r.operator) return null;
+  const op = OP_SYMBOL[r.operator] ?? r.operator;
+  return `${r.field} ${op}${r.threshold !== undefined ? ` ${r.threshold}` : ""}`;
 }
 
 function SortControl({ value, onChange }: { value: SortKey; onChange: (k: SortKey) => void }) {
@@ -101,6 +145,7 @@ export default function ApprovalsPage() {
   const [sort, setSort] = useState<SortKey>("oldest");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [trust, setTrust] = useState<Map<string, TrustContext>>(new Map());
 
   // Pending items scoped to the selected agent (empty = all agents).
@@ -109,34 +154,78 @@ export default function ApprovalsPage() {
     [items, agent],
   );
 
-  // Collapse identical held actions into groups, then order by the chosen sort.
-  const groups = useMemo<Group[]>(() => {
-    const map = new Map<string, Approval[]>();
+  // Two-level shape: identical actions → instances; instances → rule groups.
+  const ruleGroups = useMemo<RuleGroup[]>(() => {
+    const byInstance = new Map<string, Approval[]>();
     for (const it of shown) {
-      const k = groupKey(it);
-      const arr = map.get(k);
+      const k = instanceKey(it);
+      const arr = byInstance.get(k);
       if (arr) arr.push(it);
-      else map.set(k, [it]);
+      else byInstance.set(k, [it]);
     }
-    const gs = Array.from(map.entries()).map(([key, arr]) => {
+    const instances: Instance[] = Array.from(byInstance.entries()).map(([key, arr]) => {
       const sorted = [...arr].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       return { key, items: sorted, rep: sorted[0], count: sorted.length };
     });
-    gs.sort((a, b) => {
+
+    const byGroup = new Map<string, Instance[]>();
+    for (const inst of instances) {
+      const k = ruleGroupKey(inst.rep);
+      const arr = byGroup.get(k);
+      if (arr) arr.push(inst);
+      else byGroup.set(k, [inst]);
+    }
+
+    const sortInstances = (a: Instance, b: Instance) => {
       if (sort === "value") {
         const av = triggerValue(a.rep)?.value ?? -Infinity;
         const bv = triggerValue(b.rep)?.value ?? -Infinity;
         if (bv !== av) return bv - av;
       }
-      return a.rep.timestamp.localeCompare(b.rep.timestamp); // oldest first
-    });
-    return gs;
-  }, [shown, sort]);
+      return a.rep.timestamp.localeCompare(b.rep.timestamp);
+    };
 
-  const activeKey = selectedKey && groups.some((g) => g.key === selectedKey)
-    ? selectedKey
-    : (groups[0]?.key ?? null);
-  const activeGroup = groups.find((g) => g.key === activeKey) ?? null;
+    const groups: RuleGroup[] = Array.from(byGroup.entries()).map(([key, insts]) => {
+      const sorted = [...insts].sort(sortInstances);
+      const rep = sorted[0].rep;
+      const values = sorted
+        .map((i) => triggerValue(i.rep)?.value)
+        .filter((v): v is number => typeof v === "number");
+      return {
+        key,
+        agentId: rep.agent_id,
+        action: rep.tool_name ?? rep.action_type,
+        ruleExpr: prettyRule(rep),
+        trust: trust.get(rep.agent_id),
+        instances: sorted,
+        count: sorted.reduce((n, i) => n + i.count, 0),
+        field: triggerValue(rep)?.field ?? "value",
+        min: values.length ? Math.min(...values) : null,
+        max: values.length ? Math.max(...values) : null,
+      };
+    });
+
+    groups.sort((a, b) => {
+      if (sort === "value") {
+        if ((b.max ?? -Infinity) !== (a.max ?? -Infinity)) {
+          return (b.max ?? -Infinity) - (a.max ?? -Infinity);
+        }
+      }
+      return a.instances[0].rep.timestamp.localeCompare(b.instances[0].rep.timestamp);
+    });
+    return groups;
+  }, [shown, sort, trust]);
+
+  // Flat instance order (display order) drives selection + the active detail.
+  const orderedInstances = useMemo(
+    () => ruleGroups.flatMap((g) => g.instances),
+    [ruleGroups],
+  );
+  const activeKey =
+    selectedKey && orderedInstances.some((i) => i.key === selectedKey)
+      ? selectedKey
+      : (orderedInstances[0]?.key ?? null);
+  const activeInstance = orderedInstances.find((i) => i.key === activeKey) ?? null;
 
   // Oldest waiting item, so the queue leads with "N waiting · oldest X ago".
   const oldestAge = useMemo(() => {
@@ -218,15 +307,15 @@ export default function ApprovalsPage() {
     };
   }, [load]);
 
-  // One decision applied to a whole group of identical held actions: same
+  // One decision applied to a whole instance (identical held actions): same
   // endpoint, once per held event id. No new decision semantics.
-  const decide = async (group: Group, decision: "approve" | "deny") => {
-    setBusyKey(group.key);
-    const ids = new Set(group.items.map((i) => i.id));
+  const decide = async (inst: Instance, decision: "approve" | "deny") => {
+    setBusyKey(inst.key);
+    const ids = new Set(inst.items.map((i) => i.id));
     setItems((prev) => prev.filter((x) => !ids.has(x.id)));
     try {
       const results = await Promise.all(
-        group.items.map(async (item) => {
+        inst.items.map(async (item) => {
           const res = await fetch("/api/approvals", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -278,7 +367,22 @@ export default function ApprovalsPage() {
     return () => clearInterval(id);
   }, [decided]);
 
-  const single = shown.length === 1 ? groups[0] ?? null : null;
+  const select = (inst: Instance) => {
+    setSelectedKey(inst.key);
+    setDrawerOpen(true);
+  };
+  const toggleGroup = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const allCollapsed = ruleGroups.length > 0 && ruleGroups.every((g) => collapsed.has(g.key));
+  const toggleAll = () =>
+    setCollapsed(allCollapsed ? new Set() : new Set(ruleGroups.map((g) => g.key)));
+
+  const single = shown.length === 1 ? orderedInstances[0] ?? null : null;
 
   return (
     <div className="flex h-full flex-col">
@@ -290,7 +394,7 @@ export default function ApprovalsPage() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {groups.length > 1 && <SortControl value={sort} onChange={setSort} />}
+          {orderedInstances.length > 1 && <SortControl value={sort} onChange={setSort} />}
           <AgentFilter value={agent} onChange={setAgent} />
         </div>
       </div>
@@ -310,6 +414,15 @@ export default function ApprovalsPage() {
                 {shown.length} action{shown.length === 1 ? "" : "s"} waiting
               </span>
               {oldestAge && <span className="text-[12.5px] text-muted">· oldest {oldestAge} ago</span>}
+              {ruleGroups.length > 1 && (
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  className="ml-auto text-[12px] text-muted outline-none hover:text-foreground focus-visible:underline"
+                >
+                  {allCollapsed ? "Expand all" : "Collapse all"}
+                </button>
+              )}
             </div>
           )}
 
@@ -355,32 +468,57 @@ export default function ApprovalsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
-              {/* Triage list rail */}
+              {/* Triage list rail — grouped by agent · action · rule */}
               <ListView>
-                {groups.map((g) => (
-                  <ApprovalRow
-                    key={g.key}
-                    item={g.rep}
-                    count={g.count}
-                    trust={trust.get(g.rep.agent_id)}
-                    selected={g.key === activeKey}
-                    onSelect={() => {
-                      setSelectedKey(g.key);
-                      setDrawerOpen(true);
-                    }}
-                  />
-                ))}
+                {ruleGroups.map((g) => {
+                  const open = !collapsed.has(g.key);
+                  const solo = g.instances.length === 1 ? g.instances[0] : null;
+                  return (
+                    <div key={g.key}>
+                      <GroupHeader
+                        group={g}
+                        open={open}
+                        solo={solo}
+                        selected={solo ? solo.key === activeKey : false}
+                        onToggle={() => toggleGroup(g.key)}
+                        onSelectSolo={solo ? () => select(solo) : undefined}
+                      />
+                      {!solo && (
+                        <div
+                          className={cn(
+                            "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                            open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                          )}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="divide-y divide-border border-t border-border">
+                              {g.instances.map((inst) => (
+                                <ApprovalRow
+                                  key={inst.key}
+                                  item={inst.rep}
+                                  count={inst.count}
+                                  selected={inst.key === activeKey}
+                                  onSelect={() => select(inst)}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </ListView>
 
-              {/* Detail pane (inline ≥1024px) */}
+              {/* Detail pane (inline >=1024px) */}
               <div className="hidden self-start lg:sticky lg:top-0 lg:block">
-                {activeGroup && (
+                {activeInstance && (
                   <ApprovalCard
-                    item={activeGroup.rep}
-                    groupCount={activeGroup.count}
-                    trust={trust.get(activeGroup.rep.agent_id)}
-                    busy={busyKey === activeGroup.key}
-                    onDecide={(d) => decide(activeGroup, d)}
+                    item={activeInstance.rep}
+                    groupCount={activeInstance.count}
+                    trust={trust.get(activeInstance.rep.agent_id)}
+                    busy={busyKey === activeInstance.key}
+                    onDecide={(d) => decide(activeInstance, d)}
                   />
                 )}
               </div>
@@ -390,7 +528,7 @@ export default function ApprovalsPage() {
       </div>
 
       {/* Detail drawer (<1024px). Dim-only backdrop, no shadow. */}
-      {activeGroup && !single && (
+      {activeInstance && !single && (
         <div
           className={cn("fixed inset-0 z-40 lg:hidden", drawerOpen ? "" : "pointer-events-none")}
           aria-hidden={!drawerOpen}
@@ -421,16 +559,110 @@ export default function ApprovalsPage() {
             </div>
             <div className="min-h-0 flex-1 overflow-auto p-4">
               <ApprovalCard
-                item={activeGroup.rep}
-                groupCount={activeGroup.count}
-                trust={trust.get(activeGroup.rep.agent_id)}
-                busy={busyKey === activeGroup.key}
-                onDecide={(d) => decide(activeGroup, d)}
+                item={activeInstance.rep}
+                groupCount={activeInstance.count}
+                trust={trust.get(activeInstance.rep.agent_id)}
+                busy={busyKey === activeInstance.key}
+                onDecide={(d) => decide(activeInstance, d)}
               />
             </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** Format a value in the group's trigger field (currency when it's a money field). */
+function fmtField(field: string, value: number): string {
+  return fmtTrigger({ field, value });
+}
+
+/* The group header: states the shared globals ONCE (lead = action · agent;
+ * support = count · value range · the rule; trust = a single header chip). A
+ * single-instance group renders that lone instance inline (no collapsible). */
+function GroupHeader({
+  group,
+  open,
+  solo,
+  selected,
+  onToggle,
+  onSelectSolo,
+}: {
+  group: RuleGroup;
+  open: boolean;
+  solo: Instance | null;
+  selected: boolean;
+  onToggle: () => void;
+  onSelectSolo?: () => void;
+}) {
+  const rangeText =
+    group.min == null || group.max == null
+      ? null
+      : group.min === group.max
+        ? fmtField(group.field, group.min)
+        : `${fmtField(group.field, group.min)}–${fmtField(group.field, group.max)}`;
+
+  if (solo && onSelectSolo) {
+    const trig = triggerValue(solo.rep);
+    return (
+      <ListRow stack onClick={onSelectSolo} selected={selected} ariaCurrent={selected}>
+        <ListIdentity>
+          <div className="min-w-0">
+            <div className="truncate text-[13px] text-foreground">
+              {group.action} · {group.agentId}
+            </div>
+            {group.ruleExpr && (
+              <div className="truncate text-[12px] text-muted">
+                caught by <span className="font-mono">{group.ruleExpr}</span>
+              </div>
+            )}
+          </div>
+        </ListIdentity>
+        <ListProps>
+          {trig && (
+            <span className="font-mono text-[13px] tabular-nums text-foreground">
+              {fmtTrigger(trig)}
+            </span>
+          )}
+          <Prop mono className="text-faint">
+            {ageSince(new Date(solo.rep.timestamp).getTime())}
+          </Prop>
+          {group.trust && <TrustChip trust={group.trust} />}
+        </ListProps>
+      </ListRow>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex w-full items-center gap-2 px-4 py-3 text-left outline-none transition-colors duration-100 ease-out hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.04]"
+    >
+      <CaretRight
+        size={14}
+        className={cn(
+          "shrink-0 text-faint transition-transform duration-150 ease-out motion-reduce:transition-none",
+          open && "rotate-90",
+        )}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] text-foreground">
+          {group.action} · {group.agentId}
+        </div>
+        <div className="truncate text-[12px] text-muted">
+          {group.count} held{rangeText ? ` · ${rangeText}` : ""}
+          {group.ruleExpr && (
+            <>
+              {" · caught by "}
+              <span className="font-mono">{group.ruleExpr}</span>
+            </>
+          )}
+        </div>
+      </div>
+      {group.trust && <TrustChip trust={group.trust} className="shrink-0" />}
+    </button>
   );
 }
