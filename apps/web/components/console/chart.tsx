@@ -118,7 +118,7 @@ export function TrendChart({
         tickMargin={8}
       />
       <YAxis
-        width={48}
+        width={64}
         tickFormatter={formatValue}
         tickLine={false}
         axisLine={false}
