@@ -159,17 +159,6 @@ export default function OverviewPage() {
                 tampered={tampered}
               />
             </div>
-            <div className="flex items-center gap-1.5">
-              <span
-                className={
-                  workspace.env === "production"
-                    ? "rounded border border-verified/40 bg-verified/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-verified"
-                    : "rounded border border-border bg-foreground/[0.05] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted"
-                }
-              >
-                {workspace.env === "production" ? "Production" : "Development"}
-              </span>
-            </div>
           </div>
 
           {/* Status strip — Supabase reports-style: one calm row of metrics

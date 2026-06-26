@@ -9,8 +9,6 @@ import {
   SettingsCard,
   CardFooter,
   Row,
-  Divider,
-  StatusChip,
 } from "./ui";
 import { CopyField } from "./copy";
 import {
@@ -33,7 +31,6 @@ export default function GeneralPage() {
 
   const dirty = name.trim() !== workspace.name && name.trim().length > 0;
   const save = () => dirty && rename(workspace.id, name.trim());
-  const prod = workspace.env === "production";
 
   return (
     <ScaffoldContainer>
@@ -65,12 +62,6 @@ export default function GeneralPage() {
               aria-label="Workspace name"
               className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
             />
-          </Row>
-          <Divider />
-          <Row label="Environment">
-            <StatusChip tone={prod ? "verified" : "accent"}>
-              {prod ? "Production" : "Development"}
-            </StatusChip>
           </Row>
         </SettingsCard>
       </ScaffoldSection>
