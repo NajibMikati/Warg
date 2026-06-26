@@ -11,7 +11,7 @@
  * alarming trust chip); instance rows + the decision rail are secondary; sort/
  * filter + the retry note + machine detail are tertiary/deferred. Contrast is a
  * budget spent on the group line. Layout (Linear law): both flanks are FIXED — the
- * nav and the 280px rail never flex; the list is its content width (~900px, capped
+ * nav and the 280px rail never flex; the list is its content width (~1000px, capped
  * so it never stretches thin); the ONLY variable is the whitespace between the list
  * and the right-docked rail, growing on a wide monitor and shrinking on a narrow one.
  *
@@ -589,12 +589,12 @@ export default function ApprovalsPage() {
 
       {/* The triage queue (LIST archetype). Rows are real aligned columns — amount,
           order, a flex reason that takes the slack, the age right-aligned — using
-          width with MEANING. The list is capped at its content width (~900px) and
+          width with MEANING. The list is capped at its content width (~1000px) and
           left-docked; the 280px rail is fixed at the right; the whitespace between
           flexes with the viewport (the only variable element). Globals (agent ·
           rule · value range) live in the group header; rows show only what varies. */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[900px] px-8 py-6">
+        <div className="w-full max-w-[1000px] px-8 py-6">
           {/* TERTIARY — the count + the honest retry note, quiet on the page ground,
               aligned to the same left edge (px-2) as the group lead below. */}
           {shown.length > 0 && (
