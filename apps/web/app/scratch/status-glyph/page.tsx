@@ -11,7 +11,6 @@ import {
   type GlyphState,
 } from "@/components/console/status-glyph";
 
-const ENTITIES: GlyphEntity[] = ["event", "run", "checkpoint"];
 const STATES: GlyphState[] = [
   "neutral",
   "pending",
@@ -25,33 +24,30 @@ const STATES: GlyphState[] = [
 function Grid() {
   return (
     <div className="inline-block">
-      {/* header */}
-      <div className="flex border-b border-border pb-2">
-        <div className="w-24 shrink-0 text-[12px] text-muted">entity \ state</div>
-        {STATES.map((s) => (
-          <div key={s} className="w-24 shrink-0 text-center text-[12px] text-secondary">
-            {s}
+      <div className="mb-3 max-w-[480px] text-[12px] leading-relaxed text-muted">
+        State is the only visual channel — one shape (circle) for all entities.
+        Below: each state at 16px and 14px.
+      </div>
+
+      <div className="flex flex-wrap gap-x-2 gap-y-4">
+        {STATES.map((state) => (
+          <div
+            key={state}
+            className="flex w-[88px] shrink-0 flex-col items-center gap-2 py-1"
+          >
+            <div className="flex items-end gap-3">
+              <StatusGlyph state={state} />
+              <StatusGlyph state={state} dense />
+            </div>
+            <div className="text-[12px] text-secondary">{state}</div>
+            <div className="text-[10px] tabular-nums text-faint">16 · 14</div>
           </div>
         ))}
       </div>
 
-      {ENTITIES.map((entity) => (
-        <div key={entity} className="flex items-center border-b border-border/60 py-3">
-          <div className="w-24 shrink-0 text-[13px] font-medium text-foreground">{entity}</div>
-          {STATES.map((state) => (
-            <div key={state} className="flex w-24 shrink-0 flex-col items-center gap-2">
-              <div className="flex items-end gap-3">
-                <StatusGlyph entity={entity} state={state} />
-                <StatusGlyph entity={entity} state={state} dense />
-              </div>
-              <div className="text-[10px] tabular-nums text-faint">16 · 14</div>
-            </div>
-          ))}
-        </div>
-      ))}
-
-      {/* in-context sample: a dense row using the 14px glyph beside text */}
-      <div className="mt-6 flex flex-col gap-1.5">
+      {/* in-context sample: a dense row using the 14px glyph beside text.
+          `entity` is passed only to exercise the (shape-agnostic) optional prop. */}
+      <div className="mt-7 flex flex-col gap-1.5">
         <div className="text-[12px] text-muted">in a dense row (14px)</div>
         {(
           [
@@ -89,7 +85,8 @@ export default function StatusGlyphPreviewPage() {
     <div className="min-h-screen bg-background p-10 font-sans text-foreground">
       <h1 className="text-[18px] font-semibold tracking-tight">StatusGlyph — preview</h1>
       <p className="mt-1 text-[13px] text-muted">
-        entity × state, 16px and 14px. Throwaway route; delete after sign-off.
+        every state at 16px and 14px (one shape; state is the only channel).
+        Throwaway route; delete after sign-off.
       </p>
       <div className="mt-8 flex flex-col gap-8 xl:flex-row">
         <Panel label="Light" />

@@ -4,21 +4,23 @@
  * StatusGlyph — warg's signature pre-attentive integrity/decision mark.
  * See DESIGN.md §4, PRIMITIVES.md (the 8 primitives), LINEAR-FORENSICS.md §2.
  *
- * ONE parameterized SVG, never N separate icons:
- *   - entity (shape / silhouette) reads BEFORE text: event → circle, run →
- *     rounded square, checkpoint → hexagon.
- *   - state (color + fill/mark on the active part, neutral track) reads the
- *     integrity/decision status. Color comes ONLY from the wired status tokens
- *     (DESIGN.md §2) via Tailwind text-* classes + currentColor — never hardcoded.
+ * ONE parameterized SVG, never N separate icons. STATE is the only visual channel
+ * (it's what varies inside a real list — events, runs, and checkpoints each live on
+ * their own page, so shape would carry no information and just add fuss at 14px).
+ * Shape is always a circle (calmest silhouette, reads best with a mark inside).
+ * `entity` stays in the API (optional) for a possible future mixed view, but no
+ * longer drives the shape.
  *
- * State → token + treatment (DESIGN.md is the tie-break on color):
- *   neutral  → faint   · empty ring
+ * State → token + treatment (color ONLY from wired status tokens, DESIGN.md §2,
+ * via Tailwind text-* + currentColor — never hardcoded; DESIGN.md is the tie-break):
+ *   neutral  → faint    · empty ring
  *   pending  → pending (grey)  · dashed ring
  *   held     → blocked (amber) · half-fill
  *   verified → verified (green)· full fill + check
  *   blocked  → blocked (amber) · alert (!)        ── shares amber with held,
  *   tampered → tampered (red)  · ✕                    differs by MARK not color
- *   reversed → accent (indigo small-glyph tint) · undo ↺
+ *   reversed → muted (neutral grey) · undo ↺      ── grey, NOT accent: a settled
+ *              past-tense state must not read as interactive; the mark carries it.
  *
  * 16px default, 14px dense; ~1.5px stroke (in the 16-unit viewBox).
  */
@@ -43,27 +45,14 @@ const STATE_COLOR: Record<GlyphState, string> = {
   held: "text-blocked",
   blocked: "text-blocked",
   tampered: "text-tampered",
-  reversed: "text-accent",
+  reversed: "text-muted",
   neutral: "text-faint",
 };
 
-// Pointy-top hexagon, circumradius ~6.6 about (8,8), in the 16-unit viewBox.
-const HEX = "M8 1.4 13.72 4.7 13.72 11.3 8 14.6 2.28 11.3 2.28 4.7Z";
-
-/** The entity silhouette, reused for the visible outline, the fill clip, and the
- *  fill area. Only styling props are passed in; geometry is fixed per entity. */
-function Geometry({
-  entity,
-  ...rest
-}: { entity: GlyphEntity } & React.SVGAttributes<SVGElement>) {
-  switch (entity) {
-    case "event":
-      return <circle cx={8} cy={8} r={6.25} {...rest} />;
-    case "run":
-      return <rect x={1.75} y={1.75} width={12.5} height={12.5} rx={3.6} {...rest} />;
-    case "checkpoint":
-      return <path d={HEX} {...rest} />;
-  }
+/** The glyph silhouette — always a circle (see header). Reused for the visible
+ *  outline and the fill clip. Only styling props are passed in. */
+function Geometry(rest: React.SVGAttributes<SVGElement>) {
+  return <circle cx={8} cy={8} r={6.25} {...rest} />;
 }
 
 export function StatusGlyph({
@@ -74,13 +63,14 @@ export function StatusGlyph({
   title,
   className,
 }: {
-  entity: GlyphEntity;
+  /** Optional — kept for a future mixed view; does NOT affect the rendered shape. */
+  entity?: GlyphEntity;
   state: GlyphState;
   /** Explicit px size; overrides `dense`. */
   size?: number;
   /** 14px dense rows (vs 16px default). */
   dense?: boolean;
-  /** Accessible label; defaults to "<state> <entity>". */
+  /** Accessible label; defaults to "<state>" (+ entity when provided). */
   title?: string;
   className?: string;
 }) {
@@ -88,7 +78,7 @@ export function StatusGlyph({
   const clipId = `wg-glyph-${useId()}`;
   const color = STATE_COLOR[state];
   const sw = 1.5;
-  const label = title ?? `${state} ${entity}`;
+  const label = title ?? (entity ? `${state} ${entity}` : state);
 
   const dashed = state === "pending";
   const isNeutral = state === "neutral";
@@ -120,7 +110,7 @@ export function StatusGlyph({
       {fill !== "none" && (
         <>
           <clipPath id={clipId}>
-            <Geometry entity={entity} />
+            <Geometry />
           </clipPath>
           <g clipPath={`url(#${clipId})`} className={color}>
             <rect
@@ -137,7 +127,6 @@ export function StatusGlyph({
 
       {/* outline — the ring/track (state color, or faint when neutral) */}
       <Geometry
-        entity={entity}
         className={isNeutral ? "text-faint" : color}
         fill="none"
         stroke="currentColor"
