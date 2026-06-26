@@ -504,59 +504,56 @@ export default function ApprovalsPage() {
       );
     }
     if (summary) {
+      const onePattern = summary.single && summary.count > 1;
       return (
         <RailFrame title="Queue">
-          <div className="flex flex-col gap-5 p-4">
-            <dl className="flex flex-col gap-2">
+          <div className="flex flex-col gap-6 p-4">
+            {/* The queue at a glance — label/value, the Linear properties rhythm. */}
+            <dl className="flex flex-col gap-2.5">
               <SummaryRow label="Held" value={`${summary.count}`} />
               <SummaryRow label={summary.agents === 1 ? "Agent" : "Agents"} value={`${summary.agents}`} />
               <SummaryRow label={summary.rules === 1 ? "Rule" : "Rules"} value={`${summary.rules}`} />
               <SummaryRow label="Oldest" value={`${summary.oldestAge} ago`} />
+              {summary.byValue.length < 2 && summary.range && (
+                <SummaryRow label="Value" value={summary.range} />
+              )}
             </dl>
 
-            {/* Queue shape — held value distribution, so the reviewer reads the
-                pattern (a cluster at one amount, a tail) before clearing it. Grey
-                bars only; color stays rationed for action/status. */}
-            {summary.byValue.length >= 2 ? (
-              <div className="flex flex-col gap-2">
-                <div className="text-[12px] text-muted">By value</div>
-                <div className="flex flex-col gap-1.5">
+            {/* Queue shape: how the held value distributes, so the reviewer reads
+                the pattern before clearing it. Grey bars; color stays rationed. */}
+            {summary.byValue.length >= 2 && (
+              <section className="flex flex-col gap-2.5">
+                <h3 className="text-[12px] text-muted">By value</h3>
+                <div className="flex flex-col gap-2">
                   {summary.byValue.map((b) => (
-                    <div key={b.value} className="flex items-center gap-2.5">
-                      <span className="w-[56px] shrink-0 text-[12px] tabular-nums text-secondary">
+                    <div key={b.value} className="flex items-center gap-3">
+                      <span className="w-[52px] shrink-0 text-[12.5px] tabular-nums text-secondary">
                         {b.label}
                       </span>
                       <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
                         <span
-                          className="block h-full rounded-full bg-foreground/30"
-                          style={{ width: `${Math.max(8, (b.count / summary.maxCount) * 100)}%` }}
+                          className="block h-full rounded-full bg-foreground/25"
+                          style={{ width: `${Math.max(6, (b.count / summary.maxCount) * 100)}%` }}
                         />
                       </span>
-                      <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-muted">
+                      <span className="w-4 shrink-0 text-right text-[12.5px] tabular-nums text-muted">
                         {b.count}
                       </span>
                     </div>
                   ))}
                 </div>
-              </div>
-            ) : (
-              summary.range && (
-                <dl className="flex flex-col gap-2">
-                  <SummaryRow label="Value" value={summary.range} />
-                </dl>
-              )
+              </section>
             )}
 
-            {/* Triage insight — the whole queue clears as one pattern. */}
-            {summary.single && summary.count > 1 && (
+            {/* Triage insight: the whole queue clears as one pattern. */}
+            {onePattern && (
               <p className="text-[12.5px] leading-relaxed text-secondary">
-                All {summary.count} are one agent under one rule — you can clear them as a single
-                pattern.
+                One agent, one rule. You can clear the whole queue as a single pattern.
               </p>
             )}
 
             <p className="text-[12px] leading-relaxed text-muted">
-              Select an action to decide it with full context.
+              Select a row to decide it with full context.
             </p>
           </div>
         </RailFrame>
