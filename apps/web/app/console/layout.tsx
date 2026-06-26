@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/tooltip";
 import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
+import { RailProvider, RailSlot } from "@/components/console/rail";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useWorkspace } from "@/lib/workspace";
@@ -61,13 +62,15 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   return (
     <WorkspaceProvider>
       <SidebarPrefProvider>
-        <TooltipProvider>
-          <CommandMenu />
-          <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-            <TopBar />
-            <Shell pathname={pathname}>{children}</Shell>
-          </div>
-        </TooltipProvider>
+        <RailProvider>
+          <TooltipProvider>
+            <CommandMenu />
+            <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+              <TopBar />
+              <Shell pathname={pathname}>{children}</Shell>
+            </div>
+          </TooltipProvider>
+        </RailProvider>
       </SidebarPrefProvider>
     </WorkspaceProvider>
   );
@@ -92,12 +95,16 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
+  // The shell ground is chrome (bg-surface); the content canvas (bg-background) is a
+  // lighter panel that rounds its top corners (radius-frame) to read as floating just
+  // inside the nav + header. The rail, when a screen provides one, sits to its right.
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1 bg-surface">
       <Rail pathname={pathname} />
       {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
-      <main className="min-h-0 flex-1 overflow-auto bg-background">{children}</main>
+      <main className="min-h-0 flex-1 overflow-auto rounded-t-frame bg-background">{children}</main>
+      <RailSlot />
     </div>
   );
 }
@@ -112,7 +119,7 @@ function PanelReopen({ onExpand }: { onExpand: () => void }) {
             type="button"
             onClick={onExpand}
             aria-label="Expand sidebar (⌘.)"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <CaretLineRight size={16} />
           </button>
@@ -162,7 +169,7 @@ function TopBarTheme() {
       type="button"
       onClick={() => setTheme(dark ? "light" : "dark")}
       aria-label="Toggle theme"
-      className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground"
+      className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground"
     >
       {mounted && dark ? <Sun size={16} /> : <Moon size={16} />}
     </button>
@@ -306,7 +313,7 @@ function Rail({ pathname }: { pathname: string }) {
 function RailGroup({ label, expanded }: { label: string; expanded: boolean }) {
   if (!expanded) return <div className="mx-2 my-2 h-px bg-border" aria-hidden />;
   return (
-    <div className="truncate px-2 pb-1 pt-5 text-[11px] font-medium uppercase tracking-wider text-faint">
+    <div className="truncate px-2 pb-1 pt-5 text-[11px] font-medium text-faint">
       {label}
     </div>
   );
@@ -330,7 +337,7 @@ function RailItem({
   expanded: boolean;
 }) {
   const className = cn(
-    "flex h-8 items-center rounded-md text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    "flex h-8 items-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     expanded ? "gap-2.5 px-2" : "justify-center px-0",
     active
       ? "bg-foreground/[0.07] font-medium text-foreground"
@@ -378,7 +385,7 @@ function RailCollapseToggle({
       onClick={onToggle}
       aria-label={label}
       className={cn(
-        "flex h-8 items-center rounded-md text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+        "flex h-8 items-center rounded-control text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
         expanded ? "gap-2.5 px-2" : "justify-center px-0",
       )}
     >
@@ -426,7 +433,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
             href="/console/monitor/approvals"
             aria-label={count > 0 ? `Approvals, ${count} pending` : "Approvals"}
             className={cn(
-              "relative flex h-8 items-center justify-center rounded-md text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+              "relative flex h-8 items-center justify-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
               active
                 ? "bg-foreground/[0.07] text-foreground"
                 : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -475,7 +482,7 @@ function SettingsPanel({ pathname, onCollapse }: { pathname: string; onCollapse:
               type="button"
               onClick={onCollapse}
               aria-label="Collapse sidebar (⌘.)"
-              className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <CaretLineLeft size={15} />
             </button>
@@ -532,7 +539,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
               key={t.href}
               href={t.href}
               className={cn(
-                "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                "flex h-8 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                 isActive(t.href, t.exact)
                   ? "bg-foreground/[0.07] font-medium text-foreground"
                   : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -540,7 +547,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
             >
               <span className="flex-1 truncate">{t.label}</span>
               {t.soon && (
-                <span className="rounded bg-foreground/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted">
+                <span className="rounded-control bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-faint">
                   Soon
                 </span>
               )}

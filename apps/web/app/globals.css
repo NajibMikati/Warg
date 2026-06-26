@@ -48,6 +48,15 @@
    * single allowed drop shadow is scoped to the slide-over drawer + command
    * palette in their own components. */
 
+  /* Radius scale — LAYOUT.md §1.1. The ONE radius vocabulary; child ≤ parent,
+   * concentric. frame = the floating content panel; surface = genuine containers
+   * (panel, menu, modal, code chip); control = buttons/inputs/segmented/row wash;
+   * full = circles only. Exposed as rounded-frame/surface/control in Tailwind. */
+  --radius-frame: 12px;
+  --radius-surface: 10px;
+  --radius-control: 6px;
+  --radius-full: 9999px;
+
   /* Motion curves. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -132,7 +141,7 @@ body {
 :focus-visible {
   outline: 2px solid rgb(var(--accent) / 0.55);
   outline-offset: 1px;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
 }
 
 ::-webkit-scrollbar {
@@ -141,7 +150,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: rgb(var(--muted-foreground) / 0.35);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   border: 3px solid rgb(var(--background));
 }
 ::-webkit-scrollbar-track {
@@ -152,7 +161,7 @@ body {
  * opacity pulse (not a moving gradient bar), tuned to match content swap-in. */
 .skeleton {
   background: rgb(var(--skeleton) / 0.07);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   animation: skeleton-pulse 1.2s linear infinite;
 }
 @keyframes skeleton-pulse {
@@ -250,7 +259,7 @@ body {
   content: "";
   position: absolute;
   inset: -1px;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   background: rgb(var(--accent) / 0.35);
   animation: live-ping 1800ms var(--ease-out) infinite;
 }
@@ -364,7 +373,7 @@ body {
 }
 .warg-cmdk {
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-surface);
   border: 1px solid rgb(var(--border-strong));
   background: rgb(var(--card));
   box-shadow: 0 12px 40px -12px rgb(0 0 0 / 0.35);
@@ -403,7 +412,7 @@ body {
   gap: 10px;
   height: 38px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   font-size: 13px;
   color: rgb(var(--secondary-foreground));
   cursor: pointer;
@@ -688,7 +697,7 @@ body {
 .warg-flow .react-flow__controls {
   box-shadow: none;
   border: 1px solid rgb(var(--border));
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: rgb(var(--card));
 }

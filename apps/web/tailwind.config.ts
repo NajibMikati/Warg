@@ -59,11 +59,17 @@ const config: Config = {
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
+        // Canonical radius scale — LAYOUT.md §1.1 (the ONE vocabulary; child ≤ parent).
+        frame: "var(--radius-frame)", // 12px — the floating content panel vs chrome
+        surface: "var(--radius-surface)", // 10px — genuine containers (panel/menu/modal/chip)
+        control: "var(--radius-control)", // 6px — buttons/inputs/segmented/pills-on-controls/row wash
+        // full is a Tailwind default (9999px) — circles only.
+
+        // DEPRECATED legacy scale — retained so existing screens/marketing/docs don't
+        // shift; migrate per-screen to frame/surface/control during step 4, then remove.
         sm: "4px",
         md: "6px",
         lg: "8px",
-        // Cards / lists / code blocks. Buttons, inputs, chips stay at lg (8px);
-        // pills stay full. Two radii on the settings surface: 8px and 10px.
         xl: "10px",
       },
       transitionTimingFunction: {

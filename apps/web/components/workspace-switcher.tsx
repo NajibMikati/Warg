@@ -47,21 +47,20 @@ export function WorkspaceSwitcher() {
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          "flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+          "flex h-7 items-center gap-1.5 rounded-control px-1.5 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
           open ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.05]",
         )}
       >
         <span className="max-w-[160px] truncate text-foreground">{workspace.name}</span>
-        <EnvBadge env={workspace.env} />
         <CaretUpDown size={13} className="text-muted" />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute left-0 top-[calc(100%+6px)] z-50 w-64 overflow-hidden rounded-lg border border-border bg-card shadow-xl"
+          className="absolute left-0 top-[calc(100%+6px)] z-50 w-64 overflow-hidden rounded-surface border border-border bg-card shadow-xl"
         >
-          <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
+          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-faint">
             Workspaces
           </div>
           <div className="max-h-64 overflow-y-auto px-1 pb-1">
@@ -77,15 +76,14 @@ export function WorkspaceSwitcher() {
                     switchTo(w.id);
                   }}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:bg-foreground/[0.05]",
+                    "flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:bg-foreground/[0.05]",
                     active ? "text-foreground" : "text-secondary hover:bg-foreground/[0.04]",
                   )}
                 >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-foreground/[0.07] text-[10px] font-semibold uppercase text-muted">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-control bg-foreground/[0.07] text-[10px] font-semibold uppercase text-muted">
                     {w.name.slice(0, 1)}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{w.name}</span>
-                  <EnvBadge env={w.env} />
                   {active && <Check size={14} weight="bold" className="shrink-0 text-accent" />}
                 </button>
               );
@@ -120,21 +118,6 @@ export function WorkspaceSwitcher() {
 
       <NewWorkspaceDialog open={creating} onOpenChange={setCreating} />
     </div>
-  );
-}
-
-function EnvBadge({ env }: { env: "production" | "development" }) {
-  if (env === "production") {
-    return (
-      <span className="rounded border border-verified/40 bg-verified/10 px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-verified">
-        Prod
-      </span>
-    );
-  }
-  return (
-    <span className="rounded border border-border bg-foreground/[0.05] px-1 py-px text-[9px] font-semibold uppercase tracking-wide text-muted">
-      Dev
-    </span>
   );
 }
 
@@ -181,21 +164,21 @@ function NewWorkspaceDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Loom EU"
-              className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="h-9 w-full rounded-control border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
             />
           </label>
           <div className="mt-1 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="h-8 rounded-md border border-border px-3 text-[13px] text-secondary outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-8 rounded-control border border-border px-3 text-[13px] text-secondary outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!name.trim()}
-              className="h-8 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+              className="h-8 rounded-control bg-accent px-3 text-[13px] font-medium text-white outline-none transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
             >
               Create workspace
             </button>

@@ -1,0 +1,109 @@
+"use client";
+
+/*
+ * ConsoleRail — the polymorphic right rail as an OPTIONAL layout slot (LAYOUT.md §1.2 / §4).
+ *
+ * The frame must support a rail without knowing which screens use one. A page opts in
+ * by rendering <ConsoleRail>…</ConsoleRail> anywhere in its tree; it hands its content to
+ * the shell through React context (a page renders *inside* the console layout as `children`
+ * and cannot pass props up to it, so context is the clean App-Router mechanism). The shell
+ * renders <RailSlot/> once; the 280px track exists ONLY when a page provides content —
+ * absent → content reclaims the full width, no dead column, no hardcoded "rail screens" list.
+ *
+ * When present: 280px fixed width, radius-surface where it meets chrome, a hairline left
+ * border (genuine container), and below 1024px it becomes a right drawer (DESIGN §8) while
+ * the master content stays.
+ */
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+
+type RailContextValue = {
+  content: ReactNode | null;
+  setContent: (node: ReactNode | null) => void;
+  /** Mobile (<lg) drawer open state. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+};
+
+const RailContext = createContext<RailContextValue | null>(null);
+
+export function RailProvider({ children }: { children: ReactNode }) {
+  const [content, setContent] = useState<ReactNode | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const value = useMemo(
+    () => ({ content, setContent, open, setOpen }),
+    [content, open],
+  );
+
+  return <RailContext.Provider value={value}>{children}</RailContext.Provider>;
+}
+
+function useRailContext(): RailContextValue {
+  const ctx = useContext(RailContext);
+  if (!ctx) {
+    throw new Error("ConsoleRail/useConsoleRail must be used within a RailProvider");
+  }
+  return ctx;
+}
+
+/**
+ * Screen-facing hook: tells a page whether a rail is mounted and lets it open the
+ * mobile drawer (e.g. from a "Details" affordance). Optional — pages can ignore it.
+ */
+export function useConsoleRail(): { hasRail: boolean; openRail: () => void } {
+  const { content, setOpen } = useRailContext();
+  return { hasRail: content != null, openRail: () => setOpen(true) };
+}
+
+/**
+ * Rendered by a screen. Registers its children as the active rail payload while mounted;
+ * clears on unmount so the shell collapses back to full-width content. Renders nothing inline.
+ */
+export function ConsoleRail({ children }: { children: ReactNode }) {
+  const { setContent } = useRailContext();
+
+  useEffect(() => {
+    setContent(children);
+    return () => setContent(null);
+  }, [children, setContent]);
+
+  return null;
+}
+
+/**
+ * Rendered ONCE by the shell, as the last sibling of <main>. Desktop: a 280px aside that
+ * only occupies space when content exists. Below lg: a right Sheet drawer holding the same
+ * content. When no page provides a rail, this renders nothing and content stays full-width.
+ */
+export function RailSlot() {
+  const { content, open, setOpen } = useRailContext();
+
+  if (content == null) return null;
+
+  return (
+    <>
+      {/* Desktop fixed track — chrome surface, hairline left border, tucks under the header. */}
+      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-tl-surface border-l border-border bg-surface lg:flex">
+        {content}
+      </aside>
+
+      {/* Below 1024px the rail is a right drawer; the master content stays put. */}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className="w-[300px] max-w-[85vw] lg:hidden">
+          <SheetTitle className="sr-only">Details</SheetTitle>
+          <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
