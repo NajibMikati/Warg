@@ -114,7 +114,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Mono keeps tabular numerals too (hashes, ids, amounts). */
+/* Mono keeps tabular numerals too (for code: expressions, keys, hashes, JSON). */
 .font-mono {
   font-variant-numeric: tabular-nums;
   font-feature-settings: normal;
