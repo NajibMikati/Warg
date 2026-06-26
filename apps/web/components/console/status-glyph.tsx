@@ -160,11 +160,11 @@ export function StatusGlyph({
           )}
           {mark === "undo" && (
             <>
-              {/* U-turn arrow for reversed/rolled-back: up the right, over the
-                  top, back down the left — reads as "went back" and never as a
-                  concentric ring. Centered in the (8,8) circle. */}
-              <path d="M9.4 10.3 V7.1 A1.4 1.4 0 0 0 6.6 7.1 V10.3" />
-              <path d="M6.6 10.3 5.75 9.45 M6.6 10.3 7.45 9.45" />
+              {/* U-turn arrow for reversed/rolled-back: two parallel legs joined
+                  by a half-circle on top, arrowhead at bottom-left — reads as a
+                  clean turn-around, not a hook. Centered in the (8,8) circle. */}
+              <path d="M10 9.9 V7.3 A2 2 0 0 0 6 7.3 V10.5" />
+              <path d="M6 10.5 5 9.5 M6 10.5 7 9.5" />
             </>
           )}
         </g>
