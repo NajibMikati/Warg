@@ -26,6 +26,7 @@
  */
 
 import { useId } from "react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type GlyphEntity = "event" | "run" | "checkpoint";
@@ -37,6 +38,18 @@ export type GlyphState =
   | "tampered"
   | "reversed"
   | "neutral";
+
+/** state → plain-language gloss for the hover tooltip (teaches the glyph in place
+ *  so a first-time user learns what the mark means). null = nothing worth saying. */
+const GLOSS: Record<GlyphState, string | null> = {
+  verified: "Verified · integrity intact",
+  held: "Held · awaiting approval",
+  pending: "Pending",
+  tampered: "Tampered · integrity failed",
+  blocked: "Blocked · policy denied",
+  reversed: "Reversed · undone",
+  neutral: null,
+};
 
 /** state → Tailwind text color (resolves a wired status token; never a literal). */
 const STATE_COLOR: Record<GlyphState, string> = {
@@ -61,6 +74,7 @@ export function StatusGlyph({
   size,
   dense,
   title,
+  tooltip = true,
   className,
 }: {
   /** Optional — kept for a future mixed view; does NOT affect the rendered shape. */
@@ -72,6 +86,9 @@ export function StatusGlyph({
   dense?: boolean;
   /** Accessible label; defaults to "<state>" (+ entity when provided). */
   title?: string;
+  /** Hover tooltip naming the state in plain language (default ON). Set false in a
+   *  context that already labels the state, to avoid a redundant tooltip. */
+  tooltip?: boolean;
   className?: string;
 }) {
   const px = size ?? (dense ? 14 : 16);
@@ -94,7 +111,7 @@ export function StatusGlyph({
             ? "undo"
             : null;
 
-  return (
+  const glyph = (
     <svg
       width={px}
       height={px}
@@ -170,5 +187,21 @@ export function StatusGlyph({
         </g>
       )}
     </svg>
+  );
+
+  // Teach the glyph in place: a small dark tooltip naming the state. Suppressed
+  // when off or when there's nothing meaningful to say (neutral). Animation +
+  // reduced-motion are handled by the Tooltip primitive.
+  const gloss = GLOSS[state];
+  if (!tooltip || !gloss) return glyph;
+  // Self-provide so the primitive is safe to drop anywhere (Radix Tooltip throws
+  // without a provider ancestor); nesting under the app's provider is harmless.
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{glyph}</TooltipTrigger>
+        <TooltipContent>{gloss}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

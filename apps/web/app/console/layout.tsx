@@ -104,8 +104,17 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
       <Rail pathname={pathname} />
       {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
-      <main className="min-h-0 flex-1 overflow-auto rounded-tl-frame bg-background">{children}</main>
-      <RailSlot />
+      {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
+          page would unmount → unregister its rail → remount, an infinite loop).
+          The wrapper fills the full viewport width: the content canvas stays
+          flush-docked against the nav (LAYOUT §1.2) and expands to meet the 280px
+          rail, so no chrome band is ever stranded on the right. A page caps its OWN
+          reading measure inside the canvas — the extra canvas width is calm page
+          ground, never a dead column (§4 rail = the one polymorphic slot). */}
+      <div className="flex min-h-0 flex-1">
+        <main className="min-h-0 flex-1 overflow-auto rounded-tl-frame bg-background">{children}</main>
+        <RailSlot />
+      </div>
     </div>
   );
 }

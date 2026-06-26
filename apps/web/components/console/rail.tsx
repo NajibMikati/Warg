@@ -60,9 +60,17 @@ function useRailContext(): RailContextValue {
  * Screen-facing hook: tells a page whether a rail is mounted and lets it open the
  * mobile drawer (e.g. from a "Details" affordance). Optional — pages can ignore it.
  */
-export function useConsoleRail(): { hasRail: boolean; openRail: () => void } {
+export function useConsoleRail(): {
+  hasRail: boolean;
+  openRail: () => void;
+  closeRail: () => void;
+} {
   const { content, setOpen } = useRailContext();
-  return { hasRail: content != null, openRail: () => setOpen(true) };
+  return {
+    hasRail: content != null,
+    openRail: () => setOpen(true),
+    closeRail: () => setOpen(false),
+  };
 }
 
 /**
@@ -80,13 +88,31 @@ export function ConsoleRail({ children }: { children: ReactNode }) {
   return null;
 }
 
+/** True below the lg (1024px) breakpoint. SSR-safe (false on the server / first paint). */
+function useBelowLg(): boolean {
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const update = () => setBelow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return below;
+}
+
 /**
  * Rendered ONCE by the shell, as the last sibling of <main>. Desktop: a 280px aside that
  * only occupies space when content exists. Below lg: a right Sheet drawer holding the same
  * content. When no page provides a rail, this renders nothing and content stays full-width.
+ *
+ * The drawer (a Radix modal Dialog with a full-screen backdrop) is mounted ONLY below lg —
+ * on desktop the aside is always visible, so mounting the modal would trap focus and black
+ * out the canvas behind its overlay. Gating the mount keeps desktop selection click-clean.
  */
 export function RailSlot() {
   const { content, open, setOpen } = useRailContext();
+  const belowLg = useBelowLg();
 
   if (content == null) return null;
 
@@ -97,13 +123,16 @@ export function RailSlot() {
         {content}
       </aside>
 
-      {/* Below 1024px the rail is a right drawer; the master content stays put. */}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="w-[300px] max-w-[85vw] lg:hidden">
-          <SheetTitle className="sr-only">Details</SheetTitle>
-          <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
-        </SheetContent>
-      </Sheet>
+      {/* Below 1024px the rail is a right drawer; the master content stays put. Mounted only
+          here so the modal backdrop + focus-trap never affect the always-visible desktop rail. */}
+      {belowLg && (
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent overlayClassName="lg:hidden" className="w-[320px] max-w-[85vw] lg:hidden">
+            <SheetTitle className="sr-only">Details</SheetTitle>
+            <div className="min-h-0 flex-1 overflow-y-auto">{content}</div>
+          </SheetContent>
+        </Sheet>
+      )}
     </>
   );
 }

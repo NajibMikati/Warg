@@ -4,8 +4,6 @@
  * Approvals queue pieces — shared so the console Approvals page and the
  * marketing product showcase render the SAME decision card.
  *
- *   • ApprovalRow   — one compact, scannable triage row (age · agent · action ·
- *     trigger value · rule · trust). Console-only, but lives here next to the card.
  *   • ApprovalCard  — the "decide with context" surface: matched rule, blast
  *     radius (readable key/value; raw JSON behind a disclosure), reversibility /
  *     irreversibility callout, agent trust, reasoning, and the Approve/Deny
@@ -19,6 +17,7 @@
 import { Fragment } from "react";
 import { ArrowUUpLeft, Check, Warning, X } from "@phosphor-icons/react";
 import { fmtTime } from "@/lib/event-format";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type ReversibilityClass =
@@ -117,55 +116,29 @@ export function ageSince(ms: number): string {
   return `${d} day${d === 1 ? "" : "s"}`;
 }
 
-/* ── instance row ────────────────────────────────────────────────────────────
- * A tiny, dense, single-line row: ONLY what varies between siblings in a group —
- * the trigger figure + age. The repeated globals (agent, action, rule, trust)
- * live once in the group header, never per row ("say global facts once"). Linear
- * issue-list density: thin rows on the page, hairline-separated, wash + left edge
- * on select. No card, no boxed cell. */
-
-export function ApprovalRow({
-  item,
-  count,
-  selected,
-  onSelect,
-}: {
-  item: Approval;
-  count?: number;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const trig = triggerValue(item);
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-current={selected}
-      className={cn(
-        "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left outline-none transition-colors duration-100 ease-out",
-        selected
-          ? "bg-accent/[0.08]"
-          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
-      )}
-    >
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="text-[13px] tabular-nums text-foreground">
-          {trig ? fmtTrigger(trig) : (item.tool_name ?? item.action_type)}
-        </span>
-        {count && count > 1 && (
-          <span className="shrink-0 text-[11px] tabular-nums text-faint">×{count}</span>
-        )}
-      </span>
-      <span className="shrink-0 text-[12px] tabular-nums text-faint">
-        {ageSince(new Date(item.timestamp).getTime())}
-      </span>
-    </button>
-  );
-}
-
 /* Trust as plain text, not a bordered pill: tier in muted, the tampered count in
- * danger color. Hierarchy from color, not a box. */
-export function TrustChip({ trust, className }: { trust: TrustContext; className?: string }) {
+ * danger color. Hierarchy from color, not a box. `prominent` gives the tampered
+ * count real presence (a tinted alarm pill) — it's the one alarming fact in the
+ * group line, so it earns weight there. */
+export function TrustChip({
+  trust,
+  prominent,
+  className,
+}: {
+  trust: TrustContext;
+  prominent?: boolean;
+  className?: string;
+}) {
+  if (prominent && trust.tampered > 0) {
+    return (
+      <span className={cn("inline-flex items-center gap-1.5 text-[12px]", className)}>
+        <span className={trust.suspended ? "text-tampered" : "text-muted"}>{trust.tier}</span>
+        <span className="inline-flex items-center rounded-full bg-tampered/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-tampered">
+          {trust.tampered} tampered
+        </span>
+      </span>
+    );
+  }
   return (
     <span className={cn("inline-flex items-center gap-1 text-[12px]", className)}>
       <span className={trust.suspended ? "text-tampered" : "text-muted"}>{trust.tier}</span>
@@ -185,6 +158,7 @@ export function ApprovalCard({
   decided,
   trust,
   groupCount,
+  framed = true,
 }: {
   item: Approval;
   busy: boolean;
@@ -196,56 +170,73 @@ export function ApprovalCard({
   trust?: TrustContext;
   /** When >1, this decision applies to a group of identical held actions. */
   groupCount?: number;
+  /** Render the card's own hairline container. The marketing showcase keeps it
+   *  (true); inside the console rail the rail IS the container, so pass false —
+   *  the content then sits on the rail's chrome with padding only, no double box. */
+  framed?: boolean;
 }) {
   const n = groupCount && groupCount > 1 ? groupCount : 1;
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className={cn("p-4", framed && "rounded-lg border border-border bg-card")}>
+      {/* Header — stacks cleanly at the rail's 280px: tool chip holds firm, the
+          agent id truncates rather than wrapping mid-word. */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="inline-flex shrink-0 items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px]">
               {item.tool_name ?? item.action_type}
             </span>
-            <span className="text-[12px] text-muted">{item.agent_id}</span>
+            <span className="truncate text-[12px] text-muted">{item.agent_id}</span>
           </div>
           <div className="mt-1 text-[11.5px] text-muted">{fmtTime(item.timestamp)}</div>
         </div>
-        {decided ? (
+        {decided && (
           <div className="flex h-8 shrink-0 items-center">
             <DecisionPill d={decided} />
-          </div>
-        ) : (
-          <div className="flex shrink-0 gap-2">
-            <button
-              onClick={() => onDecide("deny")}
-              disabled={busy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-            >
-              <X size={16} weight="bold" /> Deny{n > 1 ? ` ${n}` : ""}
-            </button>
-            <button
-              onClick={() => onDecide("approve")}
-              disabled={busy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-            >
-              <Check size={16} weight="bold" /> Approve{n > 1 ? ` ${n}` : ""}
-            </button>
           </div>
         )}
       </div>
 
       {n > 1 && !decided && (
-        <p className="mt-3 text-[12px] text-muted">
+        <p className="mt-2 text-[12px] text-muted">
           One decision applies to <span className="font-medium text-foreground">{n} identical</span>{" "}
           held actions from this agent.
         </p>
+      )}
+
+      {/* Actions on their own row below the header (the decision is the point;
+          give it full width). Deny = quiet outline → red on hover; Approve = the
+          one filled indigo primary — they never both shout. */}
+      {!decided && (
+        <div className="mt-3 flex gap-2">
+          <Button
+            variant="danger"
+            size="md"
+            className="flex-1"
+            onClick={() => onDecide("deny")}
+            disabled={busy}
+          >
+            <X size={16} weight="bold" /> Deny{n > 1 ? ` ${n}` : ""}
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            className="flex-1"
+            onClick={() => onDecide("approve")}
+            disabled={busy}
+          >
+            <Check size={16} weight="bold" /> Approve{n > 1 ? ` ${n}` : ""}
+          </Button>
+        </div>
       )}
 
       {/* Matched rule — plain consequence leads; the machine condition supports. */}
       <Section label="Why it stopped">
         <p className="text-[13px] leading-relaxed text-foreground">{ruleLead(item)}</p>
         {ruleSupport(item) && (
-          <p className="mt-0.5 font-mono text-[11.5px] tabular-nums text-muted">{ruleSupport(item)}</p>
+          <p className="mt-0.5 break-words font-mono text-[11.5px] tabular-nums text-muted">
+            {ruleSupport(item)}
+          </p>
         )}
       </Section>
 
@@ -303,7 +294,8 @@ function InputsSummary({ inputs }: { inputs: Record<string, unknown> }) {
       {entries.map(([k, v]) => (
         <Fragment key={k}>
           <dt className="font-mono text-[11.5px] text-muted">{k}</dt>
-          <dd className="truncate text-[12px] tabular-nums text-foreground">{fmtValue(v)}</dd>
+          {/* wrap, never clip — at the rail's 280px width values must stay visible */}
+          <dd className="min-w-0 break-words text-[12px] tabular-nums text-foreground">{fmtValue(v)}</dd>
         </Fragment>
       ))}
     </dl>
@@ -397,7 +389,7 @@ function ReversibilityCallout({ r }: { r: Reversibility }) {
           </p>
           <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{support}</p>
           {undoable && r.inverse_preview && (
-            <p className="mt-0.5 font-mono text-[11.5px] text-faint">{r.inverse_preview}</p>
+            <p className="mt-0.5 break-words font-mono text-[11.5px] text-faint">{r.inverse_preview}</p>
           )}
         </div>
       </div>

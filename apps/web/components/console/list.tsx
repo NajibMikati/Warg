@@ -91,19 +91,27 @@ export function ListRow({
 /** A quiet group header — say global facts once (DESIGN.md §4 grouping). A label +
  *  optional count + a disclosure triangle, sitting on the page (NO box). Pass
  *  `onToggle` to make it collapsible; omit it for a static (always-open) header.
+ *  `support` adds a second, muted "global facts" line under the label (the
+ *  two-register grouping form — e.g. "27 held · $45–$110 · caught by …").
  *  `children` is the right-aligned trailing slot (e.g. a trust chip, group action). */
 export function ListGroupHeader({
   label,
+  support,
   count,
   open = true,
   onToggle,
+  prominent,
   children,
   className,
 }: {
   label: ReactNode;
+  support?: ReactNode;
   count?: number;
   open?: boolean;
   onToggle?: () => void;
+  /** The group line is the PRIMARY element on the screen (e.g. Approvals triage):
+   *  a larger/heavier lead that wins over the instance rows beneath it. */
+  prominent?: boolean;
   children?: ReactNode;
   className?: string;
 }) {
@@ -111,17 +119,45 @@ export function ListGroupHeader({
     <>
       {onToggle && (
         <CaretRight
-          size={12}
+          size={prominent ? 13 : 12}
           weight="bold"
-          className={cn("shrink-0 text-faint transition-transform duration-150", open && "rotate-90")}
+          className={cn(
+            "shrink-0 text-faint transition-transform duration-150",
+            support && "mt-1",
+            open && "rotate-90",
+          )}
         />
       )}
-      <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
-      {count != null && <span className="shrink-0 tabular-nums text-[12px] text-muted">{count}</span>}
-      {children && <span className="ml-auto flex shrink-0 items-center gap-2">{children}</span>}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-2">
+          <span
+            className={cn(
+              "truncate text-foreground",
+              prominent ? "text-[15px] font-semibold" : "text-[13px] font-medium",
+            )}
+          >
+            {label}
+          </span>
+          {count != null && (
+            <span className="shrink-0 tabular-nums text-[12px] text-muted">{count}</span>
+          )}
+        </span>
+        {support && (
+          <span className={cn("truncate text-muted", prominent ? "mt-0.5 text-[12.5px]" : "text-[12px]")}>
+            {support}
+          </span>
+        )}
+      </span>
+      {children && (
+        <span className={cn("flex shrink-0 items-center gap-2", support && "mt-0.5")}>{children}</span>
+      )}
     </>
   );
-  const base = "flex min-h-[34px] items-center gap-2 rounded-md px-2 py-1.5 text-left";
+  const base = cn(
+    "flex gap-2 rounded-md px-2 py-1.5 text-left",
+    prominent ? "min-h-[40px]" : "min-h-[34px]",
+    support ? "items-start" : "items-center",
+  );
   if (onToggle) {
     return (
       <button

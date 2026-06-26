@@ -1,33 +1,43 @@
 "use client";
 
 /*
- * APPROVALS — human-in-the-loop TRIAGE QUEUE for require_approval rules.
+ * APPROVALS — page thesis (Linear "List" archetype; this dictates the layout):
+ *   JOB:      clear a queue of held agent actions (throughput, not lingering).
+ *   ANSWER:   the SHAPE of the queue — the group line saying what's piled up (PRIMARY).
+ *   NEXT:     decide a held action (select a row → decision rail → Approve/Deny).
+ *   SUPPRESS: sort/filter, the one-shot-retry note, machine detail (until selection).
  *
- * Held actions are grouped by (agent · action · matched rule). Each group states
- * its global facts ONCE in a header — count, value range, the rule, the agent's
- * trust — and the instance rows beneath are stripped to ONLY what varies (the
- * trigger figure + age). The eye scans a column of amounts and catches outliers
- * instantly, instead of re-reading the same agent/rule/trust 27 times. Selecting
- * an instance opens a "decide with context" detail (inline pane >=1024px, drawer
- * below) that carries the full matched rule, blast radius, reversibility and
- * trust. The decide pane is intentionally verbose; the queue is intentionally not.
+ * Ranking the composition serves: the GROUP HEADER wins (prominent lead + the
+ * alarming trust chip); instance rows + the decision rail are secondary; sort/
+ * filter + the retry note + machine detail are tertiary/deferred. Contrast is a
+ * budget spent on the group line. Layout: ONE capped (~800px) reading column,
+ * left-anchored against the dock — it never stretches on a wide screen; the
+ * canvas fills to the 280px rail and the slack is calm page ground, not a band.
  *
- * Truly-identical held actions (same agent + action + inputs) still collapse into
- * one instance row with a ×N count; one decision applies to that set. Decision
- * semantics are unchanged: approve → armed one-shot retry grant; deny → blocked;
- * the held event is never rewritten. Live: polls + Supabase Realtime.
+ * Mechanics (unchanged): identical held actions (same agent + action + inputs)
+ * collapse into one instance row with a ×N count; one decision applies to that
+ * set. approve → armed one-shot retry grant; deny → blocked; the held event is
+ * never rewritten. The rail is the only container. Live: polls + Supabase Realtime.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CaretRight, X } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AgentFilter } from "../../agent-filter";
+import { AgentSelect } from "@/components/console/agent-select";
+import { Segmented } from "@/components/console/segmented";
+import { StatusGlyph } from "@/components/console/status-glyph";
+import {
+  ListGroupHeader,
+  ListIdentity,
+  ListProps,
+  ListRow,
+  ListView,
+  Prop,
+} from "@/components/console/list";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { cn } from "@/lib/utils";
 import {
   ApprovalCard,
-  ApprovalRow,
   DecidedRow,
   TrustChip,
   ageSince,
@@ -42,10 +52,10 @@ import {
 const POLL_MS = 5000;
 
 const SORTS = [
-  { key: "oldest", label: "Oldest" },
-  { key: "value", label: "Highest value" },
+  { value: "oldest", label: "Oldest" },
+  { value: "value", label: "Highest value" },
 ] as const;
-type SortKey = (typeof SORTS)[number]["key"];
+type SortKey = (typeof SORTS)[number]["value"];
 
 /** Identical held actions: one instance row with a ×N count, decided together. */
 interface Instance {
@@ -111,28 +121,41 @@ function prettyRule(item: Approval): string | null {
   return `${r.field} ${op}${r.threshold !== undefined ? ` ${r.threshold}` : ""}`;
 }
 
-function SortControl({ value, onChange }: { value: SortKey; onChange: (k: SortKey) => void }) {
-  return (
-    <div className="inline-flex h-[26px] items-center gap-px overflow-hidden rounded-md border border-border bg-border">
-      {SORTS.map((s) => {
-        const active = s.key === value;
-        return (
-          <button
-            key={s.key}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(s.key)}
-            className={cn(
-              "inline-flex h-full items-center px-2.5 text-[11.5px] leading-none outline-none transition-transform duration-[120ms] ease-out motion-safe:active:scale-[0.98]",
-              active ? "bg-card text-foreground" : "bg-surface text-muted hover:text-foreground",
-            )}
-          >
-            {s.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+/** Format a value in a trigger field (currency when it's a money field). */
+function fmtField(field: string, value: number): string {
+  return fmtTrigger({ field, value });
+}
+
+/** A group's value range as "$45" (one value) or "$45–$110" (a spread). */
+function rangeOf(field: string, min: number | null, max: number | null): string | null {
+  if (min == null || max == null) return null;
+  return min === max ? fmtField(field, min) : `${fmtField(field, min)}–${fmtField(field, max)}`;
+}
+
+const ORDER_KEYS = ["order_id", "order", "orderId", "order_number"];
+
+/** The instance's distinguishing detail — the order it acts on — so siblings in a
+ *  group read as 27 distinct refunds, not one price tag stamped 27 times. A human-
+ *  read order number, so Inter (not mono) per the code-only mono rule. */
+function orderLabel(item: Approval): string | null {
+  const inp = item.inputs ?? {};
+  for (const k of ORDER_KEYS) {
+    const v = inp[k];
+    if (v !== undefined && v !== null && v !== "") return `order ${String(v)}`;
+  }
+  return null;
+}
+
+/** A compact ABSOLUTE timestamp that varies per row (e.g. "Jun 8, 14:09"). The
+ *  shared "oldest 19 days" lives once in the group header — rows show their own time. */
+function fmtRowTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }
 
 export default function ApprovalsPage() {
@@ -143,9 +166,17 @@ export default function ApprovalsPage() {
   const [agent, setAgent] = useState("");
   const [sort, setSort] = useState<SortKey>("oldest");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [trust, setTrust] = useState<Map<string, TrustContext>>(new Map());
+
+  // The frame's rail slot — open/close the <1024px drawer through refs so the
+  // select/decide handlers stay referentially stable (the rail content is memoized
+  // and must not be rebuilt every render — see `railInner` below).
+  const { openRail, closeRail } = useConsoleRail();
+  const openRef = useRef(openRail);
+  const closeRef = useRef(closeRail);
+  openRef.current = openRail;
+  closeRef.current = closeRail;
 
   // Pending items scoped to the selected agent (empty = all agents).
   const shown = useMemo(
@@ -215,22 +246,36 @@ export default function ApprovalsPage() {
     return groups;
   }, [shown, sort, trust]);
 
-  // Flat instance order (display order) drives selection + the active detail.
-  const orderedInstances = useMemo(
-    () => ruleGroups.flatMap((g) => g.instances),
-    [ruleGroups],
-  );
+  // Flat instance order drives selection. The rail starts idle (queue summary);
+  // a single-instance queue pre-selects so its decision shows immediately.
+  const orderedInstances = useMemo(() => ruleGroups.flatMap((g) => g.instances), [ruleGroups]);
+  const onlyInstance = orderedInstances.length === 1 ? orderedInstances[0] : null;
   const activeKey =
     selectedKey && orderedInstances.some((i) => i.key === selectedKey)
       ? selectedKey
-      : (orderedInstances[0]?.key ?? null);
-  const activeInstance = orderedInstances.find((i) => i.key === activeKey) ?? null;
+      : (onlyInstance?.key ?? null);
+  const activeInstance = activeKey
+    ? (orderedInstances.find((i) => i.key === activeKey) ?? null)
+    : null;
 
-  // Oldest waiting item, so the queue leads with "N waiting · oldest X ago".
-  const oldestAge = useMemo(() => {
+  // Queue-wide facts for the idle rail summary + the story number.
+  const summary = useMemo(() => {
     if (shown.length === 0) return null;
+    const agents = new Set(shown.map((i) => i.agent_id)).size;
+    const rules = new Set(shown.map((i) => ruleSummary(i) ?? "")).size;
+    const values = shown
+      .map((i) => triggerValue(i)?.value)
+      .filter((v): v is number => typeof v === "number");
+    const min = values.length ? Math.min(...values) : null;
+    const max = values.length ? Math.max(...values) : null;
     const oldest = Math.min(...shown.map((i) => new Date(i.timestamp).getTime()));
-    return ageSince(oldest);
+    return {
+      count: shown.length,
+      agents,
+      rules,
+      range: rangeOf(triggerValue(shown[0])?.field ?? "value", min, max),
+      oldestAge: ageSince(oldest),
+    };
   }, [shown]);
 
   const load = useCallback(async () => {
@@ -308,41 +353,44 @@ export default function ApprovalsPage() {
 
   // One decision applied to a whole instance (identical held actions): same
   // endpoint, once per held event id. No new decision semantics.
-  const decide = async (inst: Instance, decision: "approve" | "deny") => {
-    setBusyKey(inst.key);
-    const ids = new Set(inst.items.map((i) => i.id));
-    setItems((prev) => prev.filter((x) => !ids.has(x.id)));
-    try {
-      const results = await Promise.all(
-        inst.items.map(async (item) => {
-          const res = await fetch("/api/approvals", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
-          });
-          const data = await res.json().catch(() => ({}));
-          return { item, ok: res.ok, grant: (data.grant ?? null) as Decided["grant"] };
-        }),
-      );
-      const ok = results.filter((r) => r.ok);
-      if (ok.length > 0) {
-        setDecided((prev) => [
-          ...ok.map((r) => ({
-            item: r.item,
-            decision: decision === "approve" ? ("approved" as const) : ("denied" as const),
-            grant: r.grant,
-          })),
-          ...prev.filter((d) => !ids.has(d.item.id)),
-        ]);
+  const decide = useCallback(
+    async (inst: Instance, decision: "approve" | "deny") => {
+      setBusyKey(inst.key);
+      const ids = new Set(inst.items.map((i) => i.id));
+      setItems((prev) => prev.filter((x) => !ids.has(x.id)));
+      try {
+        const results = await Promise.all(
+          inst.items.map(async (item) => {
+            const res = await fetch("/api/approvals", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
+            });
+            const data = await res.json().catch(() => ({}));
+            return { item, ok: res.ok, grant: (data.grant ?? null) as Decided["grant"] };
+          }),
+        );
+        const ok = results.filter((r) => r.ok);
+        if (ok.length > 0) {
+          setDecided((prev) => [
+            ...ok.map((r) => ({
+              item: r.item,
+              decision: decision === "approve" ? ("approved" as const) : ("denied" as const),
+              grant: r.grant,
+            })),
+            ...prev.filter((d) => !ids.has(d.item.id)),
+          ]);
+        }
+        if (ok.length !== results.length) void load();
+      } catch {
+        void load();
+      } finally {
+        setBusyKey(null);
+        closeRef.current();
       }
-      if (ok.length !== results.length) void load();
-    } catch {
-      void load();
-    } finally {
-      setBusyKey(null);
-      setDrawerOpen(false);
-    }
-  };
+    },
+    [load],
+  );
 
   // Track armed grants until they are consumed (the agent retried) or expire.
   useEffect(() => {
@@ -366,10 +414,11 @@ export default function ApprovalsPage() {
     return () => clearInterval(id);
   }, [decided]);
 
-  const select = (inst: Instance) => {
+  const select = useCallback((inst: Instance) => {
     setSelectedKey(inst.key);
-    setDrawerOpen(true);
-  };
+    openRef.current();
+  }, []);
+
   const toggleGroup = (key: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -381,50 +430,103 @@ export default function ApprovalsPage() {
   const toggleAll = () =>
     setCollapsed(allCollapsed ? new Set() : new Set(ruleGroups.map((g) => g.key)));
 
-  const single = shown.length === 1 ? orderedInstances[0] ?? null : null;
+  // The rail payload — memoized so the registered node is referentially stable
+  // across render cycles (the RailProvider context change re-renders this page;
+  // a fresh node each time would loop). Rebuilds only when its inputs change.
+  const railInner = useMemo(() => {
+    if (activeInstance) {
+      return (
+        <RailFrame title="Decision">
+          <ApprovalCard
+            framed={false}
+            item={activeInstance.rep}
+            groupCount={activeInstance.count}
+            trust={trust.get(activeInstance.rep.agent_id)}
+            busy={busyKey === activeInstance.key}
+            onDecide={(d) => decide(activeInstance, d)}
+          />
+        </RailFrame>
+      );
+    }
+    if (summary) {
+      return (
+        <RailFrame title="Queue">
+          <div className="p-4">
+            <dl className="flex flex-col gap-2">
+              <SummaryRow label="Held" value={`${summary.count}`} />
+              <SummaryRow label={summary.agents === 1 ? "Agent" : "Agents"} value={`${summary.agents}`} />
+              <SummaryRow label={summary.rules === 1 ? "Rule" : "Rules"} value={`${summary.rules}`} />
+              {summary.range && <SummaryRow label="Value" value={summary.range} />}
+              <SummaryRow label="Oldest" value={`${summary.oldestAge} ago`} />
+            </dl>
+            <p className="mt-4 text-[12px] leading-relaxed text-muted">
+              Select an action to decide it with full context.
+            </p>
+          </div>
+        </RailFrame>
+      );
+    }
+    return null;
+  }, [activeInstance, summary, trust, busyKey, decide]);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+      {/* Toolbar — on the canvas (no fill), one hairline under it. The title
+          aligns to the column's left edge; sort/filter are tertiary (muted). */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Approvals</span>
         {shown.length > 0 && (
           <span className="text-[12px] tabular-nums text-muted">{shown.length} pending</span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {orderedInstances.length > 1 && <SortControl value={sort} onChange={setSort} />}
-          <AgentFilter value={agent} onChange={setAgent} />
+          {orderedInstances.length > 1 && (
+            <Segmented<SortKey>
+              value={sort}
+              onChange={setSort}
+              options={[...SORTS]}
+              ariaLabel="Sort approvals"
+            />
+          )}
+          <AgentSelect value={agent} onChange={setAgent} />
         </div>
       </div>
 
-      {/* Honest expectation: approval never re-executes the action; it arms a
-          one-shot retry grant the agent consumes on its next identical call. */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-muted">
-        Approving records the decision and arms a one-shot retry: when the agent retries the same
-        call within 10 minutes, it executes once. warg never re-executes it for you.
-      </div>
-
+      {/* The triage queue (LIST archetype). The reading column is capped (~800px)
+          and LEFT-anchored against the dock; the canvas itself fills to the 280px
+          rail, so the breathing space between the column and the rail is calm page
+          ground (not a stranded chrome band). Each row's timestamp right-aligns to
+          the column's edge, reading as a real data column (Linear list grammar). */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-[1100px] px-6 py-6">
+        <div className="w-full max-w-[800px] px-8 py-6">
+          {/* TERTIARY — the count + the honest retry note, quiet on the page ground,
+              aligned to the same left edge (px-2) as the group lead below. */}
           {shown.length > 0 && (
-            <div className="mb-4 flex items-baseline gap-2">
-              <span className="text-[15px] font-semibold tabular-nums text-foreground">
-                {shown.length} action{shown.length === 1 ? "" : "s"} waiting
-              </span>
-              {oldestAge && <span className="text-[12.5px] text-muted">· oldest {oldestAge} ago</span>}
-              {ruleGroups.length > 1 && (
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  className="ml-auto text-[12px] text-muted outline-none hover:text-foreground focus-visible:underline"
-                >
-                  {allCollapsed ? "Expand all" : "Collapse all"}
-                </button>
-              )}
+            <div className="mb-6 px-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[12.5px] text-muted">
+                  <span className="font-medium tabular-nums text-secondary">{shown.length}</span>{" "}
+                  action{shown.length === 1 ? "" : "s"} waiting
+                  {summary?.oldestAge && <> · oldest {summary.oldestAge} ago</>}
+                </p>
+                {ruleGroups.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    className="shrink-0 text-[12px] text-muted outline-none hover:text-foreground focus-visible:underline"
+                  >
+                    {allCollapsed ? "Expand all" : "Collapse all"}
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 max-w-prose text-[12.5px] leading-relaxed text-muted">
+                Approving records the decision and arms a one-shot retry: when the agent retries the
+                same call within 10 minutes, it executes once. warg never re-executes it for you.
+              </p>
             </div>
           )}
 
           {decided.length > 0 && (
-            <div className="mb-5 flex flex-col gap-2">
+            <div className="mb-5 flex flex-col gap-1">
               {decided.map((d) => (
                 <DecidedRow key={d.item.id} d={d} />
               ))}
@@ -432,246 +534,135 @@ export default function ApprovalsPage() {
           )}
 
           {loading && shown.length === 0 ? (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
-              <div className="flex flex-col gap-2.5">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-6 w-full" />
-                ))}
-              </div>
-              <Skeleton className="hidden h-64 w-full lg:block" />
+            <div className="flex flex-col gap-2.5 px-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-6 w-full" />
+              ))}
             </div>
           ) : shown.length === 0 ? (
-            // Absence is quiet text on the page ground — no centered float, no
-            // bordered icon tile.
-            <div className="py-12">
+            // Authored empty state — named + reassuring, never a blank canvas.
+            <div className="px-2 py-12">
               <p className="text-[14px] font-medium text-foreground">
-                {agent ? "Nothing awaiting approval for this agent" : "Nothing awaiting approval"}
+                {agent ? "No actions waiting for this agent" : "No actions waiting"}
               </p>
               <p className="mt-1 max-w-md text-[13px] text-muted">
-                Actions matching a <span className="font-medium text-foreground">require approval</span>{" "}
-                rule are held here for a human decision.
+                Agents are running within policy. Actions matching a{" "}
+                <span className="font-medium text-foreground">require approval</span> rule are held
+                here for a human decision.
               </p>
             </div>
-          ) : single ? (
-            // One held action: skip the queue chrome, decide it directly.
-            <div className="max-w-2xl">
-              <ApprovalCard
-                item={single.rep}
-                trust={trust.get(single.rep.agent_id)}
-                busy={busyKey === single.key}
-                onDecide={(d) => decide(single, d)}
-              />
-            </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[340px_1fr]">
-              {/* Triage list — grouped by agent · action · rule, sitting on the
-                  page (no card box): a section header per group, then dense
-                  one-line rows under it. One group is always open; only when
-                  there are several groups does a group collapse. */}
-              <div className="flex flex-col gap-5">
-                {ruleGroups.map((g) => {
-                  const multi = ruleGroups.length > 1;
-                  const open = !multi || !collapsed.has(g.key);
-                  const solo = g.instances.length === 1 ? g.instances[0] : null;
-                  return (
-                    <div key={g.key}>
-                      <GroupHeader
-                        group={g}
-                        multi={multi}
-                        open={open}
-                        solo={solo}
-                        selected={solo ? solo.key === activeKey : false}
-                        onToggle={() => toggleGroup(g.key)}
-                        onSelectSolo={solo ? () => select(solo) : undefined}
-                      />
-                      {!solo && open && (
-                        <div className="mt-1">
-                          {g.instances.map((inst) => (
-                            <ApprovalRow
-                              key={inst.key}
-                              item={inst.rep}
-                              count={inst.count}
-                              selected={inst.key === activeKey}
-                              onSelect={() => select(inst)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+            <ListView className="gap-6">
+              {ruleGroups.map((g) => {
+                const multi = ruleGroups.length > 1;
+                const open = !multi || !collapsed.has(g.key);
+                const range = rangeOf(g.field, g.min, g.max);
+                return (
+                  <div key={g.key}>
+                    {/* PRIMARY — the group line wins: prominent Inter lead, the rule
+                        expression (code) stays mono in the muted support, and the
+                        tampered trust chip gets alarm presence on the right. */}
+                    <ListGroupHeader
+                      prominent
+                      label={
+                        <>
+                          {g.action}
+                          <span className="font-normal text-muted"> · {g.agentId}</span>
+                        </>
+                      }
+                      support={
+                        <>
+                          {g.count} held{range ? ` · ${range}` : ""}
+                          {g.ruleExpr && (
+                            <>
+                              {" · caught by "}
+                              <span className="font-mono">{g.ruleExpr}</span>
+                            </>
+                          )}
+                        </>
+                      }
+                      open={open}
+                      onToggle={multi ? () => toggleGroup(g.key) : undefined}
+                    >
+                      {g.trust && <TrustChip trust={g.trust} prominent />}
+                    </ListGroupHeader>
 
-              {/* Detail pane (inline >=1024px) */}
-              <div className="hidden self-start lg:sticky lg:top-0 lg:block">
-                {activeInstance && (
-                  <ApprovalCard
-                    item={activeInstance.rep}
-                    groupCount={activeInstance.count}
-                    trust={trust.get(activeInstance.rep.agent_id)}
-                    busy={busyKey === activeInstance.key}
-                    onDecide={(d) => decide(activeInstance, d)}
-                  />
-                )}
-              </div>
-            </div>
+                    {/* SECONDARY — instance rows: only what varies (amount + age). */}
+                    {open && (
+                      <div className="mt-1.5">
+                        {g.instances.map((inst) => {
+                          const trig = triggerValue(inst.rep);
+                          const order = orderLabel(inst.rep);
+                          const isActive = inst.key === activeKey;
+                          return (
+                            <ListRow
+                              key={inst.key}
+                              dense
+                              onClick={() => select(inst)}
+                              selected={isActive}
+                              ariaCurrent={isActive}
+                              className="pl-6"
+                            >
+                              <ListIdentity>
+                                <StatusGlyph state="held" dense />
+                                <span className="shrink-0 text-[13px] tabular-nums text-foreground">
+                                  {trig ? fmtTrigger(trig) : (inst.rep.tool_name ?? inst.rep.action_type)}
+                                </span>
+                                {order && (
+                                  <>
+                                    <span className="shrink-0 text-faint">·</span>
+                                    <span className="truncate text-[12px] text-muted">{order}</span>
+                                  </>
+                                )}
+                                {inst.count > 1 && (
+                                  <span className="shrink-0 text-[11px] tabular-nums text-faint">
+                                    ×{inst.count}
+                                  </span>
+                                )}
+                              </ListIdentity>
+                              <ListProps>
+                                <Prop className="tabular-nums text-faint">
+                                  {fmtRowTime(inst.rep.timestamp)}
+                                </Prop>
+                              </ListProps>
+                            </ListRow>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </ListView>
           )}
         </div>
       </div>
 
-      {/* Detail drawer (<1024px). Dim-only backdrop, no shadow. */}
-      {activeInstance && !single && (
-        <div
-          className={cn("fixed inset-0 z-40 lg:hidden", drawerOpen ? "" : "pointer-events-none")}
-          aria-hidden={!drawerOpen}
-        >
-          <div
-            className={cn(
-              "absolute inset-0 bg-foreground/20 transition-opacity duration-200 motion-reduce:transition-none",
-              drawerOpen ? "opacity-100" : "opacity-0",
-            )}
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div
-            className={cn(
-              "absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-border bg-background transition-transform duration-200 ease-out motion-reduce:transition-none",
-              drawerOpen ? "translate-x-0" : "translate-x-full",
-            )}
-          >
-            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-              <span className="text-[13px] font-medium">Decision</span>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close"
-                className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none hover:bg-foreground/5 hover:text-foreground"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto p-4">
-              <ApprovalCard
-                item={activeInstance.rep}
-                groupCount={activeInstance.count}
-                trust={trust.get(activeInstance.rep.agent_id)}
-                busy={busyKey === activeInstance.key}
-                onDecide={(d) => decide(activeInstance, d)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Hand the decide-with-context payload to the frame's rail slot. */}
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }
 
-/** Format a value in the group's trigger field (currency when it's a money field). */
-function fmtField(field: string, value: number): string {
-  return fmtTrigger({ field, value });
+/* The rail's own header rhythm — a 12px-tall title strip matching the toolbar,
+ * so the rail aligns with the content canvas across the hairline. */
+function RailFrame({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-full flex-col">
+      <div className="flex h-12 shrink-0 items-center border-b border-border px-4 text-[13px] font-medium">
+        {title}
+      </div>
+      {children}
+    </div>
+  );
 }
 
-/* The group header: a Linear-style section header that states the shared globals
- * ONCE (lead = action · agent; support = count · value range · the rule) with the
- * trust chip beside it. Sits on the page, no box. When there are several groups
- * it's a collapsible button with a caret; with a single group it's a plain label
- * (collapsing the only group would hide the whole queue). A single-instance group
- * renders that lone instance inline as a tiny selectable row. */
-function GroupHeader({
-  group,
-  multi,
-  open,
-  solo,
-  selected,
-  onToggle,
-  onSelectSolo,
-}: {
-  group: RuleGroup;
-  multi: boolean;
-  open: boolean;
-  solo: Instance | null;
-  selected: boolean;
-  onToggle: () => void;
-  onSelectSolo?: () => void;
-}) {
-  const rangeText =
-    group.min == null || group.max == null
-      ? null
-      : group.min === group.max
-        ? fmtField(group.field, group.min)
-        : `${fmtField(group.field, group.min)}–${fmtField(group.field, group.max)}`;
-
-  // Single-instance group: render the lone instance inline as a tiny row.
-  if (solo && onSelectSolo) {
-    const trig = triggerValue(solo.rep);
-    return (
-      <button
-        type="button"
-        onClick={onSelectSolo}
-        aria-current={selected}
-        className={cn(
-          "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left outline-none transition-colors duration-100 ease-out",
-          selected ? "bg-accent/[0.08]" : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.05]",
-        )}
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-[13px] text-foreground">
-            <span className="font-mono">{group.action}</span> · {group.agentId}
-          </span>
-          {group.ruleExpr && (
-            <span className="block truncate text-[12px] text-muted">
-              caught by <span className="font-mono">{group.ruleExpr}</span>
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {trig && (
-            <span className="text-[13px] tabular-nums text-foreground">{fmtTrigger(trig)}</span>
-          )}
-          {group.trust && <TrustChip trust={group.trust} />}
-        </span>
-      </button>
-    );
-  }
-
-  const body = (
-    <>
-      {multi && (
-        <CaretRight
-          size={13}
-          className={cn(
-            "mt-0.5 shrink-0 text-faint transition-transform duration-150 ease-out motion-reduce:transition-none",
-            open && "rotate-90",
-          )}
-        />
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-medium text-foreground">
-          <span className="font-mono font-normal">{group.action}</span> · {group.agentId}
-        </span>
-        <span className="block truncate text-[12px] text-muted">
-          {group.count} held{rangeText ? ` · ${rangeText}` : ""}
-          {group.ruleExpr && (
-            <>
-              {" · caught by "}
-              <span className="font-mono">{group.ruleExpr}</span>
-            </>
-          )}
-        </span>
-      </span>
-      {group.trust && <TrustChip trust={group.trust} className="mt-0.5 shrink-0" />}
-    </>
-  );
-
-  return multi ? (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none transition-opacity duration-100 hover:opacity-80 focus-visible:bg-foreground/[0.04]"
-    >
-      {body}
-    </button>
-  ) : (
-    <div className="flex items-start gap-2 px-2 py-1.5">{body}</div>
+/* One label→value line — the rail's repeating summary grammar. */
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-[12.5px] text-muted">{label}</dt>
+      <dd className="text-[13px] tabular-nums text-foreground">{value}</dd>
+    </div>
   );
 }
