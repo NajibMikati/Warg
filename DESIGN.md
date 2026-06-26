@@ -24,6 +24,10 @@ is essentially one row, one menu, one chip, one highlight — learn one screen, 
 them all. If you find yourself styling a box on a screen, stop: it belongs in a primitive
 or it shouldn't exist. See PRIMITIVES.md.
 
+**The spec describes the code, not the original plan.** When a primitive ships, its entry in
+this doc is updated to match the shipped component before anything composes on it. If this doc
+and a signed-off component disagree, the component is right — fix the doc, never the reverse.
+
 ---
 
 ## 1. Visual Theme & Atmosphere
@@ -102,9 +106,10 @@ colors only on status; nothing else gets color.
 ### Action colors — decisions, not status
 | Action | Treatment |
 |---|---|
-| **Primary / Approve / Confirm** | filled accent: `bg-accent text-white`, hover `bg-accent-hover`, focus `ring-accent/50` |
-| **Destructive / Deny / Delete** | quiet outline → red on hover: `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered` |
-| **Secondary** | outline: `border-border text-foreground`, hover `bg-subtle` |
+| **Primary / Approve / Confirm** (variant `primary`) | filled accent: `bg-accent text-white`, hover `bg-accent-hover`, focus `ring-accent/50` |
+| **Destructive / Deny / Delete** (variant `danger`) | quiet outline → red on hover: `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered` |
+| **True destructive confirm only — rare** (variant `dangerSolid`) | filled red: `bg-tampered text-white`, hover `bg-tampered/90`. Never used beside Approve. |
+| **Secondary** (variant `neutral`) | outline: `border-border text-foreground`, hover `bg-subtle` |
 
 **Approve is the accent, Deny is the red — no ad-hoc greens.** Green (`verified`) is an
 integrity verdict shown as text/pills on a resolved state, never an action button.
@@ -164,11 +169,16 @@ block. If a box is empty or merely groups text, delete the box.
 All interactive elements get a `:focus-visible` accent ring. Hover is a background tint.
 Press is `scale(0.98)` only — never bounce. Drive open/checked/active off Radix `data-state`.
 
-**StatusGlyph** (warg's signature, pre-attentive integrity state — see PRIMITIVES.md).
-One parameterized SVG: shape encodes entity (event / run / checkpoint), fill+color encodes
-state (verified ✓ / tampered ✕ / pending / held / reversed) from the status palette on the
-active mark, neutral track. 16px default, 14px dense. Never ship N separate status icons.
-This makes integrity readable across a dense list without reading words.
+**StatusGlyph** (`components/console/status-glyph.tsx` — warg's signature, pre-attentive
+integrity state; see PRIMITIVES.md). One parameterized SVG with **one shape (a circle) for
+all entities** — **state is the only visual channel**. (Events, runs, and checkpoints each
+live on their own page, so shape carries no information within a list and just adds fuss at
+14px.) `entity` stays an **optional, non-shaping** API prop for a possible future mixed view.
+State drives color + mark from the status palette on the active mark over a neutral track:
+verified ✓ (green) / tampered ✕ (red) / blocked ! (amber) / held half-fill (amber) /
+pending dashed (grey) / **reversed undo mark (neutral grey `text-muted`, never indigo)** /
+neutral empty ring. 16px default, 14px dense. Never ship N separate status icons. This makes
+integrity readable across a dense list without reading words.
 
 **Button** (`components/ui/button.tsx`) — flat, hairline, no shadow; hover = tint;
 press `scale(0.98)`; focus-visible `ring-2 ring-accent/50`; disabled `opacity-50`;
@@ -280,7 +290,7 @@ soft neutral shadow because they genuinely float.
 **Do**
 - Build structure in grey; reserve indigo for active/primary/focus/link.
 - Build primitives, not screens; a page is a composition of PRIMITIVES.md primitives.
-- Encode integrity state with `StatusGlyph` (shape = entity, fill/color = state) so it's pre-attentive.
+- Encode integrity state with `StatusGlyph` (one shape — a circle; **state is the only visual channel**, color + mark) so it's pre-attentive.
 - Use status color only on status; keep integrity badges high-contrast.
 - Use skeleton screens, never spinners. Optimistic UI for toggles/approve-deny/theme.
 - Show keyboard hints in `text-faint` next to actions with shortcuts.

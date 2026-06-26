@@ -7,13 +7,17 @@ correct-by-construction — not hand-styled, so it can't drift back into boxy/in
 
 This supersedes per-screen styling. Pair with DESIGN.md (tokens, type scale, font role).
 
+> **The spec describes the code, not the original plan.** When a primitive ships, its entry here is
+> updated to match the shipped component before anything composes on it. If this doc and a signed-off
+> component disagree, the component is right — fix the doc, never the reverse.
+
 ---
 
 ## warg's adaptation of Linear's three load-bearing ideas
 
-1. **Shape encodes entity type; fill/color encodes state.** warg's entities are events, runs, and
-   checkpoints; its states are integrity/decision states. Make state pre-attentive — readable across a
-   dense list without reading words.
+1. **State is the only visual channel; shape is constant.** Every StatusGlyph is one shape (a circle);
+   `state` (integrity/decision) drives color + mark. `entity` is an optional, non-shaping prop kept for a
+   possible future mixed view. Make state pre-attentive — readable across a dense list without reading words.
 2. **One highlight token, inset.** A faint wash (`bg-foreground/[0.04]` hover, `bg-accent/[0.06]`
    selected) with inset rounded corners that floats inside the container, never touching its border.
    Same token in every list, menu, and segmented control.
@@ -35,7 +39,7 @@ Map warg's integrity/decision states to a desaturated, calm palette (color = mea
 | verified | positive / safe | restrained green |
 | pending / held | attention / waiting | amber |
 | tampered / blocked / denied | danger | red |
-| reversed / completed | resolved-positive | indigo tint or green |
+| reversed / completed | resolved (past-tense) | neutral grey (never indigo) |
 | neutral / inactive | default | grey |
 
 ---
@@ -44,11 +48,13 @@ Map warg's integrity/decision states to a desaturated, calm palette (color = mea
 
 ```
 StatusGlyph                       ← warg's signature, adapted from Linear's StatusIcon
-  props: entity ∈ {event, run, checkpoint}; state ∈ {verified, pending, held, tampered,
-         blocked, reversed, neutral}
-  shape: encode entity by silhouette (e.g. event→circle, run→rounded-square, checkpoint→shield/hex)
-  fill : color from warg status palette on the active arc/mark; neutral track
-         verified→check, tampered→✕/alert, pending/held→partial, reversed→undo mark
+  props: state ∈ {verified, pending, held, tampered, blocked, reversed, neutral};
+         entity ∈ {event, run, checkpoint} OPTIONAL + non-shaping (future mixed view only)
+  shape: ONE circle for all entities — state is the only visual channel (shape carries no info
+         when every row on a page is the same entity, and the three shapes converge at 14px)
+  fill : color + mark from warg status palette on the active mark; neutral track
+         verified→check, tampered→✕, blocked→alert(!), held→half-fill, pending→dashed,
+         reversed→undo mark (NEUTRAL GREY text-muted, never indigo), neutral→empty ring
   size : 16px default, 14px dense; stroke ~1.5px
   build: ONE parameterized SVG component. Never ship N separate status icons.
 
@@ -73,9 +79,12 @@ Pill                              ← closed-state trigger + display chip
         not a colored block. Big part of the "less boxy / more Linear" feel.
 
 Button
-  variants: primary (indigo solid) | neutral (outline) | danger (red solid) | ghost | link
-  sizes   : sm / md / lg; flat; hairline; :active scale 0.97; ease-out; no shadow
-  rule    : Approve = primary indigo (NOT green). Deny/destructive = danger.
+  variants: primary (indigo solid, = Approve/Confirm) | neutral (hairline outline, secondary)
+          | ghost (text + wash on hover) | danger (QUIET outline → red on hover, = Deny/Delete default)
+          | dangerSolid (filled red, true destructive CONFIRM only — rare) | link
+  sizes   : sm / md / lg / icon; flat; hairline; :active scale 0.98; ease-out; no shadow
+  rule    : Approve = primary indigo (NOT green). Deny = danger (quiet outline), never a filled
+            red sitting beside Approve; reserve dangerSolid for standalone destructive confirms.
 
 Toggle    : track+knob; on = #5B5BD6 fill knob-right; off = grey knob-left
 Select    : field + label-left + chevron-right; hairline; opens Menu
