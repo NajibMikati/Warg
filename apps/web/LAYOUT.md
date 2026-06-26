@@ -51,6 +51,15 @@ header: h-12, bg-surface, hairline bottom border, the toolbar lives here
   pane share ONE continuous chrome (`bg-shell-ground`), so the rounded cutout shows that same chrome
   and there is no seam to mask (no concave/notch failure mode). Other three corners are square (they
   meet viewport edges / the rail). Never round the gap or fake the corner with a pseudo-element.
+- **Content width — the Linear law (RESOLVED):** fixed content, elastic whitespace. The nav and the
+  280px rail never flex; a list's width is **content-driven** — it caps where that page's row content
+  naturally ends and is docked left, so the ONLY variable element is the whitespace between the list
+  and the rail (growing on a wide monitor, shrinking on a narrow one). The cap is **per-page, not a
+  global number**: a page with more columns caps wider (Approvals ~1000px: glyph · amount · order ·
+  reason · time; Runs ~1200px: glyph · goal · break · steps · duration · cost · held · undos · status
+  · age). Both obey one law — they just carry different amounts of data. Whitespace is always *outside*
+  the content+rail group; never stretch a row to fill it, never center the canvas (it docks flush).
+  (A narrow reading-column cap is the Detail/Configure rule, not List.)
 - **Rail:** fixed **280px**, polymorphic (§5 rule 2) — same slot, never changes width, holds: a
   selected row's detail, a decision pane's properties, or a queue/view summary when nothing is
   selected. Hairline left border (genuine container). **RESOLVED — the rail appears ONLY on screens
@@ -175,13 +184,27 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
 - By-agent / by-model → if one row each, **summary lines not tables** (right-size). Top runs → Row list.
 - Empty states → quiet text, never boxes. Rail: not needed (no per-row detail) — or a cost summary `[CONFIRM]`.
 
-### Runs
-- **Pattern:** Row list (+ rail detail on select).
-- **Story:** integrity (the red "step N" chip is the pre-attentive signal — keep prominent).
-- Rows: StatusGlyph (verified/tampered) + identity (agent + intent) + props (steps, duration, cost,
-  held/undos non-zero only). No index column, no chevron — wash affordance.
-- Rail: selected run → the run detail (timeline, events, actions: Graph/Replay/Reverse) as the
-  label→value + timeline grammar. `[CONFIRM run-detail data]`.
+### Runs  (RESOLVED — built)
+- **Pattern:** Row list (+ rail detail on select). Right-sized to the data: a **flat newest-first
+  list** (one agent today; the Row primitive groups by agent when there are several — a lone agent is
+  no group, never a collapsible around one thing).
+- **Story:** integrity (the loudest, only-rationed-color signal). Leading StatusGlyph carries
+  clean-vs-broken pre-attentively; a tampered run adds ONE red property — "broke at step N" — leading
+  the right cluster. A page of clean runs is calm green checks + grey. Red appears ONLY on the break.
+- **Rows:** StatusGlyph (verified/tampered/pending) + identity (agent + intent, Inter — NOT mono) +
+  props: the break chip (loud, tampered only) ahead of quiet steps · duration · cost · held/undos
+  (non-zero only) · non-completed status · age. Counts/durations/amounts are Inter + tabular-nums (mono
+  is for code only). No index, no chevron — the whole-row wash is the affordance; rows *select*.
+- **Toolbar (tertiary):** `All / Tampered` Segmented + `AgentSelect`. Tampered filters the loaded runs
+  on their already-computed `integrity.state` (honest real data; scoped to loaded pages until the
+  backend filters integrity server-side). Agent is the real server-side `agent_id` param.
+- **Rail (peek, not deep dive):** idle → run-set summary (runs · tampered · agents · oldest) + "Select
+  a run to inspect its chain." Selected → fetch `/api/runs/[id]`, render header (integrity glyph +
+  agent + goal) + plain integrity line + the **event timeline** (events as compact steps; the broken
+  step marked in the danger token at exactly `verify.brokenAt`) + quiet facts (steps/duration/cost/
+  agent). The heavy forensic tools — causal **Graph**, **Replay**, **Reverse-run**, the **Evidence**
+  panel — need width + modals and stay on the full `/[id]` page; the rail offers one `Open run →`. Do
+  NOT shrink those into 280px.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

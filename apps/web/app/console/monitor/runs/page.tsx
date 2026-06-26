@@ -1,36 +1,50 @@
 "use client";
 
 /*
- * MONITOR ▸ RUNS — the run-level list.
+ * RUNS — page thesis (Linear "List + rail" archetype; this dictates the layout).
+ *   JOB:      verify agent runs are intact, and spot the ones that were tampered with.
+ *   ANSWER:   which runs are clean vs broken — and WHERE a broken one broke (the break step).
+ *   NEXT:     open a run → inspect its event timeline / hash chain in the rail.
+ *   SUPPRESS: cost + duration + status metadata (present but quiet), filters, machine detail until selected.
  *
- * A run is a first-class, queryable OBSERVE entity: one agent execution, derived
- * from the event chain (never stored). This page reads /api/runs (which derives
- * runs via lib/run) and lists them — agent, goal, when, duration, steps, cost,
- * integrity, status — each row linking to its own run page.
+ * Integrity is the loudest signal and the only rationed color (DESIGN §2): the
+ * leading StatusGlyph carries clean-vs-broken pre-attentively, and a tampered run
+ * adds ONE red property — "broke at step N" — naming where the chain broke. A page
+ * of clean runs is calm green checks + grey; a tampered run jumps out without being
+ * read. Everything else (steps · duration · cost) is quiet grey Inter + tabular-nums.
  *
- * Composed in the console list & row grammar (components/console/list): a row is
- * a flexing identity (agent_id + goal) plus firm property chips (status,
- * integrity, started, cost, steps, held/undos), not a column grid. Whole row is
- * the link target; the wash is the only affordance. See DESIGN.md.
+ * Composition: the console list & row grammar (components/console/list) — flowing
+ * rows on the page ground, no boxed grid / index / chevron; the whole-row wash is the
+ * affordance. Right-sized to the data: a flat newest-first list (one agent today; the
+ * Row primitive can group by agent when there are several). Selecting a row opens the
+ * run detail (header + integrity line + event timeline) in the frame's locked 280px
+ * rail; the full /[id] page remains the deep dive (Graph / Replay / Reverse / Evidence).
+ *
+ * Layout (Linear law): list width is content-driven — Runs carries more columns than
+ * Approvals, so it caps wider (~1200px) where its row content naturally ends, docked
+ * left; the 280px rail is fixed right; only the whitespace between them flexes.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { ArrowsClockwise, Path, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowsClockwise, Path, ShieldWarning } from "@phosphor-icons/react";
+import { AgentSelect } from "@/components/console/agent-select";
+import { Segmented } from "@/components/console/segmented";
+import { StatusGlyph } from "@/components/console/status-glyph";
 import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { fmtDuration } from "@/lib/event-format";
 import { fmtUsd } from "@/lib/cost";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
-import type { RunStatus, RunSummary } from "@/lib/run";
+import type { RunSummary } from "@/lib/run";
+import { RunRail, RunsIdleRail, integrityGlyph, type RunsSummary } from "./run-rail";
 
-const STATUS_FILTERS: { value: "" | RunStatus; label: string }[] = [
-  { value: "", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "completed", label: "Completed" },
-  { value: "failed", label: "Failed" },
-];
+const VIEWS = [
+  { value: "all", label: "All" },
+  { value: "tampered", label: "Tampered" },
+] as const;
+type View = (typeof VIEWS)[number]["value"];
 
 /** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
 function relTime(iso: string): string {
@@ -45,22 +59,30 @@ function relTime(iso: string): string {
 }
 
 export default function RunsPage() {
-  const [status, setStatus] = useState<"" | RunStatus>("");
+  const [view, setView] = useState<View>("all");
+  const [agent, setAgent] = useState("");
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // The frame's rail slot — open the <1024px drawer through a ref so the row
+  // select handler stays referentially stable (the rail payload is memoized).
+  const { openRail } = useConsoleRail();
+  const openRef = useRef(openRail);
+  openRef.current = openRail;
 
   const load = useCallback(
     async (cursor?: string) => {
       const p = new URLSearchParams({ account_id: ACCOUNT, limit: "25" });
-      if (status) p.set("status", status);
+      if (agent) p.set("agent_id", agent);
       if (cursor) p.set("cursor", cursor);
       const res = await fetch(`/api/runs?${p.toString()}`, { cache: "no-store" });
       const data = (await res.json()) as { runs?: RunSummary[]; nextCursor?: string | null };
       return { runs: data.runs ?? [], nextCursor: data.nextCursor ?? null };
     },
-    [status],
+    [agent],
   );
 
   useEffect(() => {
@@ -102,170 +124,192 @@ export default function RunsPage() {
       .finally(() => setLoading(false));
   };
 
+  // "Tampered" filters the loaded runs on their already-computed integrity (the
+  // summary carries it). Honest — integrity is real data, not a fabricated range;
+  // scoped to loaded pages until the backend can filter by integrity server-side.
+  const shown = useMemo(
+    () => (view === "tampered" ? runs.filter((r) => r.integrity.state === "tampered") : runs),
+    [runs, view],
+  );
+
+  // Run-set facts for the idle rail summary, over the full loaded set (so "N
+  // tampered" stays meaningful even while the Tampered view is active).
+  const summary = useMemo<RunsSummary | null>(() => {
+    if (runs.length === 0) return null;
+    const tampered = runs.filter((r) => r.integrity.state === "tampered").length;
+    const agents = new Set(runs.map((r) => r.agent_id)).size;
+    const oldest = Math.min(...runs.map((r) => new Date(r.started_at).getTime()));
+    return {
+      count: runs.length,
+      tampered,
+      agents,
+      oldestAge: Number.isFinite(oldest) ? relTime(new Date(oldest).toISOString()) : null,
+    };
+  }, [runs]);
+
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+    openRef.current();
+  }, []);
+
+  // The rail payload — memoized so the registered node is referentially stable
+  // across the context-driven re-renders (a fresh node each time would loop).
+  const railInner = useMemo(() => {
+    if (selectedId) return <RunRail runId={selectedId} />;
+    if (summary) return <RunsIdleRail summary={summary} />;
+    return null;
+  }, [selectedId, summary]);
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        <Path size={15} className="text-muted" />
+      {/* Toolbar — on the canvas (no fill), one hairline under it. Title at the
+          column's left edge; the triage view + agent filter are tertiary (quiet). */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Runs</span>
-        <span className="h-4 w-px bg-border" />
-        <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
-          {STATUS_FILTERS.map((o) => (
-            <button
-              key={o.value || "all"}
-              type="button"
-              onClick={() => setStatus(o.value)}
-              aria-pressed={status === o.value}
-              className={cn(
-                "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                status === o.value
-                  ? "bg-accent/[0.1] font-medium text-accent"
-                  : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-              )}
-            >
-              {o.label}
-            </button>
-          ))}
+        {runs.length > 0 && (
+          <span className="text-[12px] tabular-nums text-muted">
+            {runs.length}
+            {nextCursor ? "+" : ""} run{runs.length === 1 ? "" : "s"}
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <Segmented<View> value={view} onChange={setView} options={[...VIEWS]} ariaLabel="Filter runs" />
+          <AgentSelect value={agent} onChange={setAgent} />
+          <button
+            onClick={refresh}
+            aria-label="Refresh"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <ArrowsClockwise size={14} />
+          </button>
         </div>
-        <button
-          onClick={refresh}
-          aria-label="Refresh"
-          className="ml-auto grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <ArrowsClockwise size={14} />
-        </button>
       </div>
 
+      {/* The run list (LIST archetype). Rows are real aligned columns: the integrity
+          glyph leads, identity (agent + goal) flexes, and the right cluster holds the
+          one loud property (the break chip) ahead of the quiet steps · duration · cost.
+          Content-driven width (~1200px), left-docked; the 280px rail is fixed right; the
+          whitespace between flexes with the viewport (the only variable element). */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-[1100px] p-4">
+        <div className="w-full max-w-[1200px] px-8 py-6">
           {loading && runs.length === 0 ? (
-            <ListView>
-              {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="flex min-h-11 items-center gap-3 px-4 py-3">
-                  <Skeleton className="h-3.5 w-40" />
-                  <Skeleton className="ml-auto hidden h-3.5 w-16 lg:block" />
-                  <Skeleton className="hidden h-3.5 w-20 lg:block" />
-                </div>
+            <div className="flex flex-col gap-2.5 px-2">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-6 w-full" />
               ))}
-            </ListView>
-          ) : runs.length === 0 ? (
-            <EmptyState />
+            </div>
+          ) : shown.length === 0 ? (
+            <EmptyState view={view} agent={agent} hasRuns={runs.length > 0} />
           ) : (
             <ListView>
-              {runs.map((run) => (
-                <ListRow
-                  key={run.key}
-                  href={`/console/monitor/runs/${encodeURIComponent(run.id)}`}
+              {shown.map((run) => {
+                const isActive = run.id === selectedId;
+                const integrity = run.integrity;
+                return (
+                  <ListRow
+                    key={run.key}
+                    onClick={() => select(run.id)}
+                    selected={isActive}
+                    ariaCurrent={isActive}
+                  >
+                    <ListIdentity className="gap-2.5">
+                      <StatusGlyph state={integrityGlyph(run.integrity)} dense />
+                      <span className="shrink-0 text-[13px] text-foreground">{run.agent_id}</span>
+                      {run.intent && (
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
+                          {run.intent}
+                        </span>
+                      )}
+                    </ListIdentity>
+                    <ListProps>
+                      {/* PRIMARY property — the one loud chip: where the chain broke. */}
+                      {integrity.state === "tampered" && (
+                        <Prop className="font-medium text-tampered">
+                          <ShieldWarning size={13} weight="fill" /> broke at step {integrity.step}
+                        </Prop>
+                      )}
+                      {/* Quiet metadata (Inter + tabular-nums; never mono — not code). */}
+                      <Prop priority="md" className="tabular-nums text-muted">
+                        {run.action_count} step{run.action_count === 1 ? "" : "s"}
+                      </Prop>
+                      <Prop priority="lg" className="tabular-nums text-muted">
+                        {fmtDuration(run.started_at, run.ended_at)}
+                      </Prop>
+                      <Prop
+                        priority="lg"
+                        className={cn("tabular-nums", run.cost_usd === 0 ? "text-faint" : "text-muted")}
+                      >
+                        {fmtUsd(run.cost_usd)}
+                      </Prop>
+                      {run.approval_count > 0 && (
+                        <Prop priority="lg" className="tabular-nums text-muted">
+                          {run.approval_count} held
+                        </Prop>
+                      )}
+                      {run.undo_count > 0 && (
+                        <Prop priority="lg" className="tabular-nums text-muted">
+                          {run.undo_count} undo{run.undo_count === 1 ? "" : "s"}
+                        </Prop>
+                      )}
+                      {run.status !== "completed" && (
+                        <Prop priority="md" className="text-muted">
+                          {run.status}
+                        </Prop>
+                      )}
+                      <Prop className="tabular-nums text-faint">{relTime(run.started_at)}</Prop>
+                    </ListProps>
+                  </ListRow>
+                );
+              })}
+
+              {nextCursor && (
+                <button
+                  type="button"
+                  onClick={() => void loadMore()}
+                  disabled={loadingMore}
+                  className="mt-1 self-start rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted outline-none transition-colors duration-100 hover:text-foreground focus-visible:underline disabled:opacity-50"
                 >
-                  <ListIdentity>
-                    <span className="truncate font-mono text-[12.5px] text-foreground">
-                      {run.agent_id}
-                    </span>
-                    {!run.by_session && (
-                      <span className="shrink-0 rounded bg-foreground/[0.06] px-1 py-px text-[9px] uppercase text-muted">
-                        grouped
-                      </span>
-                    )}
-                    {run.intent && (
-                      <span className="truncate text-[12.5px] text-muted">{run.intent}</span>
-                    )}
-                  </ListIdentity>
-                  <ListProps>
-                    <RunStatusPill status={run.status} />
-                    <RunIntegrityProp integrity={run.integrity} />
-                    <Prop mono priority="md" className="text-muted">
-                      {relTime(run.started_at)}
-                    </Prop>
-                    <Prop mono priority="lg" className="text-muted">
-                      {fmtDuration(run.started_at, run.ended_at)}
-                    </Prop>
-                    <Prop mono priority="lg" className="text-muted">
-                      {run.action_count} step{run.action_count === 1 ? "" : "s"}
-                    </Prop>
-                    {run.approval_count > 0 && (
-                      <Prop mono priority="lg" className="text-foreground">
-                        {run.approval_count} held
-                      </Prop>
-                    )}
-                    {run.undo_count > 0 && (
-                      <Prop mono priority="lg" className="text-foreground">
-                        {run.undo_count} undo{run.undo_count === 1 ? "" : "s"}
-                      </Prop>
-                    )}
-                    <Prop mono priority="md" className={run.cost_usd === 0 ? "text-faint" : "text-foreground"}>
-                      {fmtUsd(run.cost_usd)}
-                    </Prop>
-                  </ListProps>
-                </ListRow>
-              ))}
+                  {loadingMore ? "Loading…" : "Load more runs"}
+                </button>
+              )}
             </ListView>
           )}
         </div>
       </div>
 
-      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
-        <span className="tabular-nums">
-          {runs.length} run{runs.length === 1 ? "" : "s"}
-          {nextCursor ? "+" : ""}
-        </span>
-        {nextCursor && (
-          <button
-            type="button"
-            onClick={() => void loadMore()}
-            disabled={loadingMore}
-            className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-          >
-            {loadingMore ? "Loading…" : "Load more"}
-          </button>
-        )}
-      </div>
+      {/* Hand the run detail / idle summary to the frame's rail slot. */}
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }
 
-/** Integrity as a property chip: silent when clean (the quiet is what makes a
- *  tampered row pop), loud red "step N" when the chain broke. */
-function RunIntegrityProp({ integrity }: { integrity: RunSummary["integrity"] }) {
-  if (integrity.state !== "tampered") return null;
+/** Authored empty state — quiet text on the page ground, naming what would be here. */
+function EmptyState({ view, agent, hasRuns }: { view: View; agent: string; hasRuns: boolean }) {
+  if (view === "tampered" && hasRuns) {
+    return (
+      <div className="px-2 py-12">
+        <p className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+          <StatusGlyph state="verified" dense tooltip={false} />
+          No tampered runs
+        </p>
+        <p className="mt-1 max-w-md text-[13px] text-muted">
+          Every loaded run&apos;s hash chain verifies intact. A run that was altered would surface
+          here with the step where its chain broke.
+        </p>
+      </div>
+    );
+  }
   return (
-    <Prop className="font-medium text-tampered">
-      <ShieldWarning size={13} weight="fill" /> step {integrity.step}
-    </Prop>
-  );
-}
-
-function RunStatusPill({ status }: { status: RunStatus }) {
-  const map: Record<RunStatus, { label: string; dot: string; text: string }> = {
-    active: { label: "active", dot: "bg-accent", text: "text-accent" },
-    completed: { label: "completed", dot: "bg-verified", text: "text-muted" },
-    failed: { label: "failed", dot: "bg-failed", text: "text-failed" },
-  };
-  const m = map[status];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[11.5px] font-medium", m.text)}>
-      <span className={cn("h-1.5 w-1.5 rounded-full", m.dot)} />
-      {m.label}
-    </span>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-      <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
-        <Path size={16} />
-      </span>
-      <p className="text-[14px] font-medium">No runs yet</p>
-      <p className="max-w-sm text-[13px] text-muted">
+    <div className="px-2 py-12">
+      <p className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+        <Path size={16} className="text-faint" />
+        {agent ? "No runs for this agent" : "No runs yet"}
+      </p>
+      <p className="mt-1 max-w-md text-[13px] text-muted">
         Group an agent&apos;s actions with a stable{" "}
         <code className="font-mono text-foreground">session_id</code> and each execution shows up
-        here as a run.
+        here as a run — a verifiable, hash-chained record.
       </p>
-      <Link
-        href="/console/monitor/events"
-        className="inline-flex items-center gap-1.5 rounded text-[12.5px] text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/50"
-      >
-        <ShieldCheck size={14} /> View the event feed
-      </Link>
     </div>
   );
 }
