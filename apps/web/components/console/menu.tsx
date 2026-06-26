@@ -26,6 +26,11 @@ import { HOVER_WASH_ACTIVE } from "./wash";
 /* One soft neutral shadow — allowed only because menus genuinely float (DESIGN.md §6). */
 const FLOAT_SHADOW = "shadow-[0_10px_34px_-8px_rgb(16_18_29_/_0.22)]";
 
+/* The ONE menu container chrome — shared by both wrappers so the Popover and the
+   Dialog are visually identical (border / radius / surface / shadow). Only the
+   positioning + size differ per wrapper. */
+const MENU_CONTAINER = "overflow-hidden rounded-[10px] border border-border bg-card " + FLOAT_SHADOW;
+
 /* Open/close animation; collapses under prefers-reduced-motion. */
 const POP_ANIM =
   "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] " +
@@ -102,7 +107,12 @@ export function Menu({
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Command.Input
             placeholder={placeholder}
-            className="h-9 flex-1 bg-transparent text-[13px] text-foreground caret-accent outline-none placeholder:text-faint"
+            /* The container is the focus surface; the input stays quiet in BOTH
+               wrappers. focus-visible:outline-none overrides the global accent
+               ring (globals.css) that otherwise fires on the Dialog's
+               programmatic focus and makes the palette look like a different
+               component. */
+            className="h-9 flex-1 bg-transparent text-[13px] text-foreground caret-accent outline-none focus:outline-none focus-visible:outline-none placeholder:text-faint"
           />
           {shortcut && (
             <kbd className="rounded border border-border bg-surface px-1 py-px text-[10px] font-medium text-faint">
@@ -234,12 +244,7 @@ export function MenuPopover({
           side={side}
           align={align}
           sideOffset={sideOffset}
-          className={cn(
-            "z-50 min-w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-[8px] border border-border bg-card",
-            FLOAT_SHADOW,
-            POP_ANIM,
-            className,
-          )}
+          className={cn("z-50", MENU_CONTAINER, POP_ANIM, className)}
           style={{ minWidth: "max(220px, var(--radix-popover-trigger-width))" }}
         >
           <Menu searchable={searchable} placeholder={placeholder} shortcut={shortcut}>
@@ -310,9 +315,8 @@ export function CommandPalette({
         />
         <Dialog.Content
           className={cn(
-            "fixed left-1/2 top-[16%] z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden",
-            "rounded-[12px] border border-border bg-card",
-            FLOAT_SHADOW,
+            "fixed left-1/2 top-[16%] z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2",
+            MENU_CONTAINER,
             POP_ANIM,
           )}
         >
