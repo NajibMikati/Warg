@@ -10,9 +10,10 @@
  * Ranking the composition serves: the GROUP HEADER wins (prominent lead + the
  * alarming trust chip); instance rows + the decision rail are secondary; sort/
  * filter + the retry note + machine detail are tertiary/deferred. Contrast is a
- * budget spent on the group line. Layout: ONE capped (~800px) reading column,
- * left-anchored against the dock — it never stretches on a wide screen; the
- * canvas fills to the 280px rail and the slack is calm page ground, not a band.
+ * budget spent on the group line. Layout: the list+rail pair is capped at a
+ * comfortable ~1200px and left-anchored against the dock; rows carry real columns
+ * (amount · order · reason · age) so the ~900px list reads as intentional, not
+ * stretched-thin. Leftover on a very wide monitor is calm outer margin.
  *
  * Mechanics (unchanged): identical held actions (same agent + action + inputs)
  * collapse into one instance row with a ×N count; one decision applies to that
@@ -146,6 +147,43 @@ function orderLabel(item: Approval): string | null {
   return null;
 }
 
+/* The descriptive fields that distinguish one held action from its siblings — the
+ * refund's stated reason / item, the email's subject, etc. Amount/order/ids each
+ * have their own column, so this list deliberately omits numeric + id fields and
+ * surfaces only the human-meaningful descriptor. */
+const REASON_KEYS = [
+  "reason",
+  "description",
+  "summary",
+  "memo",
+  "note",
+  "notes",
+  "subject",
+  "title",
+  "comment",
+  "details",
+  "detail",
+  "product",
+  "product_name",
+  "item",
+  "item_name",
+  "name",
+];
+
+/** The row's flex column: the descriptive value from the agent's own `inputs`
+ *  (varies per row → legitimate signal), falling back to its free-text reasoning.
+ *  This is what makes each row substantial — a meaningful column that fills the
+ *  width, the fintech-transaction-table pattern. Inter (it's prose, not code). */
+function rowReason(item: Approval): string | null {
+  const inp = item.inputs ?? {};
+  for (const k of REASON_KEYS) {
+    const v = inp[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  const r = item.reasoning?.trim();
+  return r ? r : null;
+}
+
 /** A compact ABSOLUTE timestamp that varies per row (e.g. "Jun 8, 14:09"). The
  *  shared "oldest 19 days" lives once in the group header — rows show their own time. */
 function fmtRowTime(iso: string): string {
@@ -263,18 +301,35 @@ export default function ApprovalsPage() {
     if (shown.length === 0) return null;
     const agents = new Set(shown.map((i) => i.agent_id)).size;
     const rules = new Set(shown.map((i) => ruleSummary(i) ?? "")).size;
+    const field = triggerValue(shown[0])?.field ?? "value";
     const values = shown
       .map((i) => triggerValue(i)?.value)
       .filter((v): v is number => typeof v === "number");
     const min = values.length ? Math.min(...values) : null;
     const max = values.length ? Math.max(...values) : null;
     const oldest = Math.min(...shown.map((i) => new Date(i.timestamp).getTime()));
+
+    // Queue SHAPE: how many held actions sit at each value, so the reviewer sees
+    // the distribution (a cluster at one amount, a long tail, …) and can decide
+    // how to clear it. Triage intelligence, not decoration.
+    const counts = new Map<number, number>();
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    const byValue = Array.from(counts.entries())
+      .map(([value, count]) => ({ value, label: fmtField(field, value), count }))
+      .sort((a, b) => b.value - a.value);
+    const maxCount = byValue.reduce((m, b) => Math.max(m, b.count), 0);
+
     return {
       count: shown.length,
       agents,
       rules,
-      range: rangeOf(triggerValue(shown[0])?.field ?? "value", min, max),
+      range: rangeOf(field, min, max),
       oldestAge: ageSince(oldest),
+      byValue,
+      maxCount,
+      // One agent + one rule means the whole queue clears as a single pattern —
+      // the actual decision the reviewer is here to make.
+      single: agents === 1 && rules === 1,
     };
   }, [shown]);
 
@@ -451,15 +506,56 @@ export default function ApprovalsPage() {
     if (summary) {
       return (
         <RailFrame title="Queue">
-          <div className="p-4">
+          <div className="flex flex-col gap-5 p-4">
             <dl className="flex flex-col gap-2">
               <SummaryRow label="Held" value={`${summary.count}`} />
               <SummaryRow label={summary.agents === 1 ? "Agent" : "Agents"} value={`${summary.agents}`} />
               <SummaryRow label={summary.rules === 1 ? "Rule" : "Rules"} value={`${summary.rules}`} />
-              {summary.range && <SummaryRow label="Value" value={summary.range} />}
               <SummaryRow label="Oldest" value={`${summary.oldestAge} ago`} />
             </dl>
-            <p className="mt-4 text-[12px] leading-relaxed text-muted">
+
+            {/* Queue shape — held value distribution, so the reviewer reads the
+                pattern (a cluster at one amount, a tail) before clearing it. Grey
+                bars only; color stays rationed for action/status. */}
+            {summary.byValue.length >= 2 ? (
+              <div className="flex flex-col gap-2">
+                <div className="text-[12px] text-muted">By value</div>
+                <div className="flex flex-col gap-1.5">
+                  {summary.byValue.map((b) => (
+                    <div key={b.value} className="flex items-center gap-2.5">
+                      <span className="w-[56px] shrink-0 text-[12px] tabular-nums text-secondary">
+                        {b.label}
+                      </span>
+                      <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+                        <span
+                          className="block h-full rounded-full bg-foreground/30"
+                          style={{ width: `${Math.max(8, (b.count / summary.maxCount) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="w-5 shrink-0 text-right text-[12px] tabular-nums text-muted">
+                        {b.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              summary.range && (
+                <dl className="flex flex-col gap-2">
+                  <SummaryRow label="Value" value={summary.range} />
+                </dl>
+              )
+            )}
+
+            {/* Triage insight — the whole queue clears as one pattern. */}
+            {summary.single && summary.count > 1 && (
+              <p className="text-[12.5px] leading-relaxed text-secondary">
+                All {summary.count} are one agent under one rule — you can clear them as a single
+                pattern.
+              </p>
+            )}
+
+            <p className="text-[12px] leading-relaxed text-muted">
               Select an action to decide it with full context.
             </p>
           </div>
@@ -491,13 +587,14 @@ export default function ApprovalsPage() {
         </div>
       </div>
 
-      {/* The triage queue (LIST archetype). The reading column is capped (~800px)
-          and LEFT-anchored against the dock; the canvas itself fills to the 280px
-          rail, so the breathing space between the column and the rail is calm page
-          ground (not a stranded chrome band). Each row's timestamp right-aligns to
-          the column's edge, reading as a real data column (Linear list grammar). */}
+      {/* The triage queue (LIST archetype). Rows are real aligned columns — amount,
+          order, a flex reason that takes the slack, and the age right-aligned — so
+          the list uses its width with MEANING, not padding. The list+rail PAIR is
+          capped in the shell (~1200px, LAYOUT §1.2); this column fills the canvas.
+          Globals (agent · rule · value range) stay in the group header; rows show
+          only what varies (amount · order · reason · age). */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[800px] px-8 py-6">
+        <div className="w-full px-8 py-6">
           {/* TERTIARY — the count + the honest retry note, quiet on the page ground,
               aligned to the same left edge (px-2) as the group lead below. */}
           {shown.length > 0 && (
@@ -593,6 +690,7 @@ export default function ApprovalsPage() {
                         {g.instances.map((inst) => {
                           const trig = triggerValue(inst.rep);
                           const order = orderLabel(inst.rep);
+                          const reason = rowReason(inst.rep);
                           const isActive = inst.key === activeKey;
                           return (
                             <ListRow
@@ -603,16 +701,28 @@ export default function ApprovalsPage() {
                               ariaCurrent={isActive}
                               className="pl-6"
                             >
-                              <ListIdentity>
+                              {/* Aligned columns (fixed-width amount + order, flex reason),
+                                  flowing on the row grammar — no boxed-cell grid. */}
+                              <ListIdentity className="gap-3">
                                 <StatusGlyph state="held" dense />
-                                <span className="shrink-0 text-[13px] tabular-nums text-foreground">
-                                  {trig ? fmtTrigger(trig) : (inst.rep.tool_name ?? inst.rep.action_type)}
-                                </span>
+                                {trig ? (
+                                  <span className="w-[72px] shrink-0 text-[13px] tabular-nums text-foreground">
+                                    {fmtTrigger(trig)}
+                                  </span>
+                                ) : (
+                                  <span className="shrink-0 text-[13px] text-foreground">
+                                    {inst.rep.tool_name ?? inst.rep.action_type}
+                                  </span>
+                                )}
                                 {order && (
-                                  <>
-                                    <span className="shrink-0 text-faint">·</span>
-                                    <span className="truncate text-[12px] text-muted">{order}</span>
-                                  </>
+                                  <span className="hidden w-[92px] shrink-0 truncate text-[12px] tabular-nums text-muted sm:block">
+                                    {order}
+                                  </span>
+                                )}
+                                {reason && (
+                                  <span className="min-w-0 flex-1 truncate text-[13px] text-secondary">
+                                    {reason}
+                                  </span>
                                 )}
                                 {inst.count > 1 && (
                                   <span className="shrink-0 text-[11px] tabular-nums text-faint">

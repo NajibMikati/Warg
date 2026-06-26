@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/tooltip";
 import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
-import { RailProvider, RailSlot } from "@/components/console/rail";
+import { RailProvider, RailSlot, useConsoleRail } from "@/components/console/rail";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useWorkspace } from "@/lib/workspace";
@@ -80,6 +80,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
  * Level-2 panel because its pages do not live in the rail. */
 function Shell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
   const { panelCollapsed, togglePanel } = useSidebarPref();
+  const { hasRail } = useConsoleRail();
   const hasPanel = pathname.startsWith("/console/settings");
 
   // ⌘. / Ctrl+. toggles the Settings sub-nav panel.
@@ -106,12 +107,12 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
       {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
           page would unmount → unregister its rail → remount, an infinite loop).
-          The wrapper fills the full viewport width: the content canvas stays
-          flush-docked against the nav (LAYOUT §1.2) and expands to meet the 280px
-          rail, so no chrome band is ever stranded on the right. A page caps its OWN
-          reading measure inside the canvas — the extra canvas width is calm page
-          ground, never a dead column (§4 rail = the one polymorphic slot). */}
-      <div className="flex min-h-0 flex-1">
+          With a rail present, cap the PAIR at a comfortable ~1200px (≈ ~920 list +
+          280 rail) and left-anchor it against the dock (LAYOUT §1.2): rows now carry
+          real columns so the ~900px list reads as intentional, and any leftover on a
+          very wide monitor is calm outer margin, not a stranded thin-content band.
+          No rail → full-width, content fills (§4 rail = the one polymorphic slot). */}
+      <div className={cn("flex min-h-0 flex-1", hasRail && "lg:max-w-[1200px]")}>
         <main className="min-h-0 flex-1 overflow-auto rounded-tl-frame bg-background">{children}</main>
         <RailSlot />
       </div>
