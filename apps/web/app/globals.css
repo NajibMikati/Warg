@@ -149,16 +149,52 @@ body {
   border-radius: var(--radius-control);
 }
 
-::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
+/*
+ * Overlay scrollbars (Linear). A persistent native bar is a "fake/unpolished"
+ * tell: it paints a grey gutter that breaks the flush edge and shifts content
+ * width when it appears. So the thumb is TRANSPARENT at rest and only fades in
+ * (as a thin rounded pill) while the pointer is inside the scroll container —
+ * and we NEVER reserve a gutter, so the scrollbar overlays content and the right
+ * edge stays clean. The thumb color is the theme-aware muted token, so it adapts
+ * to light/dark for free. Hover propagates up the ancestor chain, so a hovered
+ * descendant reveals its scroll container's thumb.
+ */
+* {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: transparent transparent;
 }
-::-webkit-scrollbar-thumb {
-  background: rgb(var(--muted-foreground) / 0.35);
-  border-radius: var(--radius-control);
-  border: 3px solid rgb(var(--background));
+*:hover,
+*:focus-within {
+  scrollbar-color: rgb(var(--muted-foreground) / 0.4) transparent;
+}
+
+/* WebKit (Chrome / Safari / Electron): ~8px track, inset 2px so the visible pill
+ * is ~4px; transparent until the container is hovered / focused-within. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: var(--radius-full);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*:hover::-webkit-scrollbar-thumb,
+*:focus-within::-webkit-scrollbar-thumb {
+  background: rgb(var(--muted-foreground) / 0.4);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: rgb(var(--muted-foreground) / 0.6);
+  background-clip: content-box;
+}
+/* The corner where two bars meet — keep it transparent (no grey square). */
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
