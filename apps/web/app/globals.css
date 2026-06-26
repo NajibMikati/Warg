@@ -410,7 +410,8 @@ body {
   user-select: none;
 }
 .warg-cmdk [cmdk-item][data-selected="true"] {
-  background: rgb(var(--foreground) / 0.06);
+  /* Single highlight token, aligned with components/console/wash.ts (hover wash). */
+  background: rgb(var(--foreground) / 0.04);
   color: rgb(var(--foreground));
 }
 .warg-cmdk [cmdk-item] svg {

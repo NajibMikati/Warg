@@ -88,14 +88,6 @@ export default function StatusGlyphPreviewPage() {
         every state at 16px and 14px (one shape; state is the only channel).
         Throwaway route; delete after sign-off.
       </p>
-      {/* TEMP: large reversed render to perfect the U-turn shape. Remove later. */}
-      <div className="mt-6 flex items-center gap-6 rounded-xl border border-border p-6">
-        <StatusGlyph state="reversed" size={120} />
-        <StatusGlyph state="reversed" size={48} />
-        <StatusGlyph state="reversed" size={16} />
-        <StatusGlyph state="reversed" dense />
-      </div>
-
       <div className="mt-8 flex flex-col gap-8 xl:flex-row">
         <Panel label="Light" />
         <Panel label="Dark" dark />
