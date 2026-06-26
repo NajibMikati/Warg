@@ -45,10 +45,12 @@ header: h-12, bg-surface, hairline bottom border, the toolbar lives here
 - **Nav:** existing 228px expanded / 64px collapsed — keep. Sunken surface (`bg-surface`/subtle),
   not the canvas. Two-tier per DESIGN §4. Overlay-when-collapsed may keep its one soft shadow (true
   floating layer, §6 exception).
-- **Content:** the canvas (`bg-background`). Gets `radius-frame` (12px) on the corner(s) where it
-  meets the nav + header, so it reads as a distinct raised panel floating just inside the chrome —
-  this is the "round dash within the nav" feel. `[CONFIRM]` whether to round top-left only or both
-  top corners.
+- **Content:** the canvas (`bg-background`). Docks flush (no gap) and rounds **only its top-left
+  corner** (convex, `radius-frame` 12px), tucking under the top bar beside the nav — the Linear
+  docked-pane pattern. **RESOLVED — top-left only.** The nav, top bar, and the ground behind the
+  pane share ONE continuous chrome (`bg-shell-ground`), so the rounded cutout shows that same chrome
+  and there is no seam to mask (no concave/notch failure mode). Other three corners are square (they
+  meet viewport edges / the rail). Never round the gap or fake the corner with a pseudo-element.
 - **Rail:** fixed **280px**, polymorphic (§5 rule 2) — same slot, never changes width, holds: a
   selected row's detail, a decision pane's properties, or a queue/view summary when nothing is
   selected. Hairline left border (genuine container). **RESOLVED — the rail appears ONLY on screens
@@ -58,9 +60,10 @@ header: h-12, bg-surface, hairline bottom border, the toolbar lives here
   padding gap (Linear keeps zones flush, divided by hairline + the panel radius, not by whitespace).
 
 ### 1.3 Elevation (luminance, never shadow — DESIGN §6)
-base `bg-background` (canvas) < `bg-surface` (nav, header, rail, menus) < raised menus/modals. Up =
-brighter. The ONLY shadow in the app is on true floating overlays (modal, sheet, popover, the
-collapsed-nav overlay). Everywhere else: hairline + surface contrast.
+app shell chrome `bg-shell-ground` (nav, top bar, rail, side panels — one continuous surface) frames
+the content `bg-background` (canvas), which docks with a top-left convex round; raised `bg-card`
+(menus, modals) sits above both. The ONLY shadow in the app is on true floating overlays (modal,
+sheet, popover, the collapsed-nav overlay). Everywhere else: hairline + surface contrast.
 
 ### 1.4 Known frame violations to fix (found in app/console/layout.tsx)
 - **Line ~309:** nav group labels are `text-[11px] uppercase tracking-wider` — an ALL-CAPS tracked

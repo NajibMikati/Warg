@@ -55,7 +55,7 @@ Color is wired as RGB channel triplets so Tailwind `<alpha-value>` opacity modif
 | bg-surface | `#FFFFFF` | `bg-card` | Raised content: side panels, floating menus |
 | bg-subtle | `#F7F8F9` | `bg-surface` | Chrome: toolbar, sidebar, hover wash base |
 | bg-inset | `#F0F1F3` | `bg-inset` | Inset wells: inputs, code blocks |
-| shell-ground | `#EBEDF0` | `bg-shell-ground` | App ground the floating content panel sits on (shows at its rounded corners) |
+| shell-ground | `#EBEDF0` | `bg-shell-ground` | App shell chrome — nav, top bar, side panels, and the ground the docked content pane tucks into (one continuous surface) |
 | border | `#E8E9EC` | `border-border` | Default hairline (genuine containers only) |
 | border-strong | `#D7E0E3` | `border-border-strong` | Hover / emphasis border |
 
@@ -66,7 +66,7 @@ Color is wired as RGB channel triplets so Tailwind `<alpha-value>` opacity modif
 | bg-surface | `#141619` | `bg-card` | Raised content (panels, menus) |
 | bg-subtle | `#1A1D21` | `bg-surface` | Chrome / hover |
 | bg-inset | `#22262B` | `bg-inset` | Inset wells |
-| shell-ground | `#1B1E23` | `bg-shell-ground` | App ground the floating content panel sits on (shows at its rounded corners) |
+| shell-ground | `#1B1E23` | `bg-shell-ground` | App shell chrome — nav, top bar, side panels, and the ground the docked content pane tucks into (one continuous surface) |
 | border | `#23262B` | `border-border` | Default hairline |
 | border-strong | `#2E3239` | `border-border-strong` | Hover / emphasis |
 

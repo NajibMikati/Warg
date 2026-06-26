@@ -95,16 +95,16 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
-  // The shell ground (bg-shell-ground, deeper than chrome) is what the content canvas
-  // (bg-background) sits on; it only shows at the panel's rounded top corners, so the
-  // canvas reads as a distinct panel floating just inside the nav + header. The rail,
-  // when a screen provides one, sits to its right.
+  // Linear-style docked pane: the nav, top bar, and the ground behind the content all
+  // share ONE continuous chrome (bg-shell-ground), so there's no seam to mask. The content
+  // canvas (bg-background) docks flush and rounds only its top-left corner (convex), tucking
+  // under the top bar beside the nav; the chrome shows through that single rounded cutout.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
       {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
-      <main className="min-h-0 flex-1 overflow-auto rounded-t-frame bg-background">{children}</main>
+      <main className="min-h-0 flex-1 overflow-auto rounded-tl-frame bg-background">{children}</main>
       <RailSlot />
     </div>
   );
@@ -113,7 +113,7 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
 /* Slim strip shown when the Settings sub-nav is collapsed. */
 function PanelReopen({ onExpand }: { onExpand: () => void }) {
   return (
-    <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-surface pt-2.5">
+    <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-shell-ground pt-2.5">
       <Tooltip>
         <TooltipTrigger asChild>
           <button
@@ -135,7 +135,7 @@ function PanelReopen({ onExpand }: { onExpand: () => void }) {
 function TopBar() {
   const { workspace } = useWorkspace();
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface px-3">
+    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-shell-ground px-3">
       <div className="flex items-center gap-2 text-[13px]">
         <Link
           href="/console"
@@ -201,7 +201,7 @@ function Rail({ pathname }: { pathname: string }) {
         onMouseEnter={() => mode === "hover" && setHovering(true)}
         onMouseLeave={() => setHovering(false)}
         className={cn(
-          "flex h-full flex-col border-r border-border bg-surface transition-[width,box-shadow] duration-200 ease-out",
+          "flex h-full flex-col border-r border-border bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
           overlay ? "absolute inset-y-0 left-0" : "w-full",
           expanded ? "w-[228px]" : "w-[64px]",
           overlay && expanded && "shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)]",
@@ -442,7 +442,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
           >
             <Tray size={16} weight={active ? "fill" : "regular"} />
             {count > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blocked ring-2 ring-surface" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blocked ring-2 ring-shell-ground" />
             )}
           </Link>
         </TooltipTrigger>
@@ -474,7 +474,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
 /* ── Level 2: Settings sub-nav panel ─────────────────────────────── */
 function SettingsPanel({ pathname, onCollapse }: { pathname: string; onCollapse: () => void }) {
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-surface">
+    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-shell-ground">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold">
         Settings
         <Tooltip>

@@ -10,9 +10,9 @@
  * renders <RailSlot/> once; the 280px track exists ONLY when a page provides content —
  * absent → content reclaims the full width, no dead column, no hardcoded "rail screens" list.
  *
- * When present: 280px fixed width, radius-surface where it meets chrome, a hairline left
- * border (genuine container), and below 1024px it becomes a right drawer (DESIGN §8) while
- * the master content stays.
+ * When present: 280px fixed width, a hairline left border, and the same continuous chrome
+ * (bg-shell-ground) as the nav + top bar; below 1024px it becomes a right drawer (DESIGN §8)
+ * while the master content stays.
  */
 
 import {
@@ -93,7 +93,7 @@ export function RailSlot() {
   return (
     <>
       {/* Desktop fixed track — chrome surface, hairline left border, tucks under the header. */}
-      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-tl-surface border-l border-border bg-surface lg:flex">
+      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto border-l border-border bg-shell-ground lg:flex">
         {content}
       </aside>
 
