@@ -30,7 +30,7 @@ scale.** That fragmentation IS the boxy/inconsistent feeling. Collapse to the sc
 **Nesting law:** a child's radius is always ≤ its parent's, concentric. A chip (6) inside a panel
 (10) inside the frame (12) nests cleanly. Never a larger radius inside a smaller one — that's the
 corner-fighting that reads as amateur. Kill the orphan 4px and 7px values; map everything to the
-four tokens. `[CONFIRM]` the 12/10/6 values against the live Linear app once rendered.
+four tokens. **LOCKED — 12/10/6/full is the scale and the nesting law (child ≤ parent) holds.**
 
 ### 1.2 The shell (three-zone, per LINEAR-FORENSICS §5)
 ```
@@ -49,9 +49,11 @@ header: h-12, bg-surface, hairline bottom border, the toolbar lives here
   meets the nav + header, so it reads as a distinct raised panel floating just inside the chrome —
   this is the "round dash within the nav" feel. `[CONFIRM]` whether to round top-left only or both
   top corners.
-- **Rail:** fixed **280px** `[CONFIRM]`, polymorphic (§5 rule 2) — same slot, never changes width,
-  holds: a selected row's detail, a decision pane's properties, or a queue/view summary when nothing
-  is selected. Hairline left border (genuine container). Hidden on screens with no detail concept.
+- **Rail:** fixed **280px**, polymorphic (§5 rule 2) — same slot, never changes width, holds: a
+  selected row's detail, a decision pane's properties, or a queue/view summary when nothing is
+  selected. Hairline left border (genuine container). **RESOLVED — the rail appears ONLY on screens
+  with real per-row detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width.
+  Consistency means the rail is *identical when it appears*, not that it always appears.**
 - **Gutter / inset:** content is inset from nav/header by the hairline + the frame radius; no extra
   padding gap (Linear keeps zones flush, divided by hairline + the panel radius, not by whitespace).
 
@@ -132,15 +134,17 @@ On <1024px the rail becomes a drawer (DESIGN §8 responsive); the master list st
 The nav currently shows `Loom & Co  PROD`. Per the Linear workspace-switcher we studied (FORENSICS
 §8), the switcher shows **workspaces**, not environment badges — there is no "PROD" stamp in Linear.
 
-**Decision:** remove the `PROD` badge. `[CONFIRM warg's model]`:
-- If warg has **no environment concept** → the badge is cargo-culted dev-tooling decoration (slop);
-  the nav shows just the workspace name + switcher. Remove it.
-- If warg genuinely has **prod/staging per workspace** → it becomes a real, switchable selector (a
-  Pill→Menu, like every other selector), not a decorative stamp — and "Loom & Co" being a *customer*
-  in "PROD" must actually mean something. Until that's real, remove the badge.
+**RESOLVED — remove the `PROD` badge.** Verified there is **no environment concept in warg's
+codebase** (only Node/runtime env vars — nothing user-facing, nothing per-workspace). So the badge
+is cargo-culted dev-tooling decoration (slop). The nav shows just the **workspace name + switcher**
+(Linear's model) — no stamp.
+
+For the record, the rejected alternatives:
+- If warg ever gains genuine **prod/staging per workspace**, the badge becomes a real, switchable
+  selector (a Pill→Menu, like every other selector), not a decorative stamp. It does not today.
 - For the demo recordings specifically, a customer name tagged "PROD" reads as either a real
-  production deployment (crosses the honest-representation line) or as confusing. Another reason to
-  drop it now.
+  production deployment (crosses the honest-representation line) or as confusing. Another reason it's
+  gone.
 
 ---
 
@@ -156,8 +160,9 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   trust chip); instance rows stripped to varying amount + age. StatusGlyph = held/pending.
 - **Rail:** idle → queue summary; row selected → the decide pane (why stopped / if approved / if wrong
   → fixable-or-not in plain language / agent trust / reasoning). Approve = primary, Deny = danger.
-- **Co-located actions:** Approve/Deny live in the rail with the selected item; group-level "approve
-  all matching" on the group header `[CONFIRM whether batch ships now]`.
+- **Co-located actions:** Approve/Deny live in the rail with the selected item. **RESOLVED — group-level
+  "approve all matching" is deferred to a later deliberate pass, NOT the first recompose. Single
+  decisions first.**
 
 ### Costs  (already largely right — light recompose)
 - **Pattern:** stat strip + chart-with-range + grouped/Row breakdowns.
@@ -199,6 +204,7 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
 2. One screen per pass, audit-gated (plan → approve → build → screenshot → sign-off → next).
 3. Each screen is a **thin composition of primitives** — if a screen needs bespoke styling, the need
    belongs in a primitive or the blueprint is wrong.
-4. Frame fixes (radius scale, nav caps-labels, the rail) land BEFORE the first screen, since every
+4. **RESOLVED — frame fixes (radius scale, nav caps-labels, PROD removal, the rail slot) land as
+   their own gated step — screenshotted and signed off — BEFORE the first screen,** since every
    screen sits in the frame.
 5. After each screen ships, sync any spec drift back into the docs (the standing rule).
