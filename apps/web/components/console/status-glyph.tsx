@@ -160,10 +160,11 @@ export function StatusGlyph({
           )}
           {mark === "undo" && (
             <>
-              {/* circular arrow centered on (8,8): major arc with a small gap at
-                  the top, arrowhead at the top-left tip (counter-clockwise = undo) */}
-              <path d="M9.74 5.93 A2.7 2.7 0 1 1 6.26 5.93" />
-              <path d="M6.26 5.93 7.74 5.7 M6.26 5.93 6.6 7.38" />
+              {/* small back-arrow (←) for reversed/rolled-back: a circular arc
+                  inside a circle reads as concentric rings, so use a straight
+                  directional mark — small, centered, unmistakable */}
+              <path d="M10.4 8 H5.7" />
+              <path d="M5.7 8 7.5 6.2 M5.7 8 7.5 9.8" />
             </>
           )}
         </g>
