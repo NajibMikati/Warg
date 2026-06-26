@@ -301,33 +301,47 @@ export default function ApprovalsPage() {
     if (shown.length === 0) return null;
     const agents = new Set(shown.map((i) => i.agent_id)).size;
     const rules = new Set(shown.map((i) => ruleSummary(i) ?? "")).size;
-    const field = triggerValue(shown[0])?.field ?? "value";
-    const values = shown
-      .map((i) => triggerValue(i)?.value)
-      .filter((v): v is number => typeof v === "number");
-    const min = values.length ? Math.min(...values) : null;
-    const max = values.length ? Math.max(...values) : null;
+
+    // The trigger values, paired with the field they came from. With multiple
+    // agents/rules the queue can mix fields (one agent on amount_usd, another on
+    // recipients) — those are not comparable, so a value distribution/range only
+    // makes sense when the whole queue shares ONE field. Otherwise we omit it
+    // rather than draw an apples-to-oranges chart.
+    const fields = new Set<string>();
+    const values: number[] = [];
+    for (const i of shown) {
+      const t = triggerValue(i);
+      if (t) {
+        fields.add(t.field);
+        values.push(t.value);
+      }
+    }
+    const field = fields.size === 1 ? [...fields][0] : null;
+    const min = field && values.length ? Math.min(...values) : null;
+    const max = field && values.length ? Math.max(...values) : null;
     const oldest = Math.min(...shown.map((i) => new Date(i.timestamp).getTime()));
 
     // Queue SHAPE: how many held actions sit at each value, so the reviewer sees
-    // the distribution (a cluster at one amount, a long tail, …) and can decide
-    // how to clear it. Triage intelligence, not decoration.
+    // the distribution (a cluster at one amount, a long tail) and can decide how
+    // to clear it. Triage intelligence, not decoration. Single-field queues only.
     const counts = new Map<number, number>();
-    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-    const byValue = Array.from(counts.entries())
-      .map(([value, count]) => ({ value, label: fmtField(field, value), count }))
-      .sort((a, b) => b.value - a.value);
+    if (field) for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    const byValue = field
+      ? Array.from(counts.entries())
+          .map(([value, count]) => ({ value, label: fmtField(field, value), count }))
+          .sort((a, b) => b.value - a.value)
+      : [];
     const maxCount = byValue.reduce((m, b) => Math.max(m, b.count), 0);
 
     return {
       count: shown.length,
       agents,
       rules,
-      range: rangeOf(field, min, max),
+      range: field ? rangeOf(field, min, max) : null,
       oldestAge: ageSince(oldest),
       byValue,
       maxCount,
-      // One agent + one rule means the whole queue clears as a single pattern —
+      // One agent under one rule means the whole queue clears as a single pattern,
       // the actual decision the reviewer is here to make.
       single: agents === 1 && rules === 1,
     };
