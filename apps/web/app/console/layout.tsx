@@ -95,11 +95,12 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
-  // The shell ground is chrome (bg-surface); the content canvas (bg-background) is a
-  // lighter panel that rounds its top corners (radius-frame) to read as floating just
-  // inside the nav + header. The rail, when a screen provides one, sits to its right.
+  // The shell ground (bg-shell-ground, deeper than chrome) is what the content canvas
+  // (bg-background) sits on; it only shows at the panel's rounded top corners, so the
+  // canvas reads as a distinct panel floating just inside the nav + header. The rail,
+  // when a screen provides one, sits to its right.
   return (
-    <div className="relative flex min-h-0 flex-1 bg-surface">
+    <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
       {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
       {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}

@@ -32,6 +32,7 @@ const config: Config = {
         subtle: "rgb(var(--surface) / <alpha-value>)", // alias of bg-subtle
         card: "rgb(var(--card) / <alpha-value>)", // bg-surface (raised white)
         inset: "rgb(var(--inset) / <alpha-value>)", // bg-inset
+        "shell-ground": "rgb(var(--shell-ground) / <alpha-value>)", // app ground behind the floating content panel
         border: "rgb(var(--border) / <alpha-value>)",
         "border-strong": "rgb(var(--border-strong) / <alpha-value>)",
         foreground: "rgb(var(--foreground) / <alpha-value>)",

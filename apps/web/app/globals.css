@@ -17,6 +17,10 @@
   --surface: 247 248 249; /* #F7F8F9 bg-subtle (chrome) */
   --card: 255 255 255; /* #FFFFFF bg-surface (raised) */
   --inset: 240 241 243; /* #F0F1F3 bg-inset */
+  /* App shell ground — the recessed tier the floating content canvas sits on; only
+   * shows at the panel's rounded corners. Deeper than chrome so the canvas reads as
+   * a distinct panel (LAYOUT.md §1.2/§1.3). Nav/header stay on --surface (unchanged). */
+  --shell-ground: 235 237 240; /* #EBEDF0 */
   --border: 232 233 236; /* #E8E9EC */
   --border-strong: 215 224 227; /* #D7E0E3 */
 
@@ -68,6 +72,7 @@
   --surface: 26 29 33; /* #1A1D21 bg-subtle (chrome) */
   --card: 20 22 25; /* #141619 bg-surface (raised) */
   --inset: 34 38 43; /* #22262B bg-inset */
+  --shell-ground: 27 30 35; /* #1B1E23 app shell behind the floating content panel */
   --border: 35 38 43; /* #23262B */
   --border-strong: 46 50 57; /* #2E3239 */
 
