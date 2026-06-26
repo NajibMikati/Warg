@@ -11,7 +11,7 @@ export function CopyField({ value }: { value: string }) {
     <div className="flex items-center gap-2 rounded-lg border border-border bg-background p-1 pl-2.5">
       <code className="flex-1 truncate font-mono text-[13px]">{value}</code>
       <Button
-        variant="subtle"
+        variant="ghost"
         size="sm"
         onClick={async () => {
           try {

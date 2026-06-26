@@ -170,11 +170,18 @@ state (verified ✓ / tampered ✕ / pending / held / reversed) from the status 
 active mark, neutral track. 16px default, 14px dense. Never ship N separate status icons.
 This makes integrity readable across a dense list without reading words.
 
-**Button**
-- primary: `bg-accent text-white`, hover `bg-accent-hover`, press `scale(0.98)`
-- secondary: `border border-border text-foreground`, hover `bg-subtle`
-- ghost: `text-muted`, hover `bg-subtle text-foreground`
-- focus-visible `ring-2 ring-accent/50`; disabled `opacity-50`; loading = skeleton, never a spinner as primary affordance
+**Button** (`components/ui/button.tsx`) — flat, hairline, no shadow; hover = tint;
+press `scale(0.98)`; focus-visible `ring-2 ring-accent/50`; disabled `opacity-50`;
+`loading` = a calm pulse (never a spinner). Sizes `sm` (h-7) · `md` (h-8, default) ·
+`lg` (h-9) · `icon`. Variants:
+- **primary** — `bg-accent text-white`, hover `bg-accent-hover`. Approve / Confirm / the one primary action.
+- **neutral** — `border border-border text-foreground`, hover `border-border-strong bg-foreground/[0.04]`. Secondary.
+- **ghost** — `text-muted`, hover `bg-foreground/[0.04] text-foreground`. Tertiary / icon buttons.
+- **danger** — `bg-tampered text-white`. Rare true destructive *confirm* (quarantined).
+- **dangerGhost** — `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered`. Inline Deny/Delete in a row.
+- **link** — inline `text-accent`, hover underline.
+
+Approve = `primary` (NOT green); green is an integrity verdict, never an action.
 
 **Panel / genuine container**: borders + `bg-card` are for things that genuinely float or
 contain — side panels, floating menus, code/diff chips, interactive controls. `border
@@ -208,18 +215,21 @@ column grid. Use the shared `ListView / ListRow / ListProps / Prop` primitive
   hold firm, never squeeze. Each chip self-labelling ("6 steps", "$0.12", "step 6") — **no
   column-header strip needed**. Values are Inter; mono only for literal code/keys.
 - **The wash IS the affordance.** Whole row is the click target. Hover `bg-foreground/[0.04]`.
-  Selected (list-beside-pane) `bg-accent/[0.08]`. No left edge, no border, no chevron, no
-  "enter" button, no dead index column.
-- **One density rhythm:** `py-1.5` rows, `text-[13px]`, `rounded-md` on the wash. **No
-  divider lines, no card around the list** — rows separate by spacing + wash; sections by a
-  real gap. Never `border-r` per cell.
+  Selected (persistent, list-beside-pane) `bg-accent/[0.08]`, `rounded-md`, **no left edge**,
+  no border, no chevron, no "enter" button, no dead index column. (One inset wash, sourced
+  from `components/console/wash.ts` — same token as Menu rows + Segmented.)
+- **One density rhythm** with two stops: default `~42px` (`py-2`); `dense` `~34px` (`py-1.5`)
+  for grouped instance rows (Approvals). `text-[13px]`, `rounded-md` on the wash. **No
+  divider lines, no card around the list** — rows sit on the page, separated by rhythm + wash
+  (Linear: "separated by rhythm, not rules"); sections by a real gap. Never `border-r` per cell.
 - **Reflow:** horizontal on `lg+`, stacks below (identity top, properties wrap). Identity
   never hidden; low-priority chips drop via `Prop` `priority` (`always`/`md`/`lg`).
 - **Grouping — say global facts once.** When rows share globals (same agent, rule, type),
   state the globals **once** in a quiet group header (lead = identity e.g.
   "issue_refund · clothing-support"; support = count, value range, the rule; one trust chip),
   and strip instance rows to **only what varies** (trigger figure + age). Header is a quiet
-  row + count + triangle disclosure — **no box around the group**. A single-instance group
+  row + count + triangle disclosure via the `ListGroupHeader` primitive — **no box around the
+  group**; pass `onToggle` to collapse, omit it for a static header. A single-instance group
   renders inline on the header; a lone group defaults expanded. The Approvals queue is the
   reference: 27 near-identical cards → one group header + a scannable column of amounts.
 

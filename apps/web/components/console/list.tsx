@@ -1,58 +1,59 @@
+"use client";
+
 /*
- * LIST & ROW GRAMMAR — the one way lists/tables are composed in the console.
+ * LIST & ROW GRAMMAR — the one way lists/tables are composed in the console
+ * (DESIGN.md §4, PRIMITIVES.md step 3, LINEAR-FORENSICS.md §4).
  *
  * A row is NOT a column grid. It is one flex container with two zones:
  *   • Identity  — left, flex-grow + min-w-0, truncates when space is tight.
  *   • Props     — right, flex-shrink-0 + flex-wrap, self-contained chips that
  *                 hold firm and never squeeze.
- * The identity gives way; the metadata stays put. No border-r cell dividers, no
- * fixed grid-cols box-per-cell, no dead index column, no chevron. The single
- * affordance is a whisper wash on the whole-row target. Rows reflow themselves:
- * horizontal on lg+, stacked vertical below. See DESIGN.md "List & row grammar".
+ * The identity gives way; the metadata stays put. No card around the list, no
+ * per-row divider lines, no border-r cells, no dead index column, no chevron —
+ * rows sit on the page and are separated by RHYTHM, not rules (Linear). The single
+ * affordance is an inset rounded wash on the whole-row target. Rows reflow:
+ * horizontal on lg+, stacked below.
  *
- * Density rhythm (pick once, everywhere): min-h-11 (44px), py-3, px-4, text-13,
+ * Rhythm: default ~42px (py-2), `dense` ~34px (py-1.5) for grouped lists. text-13;
  * identity↔props gap-3, within-props gap-x-3 gap-y-1.5.
- * Wash: hover ~4% (foreground/0.04), selected ~6% accent (accent/0.06 + left edge).
+ * Wash (components/console/wash.ts): hover foreground/[0.04]; selected (persistent,
+ * list-beside-pane) accent/[0.08]. Inset rounded-md — floats, no left edge.
  */
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CaretRight } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
-/** The list container: a flat card with hairline separators between rows. The
- *  ONLY row separator is this single bottom hairline (divide-y) — never per-cell. */
+/** The list container: a plain vertical stack on the page ground — NO card, NO
+ *  border, NO per-row dividers. Separation is rhythm + the row wash. */
 export function ListView({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "divide-y divide-border overflow-hidden rounded-lg border border-border bg-card",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+  return <div className={cn("flex flex-col", className)}>{children}</div>;
 }
 
 const ROW_BASE =
-  "flex min-h-11 border-l-2 px-4 py-3 text-[13px] outline-none transition-colors duration-100 ease-out";
+  "flex rounded-md px-2 text-[13px] outline-none transition-colors duration-100 ease-out";
 
 /** One row. Polymorphic by intent: `href` navigates (anchor), `onClick` selects
- *  (button), neither is a static row. Wash is the only affordance — no chevron. */
+ *  (button), neither is a static row. The wash is the only affordance — no chevron,
+ *  no border, no left edge. */
 export function ListRow({
   href,
   onClick,
   selected,
   ariaCurrent,
+  dense,
   stack,
   className,
   children,
 }: {
   href?: string;
   onClick?: () => void;
-  /** Persistent selection (list-beside-pane pages). Adds accent wash + left edge. */
+  /** Persistent selection (list-beside-pane pages): accent wash, no left edge. */
   selected?: boolean;
   ariaCurrent?: boolean;
+  /** ~34px denser rhythm for grouped instance rows (e.g. Approvals). */
+  dense?: boolean;
   /** Force the stacked (vertical) layout at every width — for fixed-narrow rails
    *  (e.g. the Approvals triage column) that never get the horizontal treatment. */
   stack?: boolean;
@@ -62,14 +63,12 @@ export function ListRow({
   const interactive = Boolean(href || onClick);
   const cls = cn(
     ROW_BASE,
-    stack ? "flex-col gap-2" : "flex-col gap-2 lg:flex-row lg:items-center lg:gap-3",
+    dense ? "min-h-[34px] py-1.5" : "min-h-[42px] py-2",
+    stack ? "flex-col gap-1.5" : "flex-col gap-1.5 lg:flex-row lg:items-center lg:gap-3",
     selected
-      ? "border-l-accent bg-accent/[0.06]"
-      : cn(
-          "border-l-transparent",
-          interactive &&
-            "cursor-pointer hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.06] active:bg-foreground/[0.06]",
-        ),
+      ? "bg-accent/[0.08] text-foreground"
+      : interactive &&
+          "cursor-pointer hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
     className,
   );
   if (href) {
@@ -87,6 +86,55 @@ export function ListRow({
     );
   }
   return <div className={cls}>{children}</div>;
+}
+
+/** A quiet group header — say global facts once (DESIGN.md §4 grouping). A label +
+ *  optional count + a disclosure triangle, sitting on the page (NO box). Pass
+ *  `onToggle` to make it collapsible; omit it for a static (always-open) header.
+ *  `children` is the right-aligned trailing slot (e.g. a trust chip, group action). */
+export function ListGroupHeader({
+  label,
+  count,
+  open = true,
+  onToggle,
+  children,
+  className,
+}: {
+  label: ReactNode;
+  count?: number;
+  open?: boolean;
+  onToggle?: () => void;
+  children?: ReactNode;
+  className?: string;
+}) {
+  const inner = (
+    <>
+      {onToggle && (
+        <CaretRight
+          size={12}
+          weight="bold"
+          className={cn("shrink-0 text-faint transition-transform duration-150", open && "rotate-90")}
+        />
+      )}
+      <span className="truncate text-[13px] font-medium text-foreground">{label}</span>
+      {count != null && <span className="shrink-0 tabular-nums text-[12px] text-muted">{count}</span>}
+      {children && <span className="ml-auto flex shrink-0 items-center gap-2">{children}</span>}
+    </>
+  );
+  const base = "flex min-h-[34px] items-center gap-2 rounded-md px-2 py-1.5 text-left";
+  if (onToggle) {
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={cn(base, "outline-none hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]", className)}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return <div className={cn(base, className)}>{inner}</div>;
 }
 
 /** Left zone: the flexing identity. Grows, then truncates. */

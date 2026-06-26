@@ -14,7 +14,7 @@ export function ThemeToggle() {
 
   return (
     <Button
-      variant="outline"
+      variant="neutral"
       size="sm"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label="Toggle theme"
