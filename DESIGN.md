@@ -175,13 +175,14 @@ press `scale(0.98)`; focus-visible `ring-2 ring-accent/50`; disabled `opacity-50
 `loading` = a calm pulse (never a spinner). Sizes `sm` (h-7) · `md` (h-8, default) ·
 `lg` (h-9) · `icon`. Variants:
 - **primary** — `bg-accent text-white`, hover `bg-accent-hover`. Approve / Confirm / the one primary action.
-- **neutral** — `border border-border text-foreground`, hover `border-border-strong bg-foreground/[0.04]`. Secondary.
+- **neutral** — `border border-border text-foreground`, hover `border-border-strong bg-foreground/[0.04]`. The **secondary** action role.
 - **ghost** — `text-muted`, hover `bg-foreground/[0.04] text-foreground`. Tertiary / icon buttons.
-- **danger** — `bg-tampered text-white`. Rare true destructive *confirm* (quarantined).
-- **dangerGhost** — `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered`. Inline Deny/Delete in a row.
+- **danger** — quiet outline → red on hover: `border-border text-muted`, hover `border-tampered/40 bg-tampered/10 text-tampered`. **The default Deny/Delete** — stays quiet until hover so it never fights a filled `primary` Approve at a decision moment.
+- **dangerSolid** — `bg-tampered text-white`. ONLY for a rare true destructive *confirm* (quarantined), never beside a primary Approve.
 - **link** — inline `text-accent`, hover underline.
 
 Approve = `primary` (NOT green); green is an integrity verdict, never an action.
+**Deny = `danger`** (quiet outline → red), never a filled red beside Approve.
 
 **Panel / genuine container**: borders + `bg-card` are for things that genuinely float or
 contain — side panels, floating menus, code/diff chips, interactive controls. `border

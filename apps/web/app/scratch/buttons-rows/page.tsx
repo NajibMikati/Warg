@@ -21,7 +21,7 @@ import {
 } from "@/components/console/list";
 import { PillLabel } from "@/components/console/pill";
 
-const VARIANTS = ["primary", "neutral", "ghost", "danger", "dangerGhost", "link"] as const;
+const VARIANTS = ["primary", "neutral", "ghost", "danger", "dangerSolid", "link"] as const;
 const SIZES = ["sm", "md", "lg"] as const;
 
 function Buttons() {
@@ -51,6 +51,12 @@ function Buttons() {
         <Button variant="primary" loading>
           Loading
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-8 text-[11px] text-faint">pair</span>
+        <span className="text-[11px] text-muted">decision moment (Approve + Deny) — Deny stays quiet until hover:</span>
+        <Button variant="danger" size="sm">Deny</Button>
+        <Button variant="primary" size="sm">Approve</Button>
       </div>
     </div>
   );

@@ -6,12 +6,14 @@
  * focus = accent ring (mouse focus shows nothing). Loading = a calm pulse, never a
  * spinner (DESIGN.md §7).
  *
- * Variants:
+ * Variants (names map to DESIGN.md §4; role in parens):
  *   primary     — indigo solid. Approve / Confirm / the one primary action.
- *   neutral     — hairline outline. Secondary action.
+ *   neutral     — hairline outline (the "secondary" action role). Reads quiet.
  *   ghost       — text only, wash on hover. Tertiary / icon buttons.
- *   danger      — red solid. True destructive CONFIRM (rare, quarantined).
- *   dangerGhost — quiet outline → red on hover. Inline Deny/Delete in a row.
+ *   danger      — QUIET outline → red on hover (DESIGN §2 deny treatment). The
+ *                 default for Deny/Delete: neutral until hover so it never fights
+ *                 a filled `primary` Approve at the decision moment.
+ *   dangerSolid — filled red. ONLY for true destructive CONFIRM (rare, quarantined).
  *   link        — inline indigo text link.
  * Rule: Approve = `primary` (NOT green). Green is an integrity verdict, never an action.
  */
@@ -36,9 +38,9 @@ const buttonVariants = cva(
         neutral:
           "border border-border bg-transparent text-foreground hover:border-border-strong hover:bg-foreground/[0.04]",
         ghost: "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-        danger: "bg-tampered text-white hover:bg-tampered/90 active:bg-tampered",
-        dangerGhost:
+        danger:
           "border border-border text-muted hover:border-tampered/40 hover:bg-tampered/10 hover:text-tampered",
+        dangerSolid: "bg-tampered text-white hover:bg-tampered/90 active:bg-tampered",
         link: "text-accent underline-offset-4 hover:text-accent-hover hover:underline",
       },
       size: {
