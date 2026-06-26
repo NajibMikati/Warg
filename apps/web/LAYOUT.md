@@ -1,0 +1,204 @@
+# warg — LAYOUT.md (composition grammar + frame)
+
+The layer above primitives. PRIMITIVES.md is the vocabulary (StatusGlyph, Menu, Pill, Button,
+Toggle, Select, Segmented, Row); this is the **grammar** — how they compose into screens: the
+frame, the spatial detail, when to use what, where info sits, and why. Stays strictly in the
+Linear / NicelyDone lane we studied (cites LINEAR-FORENSICS §X throughout). Nothing here is a new
+design direction; it is Linear's composition model translated to warg's entities.
+
+> Rule (same as DESIGN.md / PRIMITIVES.md): the spec describes the code. When the frame ships,
+> this doc is updated to match. No produce-then-iterate — every screen is blueprinted here first.
+
+`[CONFIRM]` marks a value or data assumption to verify before it's locked.
+
+---
+
+## 1. Frame & spatial detail (pin every number once; then it's law)
+
+The reason "little details" feel infinite is they're decided ad-hoc. Pinned here, they stop being
+questions. **Audit found 7 raw radius values in the repo (4 / 6 / 6 / 7 / 8 / 12 / 9999px) — no
+scale.** That fragmentation IS the boxy/inconsistent feeling. Collapse to the scale below.
+
+### 1.1 Radius scale (Vercel nesting rule: child ≤ parent, concentric)
+| Token | Value | Use |
+|---|---|---|
+| `radius-frame` | 12px | the content panel where it meets chrome (the rounded "floating canvas") |
+| `radius-surface` | 10px | genuine containers: side panel, floating menu, modal, code/diff chip |
+| `radius-control` | 6px | buttons, inputs, segmented, pills-on-controls, the row wash |
+| `radius-full` | 9999px | circles only: status dots, avatars, the workspace mark |
+
+**Nesting law:** a child's radius is always ≤ its parent's, concentric. A chip (6) inside a panel
+(10) inside the frame (12) nests cleanly. Never a larger radius inside a smaller one — that's the
+corner-fighting that reads as amateur. Kill the orphan 4px and 7px values; map everything to the
+four tokens. `[CONFIRM]` the 12/10/6 values against the live Linear app once rendered.
+
+### 1.2 The shell (three-zone, per LINEAR-FORENSICS §5)
+```
+┌ nav ─────┬ content ───────────────────────────┬ rail ─────┐
+│ 228px    │ fluid (max-measure ~1080 dashboards │ 280px     │
+│ /64px    │  ~760 settings)                     │ (polymorphic, fixed) │
+│ sunken   │ canvas, radius-frame top-left where │ appears when a screen │
+│          │ it meets nav/header                 │ has detail/context    │
+└──────────┴─────────────────────────────────────┴───────────┘
+header: h-12, bg-surface, hairline bottom border, the toolbar lives here
+```
+- **Nav:** existing 228px expanded / 64px collapsed — keep. Sunken surface (`bg-surface`/subtle),
+  not the canvas. Two-tier per DESIGN §4. Overlay-when-collapsed may keep its one soft shadow (true
+  floating layer, §6 exception).
+- **Content:** the canvas (`bg-background`). Gets `radius-frame` (12px) on the corner(s) where it
+  meets the nav + header, so it reads as a distinct raised panel floating just inside the chrome —
+  this is the "round dash within the nav" feel. `[CONFIRM]` whether to round top-left only or both
+  top corners.
+- **Rail:** fixed **280px** `[CONFIRM]`, polymorphic (§5 rule 2) — same slot, never changes width,
+  holds: a selected row's detail, a decision pane's properties, or a queue/view summary when nothing
+  is selected. Hairline left border (genuine container). Hidden on screens with no detail concept.
+- **Gutter / inset:** content is inset from nav/header by the hairline + the frame radius; no extra
+  padding gap (Linear keeps zones flush, divided by hairline + the panel radius, not by whitespace).
+
+### 1.3 Elevation (luminance, never shadow — DESIGN §6)
+base `bg-background` (canvas) < `bg-surface` (nav, header, rail, menus) < raised menus/modals. Up =
+brighter. The ONLY shadow in the app is on true floating overlays (modal, sheet, popover, the
+collapsed-nav overlay). Everywhere else: hairline + surface contrast.
+
+### 1.4 Known frame violations to fix (found in app/console/layout.tsx)
+- **Line ~309:** nav group labels are `text-[11px] uppercase tracking-wider` — an ALL-CAPS tracked
+  label, the exact pattern DESIGN §7 BANS. Change to sentence-case, quiet (the §3 SectionLabel
+  treatment), or remove if the grouping is self-evident.
+- **Line ~543:** a second uppercase tracked tag chip — same fix.
+- Raw radius literals throughout — migrate to the §1.1 tokens.
+
+---
+
+## 2. Composition decision tree (WHEN to use WHAT)
+
+The missing layer. Every screen is built from these patterns — never invented per-screen. This is
+how the console stays one coherent thing (the "say global facts once / right-size to data" rules,
+applied to layout choice itself).
+
+| You have… | Use… | Why / source |
+|---|---|---|
+| 3–6 headline numbers (totals, counts) | **stat strip** — numbers on the page ground, label above, no boxed cards | KPI row, LINEAR/DESIGN; box-per-stat is slop |
+| a time-series (cost, activity over time) | **chart + the 24h/7d/30d range control** (toolbar right-cluster) | DESIGN §8 ranges; range drives real server filtering |
+| a list of entities (runs, events, agents, checkpoints) | **Row list** (the grammar) — identity + property chips, wash affordance | PRIMITIVES Row |
+| entities that share global facts | **grouped Row list** — globals once in the header, instance rows show only what varies | the Approvals pattern, proven |
+| exactly one entity | a **summary** (a few label→value lines), NOT a table-with-headers | right-size to data (S8) |
+| a held human decision (approve/deny/reverse) | the **decision surface** — list + decide-with-context pane (rail or split) | DESIGN §4 decision surface |
+| properties of a selected thing | the **polymorphic rail** — one repeating label→value row grammar | §4 below |
+| absence / empty | **quiet text on the page ground** (label + muted line), never a boxed empty state | DESIGN §8 empty |
+| an action on an object | **co-locate** it with the object (row action, group-header action), never a global toolbar | LINEAR §5 rule 3 |
+
+Rule of thumb: **the heavier the chrome, the more data it must earn.** A table earns headers only at
+2+ rows; a card earns a border only if it genuinely floats or contains; a chart earns space only if
+the shape of the data matters.
+
+---
+
+## 3. Information hierarchy (size / position / why)
+
+- **The story number leads.** Each screen has ONE thing it's about (Costs → total spend; Approvals →
+  the held decision; Runs → integrity). That element is largest / first / foreground. Everything else
+  is subordinate (DESIGN §3 four tiers).
+- **Four text tiers, always** — foreground (the answer) / secondary (body) / muted (support) / faint
+  (meta). Never a flat single grey.
+- **Loudness rationed** (LINEAR §5 rule 7): ~1 primary (indigo) action + 1 active nav row per screen.
+  If two things are loud, neither leads.
+- **Grey builds structure; color is information.** Status color only on status (StatusGlyph), indigo
+  only on active/primary/focus/link.
+- **Reading order = nav (where am I) → story number (what matters) → list/detail (the specifics) →
+  rail (context/actions).** Left-to-right, top-to-bottom; the eye should never hunt.
+
+---
+
+## 4. The polymorphic rail (one slot, three payloads)
+
+The right rail is ONE fixed-width slot (§1.2) that changes payload, never width or position (so the
+spatial model is stable across screens — NicelyDone master-detail study):
+
+1. **Nothing selected** → a **view/queue summary**: orient the user before they dive in. e.g.
+   Approvals idle rail = "27 held · 1 agent · 1 rule · $45–$110 · oldest 18d". Runs idle = filter/view
+   summary. `[CONFIRM]` per screen.
+2. **A row selected** → that entity's **detail + co-located actions**, as a repeating label→value row
+   grammar (same on every screen — learn once).
+3. **A decision pending** (Approvals/Reversals) → the **decide-with-context pane** (DESIGN §4): why it
+   stopped, blast radius, fixable/irreversible, actor trust, reasoning — dual-register, Approve
+   (primary) / Deny (danger).
+
+On <1024px the rail becomes a drawer (DESIGN §8 responsive); the master list stays.
+
+---
+
+## 5. Tenancy / what the nav represents (resolve "PROD")
+
+The nav currently shows `Loom & Co  PROD`. Per the Linear workspace-switcher we studied (FORENSICS
+§8), the switcher shows **workspaces**, not environment badges — there is no "PROD" stamp in Linear.
+
+**Decision:** remove the `PROD` badge. `[CONFIRM warg's model]`:
+- If warg has **no environment concept** → the badge is cargo-culted dev-tooling decoration (slop);
+  the nav shows just the workspace name + switcher. Remove it.
+- If warg genuinely has **prod/staging per workspace** → it becomes a real, switchable selector (a
+  Pill→Menu, like every other selector), not a decorative stamp — and "Loom & Co" being a *customer*
+  in "PROD" must actually mean something. Until that's real, remove the badge.
+- For the demo recordings specifically, a customer name tagged "PROD" reads as either a real
+  production deployment (crosses the honest-representation line) or as confusing. Another reason to
+  drop it now.
+
+---
+
+## 6. Per-screen blueprints (each composed on paper BEFORE code)
+
+Each cites the §2 pattern it uses. `[CONFIRM]` = verify the data/actions before locking. Recompose
+order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
+
+### Approvals  (the live demo of the thesis — do first)
+- **Pattern:** decision surface = grouped Row list (left) + decide-with-context rail (right).
+- **Story number:** the held queue ("27 actions waiting · oldest 18d").
+- **List:** grouped by agent+action+rule (globals once in header: count, value range, the rule, one
+  trust chip); instance rows stripped to varying amount + age. StatusGlyph = held/pending.
+- **Rail:** idle → queue summary; row selected → the decide pane (why stopped / if approved / if wrong
+  → fixable-or-not in plain language / agent trust / reasoning). Approve = primary, Deny = danger.
+- **Co-located actions:** Approve/Deny live in the rail with the selected item; group-level "approve
+  all matching" on the group header `[CONFIRM whether batch ships now]`.
+
+### Costs  (already largely right — light recompose)
+- **Pattern:** stat strip + chart-with-range + grouped/Row breakdowns.
+- **Story number:** total spend (display size, foreground, leads).
+- Stat strip (total / tokens / calls / avg) on the page ground, no boxed cards.
+- Chart + 24h/7d/30d range (default 30d), zero-filled, Inter window summary.
+- By-agent / by-model → if one row each, **summary lines not tables** (right-size). Top runs → Row list.
+- Empty states → quiet text, never boxes. Rail: not needed (no per-row detail) — or a cost summary `[CONFIRM]`.
+
+### Runs
+- **Pattern:** Row list (+ rail detail on select).
+- **Story:** integrity (the red "step N" chip is the pre-attentive signal — keep prominent).
+- Rows: StatusGlyph (verified/tampered) + identity (agent + intent) + props (steps, duration, cost,
+  held/undos non-zero only). No index column, no chevron — wash affordance.
+- Rail: selected run → the run detail (timeline, events, actions: Graph/Replay/Reverse) as the
+  label→value + timeline grammar. `[CONFIRM run-detail data]`.
+
+### Agents
+- **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).
+- Story: per-agent integrity (tampered count) + trust tier.
+- Rail: selected agent → trust history, recent events, cost, tampered breakdown. `[CONFIRM]`.
+
+### Checkpoints
+- **Pattern:** banner-once + Row list (fixes the 12-identical-rows monotony).
+- Global facts ("no external anchor configured", signing key) stated **once** at the top, NOT per row.
+- Rows: show only the **varying** field (timestamp), StatusGlyph, the differentiating hash segment.
+- The signing-key + "verify without trusting warg" explainer stays (best honesty content). `[CONFIRM]`.
+
+### Reversibility / Reversals  (untangle — split the two jobs)
+- **Pattern:** two clearly separated sections (or split pages): the **taxonomy** (reference: action
+  classes + inverses — config/teaching) vs the **reversals log** (activity: what got reversed — Row list).
+- Lead with the actual reversals (activity); taxonomy is reference, not the headline.
+- Resolve nav-vs-title naming (Reversals nav / Reversibility page → pick one). `[CONFIRM the untangle]`.
+
+---
+
+## 7. Recomposition rules (how step 4 runs)
+1. **Blueprint approved here first** (this doc), then code. No produce-then-iterate.
+2. One screen per pass, audit-gated (plan → approve → build → screenshot → sign-off → next).
+3. Each screen is a **thin composition of primitives** — if a screen needs bespoke styling, the need
+   belongs in a primitive or the blueprint is wrong.
+4. Frame fixes (radius scale, nav caps-labels, the rail) land BEFORE the first screen, since every
+   screen sits in the frame.
+5. After each screen ships, sync any spec drift back into the docs (the standing rule).
