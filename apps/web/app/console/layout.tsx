@@ -36,7 +36,6 @@ import {
   CaretLineRight,
   CaretRight,
   MagnifyingGlass,
-  Sparkle,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -45,6 +44,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { AskWarg } from "@/components/ask-warg";
 import { CommandMenu } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
 import { RailProvider, RailSlot } from "@/components/console/rail";
@@ -192,29 +192,6 @@ function SidebarSearch({ expanded }: { expanded: boolean }) {
   );
 }
 
-/* "Ask warg" — Linear's bottom-right assistant affordance. The control ships now; the
- * assistant is wired later. Interim: it opens the ⌘K palette (warg's existing ask/jump
- * surface) so the button is never dead. Tucked subtly into the canvas's bottom-right
- * corner (absolute inside <main>'s relative wrapper) — quiet + translucent so it reads
- * as a corner affordance, never a card over the content, and never over the rail. */
-function AskWarg() {
-  const open = () =>
-    document.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
-    );
-  return (
-    <button
-      type="button"
-      onClick={open}
-      aria-label="Ask warg"
-      className="absolute bottom-2.5 right-2.5 z-20 flex h-7 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 px-2.5 text-[12px] font-medium text-muted shadow-sm backdrop-blur-sm outline-none transition-colors duration-150 hover:border-border hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-    >
-      <Sparkle size={13} weight="fill" className="text-accent/80" />
-      Ask warg
-    </button>
-  );
-}
-
 /* ── Rail: the grouped primary nav ───────────────────────────────────
  * Overview, then the four product pillars as parent groups (Monitor /
  * Governance / Reversibility / Integrity), with Settings + Docs pinned at the
@@ -225,7 +202,7 @@ function AskWarg() {
  *   collapsed — icon-only, no hover expand (tooltips name each item).
  * A foot toggle flips expanded ⇄ hover so the choice is one click from the rail.*/
 function Rail({ pathname }: { pathname: string }) {
-  const { mode, setMode } = useSidebarPref();
+  const { mode } = useSidebarPref();
   const [hovering, setHovering] = useState(false);
   const { isOpen, toggleGroup } = useCollapsedGroups();
   const starts = (p: string) => pathname.startsWith(p);
@@ -352,17 +329,9 @@ function Rail({ pathname }: { pathname: string }) {
               active={starts("/console/integrity")}
               expanded={expanded}
             />
-          </RailSection>
-        </nav>
-
-        <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
-          <RailCollapseToggle
-            collapsed={mode !== "expanded"}
-            expanded={expanded}
-            onToggle={() => setMode(mode === "expanded" ? "hover" : "expanded")}
-          />
+            </RailSection>
+          </nav>
         </div>
-      </div>
     </aside>
   );
 }
@@ -504,44 +473,6 @@ function RailItem({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/* Foot control: flip the rail between full labels and icon-only-on-hover. */
-function RailCollapseToggle({
-  collapsed,
-  expanded,
-  onToggle,
-}: {
-  collapsed: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
-  const btn = (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-label={label}
-      className={cn(
-        "flex h-7 items-center rounded-control text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
-        expanded ? "gap-2.5 px-2" : "justify-center px-0",
-      )}
-    >
-      {collapsed ? (
-        <CaretLineRight size={16} className="shrink-0" />
-      ) : (
-        <CaretLineLeft size={16} className="shrink-0" />
-      )}
-      {expanded && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
-    </button>
-  );
-  if (expanded) return btn;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{btn}</TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   );

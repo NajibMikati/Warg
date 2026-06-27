@@ -57,6 +57,12 @@ NO global top bar — identity + search live in the nav header (Linear §5).
   lifted off the grey ground. **RESOLVED — float on the grey ground, all corners** (supersedes the
   earlier "top-left only / docked flush, continuous chrome" rule). The grey `bg-shell-ground` shows in
   the gutter on every side; the toolbar/list scroll *inside* the rounded panel.
+- **Ask warg:** a quiet pill tucked into the canvas's bottom-right corner (`components/ask-warg.tsx`)
+  that pops out a chat panel anchored to that corner (origin bottom-right, scale+fade, 200ms ease-out
+  — an occasional overlay, so it earns a standard entrance). The trigger is subtle so it never reads
+  as a card over the content; the panel is presentational until the assistant is wired.
+- **No collapse button:** there is no footer "collapse sidebar" control (Linear has none). The nav is
+  expanded by default; the icon-only / hover modes remain reachable from Settings → Appearance.
 - **Content width — the Linear law (RESOLVED):** fixed content, elastic whitespace. The nav and the
   280px rail never flex; a list's width is **content-driven** — it caps where that page's row content
   naturally ends and is docked left, so the ONLY variable element is the whitespace between the list
