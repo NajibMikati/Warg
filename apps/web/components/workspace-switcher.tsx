@@ -47,12 +47,17 @@ export function WorkspaceSwitcher() {
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          "flex h-7 items-center gap-1.5 rounded-control px-1.5 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+          "flex h-7 w-full items-center gap-1.5 rounded-control px-1 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
           open ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.05]",
         )}
       >
-        <span className="max-w-[160px] truncate text-foreground">{workspace.name}</span>
-        <CaretUpDown size={13} className="text-muted" />
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-control bg-accent text-[10px] font-semibold uppercase text-white">
+          {workspace.name.slice(0, 1)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left font-medium text-foreground">
+          {workspace.name}
+        </span>
+        <CaretUpDown size={13} className="shrink-0 text-muted" />
       </button>
 
       {open && (

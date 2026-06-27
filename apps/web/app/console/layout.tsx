@@ -418,13 +418,15 @@ function RailSection({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="group flex h-6 items-center gap-1 rounded-control px-2 text-[11px] font-medium text-faint outline-none transition-colors duration-150 hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="group flex h-6 items-center gap-1 rounded-control px-2 text-[11px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
       >
+        {/* Caret is hidden at rest and fades in on hover/focus (Linear). Its space is
+            reserved so the label never shifts; it rotates 90° to point down when open. */}
         <CaretRight
           size={9}
           weight="bold"
           className={cn(
-            "shrink-0 text-faint transition-transform duration-150 group-hover:text-muted",
+            "shrink-0 text-muted opacity-0 transition-[transform,opacity] duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100",
             open && "rotate-90",
           )}
         />
@@ -485,7 +487,7 @@ function RailItem({
   expanded: boolean;
 }) {
   const className = cn(
-    "flex h-8 items-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+    "flex h-7 items-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     expanded ? "gap-2.5 px-2" : "justify-center px-0",
     active
       ? "bg-foreground/[0.07] font-medium text-foreground"
@@ -533,7 +535,7 @@ function RailCollapseToggle({
       onClick={onToggle}
       aria-label={label}
       className={cn(
-        "flex h-8 items-center rounded-control text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+        "flex h-7 items-center rounded-control text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
         expanded ? "gap-2.5 px-2" : "justify-center px-0",
       )}
     >
@@ -581,7 +583,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
             href="/console/monitor/approvals"
             aria-label={count > 0 ? `Approvals, ${count} pending` : "Approvals"}
             className={cn(
-              "relative flex h-8 items-center justify-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+              "relative flex h-7 items-center justify-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
               active
                 ? "bg-foreground/[0.07] text-foreground"
                 : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
@@ -687,7 +689,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
               key={t.href}
               href={t.href}
               className={cn(
-                "flex h-8 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                "flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                 isActive(t.href, t.exact)
                   ? "bg-foreground/[0.07] font-medium text-foreground"
                   : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
