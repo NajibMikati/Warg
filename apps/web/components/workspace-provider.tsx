@@ -70,6 +70,23 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Sets (or clears, when empty) the workspace's emoji mark. Persisted in the
+  // workspaces list; the active mirror tracks name/account, so the icon is read
+  // back from the list on reload.
+  const setIcon = useCallback((id: string, icon: string) => {
+    const value = icon.trim();
+    const list = loadWorkspaces().map((w) =>
+      w.id === id ? { ...w, icon: value || undefined } : w,
+    );
+    saveWorkspaces(list);
+    setWorkspaces(list);
+    const active = list.find((w) => w.id === id);
+    if (active && active.id === getActiveWorkspace().id) {
+      setActive(active);
+      setWorkspace(active);
+    }
+  }, []);
+
   // Removes a workspace from the console. The recorded evidence in the backend is
   // not touched; this detaches the workspace from this browser. If it was the last
   // one, we re-seed so the console always has somewhere to land.
@@ -87,7 +104,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <WorkspaceContext.Provider value={{ workspace, workspaces, switchTo, add, rename, remove }}>
+    <WorkspaceContext.Provider value={{ workspace, workspaces, switchTo, add, rename, setIcon, remove }}>
       {children}
     </WorkspaceContext.Provider>
   );

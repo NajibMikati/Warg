@@ -23,8 +23,6 @@ import { usePathname } from "next/navigation";
 import {
   House,
   Pulse,
-  GearSix,
-  BookOpen,
   Coins,
   Tray,
   Robot,
@@ -196,8 +194,9 @@ function SidebarSearch({ expanded }: { expanded: boolean }) {
 
 /* "Ask warg" — Linear's bottom-right assistant affordance. The control ships now; the
  * assistant is wired later. Interim: it opens the ⌘K palette (warg's existing ask/jump
- * surface) so the button is never dead. Anchored to the canvas's bottom-right corner
- * (absolute inside <main>'s relative wrapper) so it never overlaps the rail. */
+ * surface) so the button is never dead. Tucked subtly into the canvas's bottom-right
+ * corner (absolute inside <main>'s relative wrapper) — quiet + translucent so it reads
+ * as a corner affordance, never a card over the content, and never over the rail. */
 function AskWarg() {
   const open = () =>
     document.dispatchEvent(
@@ -208,9 +207,9 @@ function AskWarg() {
       type="button"
       onClick={open}
       aria-label="Ask warg"
-      className="absolute bottom-3 right-3 z-20 flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-[12.5px] text-secondary shadow-[0_2px_8px_-2px_rgb(0_0_0_/_0.12)] backdrop-blur outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="absolute bottom-2.5 right-2.5 z-20 flex h-7 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 px-2.5 text-[12px] font-medium text-muted shadow-sm backdrop-blur-sm outline-none transition-colors duration-150 hover:border-border hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      <Sparkle size={14} weight="fill" className="text-accent" />
+      <Sparkle size={13} weight="fill" className="text-accent/80" />
       Ask warg
     </button>
   );
@@ -357,14 +356,6 @@ function Rail({ pathname }: { pathname: string }) {
         </nav>
 
         <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
-          <RailItem
-            icon={GearSix}
-            label="Settings"
-            href="/console/settings"
-            active={starts("/console/settings")}
-            expanded={expanded}
-          />
-          <RailItem icon={BookOpen} label="Docs" href="/docs" active={false} external expanded={expanded} />
           <RailCollapseToggle
             collapsed={mode !== "expanded"}
             expanded={expanded}

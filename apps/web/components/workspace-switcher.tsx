@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CaretUpDown, Check, Plus, GearSix } from "@phosphor-icons/react";
+import { CaretUpDown, Check, Plus, GearSix, BookOpen } from "@phosphor-icons/react";
 import {
   Dialog,
   DialogContent,
@@ -13,9 +13,37 @@ import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
 /**
- * Supabase-style workspace switcher for the top bar: the active workspace name
- * opens a popover listing every workspace (check on the active one) with a
- * "New workspace" action and a link to workspace settings.
+ * The workspace mark — its emoji icon if set, otherwise the name initial on a
+ * neutral square. Size/text is driven by the caller's className (e.g. "h-5 w-5
+ * text-[11px]"). Editable in Settings → General.
+ */
+export function WorkspaceAvatar({
+  name,
+  icon,
+  className,
+}: {
+  name: string;
+  icon?: string;
+  className?: string;
+}) {
+  const hasIcon = !!icon && icon.trim().length > 0;
+  return (
+    <span
+      className={cn(
+        "grid shrink-0 place-items-center rounded-control bg-foreground/[0.07] font-semibold leading-none text-secondary",
+        className,
+      )}
+    >
+      {hasIcon ? <span className="font-normal">{icon}</span> : name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/**
+ * Workspace switcher in the sidebar header (Linear pattern): the active workspace
+ * (icon + name) opens a popover listing every workspace (check on the active one),
+ * plus Settings / Docs / New workspace — the destinations Linear keeps in the name
+ * menu rather than the nav.
  */
 export function WorkspaceSwitcher() {
   const { workspace, workspaces, switchTo } = useWorkspace();
@@ -51,9 +79,7 @@ export function WorkspaceSwitcher() {
           open ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.05]",
         )}
       >
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-control bg-accent text-[10px] font-semibold uppercase text-white">
-          {workspace.name.slice(0, 1)}
-        </span>
+        <WorkspaceAvatar name={workspace.name} icon={workspace.icon} className="h-5 w-5 text-[11px]" />
         <span className="min-w-0 flex-1 truncate text-left font-medium text-foreground">
           {workspace.name}
         </span>
@@ -85,14 +111,33 @@ export function WorkspaceSwitcher() {
                     active ? "text-foreground" : "text-secondary hover:bg-foreground/[0.04]",
                   )}
                 >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-control bg-foreground/[0.07] text-[10px] font-semibold uppercase text-muted">
-                    {w.name.slice(0, 1)}
-                  </span>
+                  <WorkspaceAvatar name={w.name} icon={w.icon} className="h-5 w-5 text-[11px]" />
                   <span className="min-w-0 flex-1 truncate">{w.name}</span>
                   {active && <Check size={14} weight="bold" className="shrink-0 text-accent" />}
                 </button>
               );
             })}
+          </div>
+          <div className="h-px bg-border" />
+          <div className="p-1">
+            <Link
+              href="/console/settings"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-secondary outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:bg-foreground/[0.05]"
+            >
+              <GearSix size={15} className="shrink-0 text-muted" />
+              Settings
+            </Link>
+            <a
+              href="/docs"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-secondary outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:bg-foreground/[0.05]"
+            >
+              <BookOpen size={15} className="shrink-0 text-muted" />
+              Docs
+            </a>
           </div>
           <div className="h-px bg-border" />
           <div className="p-1">
@@ -108,15 +153,6 @@ export function WorkspaceSwitcher() {
               <Plus size={15} className="shrink-0 text-muted" />
               New workspace
             </button>
-            <Link
-              href="/console/settings"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-secondary outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:bg-foreground/[0.05]"
-            >
-              <GearSix size={15} className="shrink-0 text-muted" />
-              Workspace settings
-            </Link>
           </div>
         </div>
       )}

@@ -18,19 +18,28 @@ import {
   DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
+import { WorkspaceAvatar } from "@/components/workspace-switcher";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function GeneralPage() {
-  const { workspace, rename, remove } = useWorkspace();
+  const { workspace, rename, setIcon, remove } = useWorkspace();
   const [name, setName] = useState(workspace.name);
+  const [icon, setIconValue] = useState(workspace.icon ?? "");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     setName(workspace.name);
-  }, [workspace.name]);
+    setIconValue(workspace.icon ?? "");
+  }, [workspace.name, workspace.icon]);
 
-  const dirty = name.trim() !== workspace.name && name.trim().length > 0;
-  const save = () => dirty && rename(workspace.id, name.trim());
+  const nameDirty = name.trim() !== workspace.name && name.trim().length > 0;
+  const iconDirty = icon.trim() !== (workspace.icon ?? "");
+  const dirty = nameDirty || iconDirty;
+  const save = () => {
+    if (!dirty) return;
+    if (nameDirty) rename(workspace.id, name.trim());
+    if (iconDirty) setIcon(workspace.id, icon.trim());
+  };
 
   return (
     <ScaffoldContainer>
@@ -54,6 +63,33 @@ export default function GeneralPage() {
             </CardFooter>
           }
         >
+          <Row label="Workspace icon">
+            <div className="flex items-center gap-3">
+              <WorkspaceAvatar
+                name={name || workspace.name}
+                icon={icon}
+                className="h-10 w-10 text-[20px]"
+              />
+              <input
+                value={icon}
+                onChange={(e) => setIconValue(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && save()}
+                maxLength={4}
+                placeholder="🧵"
+                aria-label="Workspace icon (emoji)"
+                className="h-9 w-16 rounded-lg border border-border bg-background text-center text-[18px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+              />
+              {icon.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setIconValue("")}
+                  className="text-[12.5px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </Row>
           <Row label="Workspace name">
             <input
               value={name}

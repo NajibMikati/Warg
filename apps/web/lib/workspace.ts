@@ -26,6 +26,8 @@ export interface Workspace {
   name: string;
   accountId: string;
   env: WorkspaceEnv;
+  /** Optional emoji shown as the workspace mark; falls back to the name initial. */
+  icon?: string;
 }
 
 export const WORKSPACES_KEY = "warg.workspaces";
@@ -120,6 +122,7 @@ export interface WorkspaceContextValue {
   switchTo: (id: string) => void;
   add: (name: string) => void;
   rename: (id: string, name: string) => void;
+  setIcon: (id: string, icon: string) => void;
   remove: (id: string) => void;
 }
 
