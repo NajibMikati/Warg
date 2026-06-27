@@ -50,7 +50,7 @@ import type { AgentEvent } from "./types";
 export const buildRuns = deriveRuns;
 export type { Run };
 
-interface RunPlanStep {
+export interface RunPlanStep {
   event_id: string;
   action_type: string;
   classification: Reversibility;
@@ -61,7 +61,7 @@ interface RunPlanStep {
   inverse_preview?: string;
   already_reversed: boolean;
 }
-interface RunPlan {
+export interface RunPlan {
   session_id: string;
   pivot_index: number;
   steps: RunPlanStep[];
@@ -425,7 +425,7 @@ export function RunTimeline({
 
 /* ── Reverse-run drawer ──────────────────────────────────────────────────── */
 
-function ReverseRunDrawer({
+export function ReverseRunDrawer({
   run,
   onClose,
   onDone,
@@ -639,7 +639,7 @@ function ReverseRunDrawer({
  */
 const REPLAY_INTERVAL_MS = 1500;
 
-function ReplayStepper({
+export function ReplayStepper({
   run,
   integrityOf,
   stepByEvent,

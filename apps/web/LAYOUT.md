@@ -211,7 +211,15 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
 - **Sticky selection (master-detail):** the selected run lives in the list URL (`/runs?run=<id>`, set via
   `router.replace`, read via `useSearchParams` behind a Suspense boundary), so it survives the drill-in to
   `/[id]` and the BACK trip — the row stays highlighted, the rail stays rendered, and the row scrolls back
-  into view. The selection is sticky until a different run is picked, not a transient peek that evaporates.
+  into view. The `[id]` page's own back link returns to `/runs?run=<id>` (not the bare list) so the
+  in-page back path restores it too. Sticky until a different run is picked, not a transient peek.
+- **Deep-dive `/runs/[id]` (RECOMPOSED):** the whole flow gets the treatment, not just the index. Integrity
+  verdict as PLAIN TEXT on the page ground (no boxed banner): intact → calm green glyph + "Chain intact ·
+  N steps verified"; tampered → loud red "Chain broke at step N". Actions (Graph / Replay / Reverse=danger)
+  are proper Buttons in the header with room. The body is the FLOWING step timeline on a connector spine —
+  no card per step, no "Completed/Verified" pill stamped on every row (the StatusGlyph carries verified;
+  red only at the break). A step opens its full Evidence in the existing sheet (where the width/modal undo
+  actions live). Fills the canvas (~1100px, left-docked), Inter for data, mono only for the tool token.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

@@ -1,14 +1,15 @@
 "use client";
 
 /*
- * MONITOR ▸ RUNS ▸ [id] — one run on its own URL.
+ * MONITOR ▸ RUNS ▸ [id] — one run on its own URL (the deep-dive).
  *
  * Fetches /api/runs/[id] (the run summary + its ordered events + the recomputed
- * verify verdicts) and renders the EXISTING run timeline (app/console/runs.tsx):
- * the rolled-up integrity verdict, the Goal line from intent when present, the
- * stepped timeline with the causal graph, replay, and reverse-run — plus the
- * shared Evidence panel for a selected step. Nothing here is a second source of
- * truth; the run is derived and integrity is recomputed, never a stored flag.
+ * verify verdicts) and renders the recomposed RunDetail (./run-detail): the
+ * integrity verdict as plain text, the Goal line, the flowing step timeline with
+ * the causal graph / replay / reverse-run actions — plus the shared Evidence panel
+ * for a selected step. Nothing here is a second source of truth; the run is derived
+ * and integrity is recomputed, never a stored flag. Returning to the list carries
+ * ?run=<id> so the run stays selected (sticky-selection rule).
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -16,7 +17,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { computeHash } from "@accountability/core/integrity";
 import { CaretLeft, CircleNotch, Path } from "@phosphor-icons/react";
-import { RunTimeline } from "../../../runs";
+import { RunDetail } from "./run-detail";
 import { EvidencePanel } from "../../../evidence-panel";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import type { AgentEvent } from "../../../types";
@@ -96,24 +97,22 @@ export default function RunPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+      {/* Toolbar — calm, no fill, one hairline (matches Runs/Approvals). The back
+          link carries ?run=<id> so returning to the list re-selects this run (the
+          row wash + rail), per the sticky-selection rule. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <Link
-          href="/console/monitor/runs"
-          className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
+          href={`/console/monitor/runs?run=${encodeURIComponent(id)}`}
+          className="-ml-2 flex h-7 items-center gap-1 rounded-md pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <CaretLeft size={14} weight="bold" />
           Runs
         </Link>
-        <Path size={14} className="text-muted" />
+        <Path size={14} className="text-faint" />
         {run ? (
-          <>
-            <span className="truncate font-mono text-[12.5px]">{run.agent_id}</span>
-            <span className="text-[12px] text-muted">
-              · {run.event_count} event{run.event_count === 1 ? "" : "s"}
-            </span>
-          </>
+          <span className="truncate text-[13px] font-medium text-foreground">{run.agent_id}</span>
         ) : (
-          <span className="truncate font-mono text-[12.5px] text-muted">{id}</span>
+          <span className="truncate text-[13px] text-muted">{id}</span>
         )}
       </div>
 
@@ -136,7 +135,7 @@ export default function RunPage() {
           </button>
         </div>
       ) : (
-        <RunTimeline
+        <RunDetail
           run={run}
           integrityOf={integrityOf}
           intent={run.intent}
