@@ -17,10 +17,9 @@
  * Adding a feature = add a rail item (new destination) or a Settings panel item.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
 import {
   House,
   Pulse,
@@ -37,8 +36,9 @@ import {
   ArrowCounterClockwise,
   CaretLineLeft,
   CaretLineRight,
-  Sun,
-  Moon,
+  CaretRight,
+  MagnifyingGlass,
+  Sparkle,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -47,12 +47,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { CommandMenu, CommandSearchButton } from "@/components/command-menu";
+import { CommandMenu } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
 import { RailProvider, RailSlot } from "@/components/console/rail";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
-import { useWorkspace } from "@/lib/workspace";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
@@ -65,8 +64,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         <RailProvider>
           <TooltipProvider>
             <CommandMenu />
-            <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-              <TopBar />
+            <div className="flex h-screen overflow-hidden bg-shell-ground text-foreground">
               <Shell pathname={pathname}>{children}</Shell>
             </div>
           </TooltipProvider>
@@ -95,10 +93,11 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
-  // Linear-style docked pane: the nav, top bar, and the ground behind the content all
-  // share ONE continuous chrome (bg-shell-ground), so there's no seam to mask. The content
-  // canvas (bg-background) docks flush and rounds only its top-left corner (convex), tucking
-  // under the top bar beside the nav; the chrome shows through that single rounded cutout.
+  // Linear-style floating panes. The full-height nav and the grey ground share ONE chrome
+  // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
+  // ground — inset by an 8px margin (the p-2 gutter), rounded on every corner (rounded-frame),
+  // with a hairline border + a faint resting shadow. There is no global top bar: search and
+  // identity live in the sidebar header.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
@@ -107,12 +106,17 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
       {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
           page would unmount → unregister its rail → remount, an infinite loop).
           Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
-          The wrapper fills full width so the white canvas (main) reaches a right-
-          docked rail with NO grey band beside it; a page caps its OWN list at its
-          content width, and the ONLY variable on the page is the whitespace between
-          the list and the fixed rail (§4 rail = the one polymorphic slot, §1.2 dock). */}
-      <div className="flex min-h-0 flex-1">
-        <main className="min-h-0 flex-1 overflow-auto rounded-tl-frame bg-background">{children}</main>
+          The p-2 gutter floats the white panels on the grey ground; the gap-2 is the
+          seam between the canvas and the rail. A page caps its OWN list at its content
+          width, and the ONLY variable is the whitespace inside the canvas (§4 rail =
+          the one polymorphic slot, §1.2 dock). */}
+      <div className="flex min-h-0 flex-1 gap-2 p-2">
+        <div className="relative flex min-h-0 flex-1">
+          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]">
+            {children}
+          </main>
+          <AskWarg />
+        </div>
         <RailSlot />
       </div>
     </div>
@@ -140,48 +144,74 @@ function PanelReopen({ onExpand }: { onExpand: () => void }) {
   );
 }
 
-/* ── Top bar ─────────────────────────────────────────────────────── */
-function TopBar() {
-  const { workspace } = useWorkspace();
+/* ── Sidebar header ──────────────────────────────────────────────────
+ * Linear puts identity + search at the TOP of the nav, not in a global top
+ * bar — and carries no product logo. Expanded: the workspace switcher fills
+ * the row, a quiet magnifier (⌘K) on the right. Icon-only: just the search,
+ * centered. Theme has no chrome control — it lives in ⌘K / Settings → Appearance.
+ * (Home is the "Overview" item; no separate logo affordance.) */
+function SidebarHeader({ expanded }: { expanded: boolean }) {
+  if (!expanded) {
+    return (
+      <div className="flex justify-center px-2 py-3">
+        <SidebarSearch expanded={false} />
+      </div>
+    );
+  }
+
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-shell-ground px-3">
-      <div className="flex items-center gap-2 text-[13px]">
-        <Link
-          href="/console"
-          aria-label="Warg home"
-          className="flex items-center gap-1 font-mono text-[15px] font-semibold tracking-tight"
-        >
-          <span className="font-bold text-accent">//</span>
-          <span className="text-foreground">warg</span>
-        </Link>
-        <span className="text-border-strong">/</span>
+    <div className="flex items-center gap-1.5 px-3 py-2.5">
+      <div className="min-w-0 flex-1">
         <WorkspaceSwitcher />
       </div>
-
-      <div className="flex items-center gap-2">
-        <CommandSearchButton />
-        <TopBarTheme />
-        <span className="ml-0.5 grid h-7 w-7 place-items-center rounded-full bg-accent/90 text-[11px] font-semibold uppercase text-white">
-          {workspace.name.slice(0, 1)}
-        </span>
-      </div>
-    </header>
+      <SidebarSearch expanded />
+    </div>
   );
 }
 
-function TopBarTheme() {
-  const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const dark = resolvedTheme === "dark";
+/* Search trigger — opens the ⌘K palette (same event the keybinding fires). */
+function SidebarSearch({ expanded }: { expanded: boolean }) {
+  const fireOpen = () =>
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+    );
+  const btn = (
+    <button
+      type="button"
+      onClick={fireOpen}
+      aria-label="Search (⌘K)"
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <MagnifyingGlass size={16} />
+    </button>
+  );
+  if (expanded) return btn;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{btn}</TooltipTrigger>
+      <TooltipContent side="right">Search (⌘K)</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/* "Ask warg" — Linear's bottom-right assistant affordance. The control ships now; the
+ * assistant is wired later. Interim: it opens the ⌘K palette (warg's existing ask/jump
+ * surface) so the button is never dead. Anchored to the canvas's bottom-right corner
+ * (absolute inside <main>'s relative wrapper) so it never overlaps the rail. */
+function AskWarg() {
+  const open = () =>
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+    );
   return (
     <button
       type="button"
-      onClick={() => setTheme(dark ? "light" : "dark")}
-      aria-label="Toggle theme"
-      className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground"
+      onClick={open}
+      aria-label="Ask warg"
+      className="absolute bottom-3 right-3 z-20 flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-[12.5px] text-secondary shadow-[0_2px_8px_-2px_rgb(0_0_0_/_0.12)] backdrop-blur outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
     >
-      {mounted && dark ? <Sun size={16} /> : <Moon size={16} />}
+      <Sparkle size={14} weight="fill" className="text-accent" />
+      Ask warg
     </button>
   );
 }
@@ -198,6 +228,7 @@ function TopBarTheme() {
 function Rail({ pathname }: { pathname: string }) {
   const { mode, setMode } = useSidebarPref();
   const [hovering, setHovering] = useState(false);
+  const { isOpen, toggleGroup } = useCollapsedGroups();
   const starts = (p: string) => pathname.startsWith(p);
 
   const expanded = mode === "expanded" || (mode === "hover" && hovering);
@@ -210,13 +241,16 @@ function Rail({ pathname }: { pathname: string }) {
         onMouseEnter={() => mode === "hover" && setHovering(true)}
         onMouseLeave={() => setHovering(false)}
         className={cn(
-          "flex h-full flex-col border-r border-border bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
-          overlay ? "absolute inset-y-0 left-0" : "w-full",
+          "flex h-full flex-col bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
+          // Flush into the grey ground when docked; a hairline edge only when it
+          // floats over the canvas as an overlay (hover / collapsed modes).
+          overlay ? "absolute inset-y-0 left-0 border-r border-border" : "w-full",
           expanded ? "w-[228px]" : "w-[64px]",
           overlay && expanded && "shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)]",
         )}
       >
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 py-3">
+        <SidebarHeader expanded={expanded} />
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1">
           <RailItem
             icon={House}
             label="Overview"
@@ -225,77 +259,101 @@ function Rail({ pathname }: { pathname: string }) {
             expanded={expanded}
           />
 
-          <RailGroup label="Monitor" expanded={expanded} />
-          <RailItem
-            icon={Pulse}
-            label="Activity"
-            href="/console/monitor"
-            active={pathname === "/console/monitor" || starts("/console/monitor/events")}
+          <RailSection
+            label="Monitor"
             expanded={expanded}
-          />
-          <RailItem
-            icon={Path}
-            label="Runs"
-            href="/console/monitor/runs"
-            active={starts("/console/monitor/runs")}
-            expanded={expanded}
-          />
-          <RailApprovals active={starts("/console/monitor/approvals")} expanded={expanded} />
-          <RailItem
-            icon={Robot}
-            label="Agents"
-            href="/console/monitor/agents"
-            active={starts("/console/monitor/agents")}
-            expanded={expanded}
-          />
-          <RailItem
-            icon={Coins}
-            label="Costs"
-            href="/console/monitor/costs"
-            active={starts("/console/monitor/costs")}
-            expanded={expanded}
-          />
+            open={isOpen("Monitor")}
+            onToggle={() => toggleGroup("Monitor")}
+          >
+            <RailItem
+              icon={Pulse}
+              label="Activity"
+              href="/console/monitor"
+              active={pathname === "/console/monitor" || starts("/console/monitor/events")}
+              expanded={expanded}
+            />
+            <RailItem
+              icon={Path}
+              label="Runs"
+              href="/console/monitor/runs"
+              active={starts("/console/monitor/runs")}
+              expanded={expanded}
+            />
+            <RailApprovals active={starts("/console/monitor/approvals")} expanded={expanded} />
+            <RailItem
+              icon={Robot}
+              label="Agents"
+              href="/console/monitor/agents"
+              active={starts("/console/monitor/agents")}
+              expanded={expanded}
+            />
+            <RailItem
+              icon={Coins}
+              label="Costs"
+              href="/console/monitor/costs"
+              active={starts("/console/monitor/costs")}
+              expanded={expanded}
+            />
+          </RailSection>
 
-          <RailGroup label="Governance" expanded={expanded} />
-          <RailItem
-            icon={Scales}
-            label="Rules"
-            href="/console/governance/rules"
-            active={starts("/console/governance/rules")}
+          <RailSection
+            label="Governance"
             expanded={expanded}
-          />
-          <RailItem
-            icon={Stack}
-            label="Trust tiers"
-            href="/console/governance/tiers"
-            active={starts("/console/governance/tiers")}
-            expanded={expanded}
-          />
-          <RailItem
-            icon={ChartLineUp}
-            label="Rule activity"
-            href="/console/governance/activity"
-            active={starts("/console/governance/activity")}
-            expanded={expanded}
-          />
+            open={isOpen("Governance")}
+            onToggle={() => toggleGroup("Governance")}
+          >
+            <RailItem
+              icon={Scales}
+              label="Rules"
+              href="/console/governance/rules"
+              active={starts("/console/governance/rules")}
+              expanded={expanded}
+            />
+            <RailItem
+              icon={Stack}
+              label="Trust tiers"
+              href="/console/governance/tiers"
+              active={starts("/console/governance/tiers")}
+              expanded={expanded}
+            />
+            <RailItem
+              icon={ChartLineUp}
+              label="Rule activity"
+              href="/console/governance/activity"
+              active={starts("/console/governance/activity")}
+              expanded={expanded}
+            />
+          </RailSection>
 
-          <RailGroup label="Reversibility" expanded={expanded} />
-          <RailItem
-            icon={ArrowCounterClockwise}
-            label="Reversals"
-            href="/console/reversibility"
-            active={starts("/console/reversibility")}
+          <RailSection
+            label="Reversibility"
             expanded={expanded}
-          />
+            open={isOpen("Reversibility")}
+            onToggle={() => toggleGroup("Reversibility")}
+          >
+            <RailItem
+              icon={ArrowCounterClockwise}
+              label="Reversals"
+              href="/console/reversibility"
+              active={starts("/console/reversibility")}
+              expanded={expanded}
+            />
+          </RailSection>
 
-          <RailGroup label="Integrity" expanded={expanded} />
-          <RailItem
-            icon={SealCheck}
-            label="Checkpoints"
-            href="/console/integrity"
-            active={starts("/console/integrity")}
+          <RailSection
+            label="Integrity"
             expanded={expanded}
-          />
+            open={isOpen("Integrity")}
+            onToggle={() => toggleGroup("Integrity")}
+          >
+            <RailItem
+              icon={SealCheck}
+              label="Checkpoints"
+              href="/console/integrity"
+              active={starts("/console/integrity")}
+              expanded={expanded}
+            />
+          </RailSection>
         </nav>
 
         <div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2.5">
@@ -318,8 +376,8 @@ function Rail({ pathname }: { pathname: string }) {
   );
 }
 
-/* Quiet, non-interactive group header. Collapses to a hairline rule when the
- * rail is icon-only, so the groups still read without text. */
+/* Quiet, non-interactive group header (Settings sub-nav). Collapses to a hairline
+ * rule when the rail is icon-only, so the groups still read without text. */
 function RailGroup({ label, expanded }: { label: string; expanded: boolean }) {
   if (!expanded) return <div className="mx-2 my-2 h-px bg-border" aria-hidden />;
   return (
@@ -327,6 +385,86 @@ function RailGroup({ label, expanded }: { label: string; expanded: boolean }) {
       {label}
     </div>
   );
+}
+
+/* Collapsible nav section (Linear's "Workspace ▾ / Your teams ▾"). The header is a
+ * button: a caret that rotates open + the section label; clicking toggles the section
+ * and its items hide. Icon-only rail can't show labels, so there it degrades to the
+ * hairline rule with the items always visible (collapse is an expanded-rail feature). */
+function RailSection({
+  label,
+  expanded,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  expanded: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  if (!expanded) {
+    return (
+      <>
+        <div className="mx-2 my-2 h-px bg-border" aria-hidden />
+        {children}
+      </>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-0.5 pt-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="group flex h-6 items-center gap-1 rounded-control px-2 text-[11px] font-medium text-faint outline-none transition-colors duration-150 hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        <CaretRight
+          size={9}
+          weight="bold"
+          className={cn(
+            "shrink-0 text-faint transition-transform duration-150 group-hover:text-muted",
+            open && "rotate-90",
+          )}
+        />
+        <span className="truncate">{label}</span>
+      </button>
+      {open && <div className="flex flex-col gap-0.5">{children}</div>}
+    </div>
+  );
+}
+
+/* Per-section open/closed state, persisted so a collapsed section stays collapsed
+ * across navigation + reloads. Defaults to open (read on mount to stay SSR-safe). */
+function useCollapsedGroups() {
+  const STORAGE_KEY = "warg.nav.collapsedGroups";
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) setCollapsed(JSON.parse(raw) as Record<string, boolean>);
+    } catch {
+      /* ignore unparseable / unavailable storage */
+    }
+  }, []);
+
+  const toggleGroup = useCallback((label: string) => {
+    setCollapsed((prev) => {
+      const next = { ...prev, [label]: !prev[label] };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  const isOpen = useCallback((label: string) => !collapsed[label], [collapsed]);
+
+  return { isOpen, toggleGroup };
 }
 
 function RailItem({

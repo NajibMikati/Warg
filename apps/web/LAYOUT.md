@@ -32,25 +32,31 @@ scale.** That fragmentation IS the boxy/inconsistent feeling. Collapse to the sc
 corner-fighting that reads as amateur. Kill the orphan 4px and 7px values; map everything to the
 four tokens. **LOCKED — 12/10/6/full is the scale and the nesting law (child ≤ parent) holds.**
 
-### 1.2 The shell (three-zone, per LINEAR-FORENSICS §5)
+### 1.2 The shell (three-zone, floating panels — per LINEAR-FORENSICS §5)
 ```
-┌ nav ─────┬ content ───────────────────────────┬ rail ─────┐
-│ 228px    │ fluid (max-measure ~1080 dashboards │ 280px     │
-│ /64px    │  ~760 settings)                     │ (polymorphic, fixed) │
-│ sunken   │ canvas, radius-frame top-left where │ appears when a screen │
-│          │ it meets nav/header                 │ has detail/context    │
-└──────────┴─────────────────────────────────────┴───────────┘
-header: h-12, bg-surface, hairline bottom border, the toolbar lives here
+┌ nav ─────┐ ┌ content ─────────────────────────┐ ┌ rail ───┐
+│ 228px    │ │ fluid (max-measure ~1080 dash    │ │ 280px   │
+│ /64px    │ │  ~760 settings)                  │ │ (poly,  │
+│ full-ht  │ │ WHITE panel, radius-frame ALL    │ │  fixed) │
+│ chrome,  │ │ corners, floats on grey ground   │ │ white   │
+│ search   │ │                                  │ │ panel,  │
+│ in header│ │                                  │ │ floats  │
+└──────────┘ └──────────────────────────────────┘ └─────────┘
+  ↑ flush      ↑ 8px inset (p-2) on the grey ground; 8px gap (gap-2) to the rail
+NO global top bar — identity + search live in the nav header (Linear §5).
 ```
-- **Nav:** existing 228px expanded / 64px collapsed — keep. Sunken surface (`bg-surface`/subtle),
-  not the canvas. Two-tier per DESIGN §4. Overlay-when-collapsed may keep its one soft shadow (true
-  floating layer, §6 exception).
-- **Content:** the canvas (`bg-background`). Docks flush (no gap) and rounds **only its top-left
-  corner** (convex, `radius-frame` 12px), tucking under the top bar beside the nav — the Linear
-  docked-pane pattern. **RESOLVED — top-left only.** The nav, top bar, and the ground behind the
-  pane share ONE continuous chrome (`bg-shell-ground`), so the rounded cutout shows that same chrome
-  and there is no seam to mask (no concave/notch failure mode). Other three corners are square (they
-  meet viewport edges / the rail). Never round the gap or fake the corner with a pseudo-element.
+- **Nav:** full-height 228px expanded / 64px collapsed, flush to the viewport's left edge.
+  Chrome surface (`bg-shell-ground`) — it blends into the grey ground around the floating panels, so
+  it carries **no right border** when docked (only a hairline + soft shadow when it floats as an
+  overlay in hover/collapsed mode, §6 exception). The nav **header** holds the identity + search:
+  `// warg` home mark + `WorkspaceSwitcher` + a magnifier (⌘K). There is **no global top bar** and no
+  persistent theme control (theme is ⌘K + Settings → Appearance).
+- **Content:** the canvas (`bg-background`) is a **floating white panel**. It is inset from the
+  nav/ground by an 8px gutter (`p-2` on the floating area), rounds **all four corners**
+  (`radius-frame` 12px), and carries a hairline border + a faint resting shadow so it reads as a panel
+  lifted off the grey ground. **RESOLVED — float on the grey ground, all corners** (supersedes the
+  earlier "top-left only / docked flush, continuous chrome" rule). The grey `bg-shell-ground` shows in
+  the gutter on every side; the toolbar/list scroll *inside* the rounded panel.
 - **Content width — the Linear law (RESOLVED):** fixed content, elastic whitespace. The nav and the
   280px rail never flex; a list's width is **content-driven** — it caps where that page's row content
   naturally ends and is docked left, so the ONLY variable element is the whitespace between the list
@@ -62,17 +68,22 @@ header: h-12, bg-surface, hairline bottom border, the toolbar lives here
   (A narrow reading-column cap is the Detail/Configure rule, not List.)
 - **Rail:** fixed **280px**, polymorphic (§5 rule 2) — same slot, never changes width, holds: a
   selected row's detail, a decision pane's properties, or a queue/view summary when nothing is
-  selected. Hairline left border (genuine container). **RESOLVED — the rail appears ONLY on screens
-  with real per-row detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width.
-  Consistency means the rail is *identical when it appears*, not that it always appears.**
-- **Gutter / inset:** content is inset from nav/header by the hairline + the frame radius; no extra
-  padding gap (Linear keeps zones flush, divided by hairline + the panel radius, not by whitespace).
+  selected. It is a **second floating white panel** (the tier-3 panel), peer to the canvas: same
+  `radius-frame` all corners, hairline border + faint shadow, `bg-background`, separated from the
+  canvas by the 8px `gap-2` seam. **RESOLVED — the rail appears ONLY on screens with real per-row
+  detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width. Consistency means
+  the rail is *identical when it appears*, not that it always appears.**
+- **Gutter / inset:** the floating area carries an 8px `p-2` gutter on every side (the grey ground
+  shows through) and an 8px `gap-2` between the canvas and the rail. The nav stays flush to the
+  viewport; only the white panels float.
 
-### 1.3 Elevation (luminance, never shadow — DESIGN §6)
-app shell chrome `bg-shell-ground` (nav, top bar, rail, side panels — one continuous surface) frames
-the content `bg-background` (canvas), which docks with a top-left convex round; raised `bg-card`
-(menus, modals) sits above both. The ONLY shadow in the app is on true floating overlays (modal,
-sheet, popover, the collapsed-nav overlay). Everywhere else: hairline + surface contrast.
+### 1.3 Elevation (luminance first — DESIGN §6)
+app shell chrome `bg-shell-ground` (the full-height nav + the ground behind the panels) frames the
+floating white panels — the content canvas and the rail (`bg-background`) — which lift off the ground
+by luminance (white on grey) + a hairline border + a *faint* resting shadow (`0 1px 2px / 0.05`, the
+"nice and floating" cue, NOT a deep drop shadow). Raised `bg-card` (menus, modals) sits above both,
+and true floating overlays (modal, sheet, popover, the collapsed-nav overlay) keep their deeper soft
+shadow. Everywhere inside a panel: hairline + surface contrast, no shadow.
 
 ### 1.4 Known frame violations to fix (found in app/console/layout.tsx)
 - **Line ~309:** nav group labels are `text-[11px] uppercase tracking-wider` — an ALL-CAPS tracked
