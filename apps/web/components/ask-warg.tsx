@@ -1,20 +1,28 @@
 "use client";
 
 /*
- * Ask warg — the assistant affordance (Linear's "Ask Linear"). A quiet pill tucked into
- * the canvas's bottom-right corner that POPS OUT a chat panel anchored to that same
- * corner: transform-origin bottom-right, scale + fade, 200ms strong ease-out. The panel
- * is an "occasional" overlay (not a keyboard-spammed action), so it earns a standard
- * entrance per the animation standards, and as a true floating overlay it carries the
- * one allowed soft shadow (DESIGN §6).
+ * Ask warg — the CONVERSATIONAL SURFACE of warg's agent (mirrors Linear's "Ask
+ * Linear"). Per Linear's model the agent is a first-class workspace ACTOR — a
+ * teammate you ask, @-mention, and assign work to — and this panel is ONE surface
+ * of it, not a generic chatbot and not search. Its configuration home is
+ * Settings → AI & Agents (linked from the header); a future pass makes it an actor
+ * on records (approvals, runs) via the same actor treatment as the non-human
+ * __governance__/System actor. This file is only the conversational shell.
+ *
+ * A quiet pill tucked into the canvas's bottom-right corner POPS OUT a floating card
+ * anchored to that same corner: transform-origin bottom-right, scale + fade, 200ms
+ * strong ease-out. The panel is an "occasional" overlay (not a keyboard-spammed
+ * action), so it earns a standard entrance per the animation standards, and as a true
+ * floating overlay it carries the one allowed soft shadow (DESIGN §6).
  *
  * Presentational for now: the welcome state, suggestions, and composer match Linear's
  * layout; submitting echoes the message and a "coming soon" note — the real assistant is
- * wired later. Composed from the design tokens; the trigger mirrors Linear's placement.
+ * wired later in its own deliberate pass. Composed from the design tokens.
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkle, X, ArrowUp } from "@phosphor-icons/react";
+import Link from "next/link";
+import { Sparkle, X, ArrowUp, GearSix } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 type Msg = { role: "user" | "warg"; text: string };
@@ -89,11 +97,20 @@ export function AskWarg() {
             Beta
           </span>
           <span className="text-[13px] font-medium text-foreground">New chat</span>
+          <Link
+            href="/console/settings/agents"
+            onClick={() => setOpen(false)}
+            aria-label="Agent settings"
+            title="AI & Agents settings"
+            className="ml-auto grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <GearSix size={15} />
+          </Link>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close"
-            className="ml-auto grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X size={15} />
           </button>

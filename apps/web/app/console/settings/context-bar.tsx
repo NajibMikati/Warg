@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
  */
 const SECTIONS: { prefix: string; label: string; exact?: boolean }[] = [
   { prefix: "/console/settings/appearance", label: "Appearance" },
+  { prefix: "/console/settings/agents", label: "AI & Agents" },
   { prefix: "/console/settings/connectors", label: "Outbound connectors" },
   { prefix: "/console/settings/connect", label: "Connect agents" },
   { prefix: "/console/settings/keys", label: "API keys" },

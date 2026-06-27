@@ -57,10 +57,24 @@ NO global top bar — identity + search live in the nav header (Linear §5).
   lifted off the grey ground. **RESOLVED — float on the grey ground, all corners** (supersedes the
   earlier "top-left only / docked flush, continuous chrome" rule). The grey `bg-shell-ground` shows in
   the gutter on every side; the toolbar/list scroll *inside* the rounded panel.
-- **Ask warg:** a quiet pill tucked into the canvas's bottom-right corner (`components/ask-warg.tsx`)
-  that pops out a chat panel anchored to that corner (origin bottom-right, scale+fade, 200ms ease-out
-  — an occasional overlay, so it earns a standard entrance). The trigger is subtle so it never reads
-  as a card over the content; the panel is presentational until the assistant is wired.
+- **The warg agent (Linear's agent model — actor + conversational surface + settings home):** warg's
+  agent is a first-class workspace **ACTOR**, not a corner chatbot. It has three seams, and the shell is
+  built to RECEIVE it correctly (the agent itself ships in its own deliberate pass — do NOT improvise it):
+  1. **Conversational surface — "Ask warg"** (`components/ask-warg.tsx`): a quiet pill tucked into the
+     canvas's bottom-right corner that pops out a floating card anchored to that corner (origin
+     bottom-right, scale+fade, 200ms ease-out — an occasional overlay, so it earns a standard entrance;
+     Beta tag). The trigger is subtle so it never reads as a card over the content. This is ONE surface of
+     the agent — explicitly the agent's chat, not "search" and not a generic chatbot. Presentational until
+     the assistant is wired; its header links to the config home.
+  2. **Config home — Settings → AI & Agents** (`/console/settings/agents`): the agent's real home (plan-
+     gated, with skills + automations, mirroring Linear's "AI & Agents"), so it's never an orphan widget.
+     Reserved/stub now; grows here.
+  3. **Actor on records (the seam — NOT built yet):** the agent should appear wherever actors appear — on
+     an approval, a run — using the SAME non-human actor treatment warg already models for the
+     `__governance__` / System actor (`GOV_AGENT`, `lib/trust.ts`). Future passes build the agent as a
+     **participant** (@-mentionable, assignable, shown with its StatusGlyph/identity on the records it
+     touches), NOT a bolt-on chat popup. Don't design any surface assuming the only AI affordance is the
+     chat card.
 - **No collapse button:** there is no footer "collapse sidebar" control (Linear has none). The nav is
   expanded by default; the icon-only / hover modes remain reachable from Settings → Appearance.
 - **Content width — the Linear law (RESOLVED):** fixed content, elastic whitespace. The nav and the

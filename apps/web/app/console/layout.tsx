@@ -584,6 +584,7 @@ const SETTINGS_GROUPS: {
     label: "Workspace",
     items: [
       { href: "/console/settings/connect", label: "Connect agents" },
+      { href: "/console/settings/agents", label: "AI & Agents" },
       { href: "/console/settings/connectors", label: "Outbound connectors" },
       { href: "/console/settings/keys", label: "API keys" },
       { href: "/console/settings/security", label: "Security" },
