@@ -5,20 +5,18 @@
  *
  * Fetches /api/runs/[id] (the run summary + its ordered events + the recomputed
  * verify verdicts) and renders the recomposed RunDetail (./run-detail): the
- * integrity verdict as plain text, the Goal line, the flowing step timeline with
- * the causal graph / replay / reverse-run actions — plus the shared Evidence panel
- * for a selected step. Nothing here is a second source of truth; the run is derived
- * and integrity is recomputed, never a stored flag. Returning to the list carries
+ * integrity verdict as plain text, the Goal line, and ONE full-width step timeline
+ * whose rows expand their inputs/outcome/causal-link detail INLINE (no drawer that
+ * strands white). Nothing here is a second source of truth; the run is derived and
+ * integrity is recomputed, never a stored flag. Returning to the list carries
  * ?run=<id> so the run stays selected (sticky-selection rule).
  */
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { computeHash } from "@accountability/core/integrity";
 import { CaretLeft, CircleNotch, Path } from "@phosphor-icons/react";
 import { RunDetail } from "./run-detail";
-import { EvidencePanel } from "../../../evidence-panel";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import type { AgentEvent } from "../../../types";
 import type { Run, RunSummary } from "@/lib/run";
@@ -45,7 +43,6 @@ export default function RunPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [cache, setCache] = useState<Record<string, AgentEvent>>({});
 
   const load = useCallback(async () => {
     const res = await fetch(
@@ -60,11 +57,6 @@ export default function RunPage() {
     }
     setError(null);
     setData(d);
-    setCache((c) => {
-      const next = { ...c };
-      for (const e of d.events) next[e.id] = e;
-      return next;
-    });
   }, [id]);
 
   useEffect(() => {
@@ -82,18 +74,12 @@ export default function RunPage() {
     (e: AgentEvent): boolean | null => data?.verify.byId[e.id]?.valid ?? null,
     [data],
   );
-
-  const cacheSiblings = useCallback((evs: AgentEvent[]) => {
-    if (!evs.length) return;
-    setCache((c) => {
-      const next = { ...c };
-      for (const ev of evs) next[ev.id] = ev;
-      return next;
-    });
-  }, []);
+  const reasonOf = useCallback(
+    (e: AgentEvent): string | undefined => data?.verify.byId[e.id]?.reason,
+    [data],
+  );
 
   const run: Run | null = data ? { ...data.run, events: data.events } : null;
-  const selected = selectedId ? cache[selectedId] ?? null : null;
 
   return (
     <div className="flex h-full flex-col">
@@ -141,25 +127,10 @@ export default function RunPage() {
           intent={run.intent}
           selectedId={selectedId}
           onSelectEvent={setSelectedId}
+          reasonOf={reasonOf}
           onReversed={() => void load()}
         />
       )}
-
-      <EvidencePanel
-        event={selected}
-        valid={selected ? integrityOf(selected) : null}
-        reason={selected ? data?.verify.byId[selected.id]?.reason : undefined}
-        onClose={() => setSelectedId(null)}
-        computeHash={computeHash}
-        onReversed={() => void load()}
-        onSelectEvent={setSelectedId}
-        onViewRun={(sid) => router.push(`/console/monitor/runs/${encodeURIComponent(sid)}`)}
-        onViewAgent={(aid) => router.push(`/console/monitor/agents/${encodeURIComponent(aid)}`)}
-        onOpenRule={(ruleId) =>
-          router.push(`/console/governance/rules?rule=${encodeURIComponent(ruleId)}`)
-        }
-        onSiblingsLoaded={cacheSiblings}
-      />
     </div>
   );
 }

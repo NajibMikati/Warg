@@ -242,30 +242,52 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   a run to inspect its chain." Selected → fetch `/api/runs/[id]`, render header (integrity glyph +
   agent + goal) + plain integrity line + the **event timeline** (events as compact steps; the broken
   step marked in the danger token at exactly `verify.brokenAt`) + quiet facts (steps/duration/cost/
-  agent). The heavy forensic tools — causal **Graph**, **Replay**, **Reverse-run**, the **Evidence**
-  panel — need width + modals and stay on the full `/[id]` page; the rail offers one `Open run →`. Do
-  NOT shrink those into 280px.
+  agent). The heavy forensic surfaces — per-step detail (inline), causal **Graph** + **Reverse-run**
+  (centered overlays), **Replay** (in place) — need the full canvas and stay on the `/[id]` page; the rail
+  offers one `Open run →`. Do NOT shrink those into 280px.
 - **Sticky selection (master-detail):** the selected run lives in the list URL (`/runs?run=<id>`, set via
   `router.replace`, read via `useSearchParams` behind a Suspense boundary), so it survives the drill-in to
   `/[id]` and the BACK trip — the row stays highlighted, the rail stays rendered, and the row scrolls back
   into view. The `[id]` page's own back link returns to `/runs?run=<id>` (not the bare list) so the
   in-page back path restores it too. Sticky until a different run is picked, not a transient peek.
-- **Deep-dive `/runs/[id]` (RECOMPOSED — primitive composition):** the whole flow gets the treatment, not
-  just the index. Integrity verdict as PLAIN TEXT on the page ground (no boxed banner): intact → calm green
-  glyph + "Chain intact · N steps verified"; tampered → loud red "Chain broke at step N". Actions (Graph /
-  Replay / Reverse=danger) are proper Buttons in the header with room. The body is the FLOWING step timeline
-  built from the **same row grammar as the list** — `ListView` → one `ListRow` per step (StatusGlyph lead in
-  the identity, summary flexes; time · tool token (mono) · outcome as quiet `Prop`s) on a continuous connector
-  spine (a hairline behind the glyph column; the glyphs read as nodes). No card per step, no
-  "Completed/Verified" pill stamped on every row (the StatusGlyph carries verified; red only at the break).
-  A step opens its full Evidence in the existing Sheet (portaled overlay — `shadow-xl`, escapes the canvas
-  frame; where the width/modal undo actions live).
-- **Causal graph (de-boxed):** no panel chrome — a quiet section label on the page ground (`Causal graph ·
-  edges = dependencies`), the diagram rendered directly. `CausalGraphView variant="console"` recomposes the
-  node rows to the console grammar: the spine dot is the node marker, step is quiet Inter, the action token
-  stays mono (code), and the reversibility class is a BORDERLESS quiet label (not a bordered chip). The
-  marketing showcase keeps the default (badge) variant; the SVG arc gutter is shared/unchanged.
-- Fills the canvas (~1100px, left-docked), Inter for data, mono only for the tool token / action expression.
+- **Deep-dive `/runs/[id]` (FINALIZED — maximize page usage):** the whole flow gets the treatment, not just
+  the index. Integrity verdict as PLAIN TEXT on the page ground (no boxed banner): intact → calm green glyph
+  + "Chain intact · N steps verified"; tampered → loud red "Chain broke at step N". Actions (Graph / Replay /
+  Reverse=danger) are proper Buttons in the header with room.
+- **THE LAW — maximize page usage (the reason this is the reference template):** content fills its natural
+  column (~1100px, left-docked); leftover width is calm space OUTSIDE the column — never a gap mid-row, never
+  beside a narrow drawer. Detail lives IN the canvas (the Linear issue-screen principle: a built-in detail in
+  one canvas, not a drawer that slides over and strands white). Destructive / width-hungry actions (Reverse,
+  Graph) are CENTERED overlays. Inter for data, mono for code only, StatusGlyph carries integrity, red only
+  at the break, one accent.
+- **ONE full-width timeline (`ListView` → `ListRow` per step):** each row is **left-packed** — the trailing
+  cluster FOLLOWS the description with normal spacing, it is NOT flung to the far edge with a void between
+  (this overrides the default identity-left / props-far-right split). Order: StatusGlyph (integrity) · step n
+  · plain-English description (Inter, the lead, truncates only when tight) · reversibility class (a quiet
+  `PillLabel`: dot + neutral text; Irreversible reads neutral-grey, Compensable quiet) · time · tool token
+  (mono) · "chain broke here" (red) on the broken step only. A continuous hairline behind the glyph column is
+  the connector spine; the glyphs read as nodes on it. No card per step, no "Completed/Verified" pill on
+  every row. There is exactly ONE list — the duplicate inline causal-node list is gone (Graph is an overlay).
+- **Step detail = inline expand (warg-specific; the Linear principle is detail-in-canvas, inline is our fit):**
+  selecting a row EXPANDS its `StepDetail` in place, full column width, indented past the glyph column so the
+  spine continues through it; one open at a time. The detail folds in what the old Evidence drawer trapped —
+  **Inputs** + **Outcome** (JSON in mono code blocks at radius-surface) + **Causal link** (prev→this hash) +,
+  on the broken step, the plain-English break reason in red. (Decision-trace / per-step undo stay in
+  Activity's full Evidence panel; whole-run Reverse covers undo here.) `StepDetail` is shared from
+  `app/console/runs` so the inline expand and replay render the identical body.
+- **Replay = in place (warg-specific):** no drawer. A quiet floating control bar pinned bottom-center
+  (radius-control, overlay shadow) — Prev / Play / Next + "step n / N" + exit. Play highlights the active step
+  (selected wash) + auto-expands its `StepDetail`, scrolls it into view, advances on an interval; exiting
+  collapses back to the plain timeline. Drives the SAME inline detail as selection.
+- **Reverse = centered modal:** destructive confirm in a centered `Dialog` over the canvas (radius-surface,
+  overlay shadow, dimmed backdrop) — symmetric, no stranded edge. Reuses the real reverse machinery
+  (`ReverseRunBody`, presentation-agnostic so the legacy Sheet view still wraps the same body); dual-register
+  kept (reverse-causal-order, "N steps will be reversed", per-step Compensable/Irreversible with the
+  past-pivot point-of-no-return, inverse `→` lines in mono; Cancel neutral + Reverse N steps danger).
+- **Graph = centered overlay:** the visual dependency graph (nodes + edges + SVG arcs) opens in a centered
+  `Dialog` at canvas width — not a right drawer, not a text imitation in the body. (`CausalGraphView` default
+  visual variant; the `variant="console"` row form is retained for potential reuse but no longer rendered
+  inline.)
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

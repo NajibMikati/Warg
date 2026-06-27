@@ -29,6 +29,7 @@ import {
   Pause,
   ArrowCounterClockwise,
   Graph as GraphIcon,
+  X,
 } from "@phosphor-icons/react";
 import { StatusBadge, IntegrityBadge, ReversibilityBadge, type Status, type Reversibility } from "@/components/badges";
 import { Sheet, SheetContent, SheetClose, SheetTitle } from "@/components/ui/sheet";
@@ -425,7 +426,9 @@ export function RunTimeline({
 
 /* ── Reverse-run drawer ──────────────────────────────────────────────────── */
 
-export function ReverseRunDrawer({
+/** Reverse-run content (header · plan · footer), presentation-agnostic so it can
+ *  sit inside the legacy Sheet OR the deep-dive's centered modal. */
+export function ReverseRunBody({
   run,
   onClose,
   onDone,
@@ -494,24 +497,23 @@ export function ReverseRunDrawer({
   }, [sessionId, onDone]);
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="max-w-[480px]">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <ArrowUUpLeft size={16} weight="bold" className="text-accent" />
-            <SheetTitle asChild>
-              <h2 className="text-[14px] font-semibold text-foreground">Reverse run</h2>
-            </SheetTitle>
-          </div>
-          <SheetClose
-            aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
-          >
-            <CaretLeft size={16} className="rotate-180" />
-          </SheetClose>
-        </header>
+    <>
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex items-center gap-2">
+          <ArrowUUpLeft size={16} weight="bold" className="text-accent" />
+          <h2 className="text-[14px] font-semibold text-foreground">Reverse run</h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground"
+        >
+          <X size={16} />
+        </button>
+      </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+      <div className="flex-1 overflow-y-auto px-5 py-4">
           <p className="text-[12.5px] leading-relaxed text-muted">
             Compensations run in <span className="font-medium text-foreground">reverse causal order</span>,
             stopping at the pivot. Past the pivot, steps are not undoable.
@@ -624,6 +626,17 @@ export function ReverseRunDrawer({
             </>
           )}
         </footer>
+    </>
+  );
+}
+
+/** Legacy Sheet wrapper (the older inline run-timeline view still uses this). */
+export function ReverseRunDrawer(props: { run: Run; onClose: () => void; onDone: () => void }) {
+  return (
+    <Sheet open onOpenChange={(o) => !o && props.onClose()}>
+      <SheetContent className="max-w-[480px]">
+        <SheetTitle className="sr-only">Reverse run</SheetTitle>
+        <ReverseRunBody {...props} />
       </SheetContent>
     </Sheet>
   );
@@ -846,6 +859,93 @@ function StepJson({ title, value }: { title: string; value: unknown }) {
     <div className="mt-5">
       <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">{title}</h3>
       <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
+        {JSON.stringify(value ?? null, null, 2)}
+      </pre>
+    </div>
+  );
+}
+
+/* ── Step detail ──────────────────────────────────────────────────────────────
+ *
+ * The per-step forensic body — inputs / outcome / causal link — composed from the
+ * same parts as the Replay stepper. ONE detail, two drivers: the deep-dive's
+ * inline expand renders it under the selected row, and in-place replay renders it
+ * for the active step. Labels are sentence-case Inter (no uppercase tracking);
+ * JSON sits in mono code blocks at radius-surface; red appears only at the break.
+ */
+export function StepDetail({
+  event,
+  valid,
+  step,
+  prevHash,
+  broken,
+  reason,
+}: {
+  event: AgentEvent;
+  valid: boolean | null;
+  step?: RunPlanStep;
+  prevHash?: string | null;
+  broken?: boolean;
+  reason?: string;
+}) {
+  const cost = eventCost(event);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="rounded-control bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[12.5px] font-medium text-foreground">
+          {event.action_type}
+        </code>
+        <StatusBadge status={event.status as Status} />
+        {step && <ReversibilityBadge kind={step.classification} />}
+        <IntegrityBadge valid={valid} />
+        <span className="ml-auto flex items-center gap-2 font-mono text-[11.5px] tabular-nums text-faint">
+          <span className="text-muted">{fmtClock(event.timestamp)}</span>
+          {cost && (
+            <span>
+              {fmtUsd(cost.costUsd)} · {fmtTokens(cost.totalTokens)} tok
+            </span>
+          )}
+        </span>
+      </div>
+
+      {event.reasoning && event.action_type !== "llm_completion" && (
+        <p className="text-[12.5px] leading-relaxed text-muted">{event.reasoning}</p>
+      )}
+
+      {broken && (
+        <p className="flex items-start gap-1.5 text-[12.5px] leading-relaxed text-tampered">
+          <ShieldWarning size={14} weight="fill" className="mt-px shrink-0" />
+          {reason ?? "The hash chain breaks at this step."}
+        </p>
+      )}
+
+      <DetailJson title="Inputs" value={event.inputs} />
+      <DetailJson title="Outcome" value={event.outcome} />
+
+      <div>
+        <h4 className="mb-1.5 text-[11px] font-medium text-faint">Causal link</h4>
+        <div
+          className={cn(
+            "flex items-center gap-2 font-mono text-[11.5px]",
+            broken ? "text-tampered" : "text-muted",
+          )}
+        >
+          <span className="truncate">{prevHash ? prevHash.slice(0, 12) : "genesis"}</span>
+          <CaretRight size={12} weight="bold" className="shrink-0 text-faint" />
+          <span className={cn("truncate", broken ? "text-tampered" : "text-foreground")}>
+            {(event.hash ?? "pending").slice(0, 12)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetailJson({ title, value }: { title: string; value: unknown }) {
+  return (
+    <div>
+      <h4 className="mb-1.5 text-[11px] font-medium text-faint">{title}</h4>
+      <pre className="overflow-x-auto rounded-surface border border-border bg-background p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
         {JSON.stringify(value ?? null, null, 2)}
       </pre>
     </div>
