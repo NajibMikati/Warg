@@ -191,7 +191,10 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
 - **Story:** integrity (the loudest, only-rationed-color signal). Leading StatusGlyph carries
   clean-vs-broken pre-attentively; a tampered run adds ONE red property — "broke at step N" — leading
   the right cluster. A page of clean runs is calm green checks + grey. Red appears ONLY on the break.
-- **Rows:** StatusGlyph (verified/tampered/pending) + identity (agent + intent, Inter — NOT mono) +
+- **Rows:** StatusGlyph (verified/tampered/pending) + identity that LEADS with what VARIES — the run's
+  intent (the session goal; fallback `N-step run` when null, never empty/never the constant agent), Inter
+  — NOT mono. The agent is a global fact: stated once in the idle rail when constant, and returns as a
+  quiet secondary on the row only when more than one agent is loaded (say-globals-once) +
   props: the break chip (loud, tampered only) ahead of quiet steps · duration · cost · held/undos
   (non-zero only) · non-completed status · age. Counts/durations/amounts are Inter + tabular-nums (mono
   is for code only). No index, no chevron — the whole-row wash is the affordance; rows *select*.
@@ -205,6 +208,10 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   agent). The heavy forensic tools — causal **Graph**, **Replay**, **Reverse-run**, the **Evidence**
   panel — need width + modals and stay on the full `/[id]` page; the rail offers one `Open run →`. Do
   NOT shrink those into 280px.
+- **Sticky selection (master-detail):** the selected run lives in the list URL (`/runs?run=<id>`, set via
+  `router.replace`, read via `useSearchParams` behind a Suspense boundary), so it survives the drill-in to
+  `/[id]` and the BACK trip — the row stays highlighted, the rail stays rendered, and the row scrolls back
+  into view. The selection is sticky until a different run is picked, not a transient peek that evaporates.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

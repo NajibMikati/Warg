@@ -25,7 +25,8 @@
  * left; the 280px rail is fixed right; only the whitespace between them flexes.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowsClockwise, Path, ShieldWarning } from "@phosphor-icons/react";
 import { AgentSelect } from "@/components/console/agent-select";
 import { Segmented } from "@/components/console/segmented";
@@ -46,6 +47,21 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
 
+/** Stable DOM id for a run row (so a returning selection can scroll into view). */
+function rowDomId(runId: string): string {
+  return `run-row-${runId}`;
+}
+
+/** The row's human identity — what the run was ABOUT, the thing that VARIES.
+ *  Leads with the declared session goal; falls back to a derived shape (the LIST
+ *  summary has no events, so no action_type — never an empty identity though). */
+function runLabel(run: RunSummary): string {
+  const intent = run.intent?.trim();
+  if (intent) return intent;
+  if (run.action_count > 0) return `${run.action_count}-step run`;
+  return `${run.event_count}-event run`;
+}
+
 /** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
 function relTime(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -58,14 +74,31 @@ function relTime(iso: string): string {
   return `${d} day${d === 1 ? "" : "s"}`;
 }
 
+// useSearchParams (the sticky-selection ?run=<id> state) needs a Suspense
+// boundary so the route can prerender without a CSR bailout (Next 14).
 export default function RunsPage() {
+  return (
+    <Suspense fallback={<div className="flex h-full flex-col" />}>
+      <RunsView />
+    </Suspense>
+  );
+}
+
+function RunsView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // URL is the source of truth for selection, so it survives the drill-in to
+  // /runs/[id] and the BACK trip home (in-memory state would be wiped by the
+  // route change — that was the bug). Master-detail: sticky until changed.
+  const selectedId = searchParams.get("run");
+
   const [view, setView] = useState<View>("all");
   const [agent, setAgent] = useState("");
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // The frame's rail slot — open the <1024px drawer through a ref so the row
   // select handler stays referentially stable (the rail payload is memoized).
@@ -137,20 +170,39 @@ export default function RunsPage() {
   const summary = useMemo<RunsSummary | null>(() => {
     if (runs.length === 0) return null;
     const tampered = runs.filter((r) => r.integrity.state === "tampered").length;
-    const agents = new Set(runs.map((r) => r.agent_id)).size;
+    const agentSet = new Set(runs.map((r) => r.agent_id));
     const oldest = Math.min(...runs.map((r) => new Date(r.started_at).getTime()));
     return {
       count: runs.length,
       tampered,
-      agents,
+      agents: agentSet.size,
+      // Say the agent ONCE here when it's constant (so the rows don't have to).
+      agentName: agentSet.size === 1 ? [...agentSet][0] : null,
       oldestAge: Number.isFinite(oldest) ? relTime(new Date(oldest).toISOString()) : null,
     };
   }, [runs]);
 
-  const select = useCallback((id: string) => {
-    setSelectedId(id);
-    openRef.current();
-  }, []);
+  // Agent is a row-level signal ONLY when it varies; with one agent it's a global
+  // fact (stated once in the idle rail), so it leaves the rows entirely.
+  const multiAgent = useMemo(() => new Set(runs.map((r) => r.agent_id)).size > 1, [runs]);
+
+  const select = useCallback(
+    (id: string) => {
+      if (id !== selectedId) {
+        router.replace(`${pathname}?run=${encodeURIComponent(id)}`, { scroll: false });
+      }
+      openRef.current();
+    },
+    [router, pathname, selectedId],
+  );
+
+  // On return from the deep dive (?run=<id> in the URL), land the user back on the
+  // run they were inspecting — scroll it into view once the list has resolved.
+  useEffect(() => {
+    if (!selectedId || loading) return;
+    const el = document.getElementById(rowDomId(selectedId));
+    el?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, loading, runs]);
 
   // The rail payload — memoized so the registered node is referentially stable
   // across the context-driven re-renders (a fresh node each time would loop).
@@ -208,16 +260,23 @@ export default function RunsPage() {
                 return (
                   <ListRow
                     key={run.key}
+                    id={rowDomId(run.id)}
                     onClick={() => select(run.id)}
                     selected={isActive}
                     ariaCurrent={isActive}
                   >
                     <ListIdentity className="gap-2.5">
                       <StatusGlyph state={integrityGlyph(run.integrity)} dense />
-                      <span className="shrink-0 text-[13px] text-foreground">{run.agent_id}</span>
-                      {run.intent && (
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
-                          {run.intent}
+                      {/* IDENTITY leads with what the run was ABOUT (intent), the
+                          differentiator. Agent is a global fact in the single-agent
+                          demo (stated once in the idle rail) — it returns here as a
+                          quiet secondary only when more than one agent is present. */}
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+                        {runLabel(run)}
+                      </span>
+                      {multiAgent && (
+                        <span className="shrink-0 truncate text-[12px] text-faint">
+                          {run.agent_id}
                         </span>
                       )}
                     </ListIdentity>

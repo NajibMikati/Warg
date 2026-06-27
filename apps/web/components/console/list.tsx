@@ -38,6 +38,7 @@ const ROW_BASE =
  *  (button), neither is a static row. The wash is the only affordance — no chevron,
  *  no border, no left edge. */
 export function ListRow({
+  id,
   href,
   onClick,
   selected,
@@ -47,6 +48,8 @@ export function ListRow({
   className,
   children,
 }: {
+  /** Optional DOM id — lets a list scroll a selected row back into view. */
+  id?: string;
   href?: string;
   onClick?: () => void;
   /** Persistent selection (list-beside-pane pages): accent wash, no left edge. */
@@ -73,19 +76,19 @@ export function ListRow({
   );
   if (href) {
     return (
-      <Link href={href} aria-current={ariaCurrent} className={cls}>
+      <Link id={id} href={href} aria-current={ariaCurrent} className={cls}>
         {children}
       </Link>
     );
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} aria-current={ariaCurrent} className={cn(cls, "text-left")}>
+      <button id={id} type="button" onClick={onClick} aria-current={ariaCurrent} className={cn(cls, "text-left")}>
         {children}
       </button>
     );
   }
-  return <div className={cls}>{children}</div>;
+  return <div id={id} className={cls}>{children}</div>;
 }
 
 /** A quiet group header — say global facts once (DESIGN.md §4 grouping). A label +

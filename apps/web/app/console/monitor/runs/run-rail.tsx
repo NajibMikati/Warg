@@ -194,6 +194,8 @@ export interface RunsSummary {
   count: number;
   tampered: number;
   agents: number;
+  /** The agent_id when the set has exactly one (said once here, not on the rows). */
+  agentName: string | null;
   oldestAge: string | null;
 }
 
@@ -209,7 +211,10 @@ export function RunsIdleRail({ summary }: { summary: RunsSummary }) {
             value={`${summary.tampered}`}
             valueClassName={summary.tampered > 0 ? "font-medium text-tampered" : "text-faint"}
           />
-          <Fact label={summary.agents === 1 ? "Agent" : "Agents"} value={`${summary.agents}`} />
+          <Fact
+            label={summary.agents === 1 ? "Agent" : "Agents"}
+            value={summary.agentName ?? `${summary.agents}`}
+          />
           {summary.oldestAge && <Fact label="Oldest" value={`${summary.oldestAge} ago`} />}
         </dl>
 
