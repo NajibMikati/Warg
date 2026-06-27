@@ -230,13 +230,22 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   `/[id]` and the BACK trip — the row stays highlighted, the rail stays rendered, and the row scrolls back
   into view. The `[id]` page's own back link returns to `/runs?run=<id>` (not the bare list) so the
   in-page back path restores it too. Sticky until a different run is picked, not a transient peek.
-- **Deep-dive `/runs/[id]` (RECOMPOSED):** the whole flow gets the treatment, not just the index. Integrity
-  verdict as PLAIN TEXT on the page ground (no boxed banner): intact → calm green glyph + "Chain intact ·
-  N steps verified"; tampered → loud red "Chain broke at step N". Actions (Graph / Replay / Reverse=danger)
-  are proper Buttons in the header with room. The body is the FLOWING step timeline on a connector spine —
-  no card per step, no "Completed/Verified" pill stamped on every row (the StatusGlyph carries verified;
-  red only at the break). A step opens its full Evidence in the existing sheet (where the width/modal undo
-  actions live). Fills the canvas (~1100px, left-docked), Inter for data, mono only for the tool token.
+- **Deep-dive `/runs/[id]` (RECOMPOSED — primitive composition):** the whole flow gets the treatment, not
+  just the index. Integrity verdict as PLAIN TEXT on the page ground (no boxed banner): intact → calm green
+  glyph + "Chain intact · N steps verified"; tampered → loud red "Chain broke at step N". Actions (Graph /
+  Replay / Reverse=danger) are proper Buttons in the header with room. The body is the FLOWING step timeline
+  built from the **same row grammar as the list** — `ListView` → one `ListRow` per step (StatusGlyph lead in
+  the identity, summary flexes; time · tool token (mono) · outcome as quiet `Prop`s) on a continuous connector
+  spine (a hairline behind the glyph column; the glyphs read as nodes). No card per step, no
+  "Completed/Verified" pill stamped on every row (the StatusGlyph carries verified; red only at the break).
+  A step opens its full Evidence in the existing Sheet (portaled overlay — `shadow-xl`, escapes the canvas
+  frame; where the width/modal undo actions live).
+- **Causal graph (de-boxed):** no panel chrome — a quiet section label on the page ground (`Causal graph ·
+  edges = dependencies`), the diagram rendered directly. `CausalGraphView variant="console"` recomposes the
+  node rows to the console grammar: the spine dot is the node marker, step is quiet Inter, the action token
+  stays mono (code), and the reversibility class is a BORDERLESS quiet label (not a bordered chip). The
+  marketing showcase keeps the default (badge) variant; the SVG arc gutter is shared/unchanged.
+- Fills the canvas (~1100px, left-docked), Inter for data, mono only for the tool token / action expression.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

@@ -42,8 +42,26 @@ const MAX_LANES = 4;
  * Render a session's causal graph. The console passes `sessionId` and the graph
  * is fetched; the marketing product page passes a static `graph` directly (same
  * rendering, no backend). Exactly one of the two is supplied.
+ *
+ * `variant` controls only the NODE ROW chrome (the SVG arc gutter is identical):
+ *   marketing (default) — the bordered ReversibilityBadge chip, mono throughout.
+ *   console             — the console row grammar: the spine dot is the node marker,
+ *                         step number is quiet Inter, the action token stays mono
+ *                         (it's code), and the reversibility class is a BORDERLESS
+ *                         quiet label (not a chip). Lets the deep-dive graph read as
+ *                         the same flat rows as the rest of Runs without disturbing
+ *                         the arcs (which need the fixed ROW_H) or the marketing page.
  */
-export function CausalGraphView({ sessionId, graph: staticGraph }: { sessionId?: string; graph?: Graph }) {
+export function CausalGraphView({
+  sessionId,
+  graph: staticGraph,
+  variant = "marketing",
+}: {
+  sessionId?: string;
+  graph?: Graph;
+  variant?: "marketing" | "console";
+}) {
+  const console_ = variant === "console";
   const [fetched, setFetched] = useState<Graph | null>(null);
   const [loading, setLoading] = useState(!staticGraph);
 
@@ -153,14 +171,34 @@ export function CausalGraphView({ sessionId, graph: staticGraph }: { sessionId?:
                 )}
                 style={{ left: -12 }}
               />
-              <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-faint">
+              <span
+                className={cn(
+                  "w-5 shrink-0 text-right tabular-nums text-[11px] text-faint",
+                  console_ ? "font-normal" : "font-mono",
+                )}
+              >
                 {i + 1}
               </span>
-              <ReversibilityBadge kind={n.classification} />
+              {console_ ? (
+                // Borderless quiet label — the spine dot already carries the class
+                // color, so the row reads flat like every other console row.
+                <span className="shrink-0 text-[11.5px] text-muted">
+                  {CLASS_LABEL[n.classification]}
+                </span>
+              ) : (
+                <ReversibilityBadge kind={n.classification} />
+              )}
               <code className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">
                 {n.action_type}
               </code>
-              <span className="shrink-0 font-mono text-[11px] text-faint">{n.status}</span>
+              <span
+                className={cn(
+                  "shrink-0 text-[11px] text-faint",
+                  console_ ? "" : "font-mono",
+                )}
+              >
+                {n.status}
+              </span>
             </div>
           </li>
         ))}
@@ -175,4 +213,12 @@ const CLASS_DOT: Record<Reversibility, string> = {
   compensable: "bg-accent",
   pivot: "bg-pending",
   irreversible: "bg-muted",
+};
+
+const CLASS_LABEL: Record<Reversibility, string> = {
+  idempotent: "Idempotent",
+  reversible: "Reversible",
+  compensable: "Compensable",
+  pivot: "Pivot",
+  irreversible: "Irreversible",
 };

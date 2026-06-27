@@ -20,6 +20,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUUpLeft, Graph as GraphIcon, Play } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
+import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { Button } from "@/components/ui/button";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { describeEvent, fmtClock, fmtDuration } from "@/lib/event-format";
@@ -153,78 +154,83 @@ export function RunDetail({
           </p>
         )}
 
-        {/* The causal graph is a genuine contained canvas — a hairline border is honest
-            here (true container), unlike a card around prose. */}
+        {/* The causal graph — no boxed panel chrome; a quiet section label on the page
+            ground, like every other section. Its node rows follow the console row
+            grammar (variant="console"): the spine dot is the marker, the reversibility
+            class is a borderless quiet label, the action token stays mono (code). */}
         {showGraph && sessionId && (
-          <section className="mt-5 overflow-hidden rounded-surface border border-border">
-            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-              <span className="text-[12px] font-medium text-foreground">Causal graph</span>
+          <section className="mt-6">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-[12px] font-medium text-faint">Causal graph</h2>
               <span className="text-[11px] text-faint">edges = dependencies</span>
             </div>
-            <div className="px-5 py-4">
-              <CausalGraphView sessionId={sessionId} />
+            <div className="mt-3">
+              <CausalGraphView sessionId={sessionId} variant="console" />
             </div>
           </section>
         )}
 
-        {/* THE TIMELINE (body) — flowing steps on a connector spine; the StatusGlyph
-            node carries each step's integrity (the broken one red at the break point).
-            No card per step; the whole-row wash is the affordance; select → Evidence. */}
-        <ol className="mt-6">
-          {run.events.map((e, i) => {
-            const last = i === run.events.length - 1;
-            const valid = integrityOf(e);
-            const broken = tampered && integ.step === i + 1;
-            const active = e.id === selectedId;
-            const status = notableStatus(e.status);
-            return (
-              <li key={e.id} className="flex gap-3">
-                <div className="flex flex-col items-center pt-2">
-                  <StatusGlyph state={eventGlyph(valid)} dense tooltip={false} />
-                  {!last && <span className="my-1 w-px flex-1 bg-border" />}
-                </div>
-                <button
-                  type="button"
+        {/* THE TIMELINE (body) — the same console row grammar as the Runs list:
+            ListView → one ListRow per step. The leading StatusGlyph carries each step's
+            integrity (the broken one red at the break point); the human summary flexes;
+            the time + tool token + outcome are firm quiet props. No card per step — the
+            whole-row wash is the affordance; selecting a row opens its Evidence sheet.
+            A continuous hairline behind the glyph column is the chain's connector spine
+            (the glyphs read as nodes on it). */}
+        <div className="relative mt-6">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-4 top-5 bottom-5 w-px bg-border"
+          />
+          <ListView className="relative">
+            {run.events.map((e, i) => {
+              const valid = integrityOf(e);
+              const broken = tampered && integ.step === i + 1;
+              const active = e.id === selectedId;
+              const status = notableStatus(e.status);
+              return (
+                <ListRow
+                  key={e.id}
                   onClick={() => onSelectEvent(e.id)}
-                  aria-current={active}
-                  className={cn(
-                    "mb-1 flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2 text-left outline-none transition-colors duration-100 ease-out",
-                    active
-                      ? "bg-accent/[0.08]"
-                      : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]",
-                  )}
+                  selected={active}
+                  ariaCurrent={active}
                 >
-                  <span className="w-5 shrink-0 text-[11px] tabular-nums text-faint">{i + 1}</span>
-                  <span className="hidden w-[68px] shrink-0 text-[12px] tabular-nums text-faint sm:block">
-                    {fmtClock(e.timestamp)}
-                  </span>
-                  {/* The literal tool token is the one code element → mono. */}
-                  <span className="hidden shrink-0 font-mono text-[12px] text-muted md:block">
-                    {e.tool_name ?? e.action_type}
-                  </span>
-                  {/* The human summary → Inter, the flex column that takes the slack. */}
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate text-[13px]",
-                      broken ? "font-medium text-tampered" : "text-secondary",
-                    )}
-                  >
-                    {stepSummary(e)}
-                  </span>
-                  {broken ? (
-                    <span className="shrink-0 text-[11.5px] font-medium text-tampered">
-                      chain broke here
+                  <ListIdentity className="gap-2.5">
+                    <span className="grid w-4 shrink-0 place-items-center">
+                      <StatusGlyph state={eventGlyph(valid)} dense tooltip={false} />
                     </span>
-                  ) : (
-                    status && (
-                      <span className="shrink-0 text-[11.5px] text-muted">{status}</span>
-                    )
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+                    <span className="w-5 shrink-0 text-[11px] tabular-nums text-faint">
+                      {i + 1}
+                    </span>
+                    {/* The human summary → Inter, the flex column that takes the slack. */}
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-[13px]",
+                        broken ? "font-medium text-tampered" : "text-secondary",
+                      )}
+                    >
+                      {stepSummary(e)}
+                    </span>
+                  </ListIdentity>
+                  <ListProps>
+                    <Prop priority="md" className="tabular-nums text-faint">
+                      {fmtClock(e.timestamp)}
+                    </Prop>
+                    {/* The literal tool token is the one code element → mono. */}
+                    <Prop priority="lg" mono className="text-muted">
+                      {e.tool_name ?? e.action_type}
+                    </Prop>
+                    {broken ? (
+                      <Prop className="font-medium text-tampered">chain broke here</Prop>
+                    ) : status ? (
+                      <Prop className="text-muted">{status}</Prop>
+                    ) : null}
+                  </ListProps>
+                </ListRow>
+              );
+            })}
+          </ListView>
+        </div>
       </div>
 
       {reversing && (
