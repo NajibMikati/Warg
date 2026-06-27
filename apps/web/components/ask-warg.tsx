@@ -5,15 +5,16 @@
  * Linear"). Per Linear's model the agent is a first-class workspace ACTOR — a
  * teammate you ask, @-mention, and assign work to — and this panel is ONE surface
  * of it, not a generic chatbot and not search. Its configuration home is
- * Settings → AI & Agents (linked from the header); a future pass makes it an actor
- * on records (approvals, runs) via the same actor treatment as the non-human
+ * Settings → AI & Agents (linked from the welcome state); a future pass makes it an
+ * actor on records (approvals, runs) via the same actor treatment as the non-human
  * __governance__/System actor. This file is only the conversational shell.
  *
- * A quiet pill tucked into the canvas's bottom-right corner POPS OUT a floating card
- * anchored to that same corner: transform-origin bottom-right, scale + fade, 200ms
- * strong ease-out. The panel is an "occasional" overlay (not a keyboard-spammed
- * action), so it earns a standard entrance per the animation standards, and as a true
- * floating overlay it carries the one allowed soft shadow (DESIGN §6).
+ * Trigger — a QUIET ghost affordance (icon + "Ask warg" + a history icon) docked to the
+ * content's bottom-right corner, no fill/border/resting-shadow (Linear's "Ask Linear").
+ * It POPS OUT a floating CARD over the canvas, anchored to that corner: transform-origin
+ * bottom-right, scale + fade, 200ms strong ease-out. The card is its own window —
+ * radius-surface, soft overlay shadow (the one allowed resting shadow, DESIGN §6), with
+ * expand / minimize / close controls and a Beta tag — NOT a layout-pushing drawer.
  *
  * Presentational for now: the welcome state, suggestions, and composer match Linear's
  * layout; submitting echoes the message and a "coming soon" note — the real assistant is
@@ -22,7 +23,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Sparkle, X, ArrowUp, GearSix } from "@phosphor-icons/react";
+import {
+  Sparkle,
+  X,
+  ArrowUp,
+  ClockCounterClockwise,
+  CornersOut,
+  CornersIn,
+  Minus,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 type Msg = { role: "user" | "warg"; text: string };
@@ -38,8 +47,17 @@ const COMING_SOON =
 
 export function AskWarg() {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
+
+  // Minimize hides the card but keeps the thread; close resets it for a fresh start.
+  const minimize = () => setOpen(false);
+  const close = () => {
+    setOpen(false);
+    setMessages([]);
+    setInput("");
+  };
   const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -78,7 +96,7 @@ export function AskWarg() {
   };
 
   return (
-    <div ref={wrapRef} className="absolute bottom-2.5 right-2.5 z-30">
+    <div ref={wrapRef} className="absolute bottom-2 right-3 z-30">
       {/* Pop-out panel — anchored to the corner, grows up-left from the trigger. */}
       <div
         ref={panelRef}
@@ -86,7 +104,8 @@ export function AskWarg() {
         aria-label="Ask warg"
         aria-hidden={!open}
         className={cn(
-          "absolute bottom-[calc(100%+8px)] right-0 flex h-[460px] max-h-[calc(100vh-7rem)] w-[360px] max-w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-frame border border-border bg-card shadow-[0_16px_48px_-12px_rgba(0,0,0,0.28)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          "absolute bottom-[calc(100%+8px)] right-0 flex max-h-[calc(100vh-7rem)] max-w-[calc(100vw-2rem)] origin-bottom-right flex-col overflow-hidden rounded-surface border border-border bg-card shadow-[0_16px_48px_-12px_rgba(0,0,0,0.28)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          expanded ? "h-[600px] w-[440px]" : "h-[460px] w-[360px]",
           open
             ? "pointer-events-auto scale-100 opacity-100"
             : "pointer-events-none scale-95 opacity-0",
@@ -97,23 +116,34 @@ export function AskWarg() {
             Beta
           </span>
           <span className="text-[13px] font-medium text-foreground">New chat</span>
-          <Link
-            href="/console/settings/agents"
-            onClick={() => setOpen(false)}
-            aria-label="Agent settings"
-            title="AI & Agents settings"
-            className="ml-auto grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <GearSix size={15} />
-          </Link>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <X size={15} />
-          </button>
+          {/* Floating-window controls (Linear): expand / minimize / close, top-right. */}
+          <div className="ml-auto flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-label={expanded ? "Shrink" : "Expand"}
+              aria-pressed={expanded}
+              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {expanded ? <CornersIn size={15} /> : <CornersOut size={15} />}
+            </button>
+            <button
+              type="button"
+              onClick={minimize}
+              aria-label="Minimize"
+              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <Minus size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -142,6 +172,13 @@ export function AskWarg() {
                 ))}
               </div>
               <p className="mt-4 text-[11px] text-faint">@ to mention a run, agent, or rule</p>
+              <Link
+                href="/console/settings/agents"
+                onClick={() => setOpen(false)}
+                className="mt-1.5 rounded-control text-[11px] text-muted underline-offset-2 outline-none transition-colors duration-150 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                Manage in Settings → AI &amp; Agents
+              </Link>
             </div>
           ) : (
             <div className="flex flex-col gap-3 p-3">
@@ -199,20 +236,33 @@ export function AskWarg() {
         </form>
       </div>
 
-      {/* Trigger — quiet pill in the corner; mirrors Linear's placement + glyph. */}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Ask warg"
-        aria-expanded={open}
-        className={cn(
-          "flex h-7 items-center gap-1.5 rounded-full border bg-card/70 px-2.5 text-[12px] font-medium shadow-sm backdrop-blur-sm outline-none transition-colors duration-150 hover:border-border hover:bg-card focus-visible:ring-2 focus-visible:ring-accent/50",
-          open ? "border-border text-foreground" : "border-border/60 text-muted hover:text-foreground",
-        )}
-      >
-        <Sparkle size={13} weight="fill" className="text-accent/80" />
-        Ask warg
-      </button>
+      {/* Trigger — a QUIET ghost affordance docked to the content's bottom-right corner
+          (Linear's "Ask Linear"): an icon + label button with a small history icon beside
+          it. No fill, no border, no resting shadow — nearly invisible until wanted. */}
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label="Ask warg"
+          aria-expanded={open}
+          className={cn(
+            "flex h-7 items-center gap-1.5 rounded-control px-2 text-[12px] font-medium outline-none transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-accent/50",
+            open ? "text-foreground" : "text-muted hover:text-foreground",
+          )}
+        >
+          <Sparkle size={14} weight="fill" className="text-accent/80" />
+          Ask warg
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Chat history"
+          title="Chat history"
+          className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <ClockCounterClockwise size={14} />
+        </button>
+      </div>
     </div>
   );
 }

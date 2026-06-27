@@ -91,11 +91,11 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
-  // Linear-style floating panes. The full-height nav and the grey ground share ONE chrome
-  // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
-  // ground — inset by an 8px margin (the p-2 gutter), rounded on every corner (rounded-frame),
-  // with a hairline border + a faint resting shadow. There is no global top bar: search and
-  // identity live in the sidebar header.
+  // Linear-style FLAT shell (LAYOUT.md §1.2/§1.3): the nav, content, and rail sit FLUSH
+  // on one continuous near-white ground (bg-shell-ground), divided by single hairlines
+  // only — no gutter, no per-panel rounding, no resting shadow. Shadows are reserved for
+  // true overlays (menus, modals, the Ask panel, the collapsed/hover-nav overlay). There
+  // is no global top bar: search + identity live in the nav header.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
@@ -104,13 +104,13 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
       {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
           page would unmount → unregister its rail → remount, an infinite loop).
           Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
-          The p-2 gutter floats the white panels on the grey ground; the gap-2 is the
-          seam between the canvas and the rail. A page caps its OWN list at its content
-          width, and the ONLY variable is the whitespace inside the canvas (§4 rail =
-          the one polymorphic slot, §1.2 dock). */}
-      <div className="flex min-h-0 flex-1 gap-2 p-2">
+          Flush + hairline-divided: content carries the single border-l that divides it
+          from the nav (the nav itself stays borderless when docked); the rail carries
+          the border-l that divides it from content. The ONLY variable is the whitespace
+          inside the canvas (§4 rail = the one polymorphic slot, §1.2 dock). */}
+      <div className="flex min-h-0 flex-1">
         <div className="relative flex min-h-0 flex-1">
-          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]">
+          <main className="min-h-0 flex-1 overflow-auto border-l border-border bg-background">
             {children}
           </main>
           <AskWarg />
@@ -124,7 +124,7 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
 /* Slim strip shown when the Settings sub-nav is collapsed. */
 function PanelReopen({ onExpand }: { onExpand: () => void }) {
   return (
-    <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-shell-ground pt-2.5">
+    <div className="flex w-7 shrink-0 flex-col items-center bg-shell-ground pt-2.5">
       <Tooltip>
         <TooltipTrigger asChild>
           <button
@@ -545,7 +545,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
 /* ── Level 2: Settings sub-nav panel ─────────────────────────────── */
 function SettingsPanel({ pathname, onCollapse }: { pathname: string; onCollapse: () => void }) {
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-shell-ground">
+    <aside className="flex w-56 shrink-0 flex-col bg-shell-ground">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold">
         Settings
         <Tooltip>

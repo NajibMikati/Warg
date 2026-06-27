@@ -10,10 +10,10 @@
  * renders <RailSlot/> once; the 280px track exists ONLY when a page provides content —
  * absent → content reclaims the full width, no dead column, no hardcoded "rail screens" list.
  *
- * When present: a 280px fixed-width WHITE panel that floats beside the canvas on the grey
- * ground — its own rounded-frame corners, hairline border + faint resting shadow, separated
- * from the canvas by the shell's gap (the second tier-3 panel, peer to the content). Below
- * 1024px it becomes a right drawer (DESIGN §8) while the master content stays.
+ * When present: a 280px fixed-width panel that sits FLUSH beside the canvas on the flat
+ * shell, divided from it by a single border-l hairline — no rounding, no resting shadow
+ * (LAYOUT.md §1.2/§1.3). Below 1024px it becomes a right drawer (DESIGN §8) while the
+ * master content stays.
  */
 
 import {
@@ -119,9 +119,9 @@ export function RailSlot() {
 
   return (
     <>
-      {/* Desktop fixed track — a white panel that floats on the grey ground beside the
-          canvas: rounded-frame, hairline border, faint resting shadow (matches <main>). */}
-      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)] lg:flex">
+      {/* Desktop fixed track — sits flush beside the canvas on the flat shell, divided
+          by a single border-l hairline (no rounding, no resting shadow; matches <main>). */}
+      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto border-l border-border bg-background lg:flex">
         {content}
       </aside>
 
