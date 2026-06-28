@@ -104,7 +104,7 @@ applies; shadows beyond the faint resting one are reserved for true overlays.
   selected. It is a WHITE panel that **floats** beside the canvas (`bg-background`, `rounded-frame`,
   hairline border, faint resting shadow), separated from the canvas by the shell's `gap-2` seam (its
   mobile <1024px drawer keeps its overlay shadow). **RESOLVED — the rail appears ONLY on screens with real per-row
-  detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width. Consistency means
+  detail (Approvals, Runs, Agents, Checkpoints, Reversals); Costs is full-width. Consistency means
   the rail is *identical when it appears*, not that it always appears.**
 - **Gutter + seam + status strip:** the `p-2` gutter floats the white panels on the grey ground; `gap-2`
   is the seam between the canvas and the rail; `pb-10` shortens the canvas + rail so the slim status strip
@@ -379,17 +379,46 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   Activity) · Recent activity (status→glyph, not a pill). Inter for data; mono only for code (rule
   expressions, timestamp keys). Fills the canvas (`max-w-[1080px]`).
 
-### Checkpoints
-- **Pattern:** banner-once + Row list (fixes the 12-identical-rows monotony).
-- Global facts ("no external anchor configured", signing key) stated **once** at the top, NOT per row.
-- Rows: show only the **varying** field (timestamp), StatusGlyph, the differentiating hash segment.
-- The signing-key + "verify without trusting warg" explainer stays (best honesty content). `[CONFIRM]`.
+### Checkpoints  (`/console/integrity`, nav "Checkpoints") — SHIPPED
+- **Pattern:** constants-once banner + Row list + verify rail (fixes the 12-identical-rows monotony).
+- **Naming:** page title = **Checkpoints** (was "Integrity"); the nav SECTION group stays "Integrity".
+- Global constants stated **once** on the page ground, NOT per row: the **Signing key** section (the
+  Ed25519 key in a `CodeBlock` + the kept "Verify them without trusting warg" explainer) and the
+  anchoring-method / honesty line ("No external anchor is configured…", verbatim).
+- Rows (`ListView`/`ListRow` + StatusGlyph): lead with the **varying** field (timestamp, Inter);
+  StatusGlyph `verified` on every row (signed = intact → a calm column = "the chain verifies"); props =
+  root_hash segment (mono) · N sessions · N events. The `anchored/internal` chip appears **only when an
+  anchor is configured** (otherwise it's a constant → banner, not stamped per row).
+- **Verify rail** (sticky `?checkpoint=`, an *additive, sanctioned* surface): selecting a checkpoint shows
+  the full cryptographic material — the full `root_hash`, the Ed25519 `signature`, the `key_id` — each
+  mono + copyable (a quiet ghost copy icon), so anyone can re-verify independently (the "verify without
+  trusting warg" promise made real; these fields are NOT shown elsewhere). Idle rail → chain summary
+  (count · all signed & intact · anchored breakdown · span) + "Select a checkpoint to verify it."
+- Files: `integrity/page.tsx` (rewritten), `integrity/checkpoint-rail.tsx` (new). `integrity-bits.tsx`
+  (CodeBlock, fmtCheckpointTime) is shared with marketing → reused untouched.
 
-### Reversibility / Reversals  (untangle — split the two jobs)
-- **Pattern:** two clearly separated sections (or split pages): the **taxonomy** (reference: action
-  classes + inverses — config/teaching) vs the **reversals log** (activity: what got reversed — Row list).
-- Lead with the actual reversals (activity); taxonomy is reference, not the headline.
-- Resolve nav-vs-title naming (Reversals nav / Reversibility page → pick one). `[CONFIRM the untangle]`.
+### Reversals  (`/console/reversibility`, nav "Reversals") — SHIPPED (untangle landed)
+- **Pattern:** the **log leads** (Row list of what got reversed) + a **taxonomy reference** section below
+  + a reversal detail rail. The two jobs are split: activity (log) is the headline; reference (taxonomy)
+  is secondary.
+- **Naming:** page title = **Reversals** (was "Reversibility"), aligned with the nav item; the nav SECTION
+  group stays "Reversibility".
+- **Log rows** (custom selectable row — flowing/edge-anchored grammar; a clickable row can't legally nest
+  anchors, so it's a div selector with stop-propagation links): StatusGlyph (`reversed` when settled) +
+  lead = what was reversed (original action, Inter, deep-links to its event) · props = compensating action
+  (mono, e.g. `charge(args)`, deep-links to its event) · execution mode · age. The original↔compensating
+  **deep-links are preserved** (the evidence trail); the rest of the row opens the rail.
+- **Detail rail** (sticky `?reversal=`): original → compensating, when, actor (System for `__governance__`),
+  execution mode, Applied yes/recorded-only, status, reasoning, and co-located deep-links (Open run / Open
+  original event / Open compensating event). Idle rail → reversals summary (count · executed vs
+  recorded-only · span) + "Select a reversal to inspect it." (No "value reversed" — not in the data.)
+- **Taxonomy (reference, below the log), de-boxed:** the kept metrics recomposed borderless (`% reversible`
+  + `% execution coverage`), then `ListGroupHeader` per class (label + count + COPY description, with
+  `N/M executable` folded into the reversible/compensable headers) → member `ListRow`s `action_type →
+  inverse_action` (mono). No `ClassCard` grid. The class is stated once per group, not per row.
+- **Edit classification** drawer kept as-is. Files: `reversibility/page.tsx` (rewritten),
+  `reversibility/reversal-rail.tsx` (new). `rev-bits.tsx` (helpers/types) shared with marketing → reused
+  untouched; `rules-drawer.tsx` unchanged.
 
 ---
 
