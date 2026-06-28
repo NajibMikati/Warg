@@ -20,7 +20,10 @@ export const dynamic = "force-dynamic";
 
 const ANTHROPIC_URL =
   process.env["WARG_ANTHROPIC_UPSTREAM"] ?? "https://api.anthropic.com/v1/messages";
-const MODEL = process.env["WARG_ASK_MODEL"]?.trim() || "claude-3-5-sonnet-latest";
+// Default to the cheapest capable model (Haiku). For this read-only, tool-driven
+// analyst, Haiku is plenty: it reads structured tool output and summarizes it, so
+// we pay Haiku rates, not Sonnet. Override with WARG_ASK_MODEL if ever needed.
+const MODEL = process.env["WARG_ASK_MODEL"]?.trim() || "claude-3-5-haiku-latest";
 const MAX_TOOL_ROUNDS = 6;
 const MAX_TOKENS = 1024;
 
@@ -219,7 +222,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ text: "Sorry — I couldn't read that request." }, { status: 400 });
+    return NextResponse.json({ text: "Sorry, I couldn't read that request." }, { status: 400 });
   }
 
   const history = (body.messages ?? [])

@@ -44,6 +44,15 @@ const SUGGESTIONS = [
   "What's costing the most?",
 ];
 
+/* Decoupled bridge so any record (a run, an agent) can open Ask warg pre-filled
+ * and on-demand — the AI half of the feature. Hover teaches the generic terms for
+ * free; clicking "Ask warg about this" spends one cheap Haiku call on THIS record. */
+export const ASK_WARG_EVENT = "ask-warg:ask";
+export function askWarg(prompt: string) {
+  if (typeof window === "undefined" || !prompt.trim()) return;
+  window.dispatchEvent(new CustomEvent(ASK_WARG_EVENT, { detail: { prompt } }));
+}
+
 /** Derive the page the user is on (and any run id) so "explain this" has context. */
 function pageContext(pathname: string | null): { page?: string; runId?: string } {
   if (!pathname) return {};
@@ -142,6 +151,22 @@ export function AskWarg() {
       setBusy(false);
     }
   };
+
+  // Keep the latest send reachable from the global listener without re-binding it.
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const prompt = (e as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (typeof prompt === "string" && prompt.trim()) {
+        setOpen(true);
+        setExpanded(false);
+        void sendRef.current(prompt);
+      }
+    };
+    window.addEventListener(ASK_WARG_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_WARG_EVENT, onAsk);
+  }, []);
 
   return (
     <div ref={wrapRef} className="absolute bottom-2 right-4 z-30">

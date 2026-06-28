@@ -94,6 +94,20 @@ Row (ListRow)                     ← already shipped; formalize to spec
   hairline divider between rows — NO per-row box; whole row is the target; hover/selected = the wash.
 ```
 
+Hover-to-learn (DefinedTerm / InfoHint)   ← `components/console/info-hint.tsx`
+  job  : any domain term teaches itself on hover/focus, the way Stripe & Linear do —
+         a STATIC, instant, non-interactive definition. NO LLM, no network, free.
+  parts: <DefinedTerm term="compensable">Compensable</DefinedTerm> — dotted-underline
+         word, reveals its glossary entry; renders children plainly if term unknown
+         (always safe to wrap).
+         <InfoHint term="hash chain" /> — a quiet muted "?" beside a label.
+  data : one plain-English sentence per term in `lib/glossary.ts` (integrity,
+         reversibility classes, run/step/agent, cost, trust tier…). Add a term there,
+         then wrap it anywhere. Built on the existing Radix Tooltip.
+  rule : hover = read-only definition (tooltip). Anything INTERACTIVE or record-
+         specific is NOT a hover — it is the Ask-warg agent on explicit click
+         (askWarg(prompt) → cheap Haiku call, on demand only).
+
 Plus two cross-cutting tokens (not components but enforced):
 ```
 Elevation : luminance scale — warm-paper #FCFBF9 → #FFFFFF raised. NEVER express depth as a box-shadow.

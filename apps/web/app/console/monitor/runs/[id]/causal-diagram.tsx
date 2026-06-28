@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Lock } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
+import { DefinedTerm } from "@/components/console/info-hint";
 import type { Reversibility } from "@/components/badges";
 import type { Graph } from "../../../causal-graph";
 
@@ -185,7 +186,7 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
           {classesPresent.map((c) => (
             <span key={c} className="flex items-center gap-1.5 text-[11px] text-muted">
               <span className={cn("h-2 w-2 rounded-full", CLASS_DOT[c])} />
-              {CLASS_LABEL[c]}
+              <DefinedTerm term={c}>{CLASS_LABEL[c]}</DefinedTerm>
             </span>
           ))}
         </div>
@@ -288,7 +289,7 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
                 </div>
                 <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
                   <span className={cn("h-2 w-2 rounded-full", CLASS_DOT[n.classification])} />
-                  {CLASS_LABEL[n.classification]}
+                  <DefinedTerm term={n.classification}>{CLASS_LABEL[n.classification]}</DefinedTerm>
                 </span>
               </div>
             </div>

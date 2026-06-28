@@ -30,11 +30,14 @@ import {
   Pause,
   Play,
   ShieldWarning,
+  Sparkle,
   X,
 } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { ListRow, ListView } from "@/components/console/list";
 import { PillLabel } from "@/components/console/pill";
+import { DefinedTerm, InfoHint } from "@/components/console/info-hint";
+import { askWarg } from "@/components/ask-warg";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Reversibility } from "@/components/badges";
@@ -188,16 +191,19 @@ export function RunDetail({
                 tooltip={false}
               />
               <div className="min-w-0">
-                <h1
-                  className={cn(
-                    "text-[15px] font-semibold",
-                    tampered ? "text-tampered" : "text-foreground",
-                  )}
-                >
-                  {integ.state === "intact" && "Chain intact"}
-                  {tampered && `Chain broke at step ${integ.step}`}
-                  {integ.state === "verifying" && "Verifying chain…"}
-                </h1>
+                <div className="flex items-center gap-1.5">
+                  <h1
+                    className={cn(
+                      "text-[15px] font-semibold",
+                      tampered ? "text-tampered" : "text-foreground",
+                    )}
+                  >
+                    {integ.state === "intact" && "Chain intact"}
+                    {tampered && `Chain broke at step ${integ.step}`}
+                    {integ.state === "verifying" && "Verifying chain…"}
+                  </h1>
+                  <InfoHint term={tampered ? "tampered" : "hash chain"} />
+                </div>
                 <p className="mt-0.5 text-[12.5px] tabular-nums text-muted">
                   {integ.state === "intact" &&
                     `${integ.total} step${integ.total === 1 ? "" : "s"} verified · `}
@@ -207,6 +213,21 @@ export function RunDetail({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="neutral"
+                size="sm"
+                onClick={() =>
+                  askWarg(
+                    `In plain English, explain run ${run.id}: what did agent ${run.agent_id} do across its ${total} step${total === 1 ? "" : "s"}, and is the hash chain intact?${
+                      tampered
+                        ? ` It broke at step ${integ.step}; explain what that means for trusting this run.`
+                        : ""
+                    } Keep it short.`,
+                  )
+                }
+              >
+                <Sparkle size={14} weight="regular" /> Ask warg
+              </Button>
               <Button variant="neutral" size="sm" onClick={() => setShowGraph(true)}>
                 <GraphIcon size={14} weight="bold" /> Graph
               </Button>
@@ -552,7 +573,16 @@ function StepPanel({
         {/* Quiet facts. */}
         <div className="grid grid-cols-2 gap-x-4 gap-y-2">
           <Fact label="Status" value={event.status} />
-          {step && <Fact label="Reversibility" value={CLASS_LABEL[step.classification]} />}
+          {step && (
+            <Fact
+              label="Reversibility"
+              value={
+                <DefinedTerm term={step.classification}>
+                  {CLASS_LABEL[step.classification]}
+                </DefinedTerm>
+              }
+            />
+          )}
           <Fact label="Time" value={fmtClock(event.timestamp)} mono />
           {cost && (
             <Fact label="Cost" value={`${fmtUsd(cost.costUsd)} · ${fmtTokens(cost.totalTokens)} tok`} mono />
@@ -635,7 +665,9 @@ function RunOverview({
             {mix.map(([c, n]) => (
               <div key={c} className="flex items-center gap-2 text-[12.5px]">
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", CLASS_DOT[c])} />
-                <span className="text-secondary">{CLASS_LABEL[c]}</span>
+                <DefinedTerm term={c} className="text-secondary">
+                  {CLASS_LABEL[c]}
+                </DefinedTerm>
                 <span className="ml-auto tabular-nums text-muted">{n}</span>
               </div>
             ))}
@@ -667,7 +699,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Fact({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
   return (
     <div className="min-w-0">
       <div className="text-[11px] text-faint">{label}</div>
