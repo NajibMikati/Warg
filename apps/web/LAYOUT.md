@@ -22,7 +22,7 @@ scale.** That fragmentation IS the boxy/inconsistent feeling. Collapse to the sc
 ### 1.1 Radius scale (Vercel nesting rule: child ≤ parent, concentric)
 | Token | Value | Use |
 |---|---|---|
-| `radius-frame` | 12px | the content panel's top-left corner (the largest rounded container); top of the scale |
+| `radius-frame` | 12px | the floating content canvas + the rail panel (the largest rounded containers); top of the scale |
 | `radius-surface` | 10px | genuine containers: side panel, floating menu, modal, code/diff chip |
 | `radius-control` | 6px | buttons, inputs, segmented, pills-on-controls, the row wash |
 | `radius-full` | 9999px | circles only: status dots, avatars, the workspace mark |
@@ -32,48 +32,37 @@ scale.** That fragmentation IS the boxy/inconsistent feeling. Collapse to the sc
 corner-fighting that reads as amateur. Kill the orphan 4px and 7px values; map everything to the
 four tokens. **LOCKED — 12/10/6/full is the scale and the nesting law (child ≤ parent) holds.**
 
-### 1.2 The shell (three-zone, flat hairline-separated panels — measured from Linear's main app)
+### 1.2 The shell (three-zone, floating panels on grey — per LINEAR-FORENSICS §5)
 ```
-┌ nav ─────╷┌ content ───────────────────────┐┌ rail ─┐
-│ 235px    ││ fluid (max-measure ~1080 dash  ││ 280px ││·
-│ /64px    ││  ~760 settings)                ││ (poly,││·← thin
-│ full-ht  ││ #FBFBFB panel, top-left 12px   ││ fixed)││·  ground
-│ ground,  ││ radius, flat on #ECECEC ground ││ #FBFBFB││·  margin
-│ search   │└────────────────────────────────┘└───────┘
-│ in header│  ↑ 8px top ground strip (pt-2); pb-12 bottom strip → Ask warg
-└──────────╵ · · · · · · · · · · · · · · · · · · · [✦ Ask warg]
-Flat: the GROUND (#ECECEC, bg-shell-ground) is the base layer. The nav IS the ground color
-(flat, a 1px #DCDCDC right border, no shadow). The content panel (#FBFBFB, bg-background) sits
-on the ground with an 8px top strip, a 12px TOP-LEFT radius, a 1px #DCDCDC top border, and NO
-shadow — flush-left to the nav hairline. The rail (#FBFBFB) is divided from content by a 1px
-#E0E0E0 left border. A thin ground margin shows at the far-right (pr-2). Separation is hairlines
-+ the #FBFBFB-on-#ECECEC fill difference — no drop shadows except true overlays.
+┌ nav ─────╷ ┌ content ───────────────────────┐ ┌ rail ─┐
+│ 228px    │ │ fluid (max-measure ~1080 dash  │ │ 280px │
+│ /64px    │ │  ~760 settings)                │ │ (poly,│
+│ full-ht  │ │ WHITE canvas, rounded-frame,   │ │ fixed)│
+│ chrome,  │ │ floats on the grey ground      │ │ float │
+│ search   │ └────────────────────────────────┘ └───────┘
+│ in header│        ↑ p-2 gutter + gap-2 seam; pb-12 bottom strip → Ask warg
+└──────────╵ · · · · · · · · · · · · · · · · · · · · [✦ Ask warg]
+Floating: the full-height nav + the grey ground are ONE chrome (bg-shell-ground); the
+content canvas + the rail are WHITE rounded-frame panels that FLOAT on that ground —
+inset by the p-2 gutter, hairline border + faint resting shadow. The canvas + rail stop
+short of the bottom (pb-12) so Ask warg sits in the reclaimed strip below them.
 NO global top bar — identity + search live in the nav header (Linear §5).
 ```
-**RESOLVED — flat, hairline-separated panels, measured from native-resolution Linear captures**
-(this supersedes the earlier "float on grey with a resting shadow" model). Measured tokens (light):
-ground `#ECECEC`, panel `#FBFBFB`, hairline `#DCDCDC` (nav→content + header separators), rail seam
-`#E0E0E0`, row hover `≈#F4F4F4` (the existing translucent wash on the lighter panel), active-nav fill
-`#3C3C3D` (white text), nav width `235px`, row height `42px`, header `48px` / sub-bar `40px`, panel
-radius `12px` (top-left), top inset `8px`, **panel shadow `none`**. Our accent stays `#5B5BD6` (status +
-selected-row wash + focus/links — NOT Linear's `#5E6AD2`). Separation is hairlines + fill difference;
-drop shadows are reserved for true overlays (menus, modals, command palette, the Ask card, the
-collapsed/hover-nav overlay).
-- **Nav:** full-height 235px expanded / 64px collapsed, flush to the viewport's left edge.
-  It IS the ground color (`bg-shell-ground`, `#ECECEC`) — flat, not a floating panel — with a **1px
-  `#DCDCDC` right border at all times** (the nav↔content hairline) and no shadow. A soft shadow appears
-  only when it floats as an overlay in hover/collapsed mode (§6 exception). The nav **header** holds
-  identity + search: `WorkspaceSwitcher` + a magnifier (⌘K). The active nav row is a `#3C3C3D` fill with
-  white text (Linear's selected-nav; the Settings sub-nav matches). No global top bar, no persistent
-  theme control (theme is ⌘K + Settings → Appearance).
-- **Content:** the panel (`bg-background`, `#FBFBFB`) sits flat on the ground — `overflow-hidden` with a
-  12px **top-left** radius (`rounded-tl-frame`) so content scrolls UNDER the rounded corner and behind the
-  sticky header; a 1px `#DCDCDC` **top** border; **no shadow**; flush-left to the nav hairline (no gutter).
-  An 8px ground strip shows above it (`pt-2`) and a thin ground margin at the far-right (`pr-2`); it stops
-  short of the bottom (`pb-12`) so Ask warg's strip clears below it. Each page provides its own sticky
-  `h-12` toolbar (a 1px `#DCDCDC` bottom hairline, `#FBFBFB` background) and an inner `overflow-auto`
-  list-scroll; the panel's `overflow-hidden` clips both to the rounded corner. Scrollbars are overlay —
-  invisible at rest, a thin thumb on hover/scroll, **no reserved gutter** (the right edge never jumps).
+**RESOLVED — floating panels on the grey ground; the canvas + rail are rounded WHITE panels**
+(this supersedes the brief "flat hairline-divided" experiment, which read too plain — the floating
+panels are the look we keep). The nav + ground share `bg-shell-ground` (`#EBEDF0`); the canvas + rail
+float as `bg-background` panels with `rounded-frame` + a faint resting shadow. The radius scale (§1.1)
+applies; shadows beyond the faint resting one are reserved for true overlays.
+- **Nav:** full-height 228px expanded / 64px collapsed, flush to the viewport's left edge.
+  Grey chrome (`bg-shell-ground`, `#EBEDF0`), shared with the ground. It carries **no right border** when
+  docked (the p-2 gutter + the content panel's own rounded border are the nav↔content separation); a
+  hairline + soft shadow appear only when it floats as an overlay in hover/collapsed mode (§6 exception).
+  The nav **header** holds identity + search: `WorkspaceSwitcher` + a magnifier (⌘K). No global top bar,
+  no persistent theme control (theme is ⌘K + Settings → Appearance).
+- **Content:** the canvas (`bg-background`, `#FCFCFD`) is a WHITE panel that **floats** on the grey
+  ground — `rounded-frame`, hairline border, faint resting shadow, inset by the p-2 gutter. It stops
+  short of the bottom (the wrapper's pb-12) so Ask warg's strip clears below it. The toolbar/list scroll
+  inside it.
 - **The warg agent (Linear's agent model — actor + conversational surface + settings home):** warg's
   agent is a first-class workspace **ACTOR**, not a corner chatbot. It has three seams, and the shell is
   built to RECEIVE it correctly (the agent itself ships in its own deliberate pass — do NOT improvise it):
@@ -108,24 +97,23 @@ collapsed/hover-nav overlay).
   (A narrow reading-column cap is the Detail/Configure rule, not List.)
 - **Rail:** fixed **280px**, polymorphic (§5 rule 2) — same slot, never changes width, holds: a
   selected row's detail, a decision pane's properties, or a queue/view summary when nothing is
-  selected. It is a `#FBFBFB` (`bg-background`) panel with the **same fill as the content**, butted flush
-  to it and divided only by a 1px `#E0E0E0` left hairline (the content→rail seam) + the 1px `#DCDCDC` top
-  hairline — **no gap, no radius, no shadow** (its mobile <1024px drawer keeps its overlay shadow).
-  **RESOLVED — the rail appears ONLY on screens with real per-row detail (Approvals, Runs, Agents);
-  Costs / Checkpoints / Reversals are full-width. Consistency means the rail is *identical when it
-  appears*, not that it always appears.**
-- **Ground reveals + bottom strip:** there is no all-around gutter — the content panel is flush-left to
-  the nav hairline and the rail butts flush to content. The ground shows only as the 8px top strip
-  (`pt-2`), the thin far-right margin (`pr-2`), and the `pb-12` bottom strip where Ask warg docks. The
-  Settings sub-nav carries `border-r` (it sits in the ground tier, before the content panel).
+  selected. It is a WHITE panel that **floats** beside the canvas (`bg-background`, `rounded-frame`,
+  hairline border, faint resting shadow), separated from the canvas by the shell's `gap-2` seam (its
+  mobile <1024px drawer keeps its overlay shadow). **RESOLVED — the rail appears ONLY on screens with real per-row
+  detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width. Consistency means
+  the rail is *identical when it appears*, not that it always appears.**
+- **Gutter + seam + bottom strip:** the `p-2` gutter floats the white panels on the grey ground; `gap-2`
+  is the seam between the canvas and the rail; `pb-12` shortens the canvas + rail so Ask warg's strip
+  clears below them. The Settings sub-nav carries `border-r` (it sits inside the chrome, before the
+  floating canvas).
 
 ### 1.3 Elevation (luminance first — DESIGN §6)
-Elevation on the console is **luminance + hairlines, no resting shadow**: the `#FBFBFB` panel reads as
-distinct from the `#ECECEC` ground purely through the fill difference + the 1px `#DCDCDC` / `#E0E0E0`
-hairlines. **No panel drop shadow** (the earlier `0_1px_2px` resting shadow is removed). Stronger
-elevation is reserved for things that float ABOVE the plane: raised `bg-card` (menus, modals) and true
-overlays (modal, sheet, popover, the Ask card, the collapsed/hover-nav overlay) carry the soft overlay
-shadow. Inside a panel: hairline + surface contrast, no shadow.
+The nav + grey ground are one chrome (`bg-shell-ground`); the content canvas + rail are WHITE
+(`bg-background`) panels that **float** on it with a **faint resting shadow** (`0_1px_2px` + `rounded-frame`)
+— the one allowed resting shadow. Stronger elevation is reserved for things that float ABOVE the plane:
+raised `bg-card` (menus, modals) and true overlays (modal, sheet, popover, the Ask panel, the
+collapsed/hover-nav overlay) carry the soft overlay shadow. Inside a panel: hairline + surface contrast,
+no shadow.
 
 ### 1.4 Known frame violations to fix (found in app/console/layout.tsx)
 - **Line ~309:** nav group labels are `text-[11px] uppercase tracking-wider` — an ALL-CAPS tracked

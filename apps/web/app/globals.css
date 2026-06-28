@@ -13,20 +13,15 @@
    * without shadows. Chrome uses bg-subtle; inputs/wells use bg-inset.
    * Tailwind mapping: bg-base→bg-background, bg-surface→bg-card,
    * bg-subtle→bg-surface, bg-inset→bg-inset. */
-  --background: 251 251 251; /* #FBFBFB bg-base — the panel fill (content + rail + list rows) */
+  --background: 252 252 253; /* #FCFCFD bg-base */
   --surface: 247 248 249; /* #F7F8F9 bg-subtle (chrome) */
   --card: 255 255 255; /* #FFFFFF bg-surface (raised) */
   --inset: 240 241 243; /* #F0F1F3 bg-inset */
-  /* App shell ground — the base layer (#ECECEC). The nav IS this ground color (flat, not a
-   * floating panel); it also shows as the thin top strip above the content panel and the thin
-   * margin at the far-right outer edge. Separation from the #FBFBFB panel is the fill difference
-   * + 1px hairlines (no drop shadow). Measured from Linear's main app (LAYOUT.md §1.2/§1.3). */
-  --shell-ground: 236 236 236; /* #ECECEC ground / nav fill */
-  --border: 220 220 220; /* #DCDCDC hairline — nav→content + header separators */
-  --hairline-rail: 224 224 224; /* #E0E0E0 content→rail divider (a hair lighter than --border) */
-  --selected-nav: 60 60 61; /* #3C3C3D active nav row fill (pairs with white text) */
-  /* Row hover (~#F4F4F4) is produced by the existing translucent wash (bg-foreground/[0.04])
-   * on the #FBFBFB panel — theme-safe, so no solid token is introduced. */
+  /* App shell ground — the recessed tier the floating content canvas + rail sit on;
+   * shows in the gutter between/around the rounded panels. Deeper than chrome so the
+   * panels read as distinct floating surfaces (LAYOUT.md §1.2/§1.3). */
+  --shell-ground: 235 237 240; /* #EBEDF0 */
+  --border: 232 233 236; /* #E8E9EC */
   --border-strong: 215 224 227; /* #D7E0E3 */
 
   /* Text — FOUR explicit emphasis tiers (use all of them). */
@@ -77,10 +72,8 @@
   --surface: 26 29 33; /* #1A1D21 bg-subtle (chrome) */
   --card: 20 22 25; /* #141619 bg-surface (raised) */
   --inset: 34 38 43; /* #22262B bg-inset */
-  --shell-ground: 27 30 35; /* #1B1E23 app shell ground / nav fill */
-  --border: 35 38 43; /* #23262B hairline */
-  --hairline-rail: 42 46 52; /* content→rail divider */
-  --selected-nav: 58 62 70; /* active nav row fill (white text) */
+  --shell-ground: 27 30 35; /* #1B1E23 app shell behind the floating content + rail panels */
+  --border: 35 38 43; /* #23262B */
   --border-strong: 46 50 57; /* #2E3239 */
 
   --foreground: 242 243 245; /* #F2F3F5 text-primary */
