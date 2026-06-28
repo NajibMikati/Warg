@@ -273,26 +273,35 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   (mono) · "chain broke here" (red) on the broken step only. A continuous hairline behind the glyph column is
   the connector spine; the glyphs read as nodes on it. No card per step, no "Completed/Verified" pill on
   every row. There is exactly ONE list — the duplicate inline causal-node list is gone (Graph is an overlay).
-- **Step detail = inline expand (warg-specific; the Linear principle is detail-in-canvas, inline is our fit):**
-  selecting a row EXPANDS its `StepDetail` in place, full column width, indented past the glyph column so the
-  spine continues through it; one open at a time. The detail folds in what the old Evidence drawer trapped —
-  **Inputs** + **Outcome** (JSON in mono code blocks at radius-surface) + **Causal link** (prev→this hash) +,
-  on the broken step, the plain-English break reason in red. (Decision-trace / per-step undo stay in
-  Activity's full Evidence panel; whole-run Reverse covers undo here.) `StepDetail` is shared from
-  `app/console/runs` so the inline expand and replay render the identical body.
-- **Replay = in place (warg-specific):** no drawer. A quiet floating control bar pinned bottom-center
-  (radius-control, overlay shadow) — Prev / Play / Next + "step n / N" + exit. Play highlights the active step
-  (selected wash) + auto-expands its `StepDetail`, scrolls it into view, advances on an interval; exiting
-  collapses back to the plain timeline. Drives the SAME inline detail as selection.
+- **Two-column canvas (Linear issue-view model):** the deep-dive is a TWO-COLUMN surface — the flowing step
+  timeline fills the LEFT (`flex-1`), a **persistent detail column fills the RIGHT** (`w-[400px]`, `border-l`,
+  fills height). This is the fix for stranded white: leftover width is the detail's home, never a gap mid-row.
+  Below `lg` the right column drops and the detail expands inline under the active row instead (`lg:hidden`).
+- **Step detail = plain-English first, JSON last (`StepPanel`):** the right panel reads like SENTENCES, not a
+  JSON dump. Lead = `describeEvent()` (what the agent did, in prose) + `impactLine()` (the money/order wedge,
+  mono). Then a slim integrity verdict line (Verified / Tampered + the break reason in red), model/tool
+  reasoning when present, quiet facts (status · reversibility · time · cost/tokens), then **Received** /
+  **Returned** as readable key→value rows with the **full JSON behind a "Show raw" toggle** — never raw JSON by
+  default. Causal link (prev→hash) quiet at the foot. Idle (nothing selected) → a **run overview** (goal,
+  steps/duration/cost/agent, the reversibility mix, a Replay button). The old `StepDetail`/`DetailJson` from
+  `app/console/runs` is superseded here (kept exported for any legacy caller).
+- **Replay = narrated playback (warg-specific):** Replay drives the SAME right panel as a sentence-by-sentence
+  story — each step's `describeEvent()` reads as the playback narration. A quiet floating control bar pinned
+  bottom-center (Prev / Play / Next + "step n / N" + exit), a thin accent progress bar atop the right panel,
+  the active row washed + scrolled into view, ~2.2s a step so the prose is readable. Exiting leaves the last
+  step selected (the panel stays useful), not a blank timeline.
 - **Reverse = centered modal:** destructive confirm in a centered `Dialog` over the canvas (radius-surface,
   overlay shadow, dimmed backdrop) — symmetric, no stranded edge. Reuses the real reverse machinery
   (`ReverseRunBody`, presentation-agnostic so the legacy Sheet view still wraps the same body); dual-register
   kept (reverse-causal-order, "N steps will be reversed", per-step Compensable/Irreversible with the
   past-pivot point-of-no-return, inverse `→` lines in mono; Cancel neutral + Reverse N steps danger).
-- **Graph = centered overlay:** the visual dependency graph (nodes + edges + SVG arcs) opens in a centered
-  `Dialog` at canvas width — not a right drawer, not a text imitation in the body. (`CausalGraphView` default
-  visual variant; the `variant="console"` row form is retained for potential reuse but no longer rendered
-  inline.)
+- **Graph = legible causal map, centered overlay (`CausalDiagram`):** the previous gutter-of-bowed-arcs
+  (`CausalGraphView`) read as noise to a non-engineer, so the deep-dive uses a dedicated **`CausalDiagram`**
+  (console-only; marketing keeps `CausalGraphView` untouched). It states dependencies in PLAIN ENGLISH on a
+  spine: each step is a row (authored action label + reversibility dot), its dependencies are explicit
+  ("builds on step 2 · order 1005" — the shared entity is the "why"), the **point of no return** is a labelled
+  divider, and a small legend names the reversibility colors. One calm sentence at the top explains the map.
+  Opens in a centered `Dialog`. Reads top-to-bottom, not a generic flow diagram.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).
