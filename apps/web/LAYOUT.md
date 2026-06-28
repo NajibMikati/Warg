@@ -40,12 +40,13 @@ four tokens. **LOCKED — 12/10/6/full is the scale and the nesting law (child �
 │ full-ht  │ │ WHITE canvas, rounded-frame,   │ │ fixed)│
 │ chrome,  │ │ floats on the grey ground      │ │ float │
 │ search   │ └────────────────────────────────┘ └───────┘
-│ in header│        ↑ p-2 gutter + gap-2 seam; pb-12 bottom strip → Ask warg
-└──────────╵ · · · · · · · · · · · · · · · · · · · · [✦ Ask warg]
+│ in header│        ↑ p-2 gutter + gap-2 seam; pb-10 slim status strip
+└──────────╵ [? help] · · · · · · · · · · · · · · · · [✦ Ask warg]
 Floating: the full-height nav + the grey ground are ONE chrome (bg-shell-ground); the
 content canvas + the rail are WHITE rounded-frame panels that FLOAT on that ground —
 inset by the p-2 gutter, hairline border + faint resting shadow. The canvas + rail stop
-short of the bottom (pb-12) so Ask warg sits in the reclaimed strip below them.
+short of the bottom (pb-10) so a SLIM status strip clears below them — a quiet "?" help
+docked bottom-LEFT and Ask warg bottom-RIGHT (Linear's status bar).
 NO global top bar — identity + search live in the nav header (Linear §5).
 ```
 **RESOLVED — floating panels on the grey ground; the canvas + rail are rounded WHITE panels**
@@ -61,14 +62,17 @@ applies; shadows beyond the faint resting one are reserved for true overlays.
   no persistent theme control (theme is ⌘K + Settings → Appearance).
 - **Content:** the canvas (`bg-background`, `#FCFCFD`) is a WHITE panel that **floats** on the grey
   ground — `rounded-frame`, hairline border, faint resting shadow, inset by the p-2 gutter. It stops
-  short of the bottom (the wrapper's pb-12) so Ask warg's strip clears below it. The toolbar/list scroll
-  inside it.
+  short of the bottom (the wrapper's pb-10) so the slim status strip clears below it. The toolbar/list
+  scroll inside it.
+- **Status strip (Linear's status bar):** the slim `pb-10` band below the panels. Bottom-LEFT: a quiet
+  ghost **"?" help** (`ShellHelp` in `layout.tsx`) — an anchored `MenuPopover` with Documentation + the ⌘K
+  command palette, nearly invisible at rest. Bottom-RIGHT: **Ask warg**. Both sit at `bottom-2`.
 - **The warg agent (Linear's agent model — actor + conversational surface + settings home):** warg's
   agent is a first-class workspace **ACTOR**, not a corner chatbot. It has three seams, and the shell is
   built to RECEIVE it correctly (the agent itself ships in its own deliberate pass — do NOT improvise it):
   1. **Conversational surface — "Ask warg"** (`components/ask-warg.tsx`): a QUIET GHOST affordance docked
-     to the **shell's bottom-right corner** — the strip the shortened canvas + rail (pb-12) leave below
-     them (Linear's "Ask Linear") — an icon + "Ask warg" label with a
+     to the **shell's bottom-right corner** — the slim status strip the shortened canvas + rail (pb-10)
+     leave below them (Linear's "Ask Linear") — an icon + "Ask warg" label with a
      small history icon beside it, **no fill, no border, no resting shadow** (nearly invisible until
      wanted; not a filled pill). It pops out a floating **card** over the canvas (origin bottom-right,
      scale+fade, 200ms ease-out): `radius-surface`, soft overlay shadow, **expand / minimize / close**
@@ -102,10 +106,10 @@ applies; shadows beyond the faint resting one are reserved for true overlays.
   mobile <1024px drawer keeps its overlay shadow). **RESOLVED — the rail appears ONLY on screens with real per-row
   detail (Approvals, Runs, Agents); Costs / Checkpoints / Reversals are full-width. Consistency means
   the rail is *identical when it appears*, not that it always appears.**
-- **Gutter + seam + bottom strip:** the `p-2` gutter floats the white panels on the grey ground; `gap-2`
-  is the seam between the canvas and the rail; `pb-12` shortens the canvas + rail so Ask warg's strip
-  clears below them. The Settings sub-nav carries `border-r` (it sits inside the chrome, before the
-  floating canvas).
+- **Gutter + seam + status strip:** the `p-2` gutter floats the white panels on the grey ground; `gap-2`
+  is the seam between the canvas and the rail; `pb-10` shortens the canvas + rail so the slim status strip
+  (bottom-left "?" help, bottom-right Ask warg) clears below them. The Settings sub-nav carries `border-r`
+  (it sits inside the chrome, before the floating canvas).
 
 ### 1.3 Elevation (luminance first — DESIGN §6)
 The nav + grey ground are one chrome (`bg-shell-ground`); the content canvas + rail are WHITE

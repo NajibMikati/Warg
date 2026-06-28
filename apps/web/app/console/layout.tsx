@@ -36,6 +36,8 @@ import {
   CaretLineRight,
   CaretRight,
   MagnifyingGlass,
+  Question,
+  BookOpen,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
 import {
@@ -44,6 +46,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { MenuPopover, MenuGroup, MenuItem } from "@/components/console/menu";
 import { AskWarg } from "@/components/ask-warg";
 import { CommandMenu } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
@@ -95,8 +98,9 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
   // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
   // ground — inset by the p-2 gutter, rounded on every corner (rounded-frame), with a
   // hairline border + a faint resting shadow. The canvas + rail (tiers 2 & 3) stop short of
-  // the bottom (pb-12) so Ask warg sits in the reclaimed strip below them, not over content.
-  // There is no global top bar: search + identity live in the sidebar header.
+  // the bottom (pb-10) so the SLIM status strip below them holds the quiet "?" help (left)
+  // and Ask warg (right) — Linear's status bar. No global top bar: search + identity live
+  // in the sidebar header.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
@@ -106,10 +110,10 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
           page would unmount → unregister its rail → remount, an infinite loop).
           Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
           The p-2 gutter floats the white panels on the grey ground; gap-2 is the seam
-          between the canvas and the rail; pb-12 leaves the bottom strip for Ask warg.
+          between the canvas and the rail; pb-10 leaves the SLIM status strip below.
           The ONLY variable is the whitespace inside the canvas (§4 rail = the one
           polymorphic slot, §1.2 dock). */}
-      <div className="flex min-h-0 flex-1 gap-2 p-2 pb-12">
+      <div className="flex min-h-0 flex-1 gap-2 p-2 pb-10">
         <div className="relative flex min-h-0 flex-1">
           <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_2px_10px_-4px_rgb(0_0_0_/_0.08),0_1px_3px_-1px_rgb(0_0_0_/_0.04)]">
             {children}
@@ -117,9 +121,55 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
         </div>
         <RailSlot />
       </div>
-      {/* Ask warg — anchored to the shell's bottom-right corner, in the strip the
-          shortened panels leave below them (Linear's "Ask Linear" placement). */}
+      {/* The status strip (Linear): a quiet "?" help docked bottom-LEFT, the Ask warg
+          conversational affordance bottom-RIGHT — both in the slim reclaimed strip. */}
+      <ShellHelp />
       <AskWarg />
+    </div>
+  );
+}
+
+/* The quiet "?" help, docked to the shell's bottom-left — Linear's status-strip help.
+ * Opens a small anchored menu (Documentation + the ⌘K command palette). Ghost at rest,
+ * nearly invisible until wanted. */
+function ShellHelp() {
+  const fireCommand = () =>
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+    );
+  return (
+    <div className="absolute bottom-2 left-3 z-30">
+      <MenuPopover
+        side="top"
+        align="start"
+        sideOffset={6}
+        searchable={false}
+        trigger={
+          <button
+            type="button"
+            aria-label="Help"
+            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <Question size={16} />
+          </button>
+        }
+      >
+        <MenuGroup>
+          <MenuItem
+            label="Documentation"
+            leading={<BookOpen size={15} className="text-muted" />}
+            onSelect={() => {
+              window.location.href = "/docs";
+            }}
+          />
+          <MenuItem
+            label="Commands & search"
+            leading={<MagnifyingGlass size={15} className="text-muted" />}
+            trailing={{ kind: "key", keys: "⌘K" }}
+            onSelect={fireCommand}
+          />
+        </MenuGroup>
+      </MenuPopover>
     </div>
   );
 }

@@ -97,7 +97,7 @@ export function AskWarg() {
   };
 
   return (
-    <div ref={wrapRef} className="absolute bottom-3 right-4 z-30">
+    <div ref={wrapRef} className="absolute bottom-2 right-4 z-30">
       {/* Pop-out panel — anchored to the corner, grows up-left from the trigger. */}
       <div
         ref={panelRef}
