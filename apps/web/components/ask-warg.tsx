@@ -10,7 +10,8 @@
  * __governance__/System actor. This file is only the conversational shell.
  *
  * Trigger — a QUIET ghost affordance (icon + "Ask warg" + a history icon) docked to the
- * content's bottom-right corner, no fill/border/resting-shadow (Linear's "Ask Linear").
+ * shell's bottom-right corner (the strip the shortened canvas + rail leave below them),
+ * no fill/border/resting-shadow (Linear's "Ask Linear").
  * It POPS OUT a floating CARD over the canvas, anchored to that corner: transform-origin
  * bottom-right, scale + fade, 200ms strong ease-out. The card is its own window —
  * radius-surface, soft overlay shadow (the one allowed resting shadow, DESIGN §6), with
@@ -96,7 +97,7 @@ export function AskWarg() {
   };
 
   return (
-    <div ref={wrapRef} className="absolute bottom-2 right-3 z-30">
+    <div ref={wrapRef} className="absolute bottom-3 right-4 z-30">
       {/* Pop-out panel — anchored to the corner, grows up-left from the trigger. */}
       <div
         ref={panelRef}
@@ -236,7 +237,7 @@ export function AskWarg() {
         </form>
       </div>
 
-      {/* Trigger — a QUIET ghost affordance docked to the content's bottom-right corner
+      {/* Trigger — a QUIET ghost affordance docked to the shell's bottom-right corner
           (Linear's "Ask Linear"): an icon + label button with a small history icon beside
           it. No fill, no border, no resting shadow — nearly invisible until wanted. */}
       <div className="flex items-center gap-0.5">
