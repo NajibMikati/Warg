@@ -24,6 +24,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Sparkle,
   X,
@@ -40,17 +41,42 @@ type Msg = { role: "user" | "warg"; text: string };
 const SUGGESTIONS = [
   "Summarize today's approvals",
   "Which runs were tampered with?",
-  "Explain the last reversal",
+  "What's costing the most?",
 ];
 
-const COMING_SOON =
-  "The warg assistant isn't wired up yet — this is a preview of where it'll live. Ask away once it's connected.";
+/** Derive the page the user is on (and any run id) so "explain this" has context. */
+function pageContext(pathname: string | null): { page?: string; runId?: string } {
+  if (!pathname) return {};
+  const runMatch = pathname.match(/\/runs\/([^/?]+)/);
+  const PAGES: [string, string][] = [
+    ["/console/monitor/runs/", "Run detail"],
+    ["/console/monitor/runs", "Runs"],
+    ["/console/monitor/approvals", "Approvals"],
+    ["/console/monitor/agents", "Agents"],
+    ["/console/monitor/costs", "Costs"],
+    ["/console/monitor", "Activity"],
+    ["/console/governance/rules", "Rules"],
+    ["/console/governance/tiers", "Trust tiers"],
+    ["/console/governance/activity", "Rule activity"],
+    ["/console/reversibility", "Reversals"],
+    ["/console/integrity", "Checkpoints"],
+    ["/console/settings", "Settings"],
+    ["/console", "Overview"],
+  ];
+  const page = PAGES.find(([p]) => pathname.startsWith(p))?.[1];
+  return {
+    ...(page ? { page } : {}),
+    ...(runMatch ? { runId: decodeURIComponent(runMatch[1]) } : {}),
+  };
+}
 
 export function AskWarg() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [busy, setBusy] = useState(false);
 
   // Minimize hides the card but keeps the thread; close resets it for a fresh start.
   const minimize = () => setOpen(false);
@@ -87,13 +113,34 @@ export function AskWarg() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+  }, [messages, busy]);
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const t = text.trim();
-    if (!t) return;
-    setMessages((m) => [...m, { role: "user", text: t }, { role: "warg", text: COMING_SOON }]);
+    if (!t || busy) return;
+    const next: Msg[] = [...messages, { role: "user", text: t }];
+    setMessages(next);
     setInput("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: next, context: pageContext(pathname) }),
+      });
+      const data = (await res.json()) as { text?: string };
+      setMessages((m) => [
+        ...m,
+        { role: "warg", text: data.text?.trim() || "Sorry — I had trouble answering that." },
+      ]);
+    } catch {
+      setMessages((m) => [
+        ...m,
+        { role: "warg", text: "I couldn't reach the server. Try again in a moment." },
+      ]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -162,11 +209,9 @@ export function AskWarg() {
                   <button
                     key={s}
                     type="button"
-                    onClick={() => {
-                      setInput(s);
-                      inputRef.current?.focus();
-                    }}
-                    className="rounded-control border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                    onClick={() => void send(s)}
+                    disabled={busy}
+                    className="rounded-control border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                   >
                     {s}
                   </button>
@@ -200,6 +245,15 @@ export function AskWarg() {
                   </div>
                 </div>
               ))}
+              {busy && (
+                <div className="flex justify-start">
+                  <div className="flex items-center gap-1 rounded-surface bg-foreground/[0.05] px-3 py-2.5">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted" />
+                  </div>
+                </div>
+              )}
               <div ref={endRef} />
             </div>
           )}
@@ -228,7 +282,7 @@ export function AskWarg() {
           />
           <button
             type="submit"
-            disabled={!input.trim()}
+            disabled={!input.trim() || busy}
             aria-label="Send"
             className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control bg-accent text-white outline-none transition-[background-color,opacity] duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 motion-safe:active:scale-[0.98]"
           >
