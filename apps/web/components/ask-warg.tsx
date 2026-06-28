@@ -150,8 +150,8 @@ export function AskWarg() {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-accent/10 text-accent">
-                <Sparkle size={20} weight="fill" />
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-foreground/[0.05] text-muted">
+                <Sparkle size={20} weight="regular" />
               </span>
               <h2 className="mt-3 text-[14px] font-semibold text-foreground">Ask warg</h2>
               <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">
@@ -251,7 +251,7 @@ export function AskWarg() {
             open ? "text-foreground" : "text-muted hover:text-foreground",
           )}
         >
-          <Sparkle size={14} weight="fill" className="text-accent/80" />
+          <Sparkle size={14} weight="regular" className="text-current" />
           Ask warg
         </button>
         <button
