@@ -1,24 +1,22 @@
 "use client";
 
 /*
- * CAUSAL DIAGRAM (deep-dive) — a LEGIBLE dependency view for one run, built for a
- * non-engineer to read top-to-bottom: "this step built on that earlier step,
- * because they touched the same order / refund / record." The previous gutter-of-
- * bowed-arcs read as noise; this is explicit instead — each step is a row on a
- * spine, its dependencies are stated in plain English ("builds on step 2 · order
- * 1005"), and the point-of-no-return is a labelled divider. Reads like the rest of
- * the console (StatusGlyph grammar, one accent, hairlines) — NOT a generic flow
- * diagram. Marketing keeps its own CausalGraphView; this is console-only.
+ * CAUSAL DIAGRAM (deep-dive) — a polished node-link view of one run's causal
+ * structure, built for a non-engineer to read top-to-bottom. Steps are clean node
+ * CARDS on a connector spine; smooth bezier arcs in the left gutter draw each
+ * dependency (which earlier step a step built on); the entity that links them
+ * (order, refund, record) is named on the card ("needs order 1005"); the
+ * point-of-no-return is a labelled lane. One accent, hairlines, the reversibility
+ * color scale. Console-only — marketing keeps its own CausalGraphView.
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowBendDownRight, Lock } from "@phosphor-icons/react";
+import { Lock } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import type { Reversibility } from "@/components/badges";
 import type { Graph } from "../../../causal-graph";
 
-/** Reversibility class → the spine dot color + its plain label. */
 const CLASS_DOT: Record<Reversibility, string> = {
   idempotent: "bg-verified",
   reversible: "bg-verified",
@@ -33,9 +31,15 @@ const CLASS_LABEL: Record<Reversibility, string> = {
   pivot: "Pivot",
   irreversible: "Irreversible",
 };
+/** CSS custom-property name per class, for SVG fill/stroke. */
+const CLASS_VAR: Record<Reversibility, string> = {
+  idempotent: "--verified",
+  reversible: "--verified",
+  compensable: "--accent",
+  pivot: "--pending",
+  irreversible: "--muted",
+};
 
-/** A handful of actions read better with an authored label; everything else is
- *  just the tool name spaced out and sentence-cased. */
 const ACTION_LABEL: Record<string, string> = {
   llm_completion: "Model decision",
   lookup_order: "Look up order",
@@ -54,8 +58,6 @@ function actionLabel(key: string): string {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Action";
 }
 
-/** "order:1005" → "order 1005"; "txn:refund_x" → "transaction refund_x". The via
- *  is the shared identifier that links two steps (the "why" of the dependency). */
 const VIA_PREFIX: Record<string, string> = {
   order: "order",
   customer: "customer",
@@ -71,6 +73,11 @@ function humanVia(via: string): string {
   if (label && rest.length) return `${label} ${rest.join(" ")}`;
   return via.replace(/:/g, " ");
 }
+
+const ROW_H = 70;
+const LANE_W = 13;
+const MAX_LANES = 5;
+const CARD_GAP = 22;
 
 export function CausalDiagram({ sessionId }: { sessionId: string }) {
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -93,28 +100,43 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
     };
   }, [sessionId]);
 
-  // Forward run only (compensations excluded), in causal order.
   const nodes = useMemo(
     () => (graph ? graph.nodes.filter((n) => !n.is_compensation) : []),
     [graph],
   );
-  const orderOf = useMemo(
-    () => new Map(nodes.map((n, i) => [n.event_id, i])),
-    [nodes],
-  );
+  const orderOf = useMemo(() => new Map(nodes.map((n, i) => [n.event_id, i])), [nodes]);
 
-  // For each node, the earlier steps it builds on: { step (1-based), via }.
-  const depsByNode = useMemo(() => {
-    const map = new Map<string, { step: number; via: string }[]>();
+  // Arc edges: earlier (from) → later (to), greedily lane-assigned so they don't overlap.
+  const laned = useMemo(() => {
+    if (!graph) return [] as { from: number; to: number; lane: number }[];
+    const edges = graph.edges
+      .map((e) => ({ from: orderOf.get(e.from), to: orderOf.get(e.to) }))
+      .filter((e): e is { from: number; to: number } => e.from !== undefined && e.to !== undefined)
+      .sort((a, b) => Math.min(a.from, a.to) - Math.min(b.from, b.to));
+    const laneEnds: number[] = [];
+    return edges.map((e) => {
+      const lo = Math.min(e.from, e.to);
+      const hi = Math.max(e.from, e.to);
+      let lane = laneEnds.findIndex((end) => end < lo);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(hi);
+      } else {
+        laneEnds[lane] = hi;
+      }
+      return { from: e.from, to: e.to, lane: Math.min(lane, MAX_LANES - 1) };
+    });
+  }, [graph, orderOf]);
+
+  // Per node: the distinct linking entities of its incoming dependencies.
+  const needsByNode = useMemo(() => {
+    const map = new Map<string, string[]>();
     if (!graph) return map;
     for (const e of graph.edges) {
-      const to = orderOf.get(e.to);
-      const from = orderOf.get(e.from);
-      if (to === undefined || from === undefined) continue;
+      if (orderOf.get(e.from) === undefined || orderOf.get(e.to) === undefined) continue;
+      const via = humanVia(e.via);
       const list = map.get(e.to) ?? [];
-      if (!list.some((d) => d.step === from + 1)) {
-        list.push({ step: from + 1, via: humanVia(e.via) });
-      }
+      if (!list.includes(via)) list.push(via);
       map.set(e.to, list);
     }
     return map;
@@ -133,28 +155,33 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
   }, [nodes]);
 
   if (loading) {
-    return <div className="px-2 py-10 text-center text-[12.5px] text-muted">Building the causal map…</div>;
+    return <div className="px-2 py-12 text-center text-[12.5px] text-muted">Building the causal map…</div>;
   }
   if (!graph || nodes.length === 0) {
     return (
-      <div className="px-2 py-10 text-center text-[12.5px] text-muted">
+      <div className="px-2 py-12 text-center text-[12.5px] text-muted">
         No causal structure to show for this run yet.
       </div>
     );
   }
 
+  const maxLane = laned.length ? Math.max(...laned.map((l) => l.lane)) : 0;
+  const spineX = 16 + maxLane * LANE_W;
+  const cardLeft = spineX + CARD_GAP;
+  const height = nodes.length * ROW_H;
+  const y = (i: number) => i * ROW_H + ROW_H / 2;
+
   return (
     <div>
-      {/* What this is — one calm sentence, so the diagram explains itself. */}
+      {/* One calm sentence so the diagram explains itself. */}
       <p className="mb-4 max-w-prose text-[12.5px] leading-relaxed text-muted">
         Each step and the earlier step it built on (they touched the same order, refund, or record).
         After the <span className="font-medium text-pending">point of no return</span>, the run can no
         longer be cleanly undone.
       </p>
 
-      {/* Legend — only the classes that actually appear. */}
       {classesPresent.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {classesPresent.map((c) => (
             <span key={c} className="flex items-center gap-1.5 text-[11px] text-muted">
               <span className={cn("h-2 w-2 rounded-full", CLASS_DOT[c])} />
@@ -164,64 +191,110 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
         </div>
       )}
 
-      {/* The spine: steps top-to-bottom, dependencies stated under each. */}
-      <ol className="relative ml-1">
-        <span aria-hidden className="pointer-events-none absolute left-[5px] top-3 bottom-3 w-px bg-border" />
+      <div className="relative" style={{ height }}>
+        {/* Spine + dependency arcs (left gutter). */}
+        <svg
+          width={spineX + 6}
+          height={height}
+          className="pointer-events-none absolute left-0 top-0"
+          aria-hidden
+        >
+          <defs>
+            <marker id="cd-arrow" markerWidth="7" markerHeight="7" refX="4.5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="rgb(var(--border-strong))" />
+            </marker>
+          </defs>
+          {/* Spine */}
+          <line
+            x1={spineX}
+            y1={y(0)}
+            x2={spineX}
+            y2={y(nodes.length - 1)}
+            stroke="rgb(var(--border))"
+            strokeWidth={1.5}
+          />
+          {/* Arcs: bow LEFT of the spine, one lane each. */}
+          {laned.map((e, i) => {
+            const y1 = y(e.from);
+            const y2 = y(e.to);
+            const bow = spineX - 8 - e.lane * LANE_W;
+            return (
+              <path
+                key={i}
+                d={`M ${spineX} ${y1} C ${bow} ${y1}, ${bow} ${y2}, ${spineX} ${y2}`}
+                fill="none"
+                stroke="rgb(var(--border-strong))"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                markerEnd="url(#cd-arrow)"
+              />
+            );
+          })}
+          {/* Node markers on the spine (ring punches through the spine). */}
+          {nodes.map((n, i) => (
+            <g key={n.event_id}>
+              <circle cx={spineX} cy={y(i)} r={6} fill="rgb(var(--card))" />
+              <circle cx={spineX} cy={y(i)} r={4} fill={`rgb(var(${CLASS_VAR[n.classification]}))`} />
+            </g>
+          ))}
+        </svg>
+
+        {/* Point-of-no-return lane. */}
+        {pivotOrder > 0 && (
+          <div
+            className="absolute right-0 z-10 flex items-center gap-2"
+            style={{ top: pivotOrder * ROW_H + 4, left: cardLeft }}
+          >
+            <Lock size={11} weight="fill" className="shrink-0 text-pending" />
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-pending">
+              Point of no return
+            </span>
+            <span className="h-px flex-1 bg-pending/30" />
+          </div>
+        )}
+
+        {/* Node cards. */}
         {nodes.map((n, i) => {
-          const deps = depsByNode.get(n.event_id) ?? [];
-          const isPivot = pivotOrder >= 0 && i === pivotOrder;
+          const needs = needsByNode.get(n.event_id) ?? [];
           return (
-            <li key={n.event_id} className="relative">
-              {isPivot && (
-                <div className="my-2 flex items-center gap-2 pl-5">
-                  <Lock size={12} weight="fill" className="text-pending" />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-pending">
-                    Point of no return
-                  </span>
-                  <span className="h-px flex-1 bg-pending/30" />
-                </div>
-              )}
-              <div className="relative flex gap-3 py-2">
-                {/* Spine dot + step number */}
-                <span
-                  className={cn(
-                    "relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-card",
-                    CLASS_DOT[n.classification],
-                  )}
-                />
+            <div
+              key={n.event_id}
+              className="absolute flex items-center"
+              style={{ top: i * ROW_H, height: ROW_H, left: cardLeft, right: 0 }}
+            >
+              <div className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150 hover:border-border-strong">
+                <span className="w-12 shrink-0 text-[11px] tabular-nums text-faint">Step {i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="text-[11px] tabular-nums text-faint">Step {i + 1}</span>
-                    <span className="text-[13px] font-medium text-foreground">
-                      {actionLabel(n.action_type)}
-                    </span>
-                    <span className="text-[11.5px] text-muted">{CLASS_LABEL[n.classification]}</span>
+                  <div className="truncate text-[13px] font-medium text-foreground">
+                    {actionLabel(n.action_type)}
                   </div>
-                  {deps.length > 0 ? (
-                    <div className="mt-1 flex flex-col gap-0.5">
-                      {deps.map((d, k) => (
+                  {needs.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+                      <span className="text-faint">needs</span>
+                      {needs.slice(0, 3).map((v) => (
                         <span
-                          key={k}
-                          className="flex items-center gap-1.5 text-[12px] text-secondary"
+                          key={v}
+                          className="rounded bg-foreground/[0.05] px-1.5 py-0.5 text-muted"
                         >
-                          <ArrowBendDownRight size={12} className="shrink-0 text-faint" />
-                          builds on <span className="font-medium text-foreground">step {d.step}</span>
-                          <span className="text-faint">·</span>
-                          <span className="text-muted">{d.via}</span>
+                          {v}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <span className="mt-1 block text-[12px] text-faint">
-                      {i === 0 ? "Where the run starts" : "Independent — depends on nothing earlier"}
-                    </span>
+                    <div className="mt-1 text-[11px] text-faint">
+                      {i === 0 ? "Where the run starts" : "Independent of earlier steps"}
+                    </div>
                   )}
                 </div>
+                <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
+                  <span className={cn("h-2 w-2 rounded-full", CLASS_DOT[n.classification])} />
+                  {CLASS_LABEL[n.classification]}
+                </span>
               </div>
-            </li>
+            </div>
           );
         })}
-      </ol>
+      </div>
     </div>
   );
 }

@@ -277,10 +277,13 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   (mono) · "chain broke here" (red) on the broken step only. A continuous hairline behind the glyph column is
   the connector spine; the glyphs read as nodes on it. No card per step, no "Completed/Verified" pill on
   every row. There is exactly ONE list — the duplicate inline causal-node list is gone (Graph is an overlay).
-- **Two-column canvas (Linear issue-view model):** the deep-dive is a TWO-COLUMN surface — the flowing step
-  timeline fills the LEFT (`flex-1`), a **persistent detail column fills the RIGHT** (`w-[400px]`, `border-l`,
-  fills height). This is the fix for stranded white: leftover width is the detail's home, never a gap mid-row.
-  Below `lg` the right column drops and the detail expands inline under the active row instead (`lg:hidden`).
+- **Two-column canvas, ONE page (Linear issue-view model):** the deep-dive is a TWO-COLUMN surface — the
+  step timeline fills the LEFT (`flex-1`), a **persistent detail column fills the RIGHT** (`w-[400px]`, fills
+  height). It is NOT a bolted-on third tier: NO hard `border-l` divider — just a soft `bg-surface` zone wash
+  so the detail reads as part of one continuous page. Reduced padding (`px-6`) keeps whitespace tight. Rows
+  fill the width: plain-English lead (flex) on the left, a right-aligned metadata cluster (reversibility ·
+  tool · per-step cost · time) packed to the edge. Below `lg` the right column drops and the detail expands
+  inline under the active row (`lg:hidden`).
 - **Step detail = plain-English first, JSON last (`StepPanel`):** the right panel reads like SENTENCES, not a
   JSON dump. Lead = `describeEvent()` (what the agent did, in prose) + `impactLine()` (the money/order wedge,
   mono). Then a slim integrity verdict line (Verified / Tampered + the break reason in red), model/tool
@@ -299,13 +302,12 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   (`ReverseRunBody`, presentation-agnostic so the legacy Sheet view still wraps the same body); dual-register
   kept (reverse-causal-order, "N steps will be reversed", per-step Compensable/Irreversible with the
   past-pivot point-of-no-return, inverse `→` lines in mono; Cancel neutral + Reverse N steps danger).
-- **Graph = legible causal map, centered overlay (`CausalDiagram`):** the previous gutter-of-bowed-arcs
-  (`CausalGraphView`) read as noise to a non-engineer, so the deep-dive uses a dedicated **`CausalDiagram`**
-  (console-only; marketing keeps `CausalGraphView` untouched). It states dependencies in PLAIN ENGLISH on a
-  spine: each step is a row (authored action label + reversibility dot), its dependencies are explicit
-  ("builds on step 2 · order 1005" — the shared entity is the "why"), the **point of no return** is a labelled
-  divider, and a small legend names the reversibility colors. One calm sentence at the top explains the map.
-  Opens in a centered `Dialog`. Reads top-to-bottom, not a generic flow diagram.
+- **Graph = polished node-link diagram, centered overlay (`CausalDiagram`):** console-only (marketing keeps
+  `CausalGraphView`). Steps are clean node CARDS on a connector spine; smooth bezier arcs in the left gutter
+  draw each dependency (greedy lane assignment so they never overlap, arrowheads point to the dependent step);
+  the linking entity is named on the card ("needs order 1005"); the **point of no return** is a labelled lane;
+  a legend names the reversibility colors; one calm sentence explains it. Reversibility uses its color scale
+  (SVG fill via CSS vars). Reads top-to-bottom, professional, not the old arc-gutter noise.
 
 ### Agents
 - **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).

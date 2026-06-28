@@ -131,7 +131,7 @@ export function AskWarg() {
       const data = (await res.json()) as { text?: string };
       setMessages((m) => [
         ...m,
-        { role: "warg", text: data.text?.trim() || "Sorry — I had trouble answering that." },
+        { role: "warg", text: data.text?.trim() || "Sorry, I had trouble answering that." },
       ]);
     } catch {
       setMessages((m) => [

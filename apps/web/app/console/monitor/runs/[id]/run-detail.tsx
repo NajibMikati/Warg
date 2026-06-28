@@ -178,8 +178,8 @@ export function RunDetail({
     <div className="flex min-h-0 flex-1">
       {/* ── LEFT: integrity header + the step timeline (fills, scrolls) ────── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* INTEGRITY HEADER (primary) — plain text on the page ground, no banner. */}
-        <div className="shrink-0 px-8 pb-4 pt-6">
+        {/* INTEGRITY HEADER (primary): plain text on the page ground, no banner. */}
+        <div className="shrink-0 px-6 pb-4 pt-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
               <StatusGlyph
@@ -231,9 +231,9 @@ export function RunDetail({
           )}
         </div>
 
-        {/* THE TIMELINE — ONE flowing list on a connector spine. LEFT-PACKED:
-            glyph · step n · plain-English lead · quiet trailing cluster. */}
-        <div className="min-h-0 flex-1 overflow-auto px-8 pb-10">
+        {/* THE TIMELINE: ONE flowing list on a connector spine. The row fills the
+            width: glyph · step n · plain-English lead (flex) · right metadata cluster. */}
+        <div className="min-h-0 flex-1 overflow-auto px-6 pb-8">
           <div className="relative">
             <span
               aria-hidden
@@ -256,7 +256,7 @@ export function RunDetail({
                       selected={active}
                       ariaCurrent={active}
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         <span className="grid w-4 shrink-0 place-items-center">
                           <StatusGlyph state={eventGlyph(valid)} dense tooltip={false} />
                         </span>
@@ -265,30 +265,37 @@ export function RunDetail({
                         </span>
                         <span
                           className={cn(
-                            "min-w-0 truncate text-[13px]",
+                            "min-w-0 flex-1 truncate text-[13px]",
                             broken ? "font-medium text-tampered" : "text-secondary",
                           )}
                         >
                           {stepSummary(e)}
                         </span>
-                        {planStep && (
-                          <PillLabel
-                            label={CLASS_LABEL[planStep.classification]}
-                            dotClassName={CLASS_DOT[planStep.classification]}
-                            className="shrink-0"
-                          />
-                        )}
-                        <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-faint">
-                          {fmtClock(e.timestamp)}
-                        </span>
-                        <span className="shrink-0 font-mono text-[11.5px] text-muted">
-                          {e.tool_name ?? e.action_type}
-                        </span>
-                        {broken && (
-                          <span className="shrink-0 text-[12px] font-medium text-tampered">
-                            chain broke here
+                        {/* Right metadata cluster: fills the row to the edge (Linear). */}
+                        <div className="flex shrink-0 items-center gap-3 pl-2">
+                          {broken && (
+                            <span className="text-[12px] font-medium text-tampered">
+                              chain broke here
+                            </span>
+                          )}
+                          {planStep && (
+                            <PillLabel
+                              label={CLASS_LABEL[planStep.classification]}
+                              dotClassName={CLASS_DOT[planStep.classification]}
+                            />
+                          )}
+                          <span className="font-mono text-[11.5px] text-muted">
+                            {e.tool_name ?? e.action_type}
                           </span>
-                        )}
+                          {eventCost(e) && (
+                            <span className="w-14 text-right font-mono text-[11.5px] tabular-nums text-faint">
+                              {fmtUsd(eventCost(e)!.costUsd)}
+                            </span>
+                          )}
+                          <span className="w-16 text-right font-mono text-[11.5px] tabular-nums text-faint">
+                            {fmtClock(e.timestamp)}
+                          </span>
+                        </div>
                       </div>
                     </ListRow>
 
@@ -318,8 +325,9 @@ export function RunDetail({
         </div>
       </div>
 
-      {/* ── RIGHT: the persistent detail column (lg+) — fills the canvas ───── */}
-      <aside className="hidden w-[400px] shrink-0 flex-col border-l border-border lg:flex">
+      {/* ── RIGHT: the persistent detail column (lg+). NOT a bolted-on tier: no
+            hard divider, just a soft zone wash so it reads as part of ONE page. ── */}
+      <aside className="hidden w-[400px] shrink-0 flex-col bg-surface lg:flex">
         {replaying && (
           <div className="h-0.5 shrink-0 bg-border">
             <div
@@ -478,7 +486,7 @@ function StepPanel({
       <div
         className={cn(
           "flex items-center gap-2 border-b border-border px-4 py-3",
-          !embedded && "sticky top-0 z-10 bg-background",
+          !embedded && "sticky top-0 z-10 bg-surface",
         )}
       >
         <span className="text-[12px] font-medium tabular-nums text-muted">
@@ -638,7 +646,7 @@ function RunOverview({
       <p className="text-[12.5px] leading-relaxed text-muted">
         {tampered
           ? `This run's chain broke at step ${integ.step}. Select that step to see how.`
-          : "Select a step to inspect what the agent did — or play the run back from the top."}
+          : "Select a step to inspect what the agent did, or play the run back from the top."}
       </p>
 
       <Button variant="neutral" size="sm" onClick={onReplay} className="self-start">
@@ -721,7 +729,7 @@ function DataBlock({ title, value }: { title: string; value: unknown }) {
 }
 
 function fmtValue(v: unknown): string {
-  if (v === null || v === undefined) return "—";
+  if (v === null || v === undefined) return "n/a";
   if (typeof v === "object") return Array.isArray(v) ? `[${v.length} items]` : "{ … }";
   if (typeof v === "boolean") return v ? "yes" : "no";
   return String(v);
