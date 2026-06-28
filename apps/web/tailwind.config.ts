@@ -32,7 +32,9 @@ const config: Config = {
         subtle: "rgb(var(--surface) / <alpha-value>)", // alias of bg-subtle
         card: "rgb(var(--card) / <alpha-value>)", // bg-surface (raised white)
         inset: "rgb(var(--inset) / <alpha-value>)", // bg-inset
-        "shell-ground": "rgb(var(--shell-ground) / <alpha-value>)", // app ground behind the floating content panel
+        "shell-ground": "rgb(var(--shell-ground) / <alpha-value>)", // app ground / nav fill
+        "hairline-rail": "rgb(var(--hairline-rail) / <alpha-value>)", // content→rail divider (#E0E0E0)
+        "selected-nav": "rgb(var(--selected-nav) / <alpha-value>)", // active nav row fill (#3C3C3D)
         border: "rgb(var(--border) / <alpha-value>)",
         "border-strong": "rgb(var(--border-strong) / <alpha-value>)",
         foreground: "rgb(var(--foreground) / <alpha-value>)",

@@ -91,12 +91,14 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     return () => window.removeEventListener("keydown", onKey);
   }, [hasPanel, togglePanel]);
 
-  // Linear-style floating panes. The full-height nav and the grey ground share ONE chrome
-  // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
-  // ground — inset by the p-2 gutter, rounded on every corner (rounded-frame), with a
-  // hairline border + a faint resting shadow. The canvas + rail (tiers 2 & 3) stop short of
-  // the bottom (pb-12) so Ask warg sits in the reclaimed strip below them, not over content.
-  // There is no global top bar: search + identity live in the sidebar header.
+  // Flat hairline-separated shell (measured from Linear's main app — LAYOUT.md §1.2/§1.3).
+  // The GROUND (#ECECEC, bg-shell-ground) is the base layer; the nav IS that ground (flat, a
+  // 1px #DCDCDC right border, no shadow). The CONTENT panel (#FBFBFB) sits on the ground with
+  // an 8px top strip (pt-2), a 12px top-left radius, a 1px #DCDCDC top border, and NO shadow —
+  // flush-left to the nav hairline. The RAIL (#FBFBFB) is divided from content by a 1px #E0E0E0
+  // left border. A thin ground margin shows at the far-right (pr-2). Separation is hairlines +
+  // the fill difference; drop shadows are reserved for true overlays. No global top bar:
+  // search + identity live in the sidebar header.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
       <Rail pathname={pathname} />
@@ -105,13 +107,14 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
       {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
           page would unmount → unregister its rail → remount, an infinite loop).
           Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
-          The p-2 gutter floats the white panels on the grey ground; gap-2 is the seam
-          between the canvas and the rail; pb-12 leaves the bottom strip for Ask warg.
-          The ONLY variable is the whitespace inside the canvas (§4 rail = the one
-          polymorphic slot, §1.2 dock). */}
-      <div className="flex min-h-0 flex-1 gap-2 p-2 pb-12">
+          pt-2 reveals the 8px ground strip above the panel; pr-2 leaves the thin ground
+          margin at the far-right; the content panel is flush-left to the nav hairline (no
+          gutter) and the rail butts flush to content (its border-l is the seam); pb-12
+          leaves the bottom strip for Ask warg. The ONLY variable is the whitespace inside
+          the canvas (§4 rail = the one polymorphic slot, §1.2 dock). */}
+      <div className="flex min-h-0 flex-1 pt-2 pr-2 pb-12">
         <div className="relative flex min-h-0 flex-1">
-          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]">
+          <main className="min-h-0 flex-1 overflow-hidden rounded-tl-frame border-t border-border bg-background">
             {children}
           </main>
         </div>
@@ -212,7 +215,7 @@ function Rail({ pathname }: { pathname: string }) {
 
   const expanded = mode === "expanded" || (mode === "hover" && hovering);
   const overlay = mode !== "expanded"; // floating panel that does not reflow content
-  const footprint = mode === "expanded" ? "w-[228px]" : "w-[64px]";
+  const footprint = mode === "expanded" ? "w-[235px]" : "w-[64px]";
 
   return (
     <aside className={cn("relative z-30 shrink-0", footprint)}>
@@ -220,11 +223,12 @@ function Rail({ pathname }: { pathname: string }) {
         onMouseEnter={() => mode === "hover" && setHovering(true)}
         onMouseLeave={() => setHovering(false)}
         className={cn(
-          "flex h-full flex-col bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
-          // Flush into the grey ground when docked; a hairline edge only when it
-          // floats over the canvas as an overlay (hover / collapsed modes).
-          overlay ? "absolute inset-y-0 left-0 border-r border-border" : "w-full",
-          expanded ? "w-[228px]" : "w-[64px]",
+          "flex h-full flex-col border-r border-border bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
+          // The nav is the ground color with a 1px #DCDCDC right border at all times (the
+          // nav↔content hairline). A soft shadow appears only when it floats over the canvas
+          // as an overlay (hover / collapsed modes).
+          overlay ? "absolute inset-y-0 left-0" : "w-full",
+          expanded ? "w-[235px]" : "w-[64px]",
           overlay && expanded && "shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)]",
         )}
       >
@@ -453,7 +457,7 @@ function RailItem({
     "flex h-7 items-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
     expanded ? "gap-2.5 px-2" : "justify-center px-0",
     active
-      ? "bg-foreground/[0.07] font-medium text-foreground"
+      ? "bg-selected-nav font-medium text-white"
       : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
   );
   const inner = (
@@ -510,7 +514,7 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
             className={cn(
               "relative flex h-7 items-center justify-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
               active
-                ? "bg-foreground/[0.07] text-foreground"
+                ? "bg-selected-nav text-white"
                 : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
             )}
           >
@@ -617,7 +621,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
               className={cn(
                 "flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                 isActive(t.href, t.exact)
-                  ? "bg-foreground/[0.07] font-medium text-foreground"
+                  ? "bg-selected-nav font-medium text-white"
                   : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
               )}
             >
