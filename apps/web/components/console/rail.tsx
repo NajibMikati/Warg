@@ -121,7 +121,7 @@ export function RailSlot() {
     <>
       {/* Desktop fixed track — a white panel that floats on the grey ground beside the
           canvas: rounded-frame, hairline border, faint resting shadow (matches <main>). */}
-      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)] lg:flex">
+      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-frame border border-border bg-background shadow-[0_2px_10px_-4px_rgb(0_0_0_/_0.08),0_1px_3px_-1px_rgb(0_0_0_/_0.04)] lg:flex">
         {content}
       </aside>
 

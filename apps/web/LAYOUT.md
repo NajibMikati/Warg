@@ -109,7 +109,8 @@ applies; shadows beyond the faint resting one are reserved for true overlays.
 
 ### 1.3 Elevation (luminance first — DESIGN §6)
 The nav + grey ground are one chrome (`bg-shell-ground`); the content canvas + rail are WHITE
-(`bg-background`) panels that **float** on it with a **faint resting shadow** (`0_1px_2px` + `rounded-frame`)
+(`bg-background`) panels that **float** on it with a **soft, diffuse resting shadow** (Linear's gentle
+lift — `0_2px_10px_-4px / 0.08` + `0_1px_3px_-1px / 0.04`, NOT a tight `0_1px_2px` card line) + `rounded-frame`
 — the one allowed resting shadow. Stronger elevation is reserved for things that float ABOVE the plane:
 raised `bg-card` (menus, modals) and true overlays (modal, sheet, popover, the Ask panel, the
 collapsed/hover-nav overlay) carry the soft overlay shadow. Inside a panel: hairline + surface contrast,

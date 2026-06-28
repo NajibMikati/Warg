@@ -111,7 +111,7 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
           polymorphic slot, §1.2 dock). */}
       <div className="flex min-h-0 flex-1 gap-2 p-2 pb-12">
         <div className="relative flex min-h-0 flex-1">
-          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]">
+          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_2px_10px_-4px_rgb(0_0_0_/_0.08),0_1px_3px_-1px_rgb(0_0_0_/_0.04)]">
             {children}
           </main>
         </div>
