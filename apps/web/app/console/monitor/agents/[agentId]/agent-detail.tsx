@@ -1,26 +1,30 @@
 "use client";
 
 /*
- * AGENT DETAIL — page thesis (Linear issue-view model, like the run deep-dive).
- *   JOB:      inspect one agent's standing and what it has been doing.
- *   ANSWER:   its integrity + trust tier + a living activity feed.
- *   NEXT:     manage rules/tiers, open a run, or drill into an event.
- *   SUPPRESS: dashboard slop (no stat cards, no duplicate run + activity sections).
+ * AGENT DETAIL — page thesis (one agent's home, Linear issue-view two-column model).
+ *   JOB:      inspect one agent's standing.
+ *   ANSWER:   its integrity (tampered count) + trust tier + what governs it.
+ *   NEXT:     manage its rules / tiers, or open its runs.
+ *   SUPPRESS: raw machine detail; nothing is boxed.
  *
- * Layout: ONE canvas, TWO columns — the activity feed fills the left (what varies),
- * a persistent properties column on the right (what defines the agent: counts,
- * trust, rules). Same spatial principle as /runs/[id]: soft bg-surface wash on the
- * right, no hard divider, no bordered cards. Inter for data; mono only for code.
- * Back returns to /agents?agent=<id> (sticky selection).
+ * Layout: a TWO-COLUMN canvas (same spatial model as the run deep-dive). The MAIN
+ * column is "what it did" — identity header, a borderless stat strip, then its
+ * recent runs and recent activity (flowing ListRows; runs LINK to the run deep-
+ * dive, never rebuilt here). The right GOVERNANCE column is "what governs it" — the
+ * trust tier + its history and the guardrail rules affecting the agent, persistent
+ * beside the activity. Integrity is the one rationed color (DESIGN §2): the header
+ * states "N tampered" in red only when the chain broke. Inter for all data; mono
+ * only for literal code. Returning re-selects the agent in the list (?agent=<id>).
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowsClockwise,
   CaretLeft,
   ShieldWarning,
   ArrowUpRight,
+  Pulse,
   Scales,
 } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,8 +32,9 @@ import { SectionLabel } from "@/components/ui/typography";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { OutcomeBadge, RuleSentence, type GuardRule } from "../../../governance/rules/shared";
+import { buildRuns } from "../../../runs";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { fmtTime, summarize } from "@/lib/event-format";
+import { fmtTime, fmtDuration, summarize } from "@/lib/event-format";
 import { fmtUsd, fmtTokens } from "@/lib/cost";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "../../../types";
@@ -66,6 +71,9 @@ const TIER_LABEL: Record<string, string> = {
   principal: "Principal",
 };
 
+/** event status → glyph (a status mark, NOT an integrity verdict — failed has no
+ *  glyph so it reads neutral + a quiet "failed" word; red stays reserved for the
+ *  integrity break in the header). */
 function statusGlyph(status: string): GlyphState {
   if (status === "completed") return "verified";
   if (status === "blocked") return "blocked";
@@ -82,8 +90,8 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
   const enc = encodeURIComponent(agentId);
   const eventsHref = `/console/monitor/events?agent=${enc}`;
+  // Back returns to the list with this agent re-selected (sticky selection).
   const backHref = `/console/monitor/agents?agent=${enc}`;
-  const runsHref = `/console/monitor/runs`;
 
   const load = useCallback(async () => {
     try {
@@ -110,6 +118,7 @@ export function AgentDetail({ agentId }: { agentId: string }) {
 
       const polData = await polRes.json();
       const all: GuardRule[] = polData.policies ?? [];
+      // Rules that govern THIS agent: account-wide (no agent_id) or scoped to it.
       setRules(all.filter((r) => !r.agent_id || r.agent_id === agentId));
 
       const evData = await evRes.json();
@@ -125,18 +134,18 @@ export function AgentDetail({ agentId }: { agentId: string }) {
     return () => clearInterval(id);
   }, [load]);
 
+  const runs = useMemo(() => (events ? buildRuns(events) : []), [events]);
   const loading = summary === null && events === null;
   const tampered = summary?.integrity.tampered ?? 0;
   const state = summary?.integrity.state;
-  const tier = tierLabel(trust?.tier);
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-6">
+    <div className="flex h-full flex-col">
+      {/* Toolbar — quiet on the canvas; identity lives in the body header. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <Link
           href={backHref}
-          className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="-ml-2 flex h-7 items-center gap-1 rounded-md pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <CaretLeft size={14} weight="bold" />
           Agents
@@ -152,234 +161,236 @@ export function AgentDetail({ agentId }: { agentId: string }) {
         </button>
       </div>
 
-      {/* Two-column canvas — feed left, properties right (run deep-dive model). */}
-      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-        {/* LEFT: integrity header + the activity feed (primary). */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="shrink-0 px-6 pb-3 pt-5">
-            <div className="flex min-w-0 items-start gap-3">
-              <StatusGlyph
-                state={
-                  state === "tampered" ? "tampered" : state === "verified" ? "verified" : "pending"
-                }
-                size={20}
-                tooltip={false}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h1 className="text-[15px] font-semibold text-foreground">{agentId}</h1>
-                  {state === "tampered" && (
-                    <span className="flex items-center gap-1 text-[12.5px] font-medium text-tampered">
-                      <ShieldWarning size={13} weight="fill" />
-                      {tampered} tampered
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {tier} tier
-                  {trust?.suspended ? " · suspended" : ""}
-                  {summary ? ` · last active ${fmtTime(summary.last_active)}` : ""}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-8">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <SectionLabel>Activity</SectionLabel>
-              <Link
-                href={eventsHref}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-accent outline-none hover:text-accent/80"
-              >
-                View all
-                <ArrowUpRight size={13} />
-              </Link>
-            </div>
-
-            {loading && events === null ? (
-              <div className="flex flex-col gap-2.5 py-1">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <Skeleton key={i} className="h-6 w-full" />
-                ))}
-              </div>
-            ) : !events || events.length === 0 ? (
-              <p className="py-8 text-[13px] text-muted">No activity yet.</p>
-            ) : (
-              <ListView>
-                {events.map((e) => (
-                  <ListRow
-                    key={e.id}
-                    href={`${eventsHref}&event=${encodeURIComponent(e.id)}`}
-                  >
-                    <ListIdentity className="gap-2.5">
-                      <StatusGlyph state={statusGlyph(e.status)} dense />
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                        {summarize(e)}
-                      </span>
-                    </ListIdentity>
-                    <ListProps>
-                      <Prop priority="lg" mono className="text-faint">
-                        {e.action_type}
-                      </Prop>
-                      {e.status !== "completed" && (
-                        <Prop priority="md" className="text-muted">
-                          {e.status}
-                        </Prop>
-                      )}
-                      <Prop className="tabular-nums text-faint">{fmtTime(e.timestamp)}</Prop>
-                    </ListProps>
-                  </ListRow>
-                ))}
-              </ListView>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT: properties column — soft zone wash, compact facts (not stat cards). */}
-        <aside className="hidden w-[320px] shrink-0 flex-col bg-surface lg:flex">
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5">
-            <PropertiesBlock title="Overview">
-              {loading ? (
-                <PropSkeletons n={5} />
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-8 px-8 py-7 lg:flex-row lg:gap-12">
+          {/* ── MAIN: identity + metrics + what it did ──────────────────────── */}
+          <div className="flex min-w-0 flex-1 flex-col gap-7">
+            {/* Header — name + the one loud integrity signal + last-active. */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="text-[20px] font-semibold tracking-tight text-foreground">{agentId}</h1>
+              {state === "tampered" ? (
+                <span className="flex items-center gap-1.5 text-[13px] font-medium text-tampered">
+                  <ShieldWarning size={15} weight="fill" />
+                  {tampered} tampered
+                </span>
+              ) : state === "verified" ? (
+                <span className="flex items-center gap-1.5 text-[13px] text-secondary">
+                  <StatusGlyph state="verified" dense tooltip={false} />
+                  Verified
+                </span>
               ) : (
-                <dl className="flex flex-col gap-2.5">
-                  <PropFact
-                    label="Events"
-                    value={summary ? fmtInt(summary.total) : "—"}
-                    href={eventsHref}
-                  />
-                  <PropFact
-                    label="Runs"
-                    value={summary ? fmtInt(summary.sessions) : "—"}
-                    href={runsHref}
-                  />
-                  <PropFact
-                    label="Cost"
-                    value={cost ? fmtUsd(cost.costUsd) : "$0"}
-                    href="/console/monitor/costs"
-                  />
-                  <PropFact
-                    label="Tokens"
-                    value={cost ? fmtTokens(cost.totalTokens) : "0"}
-                    href="/console/monitor/costs"
-                  />
-                  <PropFact
-                    label="Blocked"
-                    value={summary ? fmtInt(summary.blocked) : "—"}
-                    href={`${eventsHref}&status=blocked`}
-                    valueClassName={summary && summary.blocked > 0 ? "text-blocked" : undefined}
-                    dotClass={summary && summary.blocked > 0 ? "bg-blocked" : undefined}
-                  />
-                </dl>
+                <span className="text-[13px] text-muted">Verifying…</span>
               )}
-            </PropertiesBlock>
+              <span className="ml-auto text-[12.5px] text-muted">
+                {summary ? `last active ${fmtTime(summary.last_active)}` : "…"}
+              </span>
+            </div>
 
-            <PropertiesBlock
-              title="Trust"
-              action={
-                <ManageLink href="/console/governance/tiers">Manage</ManageLink>
-              }
+            {/* Stat strip — borderless, number over label, on the page ground. */}
+            <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+              <Stat label="Events" value={summary ? fmtInt(summary.total) : ""} href={eventsHref} loading={loading} />
+              <Stat label="Runs" value={summary ? fmtInt(summary.sessions) : ""} href={eventsHref} loading={loading} />
+              <Stat label="Cost" value={cost ? fmtUsd(cost.costUsd) : "$0"} href="/console/monitor/costs" loading={loading} />
+              <Stat label="Tokens" value={cost ? fmtTokens(cost.totalTokens) : "0"} href="/console/monitor/costs" loading={loading} />
+              <Stat
+                label="Blocked"
+                value={summary ? fmtInt(summary.blocked) : ""}
+                dotClass={summary && summary.blocked > 0 ? "bg-blocked" : undefined}
+                href={`${eventsHref}&status=blocked`}
+                loading={loading}
+              />
+            </div>
+
+            {/* Recent runs — rows LINK to the run deep-dive (never rebuild run UI). */}
+            <Section label="Recent runs" action={<ManageLink href={eventsHref}>View all</ManageLink>}>
+              {events === null ? (
+                <RowSkeletons n={3} />
+              ) : runs.length === 0 ? (
+                <EmptyLine icon={<Pulse size={16} />} text="No runs yet." />
+              ) : (
+                <ListView>
+                  {runs.slice(0, 6).map((run) => (
+                    <ListRow
+                      key={run.key}
+                      href={
+                        run.by_session
+                          ? `/console/monitor/runs/${encodeURIComponent(run.id)}`
+                          : eventsHref
+                      }
+                    >
+                      <ListIdentity className="gap-3">
+                        <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-faint">
+                          {fmtTime(run.started_at)}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-secondary">
+                          {run.events.length} event{run.events.length === 1 ? "" : "s"}
+                        </span>
+                      </ListIdentity>
+                      <ListProps>
+                        <Prop className="tabular-nums text-muted">
+                          {fmtDuration(run.started_at, run.ended_at)}
+                        </Prop>
+                        {run.blocked > 0 && (
+                          <Prop priority="md" className="text-muted">
+                            {run.blocked} blocked
+                          </Prop>
+                        )}
+                        {run.failed > 0 && (
+                          <Prop priority="md" className="text-muted">
+                            {run.failed} failed
+                          </Prop>
+                        )}
+                      </ListProps>
+                    </ListRow>
+                  ))}
+                </ListView>
+              )}
+            </Section>
+
+            {/* Recent activity (this agent's events) */}
+            <Section
+              label="Recent activity"
+              action={<ManageLink href={eventsHref}>View all</ManageLink>}
             >
-              <p className="text-[13px] text-secondary">
-                <span className="font-medium text-foreground">{tier}</span>
-                {trust && !trust.assigned && (
-                  <span className="text-faint"> · default</span>
-                )}
+              {events === null ? (
+                <RowSkeletons n={6} />
+              ) : events.length === 0 ? (
+                <EmptyLine icon={<Pulse size={16} />} text="No activity yet." />
+              ) : (
+                <ListView>
+                  {events.slice(0, 8).map((e) => (
+                    <ListRow key={e.id} href={eventsHref}>
+                      <ListIdentity className="gap-2.5">
+                        <StatusGlyph state={statusGlyph(e.status)} dense />
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
+                          {summarize(e)}
+                        </span>
+                      </ListIdentity>
+                      <ListProps>
+                        <Prop priority="lg" mono className="text-faint">
+                          {e.action_type}
+                        </Prop>
+                        {e.status !== "completed" && (
+                          <Prop priority="md" className="text-muted">
+                            {e.status}
+                          </Prop>
+                        )}
+                        <Prop className="tabular-nums text-faint">{fmtTime(e.timestamp)}</Prop>
+                      </ListProps>
+                    </ListRow>
+                  ))}
+                </ListView>
+              )}
+            </Section>
+          </div>
+
+          {/* ── GOVERNANCE: what governs the agent (persistent beside activity) ── */}
+          <aside className="flex w-full shrink-0 flex-col gap-7 lg:w-[300px]">
+            {/* Trust tier + its history */}
+            <Section
+              label="Trust tier"
+              action={<ManageLink href="/console/governance/tiers">Manage</ManageLink>}
+            >
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="inline-flex items-center rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11.5px] font-medium text-accent">
+                  {TIER_LABEL[trust?.tier ?? "trusted"] ?? "Trusted"}
+                </span>
+                {trust && !trust.assigned && <span className="text-[11px] text-faint">default</span>}
                 {trust?.suspended && (
-                  <span className="font-medium text-tampered"> · suspended</span>
+                  <span className="text-[11px] font-medium text-tampered">suspended</span>
                 )}
-              </p>
-              <p className="text-[12px] text-muted">
-                {trust?.time_in_tier_days != null
-                  ? `${trust.time_in_tier_days}d in tier`
-                  : "no tier change yet"}
-                {trust && trust.incidents > 0
-                  ? ` · ${trust.incidents} recent incident${trust.incidents === 1 ? "" : "s"}`
-                  : " · no recent incidents"}
-              </p>
+              </div>
+              <dl className="mt-2 flex flex-col gap-1.5">
+                <MiniFact
+                  label="In tier"
+                  value={trust?.time_in_tier_days != null ? `${trust.time_in_tier_days}d` : "—"}
+                />
+                <MiniFact
+                  label="Incidents"
+                  value={trust ? String(trust.incidents) : "0"}
+                  valueClassName={trust && trust.incidents > 0 ? "font-medium text-tampered" : undefined}
+                />
+              </dl>
               {trust && trust.history.length > 0 && (
-                <ul className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+                <div className="mt-3 flex flex-col gap-2.5 border-l border-border pl-3">
                   {trust.history
                     .slice()
                     .reverse()
-                    .slice(0, 4)
+                    .slice(0, 5)
                     .map((h, i) => (
-                      <li key={i} className="text-[12px] leading-snug text-muted">
-                        <span className="font-mono tabular-nums text-faint">{fmtTime(h.at)}</span>
-                        {" · "}
-                        {h.previous ? `${TIER_LABEL[h.previous] ?? h.previous} → ` : ""}
-                        <span className="text-secondary">
-                          {TIER_LABEL[h.tier] ?? h.tier}
+                      <div key={i} className="flex flex-col gap-0.5">
+                        <span className="text-[12px] text-foreground">
+                          {h.previous ? `${TIER_LABEL[h.previous] ?? h.previous} → ` : ""}
+                          <span className="font-medium">{TIER_LABEL[h.tier] ?? h.tier}</span>
                         </span>
-                        {h.reason ? <span className="text-faint"> · {h.reason}</span> : null}
-                      </li>
+                        <span className="text-[11px] text-faint">
+                          {fmtTime(h.at)}
+                          {h.reason ? ` · ${h.reason}` : ""}
+                        </span>
+                      </div>
                     ))}
-                </ul>
+                </div>
               )}
-            </PropertiesBlock>
+            </Section>
 
-            <PropertiesBlock
-              title="Rules"
-              action={
-                <ManageLink href="/console/governance/rules">Manage</ManageLink>
-              }
+            {/* Rules affecting this agent — compact (outcome + action); full
+                sentences live on the Rules page. */}
+            <Section
+              label="Rules affecting"
+              action={<ManageLink href="/console/governance/rules">Manage</ManageLink>}
             >
               {rules === null ? (
-                <PropSkeletons n={2} />
+                <RowSkeletons n={3} />
               ) : rules.length === 0 ? (
-                <p className="flex items-center gap-2 text-[12.5px] text-muted">
-                  <Scales size={14} className="shrink-0 text-faint" />
+                <p className="flex items-center gap-2 py-1 text-[12.5px] text-muted">
+                  <Scales size={15} className="text-faint" />
                   No rules apply.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3">
-                  {rules.slice(0, 5).map((r) => (
-                    <li key={r.id} className="flex flex-col gap-1">
-                      <div className="text-[12.5px] leading-snug text-secondary">
-                        <RuleSentence rule={r} withOutcome={false} />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] text-faint">
-                          {r.agent_id ? "this agent" : "all agents"}
+                <div className="flex flex-col">
+                  {rules.map((r) => (
+                    <div key={r.id} className="flex items-center gap-2 py-1.5">
+                      <OutcomeBadge outcome={r.outcome} />
+                      <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-secondary">
+                        {r.action_type}
+                      </span>
+                      {r.agent_id ? (
+                        <span className="shrink-0 text-[10px] uppercase tracking-wide text-faint">
+                          scoped
                         </span>
-                        <OutcomeBadge outcome={r.outcome} />
-                        {!r.enabled && (
-                          <span className="text-[11px] text-faint">disabled</span>
-                        )}
-                      </div>
-                    </li>
+                      ) : null}
+                      {!r.enabled && (
+                        <span className="shrink-0 text-[10px] uppercase tracking-wide text-faint">
+                          off
+                        </span>
+                      )}
+                    </div>
                   ))}
-                  {rules.length > 5 && (
-                    <li className="text-[12px] text-muted">{rules.length - 5} more…</li>
-                  )}
-                </ul>
+                </div>
               )}
-            </PropertiesBlock>
-          </div>
-        </aside>
+            </Section>
+          </aside>
+        </div>
       </div>
     </div>
   );
 }
 
-function tierLabel(tier: string | undefined | null): string {
-  if (!tier) return "Trusted";
-  return TIER_LABEL[tier] ?? tier;
-}
-
-function PropertiesBlock({
-  title,
+/* A section on the page ground: a quiet label (+ optional action) and its content
+ * separated by space, never a bordered card. */
+function Section({
+  label,
   action,
   children,
 }: {
-  title: string;
+  label: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-6 flex flex-col gap-2.5 last:mb-0">
-      <div className="flex items-center justify-between gap-2">
-        <SectionLabel>{title}</SectionLabel>
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <SectionLabel>{label}</SectionLabel>
         {action}
       </div>
       {children}
@@ -387,69 +398,95 @@ function PropertiesBlock({
   );
 }
 
-function PropFact({
-  label,
-  value,
-  href,
-  valueClassName,
-  dotClass,
-}: {
-  label: string;
-  value: string;
-  href?: string;
-  valueClassName?: string;
-  dotClass?: string;
-}) {
-  const inner = (
-    <span
-      className={cn(
-        "flex items-center gap-1.5 tabular-nums",
-        href && "text-accent",
-        valueClassName,
-      )}
-    >
-      {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
-      {value}
-    </span>
-  );
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-[12.5px] text-muted">{label}</dt>
-      <dd className="min-w-0 truncate text-[13px] text-foreground">
-        {href ? (
-          <Link
-            href={href}
-            className="outline-none transition-colors hover:text-accent/80 focus-visible:underline"
-          >
-            {inner}
-          </Link>
-        ) : (
-          inner
-        )}
-      </dd>
-    </div>
-  );
-}
-
 function ManageLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-accent outline-none hover:text-accent/80"
+      className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       {children}
-      <ArrowUpRight size={12} />
+      <ArrowUpRight size={14} />
     </Link>
   );
 }
 
-function PropSkeletons({ n }: { n: number }) {
+function MiniFact({
+  label,
+  value,
+  valueClassName,
+}: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-[12px] text-muted">{label}</dt>
+      <dd className={cn("tabular-nums text-[12.5px] text-foreground", valueClassName)}>{value}</dd>
+    </div>
+  );
+}
+
+function RowSkeletons({ n }: { n: number }) {
+  return (
+    <div className="flex flex-col gap-2.5 px-2 py-1">
       {Array.from({ length: n }).map((_, i) => (
-        <Skeleton key={i} className="h-3.5 w-full max-w-[200px]" />
+        <Skeleton key={i} className="h-4 w-full max-w-[320px]" />
       ))}
     </div>
+  );
+}
+
+function EmptyLine({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <div className="flex items-center gap-2.5 px-2 py-6 text-[13px] text-muted">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-border text-faint">
+        {icon}
+      </span>
+      {text}
+    </div>
+  );
+}
+
+/* Borderless stat — number over label on the page ground (no card). Optional link
+ * (whole tile, quiet hover) preserves the deep-link to the scoped events/costs;
+ * Blocked carries a status dot when non-zero. */
+function Stat({
+  label,
+  value,
+  href,
+  dotClass,
+  loading,
+}: {
+  label: string;
+  value: React.ReactNode;
+  href?: string;
+  dotClass?: string;
+  loading?: boolean;
+}) {
+  const inner = (
+    <>
+      <span className="flex items-center gap-1.5 text-[12px] text-muted">
+        {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
+        {label}
+      </span>
+      {loading ? (
+        <Skeleton className="h-[27px] w-14" />
+      ) : (
+        <span className="text-[27px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
+          {value}
+        </span>
+      )}
+    </>
+  );
+  if (!href) return <div className="flex flex-col gap-1.5">{inner}</div>;
+  return (
+    <Link
+      href={href}
+      className="-mx-2 flex flex-col gap-1.5 rounded-md px-2 py-1 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
+    >
+      {inner}
+    </Link>
   );
 }
 

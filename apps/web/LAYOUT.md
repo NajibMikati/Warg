@@ -335,8 +335,7 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   verification" + agents + span + "Select an event to inspect it.") — events only, **never runs**. Selected →
   the event detail: integrity glyph + `describeEvent()` (plain English) + actor
   (System) + quiet facts (when/actor/action/tool/status/cost) + `hash`/`prev_hash` (mono, **wraps** never
-  scrolls) + reasoning; one quiet **Run → View chain** property link (not a footer button) to
-  the run's deep dive. The heavy forensics (reverse/undo, full
+  scrolls) + reasoning; one `Open run →` to the run's deep dive. The heavy forensics (reverse/undo, full
   evidence, open-rule) are NOT duplicated at 280px — they live on the run page. The `EvidencePanel` sheet is
   no longer the selection target here (kept for marketing).
 - **Sticky selection (master-detail):** `/monitor/events?event=<id>` (`router.replace`, `useSearchParams`
@@ -365,20 +364,20 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   washed, rail stays rendered, scrolls into view, survives the drill-in to `[agentId]` and BACK (the
   `[agentId]` page's back link returns to `/monitor/agents?agent=<id>`, which re-selects + scrolls into view).
 
-### Agent detail `/monitor/agents/[agentId]`  (RESOLVED — built; issue-view two-column)
-- **Thesis:** JOB inspect one agent's standing and what it has been doing; ANSWER integrity +
-  trust tier + a living activity feed; NEXT manage rules/tiers or drill into an event/run;
-  SUPPRESS dashboard slop (no stat cards, no duplicate run + activity sections).
-- **Layout (run deep-dive model):** ONE canvas, TWO columns — the **activity feed** fills the
-  left (primary, what varies); a persistent **properties column** on the right (`bg-surface` wash,
-  no hard divider, ~320px) carries compact overview facts, trust, and rules. Not a vertical stack
-  of bordered sections.
-- **Left:** integrity header (glyph + name + tampered if broken + tier/last-active subtitle) +
-  flowing `ListRow` activity feed (rows link to scoped Activity `?agent=&event=`).
-- **Right properties:** Overview facts (events/runs/cost/tokens/blocked — compact label→value,
-  linked where appropriate) · Trust (plain tier text + history) · Rules (top N compact +
-  Manage). Inter for data; mono for code only.
-- **Back** returns to `/monitor/agents?agent=<id>` (sticky selection).
+### Agent detail `/monitor/agents/[agentId]`  (RESOLVED — built; recomposed off the boxed cards)
+- **Thesis:** JOB inspect one agent's standing; ANSWER its integrity + trust tier + what governs it; NEXT
+  manage rules/tiers or open its runs; SUPPRESS raw detail. Everything sits on the page ground — **no
+  bordered cards** anywhere (the boxed-Overview look is gone).
+- **Header (no box):** agent name (Inter) + the one loud `N tampered` (red, integrity only) or a calm
+  StatusGlyph + "Verified" + last-active.
+- **Stat strip (borderless):** Events / Runs / Cost / Tokens / Blocked — number over label on the page
+  ground, each the deep-link it always was; Blocked keeps a status dot when non-zero.
+- **Sections (page ground, `SectionLabel` + flowing `ListRow`s, no card, no per-row divider):** Rules
+  affecting this agent (`RuleSentence` + `OutcomeBadge` — the rule's *effect*, not a status pill) · Trust tier
+  (tier chip + suspended/incidents/time + history rows) · **Recent runs** (rows LINK to the run deep-dive
+  `/monitor/runs/<session_id>` — never rebuild run UI; this is the agent's own runs, correct here, unlike
+  Activity) · Recent activity (status→glyph, not a pill). Inter for data; mono only for code (rule
+  expressions, timestamp keys). Fills the canvas (`max-w-[1080px]`).
 
 ### Checkpoints
 - **Pattern:** banner-once + Row list (fixes the 12-identical-rows monotony).

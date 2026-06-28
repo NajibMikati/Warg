@@ -8,16 +8,17 @@
  * __governance__ actor), when, its status, and the key machine facts (hash chain
  * in mono). Heavy/width-hungry forensics (reverse/undo, full evidence, open the
  * governing rule) are NOT duplicated here — they live on the run's deep-dive page,
- * reached via one quiet "Run → View chain" property link (not a footer button).
+ * reached via one quiet "Open run →" affordance.
  *
  * Idle (nothing selected): a quiet activity summary (events on page · tampered ·
  * agents · range) + "Select an event to inspect it." — the Runs idle pattern.
  */
 
 import Link from "next/link";
-import { ShieldWarning } from "@phosphor-icons/react";
+import { ArrowRight, ShieldWarning } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { InfoHint } from "@/components/console/info-hint";
+import { Button } from "@/components/ui/button";
 import { GOV_AGENT } from "@/lib/trust";
 import { fmtTime, describeEvent } from "@/lib/event-format";
 import { eventCost, fmtUsd, fmtTokens } from "@/lib/cost";
@@ -50,8 +51,11 @@ export function ActivityRail({
 }) {
   const cost = eventCost(event);
   const tampered = valid === false;
+  // Deep-link to THIS event inside its run's deep-dive (lands on the step, not the
+  // run's top). Activity must not duplicate runs, so this single bridge is the one
+  // allowed run reference — the forensics (reverse/undo/evidence) live there.
   const runHref = event.session_id
-    ? `/console/monitor/runs/${encodeURIComponent(event.session_id)}`
+    ? `/console/monitor/runs/${encodeURIComponent(event.session_id)}?event=${encodeURIComponent(event.id)}`
     : null;
 
   return (
@@ -85,19 +89,6 @@ export function ActivityRail({
         {event.tool_name && <Fact label="Tool" value={event.tool_name} mono />}
         <Fact label="Status" value={event.status} />
         {cost && <Fact label="Cost" value={`${fmtUsd(cost.costUsd)} · ${fmtTokens(cost.totalTokens)} tok`} />}
-        {runHref && (
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="shrink-0 text-[12.5px] text-muted">Run</dt>
-            <dd className="min-w-0 truncate text-right">
-              <Link
-                href={runHref}
-                className="text-[12.5px] font-medium text-accent outline-none transition-colors hover:text-accent/80 focus-visible:underline"
-              >
-                View chain →
-              </Link>
-            </dd>
-          </div>
-        )}
       </dl>
 
       {/* The hash chain made visible — machine values, so mono. */}
@@ -110,6 +101,21 @@ export function ActivityRail({
         <div className="border-t border-border px-4 py-3.5">
           <h3 className="mb-1.5 text-[12px] text-muted">Reasoning</h3>
           <p className="text-[12.5px] leading-relaxed text-secondary">{event.reasoning.trim()}</p>
+        </div>
+      )}
+
+      {/* The one bridge into the deep dive — lands on THIS step in its full run,
+          where Reverse / Evidence / Graph have the room they need. */}
+      {runHref && (
+        <div className="mt-auto flex flex-col gap-1.5 border-t border-border p-4">
+          <Button asChild variant="neutral" size="sm" className="w-full">
+            <Link href={runHref}>
+              Open in run <ArrowRight size={14} weight="bold" />
+            </Link>
+          </Button>
+          <p className="text-[11px] leading-relaxed text-faint">
+            See this step in its full chain, with replay, evidence, and reverse.
+          </p>
         </div>
       )}
     </RailFrame>

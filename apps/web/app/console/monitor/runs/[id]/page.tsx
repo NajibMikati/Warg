@@ -12,9 +12,9 @@
  * ?run=<id> so the run stays selected (sticky-selection rule).
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaretLeft, CircleNotch, Path } from "@phosphor-icons/react";
 import { RunDetail } from "./run-detail";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -35,14 +35,36 @@ interface RunResponse {
 }
 
 export default function RunPage() {
+  return (
+    <Suspense fallback={<div className="h-full bg-background" />}>
+      <RunPageInner />
+    </Suspense>
+  );
+}
+
+function RunPageInner() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const sp = useSearchParams();
   const id = decodeURIComponent(String(params?.id ?? ""));
 
   const [data, setData] = useState<RunResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // Deep-link: arriving from Activity's "Open run →" carries ?event=<id> so we
+  // land ON that step (preselected + scrolled into view), not the run's top.
+  // Applied once, after the run resolves and only if the event is in this run.
+  const initialEvent = sp?.get("event") ?? null;
+  const appliedInitial = useRef(false);
+  useEffect(() => {
+    if (appliedInitial.current || !initialEvent || !data) return;
+    if (data.events.some((e) => e.id === initialEvent)) {
+      setSelectedId(initialEvent);
+      appliedInitial.current = true;
+    }
+  }, [initialEvent, data]);
 
   const load = useCallback(async () => {
     const res = await fetch(
