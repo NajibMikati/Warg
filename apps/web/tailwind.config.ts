@@ -94,6 +94,17 @@ const config: Config = {
           from: { opacity: "0", transform: "scale(0.97)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
+        // Centered modal enter — the translate MUST stay in the keyframe, otherwise
+        // it clobbers the -50%/-50% centering and the card animates in from a
+        // corner. Scales gently from the true center.
+        "dialog-in": {
+          from: { opacity: "0", transform: "translate(-50%, -50%) scale(0.96)" },
+          to: { opacity: "1", transform: "translate(-50%, -50%) scale(1)" },
+        },
+        "dialog-out": {
+          from: { opacity: "1", transform: "translate(-50%, -50%) scale(1)" },
+          to: { opacity: "0", transform: "translate(-50%, -50%) scale(0.97)" },
+        },
         "fade-up": {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
@@ -106,6 +117,8 @@ const config: Config = {
         "panel-in": "panel-in 280ms cubic-bezier(0.32,0.72,0,1)",
         "panel-out": "panel-out 200ms cubic-bezier(0.32,0.72,0,1)",
         "pop-in": "pop-in 150ms cubic-bezier(0.23,1,0.32,1)",
+        "dialog-in": "dialog-in 200ms cubic-bezier(0.23,1,0.32,1)",
+        "dialog-out": "dialog-out 140ms cubic-bezier(0.23,1,0.32,1)",
         "fade-up": "fade-up 300ms cubic-bezier(0.23,1,0.32,1) both",
       },
     },

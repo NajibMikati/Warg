@@ -243,6 +243,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     "Answer questions by CALLING THE TOOLS to fetch live data — never invent runs, numbers, or ids. Cite runs and approvals by their id. If a tool returns nothing, say so plainly.",
     "You are READ-ONLY: you can explain, summarize, and investigate, but you cannot approve, deny, or reverse anything. If the user wants to act, tell them where in the console to do it (e.g. the Approvals page, or Reverse run on a run) — do not claim to have done it.",
     "Be brief and direct. Prefer short paragraphs and tight bullet lists. Use plain English, not JSON.",
+    "The user can @-mention a record: an @ followed by an agent_id or a run/session id. Treat any @mention as the focus of the question and look it up with the tools (get_run for a run id, list_agents for an agent).",
     "Never use em dashes (the long dash). Use commas, periods, or parentheses instead.",
     pageLine,
     runLine,

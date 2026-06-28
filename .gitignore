@@ -35,3 +35,7 @@ test-agents/.sandbox/
 # local visual-audit artifacts (kept on disk, not tracked)
 visual-audit/
 visual-audit.zip
+
+# Vercel CLI local files (pulled secrets / project link)
+.env*.local
+.vercel

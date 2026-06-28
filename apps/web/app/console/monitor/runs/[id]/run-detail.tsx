@@ -30,14 +30,12 @@ import {
   Pause,
   Play,
   ShieldWarning,
-  Sparkle,
   X,
 } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { ListRow, ListView } from "@/components/console/list";
 import { PillLabel } from "@/components/console/pill";
 import { DefinedTerm, InfoHint } from "@/components/console/info-hint";
-import { askWarg } from "@/components/ask-warg";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Reversibility } from "@/components/badges";
@@ -213,21 +211,6 @@ export function RunDetail({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <Button
-                variant="neutral"
-                size="sm"
-                onClick={() =>
-                  askWarg(
-                    `In plain English, explain run ${run.id}: what did agent ${run.agent_id} do across its ${total} step${total === 1 ? "" : "s"}, and is the hash chain intact?${
-                      tampered
-                        ? ` It broke at step ${integ.step}; explain what that means for trusting this run.`
-                        : ""
-                    } Keep it short.`,
-                  )
-                }
-              >
-                <Sparkle size={14} weight="regular" /> Ask warg
-              </Button>
               <Button variant="neutral" size="sm" onClick={() => setShowGraph(true)}>
                 <GraphIcon size={14} weight="bold" /> Graph
               </Button>

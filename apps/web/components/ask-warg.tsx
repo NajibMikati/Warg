@@ -22,7 +22,7 @@
  * wired later in its own deliberate pass. Composed from the design tokens.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -33,8 +33,28 @@ import {
   CornersOut,
   CornersIn,
   Minus,
+  Robot,
+  Path,
 } from "@phosphor-icons/react";
+import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
+
+/* ── @-mention: turn the composer into a way to point warg at a specific record ──
+ * Typing "@" opens a picker of this workspace's agents and recent runs; choosing
+ * one inserts a precise handle (the agent_id or run id) the assistant can look up
+ * with its tools. The list is fetched once, lazily, on the first "@" — no cost
+ * until used, and zero LLM involvement in the picker itself. */
+type MentionItem = { type: "agent" | "run"; id: string; label: string };
+type ActiveMention = { query: string; start: number; end: number };
+
+/** The "@token" being typed at the caret, if any (no whitespace inside it). */
+function activeMention(text: string, caret: number): ActiveMention | null {
+  const upto = text.slice(0, caret);
+  const m = upto.match(/(?:^|\s)@([\w-]*)$/);
+  if (!m) return null;
+  const query = m[1];
+  return { query, start: caret - query.length - 1, end: caret };
+}
 
 type Msg = { role: "user" | "warg"; text: string };
 
@@ -86,6 +106,12 @@ export function AskWarg() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
+
+  // @-mention picker state.
+  const [mention, setMention] = useState<ActiveMention | null>(null);
+  const [mentionItems, setMentionItems] = useState<MentionItem[]>([]);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const mentionLoaded = useRef(false);
 
   // Minimize hides the card but keeps the thread; close resets it for a fresh start.
   const minimize = () => setOpen(false);
@@ -167,6 +193,70 @@ export function AskWarg() {
     window.addEventListener(ASK_WARG_EVENT, onAsk);
     return () => window.removeEventListener(ASK_WARG_EVENT, onAsk);
   }, []);
+
+  // Lazy-load mentionable records once, on the first "@".
+  const loadMentions = useCallback(async () => {
+    if (mentionLoaded.current) return;
+    mentionLoaded.current = true;
+    try {
+      const [aRes, rRes] = await Promise.all([
+        fetch(`/api/agents?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
+        fetch(`/api/runs?account_id=${encodeURIComponent(ACCOUNT)}&limit=15`, { cache: "no-store" }),
+      ]);
+      const a = (await aRes.json()) as { agents?: { agent_id: string }[] };
+      const r = (await rRes.json()) as { runs?: { id: string; intent?: string | null }[] };
+      const items: MentionItem[] = [];
+      for (const ag of a.agents ?? []) items.push({ type: "agent", id: ag.agent_id, label: ag.agent_id });
+      for (const run of r.runs ?? [])
+        items.push({ type: "run", id: run.id, label: run.intent?.trim() || run.id });
+      setMentionItems(items);
+    } catch {
+      mentionLoaded.current = false; // allow a retry on the next "@"
+    }
+  }, []);
+
+  const mentionMatches = useMemo(() => {
+    if (!mention) return [];
+    const q = mention.query.toLowerCase();
+    const items = q
+      ? mentionItems.filter(
+          (it) => it.label.toLowerCase().includes(q) || it.id.toLowerCase().includes(q),
+        )
+      : mentionItems;
+    return items.slice(0, 6);
+  }, [mention, mentionItems]);
+
+  const onInput = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    setInput(v);
+    const caret = e.target.selectionStart ?? v.length;
+    const m = activeMention(v, caret);
+    setMention(m);
+    if (m) {
+      setMentionIndex(0);
+      void loadMentions();
+    }
+  };
+
+  const applyMention = (it: MentionItem) => {
+    if (!mention) return;
+    const before = input.slice(0, mention.start);
+    const after = input.slice(mention.end);
+    const token = `@${it.id} `;
+    const next = before + token + after;
+    setInput(next);
+    setMention(null);
+    const caret = (before + token).length;
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(caret, caret);
+      }
+    });
+  };
+
+  const mentionOpen = mention !== null && mentionMatches.length > 0;
 
   return (
     <div ref={wrapRef} className="absolute bottom-2 right-4 z-30">
@@ -289,13 +379,63 @@ export function AskWarg() {
             e.preventDefault();
             send(input);
           }}
-          className="flex shrink-0 items-end gap-2 border-t border-border p-2.5"
+          className="relative flex shrink-0 items-end gap-2 border-t border-border p-2.5"
         >
+          {/* @-mention picker — floats above the composer; choosing inserts a handle. */}
+          {mentionOpen && (
+            <div className="absolute bottom-full left-2.5 right-2.5 mb-1.5 max-h-56 overflow-y-auto rounded-control border border-border bg-card py-1 shadow-lg">
+              {mentionMatches.map((it, i) => (
+                <button
+                  key={`${it.type}:${it.id}`}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applyMention(it);
+                  }}
+                  onMouseEnter={() => setMentionIndex(i)}
+                  className={cn(
+                    "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] outline-none",
+                    i === mentionIndex ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]",
+                  )}
+                >
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-foreground/[0.05] text-muted">
+                    {it.type === "agent" ? <Robot size={13} /> : <Path size={13} />}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-secondary">{it.label}</span>
+                  <span className="shrink-0 text-[10.5px] uppercase tracking-wide text-faint">
+                    {it.type}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <textarea
             ref={inputRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={onInput}
             onKeyDown={(e) => {
+              if (mentionOpen) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i + 1) % mentionMatches.length);
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i - 1 + mentionMatches.length) % mentionMatches.length);
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  applyMention(mentionMatches[mentionIndex]);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setMention(null);
+                  return;
+                }
+              }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send(input);

@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleNotch, ShieldWarning } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
+import { InfoHint } from "@/components/console/info-hint";
 import { Button } from "@/components/ui/button";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { fmtDuration, summarize } from "@/lib/event-format";
@@ -111,10 +112,12 @@ export function RunRail({ runId }: { runId: string }) {
           <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-tampered">
             <ShieldWarning size={14} weight="fill" />
             Chain broke at step {integrity.step}
+            <InfoHint term="tampered" className="text-tampered/70" />
           </p>
         ) : integrity.state === "intact" ? (
-          <p className="text-[12.5px] text-secondary">
+          <p className="flex items-center gap-1.5 text-[12.5px] text-secondary">
             Chain intact · {integrity.total} step{integrity.total === 1 ? "" : "s"} verified
+            <InfoHint term="hash chain" />
           </p>
         ) : (
           <p className="text-[12.5px] text-muted">Verifying chain…</p>
@@ -207,7 +210,11 @@ export function RunsIdleRail({ summary }: { summary: RunsSummary }) {
         <dl className="flex flex-col gap-2.5">
           <Fact label="Runs" value={`${summary.count}`} />
           <Fact
-            label="Tampered"
+            label={
+              <span className="flex items-center gap-1">
+                Tampered <InfoHint term="tampered" />
+              </span>
+            }
             value={`${summary.tampered}`}
             valueClassName={summary.tampered > 0 ? "font-medium text-tampered" : "text-faint"}
           />
@@ -253,7 +260,7 @@ function Fact({
   value,
   valueClassName,
 }: {
-  label: string;
+  label: React.ReactNode;
   value: string;
   valueClassName?: string;
 }) {

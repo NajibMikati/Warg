@@ -31,8 +31,13 @@ export function ListView({ children, className }: { children: ReactNode; classNa
   return <div className={cn("flex flex-col", className)}>{children}</div>;
 }
 
+// w-full so a row ALWAYS spans its container — even when it is a <button> wrapped
+// in a non-flex block (e.g. the deep-dive timeline wraps each row to host an
+// inline-expand). Without it, a display:flex <button> sizes to its content and a
+// row "fills only half" the column. Direct children of ListView already stretch;
+// this just makes it robust everywhere.
 const ROW_BASE =
-  "flex rounded-md px-2 text-[13px] outline-none transition-colors duration-100 ease-out";
+  "flex w-full rounded-md px-2 text-[13px] outline-none transition-colors duration-100 ease-out";
 
 /** One row. Polymorphic by intent: `href` navigates (anchor), `onClick` selects
  *  (button), neither is a static row. The wash is the only affordance — no chevron,
