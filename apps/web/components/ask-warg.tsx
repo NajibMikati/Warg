@@ -45,6 +45,10 @@ import {
   Path,
   NotePencil,
   TrashSimple,
+  ShieldWarning,
+  CurrencyDollar,
+  Stamp,
+  type Icon,
 } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -68,10 +72,10 @@ function activeMention(text: string, caret: number): ActiveMention | null {
 
 type Msg = { role: "user" | "warg"; text: string };
 
-const SUGGESTIONS = [
-  "Summarize today's approvals",
-  "Which runs were tampered with?",
-  "What's costing the most?",
+const SUGGESTIONS: { icon: Icon; text: string }[] = [
+  { icon: Stamp, text: "Summarize today's approvals" },
+  { icon: ShieldWarning, text: "Which runs were tampered with?" },
+  { icon: CurrencyDollar, text: "What's costing the most?" },
 ];
 
 /* Decoupled bridge so any record (a run, an agent) can open Ask warg pre-filled
@@ -554,31 +558,35 @@ export function AskWarg() {
             )
           ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-foreground/[0.05] text-muted">
-                <Sparkle size={20} weight="regular" />
-              </span>
-              <h2 className="mt-3 text-[14px] font-semibold text-foreground">Ask warg</h2>
-              <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">
+              <Sparkle size={24} weight="regular" className="text-faint" />
+              <h2 className="mt-3 text-[15px] font-semibold text-foreground">Ask warg</h2>
+              <p className="mt-1 max-w-[260px] text-pretty text-[12.5px] leading-relaxed text-muted">
                 Ask anything about your agents, runs, approvals, and integrity.
               </p>
-              <div className="mt-4 flex w-full flex-col gap-1.5">
-                {SUGGESTIONS.map((s) => (
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map(({ icon: SuggestIcon, text }) => (
                   <button
-                    key={s}
+                    key={text}
                     type="button"
-                    onClick={() => void send(s)}
+                    onClick={() => void send(text)}
                     disabled={busy}
-                    className="rounded-control border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[12px] text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
                   >
-                    {s}
+                    <SuggestIcon size={13} className="text-muted" />
+                    {text}
                   </button>
                 ))}
               </div>
-              <p className="mt-4 text-[11px] text-faint">@ to mention a run, agent, or rule</p>
+              <p className="mt-5 flex items-center justify-center gap-1.5 text-[11.5px] text-muted">
+                <kbd className="grid h-[18px] min-w-[18px] place-items-center rounded border border-border bg-background px-1 text-[11px] font-medium text-muted">
+                  @
+                </kbd>
+                to mention a run or agent
+              </p>
               <Link
                 href="/console/settings/agents"
                 onClick={() => setOpen(false)}
-                className="mt-1.5 rounded-control text-[11px] text-muted underline-offset-2 outline-none transition-colors duration-150 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="mt-2 rounded-control text-[11px] text-faint underline-offset-2 outline-none transition-colors duration-150 hover:text-muted hover:underline focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 Manage in Settings → AI &amp; Agents
               </Link>
@@ -621,11 +629,11 @@ export function AskWarg() {
             e.preventDefault();
             send(input);
           }}
-          className="relative flex shrink-0 items-end gap-2 border-t border-border p-2.5"
+          className="relative shrink-0 p-2.5"
         >
           {/* @-mention picker — floats above the composer; choosing inserts a handle. */}
           {mentionOpen && (
-            <div className="absolute bottom-full left-2.5 right-2.5 mb-1.5 max-h-56 overflow-y-auto rounded-control border border-border bg-card py-1 shadow-lg">
+            <div className="absolute bottom-full left-2.5 right-2.5 mb-1 max-h-56 overflow-y-auto rounded-control border border-border bg-card py-1 shadow-lg">
               {mentionMatches.map((it, i) => (
                 <button
                   key={`${it.type}:${it.id}`}
@@ -651,50 +659,61 @@ export function AskWarg() {
               ))}
             </div>
           )}
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={onInput}
-            onKeyDown={(e) => {
-              if (mentionOpen) {
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setMentionIndex((i) => (i + 1) % mentionMatches.length);
-                  return;
+          {/* One rounded composer (Linear): the field, then a toolbar row underneath. */}
+          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={onInput}
+              onKeyDown={(e) => {
+                if (mentionOpen) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i + 1) % mentionMatches.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i - 1 + mentionMatches.length) % mentionMatches.length);
+                    return;
+                  }
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    applyMention(mentionMatches[mentionIndex]);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMention(null);
+                    return;
+                  }
                 }
-                if (e.key === "ArrowUp") {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  setMentionIndex((i) => (i - 1 + mentionMatches.length) % mentionMatches.length);
-                  return;
+                  send(input);
                 }
-                if (e.key === "Enter" || e.key === "Tab") {
-                  e.preventDefault();
-                  applyMention(mentionMatches[mentionIndex]);
-                  return;
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setMention(null);
-                  return;
-                }
-              }
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send(input);
-              }
-            }}
-            rows={1}
-            placeholder="Ask warg…"
-            className="max-h-28 min-h-[34px] flex-1 resize-none rounded-control border border-border bg-background px-2.5 py-1.5 text-[13px] outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || busy}
-            aria-label="Send"
-            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-control bg-accent text-white outline-none transition-[background-color,opacity] duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 motion-safe:active:scale-[0.98]"
-          >
-            <ArrowUp size={16} weight="bold" />
-          </button>
+              }}
+              rows={1}
+              placeholder="Ask warg…"
+              className="max-h-28 min-h-[24px] w-full resize-none bg-transparent text-[13px] leading-relaxed outline-none placeholder:text-faint"
+            />
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1 text-[11px] text-faint">
+                <kbd className="grid h-[16px] min-w-[16px] place-items-center rounded border border-border px-1 text-[10.5px] font-medium text-faint">
+                  @
+                </kbd>
+                mention
+              </span>
+              <button
+                type="submit"
+                disabled={!input.trim() || busy}
+                aria-label="Send"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-white outline-none transition-[background-color,opacity] duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 motion-safe:active:scale-[0.96]"
+              >
+                <ArrowUp size={14} weight="bold" />
+              </button>
+            </div>
+          </div>
         </form>
       </div>
 
