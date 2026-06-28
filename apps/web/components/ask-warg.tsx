@@ -22,7 +22,15 @@
  * wired later in its own deliberate pass. Composed from the design tokens.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -35,6 +43,8 @@ import {
   Minus,
   Robot,
   Path,
+  NotePencil,
+  TrashSimple,
 } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -71,6 +81,126 @@ export const ASK_WARG_EVENT = "ask-warg:ask";
 export function askWarg(prompt: string) {
   if (typeof window === "undefined" || !prompt.trim()) return;
   window.dispatchEvent(new CustomEvent(ASK_WARG_EVENT, { detail: { prompt } }));
+}
+
+/* ── A past conversation, persisted to localStorage so the history button works ── */
+type Chat = { id: string; title: string; messages: Msg[]; updatedAt: number };
+const STORE_KEY = "warg.chats.v1";
+
+function loadChats(): Chat[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STORE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Chat[]) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+function saveChats(chats: Chat[]) {
+  try {
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(chats.slice(0, 30)));
+  } catch {
+    // localStorage can be unavailable (private mode); history is best-effort.
+  }
+}
+function chatTitle(messages: Msg[]): string {
+  const first = messages.find((m) => m.role === "user")?.text ?? "New chat";
+  return first.length > 56 ? `${first.slice(0, 56)}…` : first;
+}
+function relTime(ts: number): string {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  return `${d}d ago`;
+}
+
+/* ── Minimal, dependency-free markdown for warg's replies ─────────────────────
+ * The model is told to format with **bold**, `code`, and bullet/numbered lists.
+ * We render exactly those (plus paragraphs) as React nodes — never raw HTML, so
+ * there is no injection surface. Anything else falls through as plain text. */
+function mdInline(text: string, keyBase: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /(\*\*([^*]+)\*\*|`([^`]+)`)/;
+  let rest = text;
+  let k = 0;
+  for (;;) {
+    const m = rest.match(re);
+    if (!m || m.index === undefined) {
+      if (rest) out.push(rest);
+      break;
+    }
+    if (m.index > 0) out.push(rest.slice(0, m.index));
+    if (m[2] !== undefined) {
+      out.push(
+        <strong key={`${keyBase}-b${k++}`} className="font-semibold text-foreground">
+          {m[2]}
+        </strong>,
+      );
+    } else if (m[3] !== undefined) {
+      out.push(
+        <code
+          key={`${keyBase}-c${k++}`}
+          className="rounded bg-foreground/[0.08] px-1 py-0.5 font-mono text-[11px]"
+        >
+          {m[3]}
+        </code>,
+      );
+    }
+    rest = rest.slice(m.index + m[0].length);
+  }
+  return out;
+}
+
+function Markdown({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let i = 0;
+  let k = 0;
+  const isBullet = (l: string) => /^\s*[-*]\s+/.test(l);
+  const isNumber = (l: string) => /^\s*\d+\.\s+/.test(l);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*$/.test(line)) {
+      i++;
+      continue;
+    }
+    if (isBullet(line)) {
+      const items: string[] = [];
+      while (i < lines.length && isBullet(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ""));
+      blocks.push(
+        <ul key={`u${k++}`} className="list-disc space-y-1 pl-4">
+          {items.map((it, j) => (
+            <li key={j}>{mdInline(it, `u${k}-${j}`)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+    if (isNumber(line)) {
+      const items: string[] = [];
+      while (i < lines.length && isNumber(lines[i])) items.push(lines[i++].replace(/^\s*\d+\.\s+/, ""));
+      blocks.push(
+        <ol key={`o${k++}`} className="list-decimal space-y-1 pl-4">
+          {items.map((it, j) => (
+            <li key={j}>{mdInline(it, `o${k}-${j}`)}</li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+    const para: string[] = [line];
+    i++;
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !isBullet(lines[i]) && !isNumber(lines[i])) {
+      para.push(lines[i++]);
+    }
+    blocks.push(<p key={`p${k++}`}>{mdInline(para.join(" "), `p${k}`)}</p>);
+  }
+  return <div className="space-y-2">{blocks}</div>;
 }
 
 /** Derive the page the user is on (and any run id) so "explain this" has context. */
@@ -113,12 +243,54 @@ export function AskWarg() {
   const [mentionIndex, setMentionIndex] = useState(0);
   const mentionLoaded = useRef(false);
 
-  // Minimize hides the card but keeps the thread; close resets it for a fresh start.
+  // Chat history (persisted to localStorage so it survives close/reload).
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [chatId, setChatId] = useState<string | null>(null);
+  const chatIdRef = useRef<string | null>(null);
+  chatIdRef.current = chatId;
+  const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    setChats(loadChats());
+  }, []);
+
+  /** Upsert the active thread into history (newest first), and persist. */
+  const persistChat = useCallback((id: string, msgs: Msg[]) => {
+    if (msgs.length === 0) return;
+    setChats((prev) => {
+      const chat: Chat = { id, title: chatTitle(msgs), messages: msgs, updatedAt: Date.now() };
+      const next = [chat, ...prev.filter((c) => c.id !== id)].slice(0, 30);
+      saveChats(next);
+      return next;
+    });
+  }, []);
+
+  // Minimize hides the card but keeps the thread; New chat / close start fresh.
   const minimize = () => setOpen(false);
-  const close = () => {
-    setOpen(false);
+  const newChat = () => {
     setMessages([]);
     setInput("");
+    setChatId(null);
+    setShowHistory(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const close = () => {
+    setOpen(false);
+    setShowHistory(false);
+    newChat();
+  };
+  const openChat = (c: Chat) => {
+    setMessages(c.messages);
+    setChatId(c.id);
+    setShowHistory(false);
+  };
+  const deleteChat = (id: string) => {
+    setChats((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      saveChats(next);
+      return next;
+    });
+    if (chatIdRef.current === id) newChat();
   };
   const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -153,10 +325,22 @@ export function AskWarg() {
   const send = async (text: string) => {
     const t = text.trim();
     if (!t || busy) return;
+    setShowHistory(false);
+    // Pin (or start) this thread's id so the whole exchange lands in one history entry.
+    const id =
+      chatIdRef.current ??
+      (typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `c${Date.now()}`);
+    if (!chatIdRef.current) {
+      chatIdRef.current = id;
+      setChatId(id);
+    }
     const next: Msg[] = [...messages, { role: "user", text: t }];
     setMessages(next);
     setInput("");
     setBusy(true);
+    let reply: Msg;
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
@@ -164,18 +348,14 @@ export function AskWarg() {
         body: JSON.stringify({ messages: next, context: pageContext(pathname) }),
       });
       const data = (await res.json()) as { text?: string };
-      setMessages((m) => [
-        ...m,
-        { role: "warg", text: data.text?.trim() || "Sorry, I had trouble answering that." },
-      ]);
+      reply = { role: "warg", text: data.text?.trim() || "Sorry, I had trouble answering that." };
     } catch {
-      setMessages((m) => [
-        ...m,
-        { role: "warg", text: "I couldn't reach the server. Try again in a moment." },
-      ]);
+      reply = { role: "warg", text: "I couldn't reach the server. Try again in a moment." };
     } finally {
       setBusy(false);
     }
+    setMessages([...next, reply]);
+    persistChat(id, [...next, reply]);
   };
 
   // Keep the latest send reachable from the global listener without re-binding it.
@@ -278,9 +458,36 @@ export function AskWarg() {
           <span className="rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
             Beta
           </span>
-          <span className="text-[13px] font-medium text-foreground">New chat</span>
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+            {showHistory ? "History" : messages.length > 0 ? chatTitle(messages) : "New chat"}
+          </span>
+          {/* Left actions: start a fresh chat, browse past chats. */}
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={newChat}
+              aria-label="New chat"
+              title="New chat"
+              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              <NotePencil size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHistory((v) => !v)}
+              aria-label="Chat history"
+              aria-pressed={showHistory}
+              title="Chat history"
+              className={cn(
+                "grid h-7 w-7 place-items-center rounded-control outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+                showHistory ? "bg-foreground/[0.06] text-foreground" : "text-muted",
+              )}
+            >
+              <ClockCounterClockwise size={15} />
+            </button>
+          </div>
           {/* Floating-window controls (Linear): expand / minimize / close, top-right. */}
-          <div className="ml-auto flex items-center gap-0.5">
+          <div className="flex items-center gap-0.5 border-l border-border pl-1">
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
@@ -310,7 +517,42 @@ export function AskWarg() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {messages.length === 0 ? (
+          {showHistory ? (
+            chats.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-foreground/[0.05] text-muted">
+                  <ClockCounterClockwise size={18} />
+                </span>
+                <p className="mt-3 text-[12.5px] text-muted">No past chats yet.</p>
+              </div>
+            ) : (
+              <ul className="flex flex-col p-1.5">
+                {chats.map((c) => (
+                  <li key={c.id} className="group relative">
+                    <button
+                      type="button"
+                      onClick={() => openChat(c)}
+                      className={cn(
+                        "flex w-full flex-col gap-0.5 rounded-control px-2.5 py-2 pr-8 text-left outline-none transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.05]",
+                        c.id === chatId && "bg-foreground/[0.05]",
+                      )}
+                    >
+                      <span className="truncate text-[12.5px] text-secondary">{c.title}</span>
+                      <span className="text-[11px] text-faint">{relTime(c.updatedAt)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteChat(c.id)}
+                      aria-label="Delete chat"
+                      className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-control text-faint opacity-0 outline-none transition-[opacity,color] duration-150 hover:text-tampered focus-visible:opacity-100 group-hover:opacity-100"
+                    >
+                      <TrashSimple size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <span className="grid h-11 w-11 place-items-center rounded-full bg-foreground/[0.05] text-muted">
                 <Sparkle size={20} weight="regular" />
@@ -356,7 +598,7 @@ export function AskWarg() {
                         : "bg-foreground/[0.05] text-secondary",
                     )}
                   >
-                    {m.text}
+                    {m.role === "warg" ? <Markdown text={m.text} /> : m.text}
                   </div>
                 </div>
               ))}
@@ -462,7 +704,11 @@ export function AskWarg() {
       <div className="flex items-center gap-0.5">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            const willOpen = !open;
+            setOpen(willOpen);
+            if (willOpen) setShowHistory(false);
+          }}
           aria-label="Ask warg"
           aria-expanded={open}
           className={cn(
@@ -475,7 +721,10 @@ export function AskWarg() {
         </button>
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpen(true);
+            setShowHistory(true);
+          }}
           aria-label="Chat history"
           title="Chat history"
           className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
