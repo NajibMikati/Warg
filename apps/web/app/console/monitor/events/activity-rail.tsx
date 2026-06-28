@@ -131,10 +131,28 @@ export interface ActivitySummary {
 }
 
 export function ActivityIdleRail({ summary }: { summary: ActivitySummary }) {
-  const clean = summary.tampered === 0;
   return (
     <RailFrame title="Activity">
       <div className="flex flex-col gap-6 p-4">
+        {/* Integrity health — the core warg signal, the one rationed-red figure. */}
+        <div>
+          {summary.checked === 0 ? (
+            <p className="text-[12.5px] text-muted">Verifying the chain…</p>
+          ) : summary.tampered > 0 ? (
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-tampered">
+              <ShieldWarning size={14} weight="fill" />
+              {summary.tampered} of {summary.checked} failed verification
+              <InfoHint term="tampered" className="text-tampered/70" />
+            </p>
+          ) : (
+            <p className="flex items-center gap-1.5 text-[13px] text-secondary">
+              All {summary.checked} checked event{summary.checked === 1 ? "" : "s"} verified
+              <InfoHint term="hash chain" />
+            </p>
+          )}
+        </div>
+
+        {/* The shape of the EVENT stream (never runs). */}
         <dl className="flex flex-col gap-2.5">
           <Fact
             label="Events"
@@ -144,26 +162,9 @@ export function ActivityIdleRail({ summary }: { summary: ActivitySummary }) {
                 : `${summary.shown}`
             }
           />
-          <Fact
-            label={
-              <span className="flex items-center gap-1">
-                Tampered <InfoHint term="tampered" />
-              </span>
-            }
-            value={`${summary.tampered}`}
-            valueClassName={summary.tampered > 0 ? "font-medium text-tampered" : "text-faint"}
-          />
           <Fact label={summary.agents === 1 ? "Agent" : "Agents"} value={`${summary.agents}`} />
-          <Fact label="Range" value={summary.rangeLabel} />
+          <Fact label="Span" value={summary.rangeLabel} />
         </dl>
-
-        <p className="text-[12.5px] leading-relaxed text-secondary">
-          {summary.checked === 0
-            ? "Verifying the chain…"
-            : clean
-              ? `Every checked event on this page verifies intact.`
-              : `${summary.tampered} event${summary.tampered === 1 ? "" : "s"} on this page failed verification. Select it to see why.`}
-        </p>
 
         <p className="text-[12px] leading-relaxed text-muted">Select an event to inspect it.</p>
       </div>

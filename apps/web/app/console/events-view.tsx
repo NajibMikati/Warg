@@ -17,11 +17,14 @@
  * quiet grey prop, never a filled pill. There is no "by run" view here — runs are
  * their own first-class page; an event links to its run via "Open run →".
  *
- * SEARCH + FILTERING (unchanged, server-side): a debounced search box + Agent /
- * Action / Status multi-selects + Integrity / Time pills, all mirrored into the URL
- * (shareable, survives refresh) and paginated. Integrity is a RECOMPUTED verdict
- * (/api/verify), so it refines the already-verified current page. Live via Supabase
- * Realtime with a slow poll fallback. Selection is sticky via ?event=<id>.
+ * FILTERS (server-side except Integrity): a debounced search box (debounce lives
+ * INSIDE the box so a keystroke never re-renders the list), the Integrity
+ * Any/Verified/Tampered Segmented (the core triage, the ONLY client-side filter —
+ * a recomputed /api/verify verdict, not a DB column), one Time control, and a
+ * single "Filter" menu folding Agent / Action type / Status (all real server
+ * filters). State is mirrored into the URL (shareable, survives refresh) and
+ * paginated. Live via Supabase Realtime with a slow poll fallback. Selection is
+ * sticky via ?event=<id>.
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,14 +37,14 @@ import {
   CaretLeft,
   CaretRight,
   DownloadSimple,
+  Funnel,
   Robot,
-  Tag,
-  CircleDashed,
   ShieldCheck,
   ShieldWarning,
 } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MultiSelect, type Option } from "@/components/multi-select";
+import { Segmented } from "@/components/console/segmented";
+import { MenuGroup, MenuItem, MenuPopover, MenuSeparator } from "@/components/console/menu";
 import { StatusGlyph } from "@/components/console/status-glyph";
 import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
@@ -68,14 +71,14 @@ interface VerifyResult {
 
 const POLL_MS = 5000;
 const PAGE_SIZE = 50;
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 250;
 
-const STATUS_OPTIONS: Option[] = [
+const STATUS_OPTIONS = [
   { value: "completed", label: "Completed" },
   { value: "blocked", label: "Blocked" },
   { value: "pending", label: "Pending" },
   { value: "failed", label: "Failed" },
-];
+] as const;
 
 type Integrity = "" | "verified" | "tampered";
 type Range = "all" | "1h" | "24h" | "7d";
@@ -87,7 +90,7 @@ const RANGE_MS: Record<Exclude<Range, "all">, number> = {
 };
 const RANGE_OPTIONS: { value: Range; label: string }[] = [
   { value: "all", label: "All time" },
-  { value: "1h", label: "Last hour" },
+  { value: "1h", label: "1h" },
   { value: "24h", label: "24h" },
   { value: "7d", label: "7d" },
 ];
@@ -134,7 +137,8 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const initial = (key: string) => sp?.get(key) ?? null;
 
   // ── Filter state (initialised from the URL so views are shareable). ─────────
-  const [searchInput, setSearchInput] = useState(() => initial("q") ?? "");
+  // `q` is the COMMITTED search term; the box debounces locally so keystrokes
+  // don't re-render this (heavy) component.
   const [q, setQ] = useState(() => initial("q") ?? "");
   const [agents, setAgents] = useState<string[]>(() => parseList(initial("agent")));
   const [actionTypes, setActionTypes] = useState<string[]>(() => parseList(initial("type")));
@@ -171,12 +175,6 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const { openRail } = useConsoleRail();
   const openRef = useRef(openRail);
   openRef.current = openRail;
-
-  // Debounce the search box → q (which drives the query + URL).
-  useEffect(() => {
-    const id = setTimeout(() => setQ(searchInput.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [searchInput]);
 
   // Any filter change returns to the first page.
   useEffect(() => {
@@ -334,7 +332,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   // Active-filter bookkeeping.
   const filterChips = useMemo(() => {
     const chips: { key: string; label: string; clear: () => void }[] = [];
-    if (q) chips.push({ key: "q", label: `“${q}”`, clear: () => setSearchInput("") });
+    if (q) chips.push({ key: "q", label: `“${q}”`, clear: () => setQ("") });
     if (!fixedAgentId)
       for (const a of agents)
         chips.push({
@@ -372,7 +370,6 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const anyFilter = filterChips.length > 0;
 
   const clearAll = () => {
-    setSearchInput("");
     setQ("");
     setAgents([]);
     setActionTypes([]);
@@ -432,6 +429,8 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     return <ActivityIdleRail summary={activitySummary} />;
   }, [selected, integrityOf, verify, activitySummary]);
 
+  const filterCount = agents.length + actionTypes.length + statuses.length;
+
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar — on the canvas (no fill), one hairline under it. */}
@@ -459,7 +458,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <SearchBox value={searchInput} onChange={setSearchInput} />
+          <SearchBox value={q} onChange={setQ} />
           <button
             onClick={() => setExporting(true)}
             className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground"
@@ -486,50 +485,36 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         />
       )}
 
-      {/* Filter controls row — tertiary, quiet on the canvas. */}
-      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-8 py-2">
-        {!fixedAgentId && (
-          <MultiSelect
-            label="Agent"
-            icon={<Robot size={14} />}
-            options={facetAgents.map((a) => ({ value: a, label: a }))}
-            selected={agents}
-            onChange={setAgents}
-            searchable
-            mono
-            emptyText="No agents yet"
+      {/* Filter row — tertiary, quiet on the canvas. Integrity is the core triage
+          (kept visible); Agent/Action/Status fold into one Filter menu. */}
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-3 border-b border-border px-8 py-2">
+        <LabeledControl label="Integrity">
+          <Segmented<Integrity>
+            value={integrity}
+            onChange={setIntegrity}
+            options={INTEGRITY_OPTIONS}
+            ariaLabel="Filter by integrity"
           />
-        )}
-        <MultiSelect
-          label="Action type"
-          icon={<Tag size={14} />}
-          options={facetTypes.map((t) => ({ value: t, label: t }))}
-          selected={actionTypes}
-          onChange={setActionTypes}
-          searchable
-          mono
-          emptyText="No action types yet"
-        />
-        <MultiSelect
-          label="Status"
-          icon={<CircleDashed size={14} />}
-          options={STATUS_OPTIONS}
-          selected={statuses}
-          onChange={setStatuses}
-          width="w-44"
-        />
-        <span className="hidden h-5 w-px bg-border sm:block" />
-        <SegPills
-          label="Integrity"
-          value={integrity}
-          options={INTEGRITY_OPTIONS}
-          onChange={(v) => setIntegrity(v as Integrity)}
-        />
-        <SegPills
-          label="Time"
-          value={range}
-          options={RANGE_OPTIONS}
-          onChange={(v) => setRange(v as Range)}
+        </LabeledControl>
+        <LabeledControl label="Time">
+          <Segmented<Range>
+            value={range}
+            onChange={setRange}
+            options={RANGE_OPTIONS}
+            ariaLabel="Filter by time"
+          />
+        </LabeledControl>
+        <FilterMenu
+          showAgent={!fixedAgentId}
+          facetAgents={facetAgents}
+          facetTypes={facetTypes}
+          agents={agents}
+          setAgents={setAgents}
+          actionTypes={actionTypes}
+          setActionTypes={setActionTypes}
+          statuses={statuses}
+          setStatuses={setStatuses}
+          count={filterCount}
         />
       </div>
 
@@ -628,14 +613,10 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       </div>
 
       {/* Footer / status bar — quiet on the canvas; the tampered roll-up is the one
-          loud signal. Pagination + live state live here. */}
+          loud signal. Pagination + count live here (a live system doesn't announce
+          it's live — current data is the proof). */}
       <div className="flex h-9 shrink-0 items-center justify-between border-t border-border px-4 text-[12px] text-muted">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-verified" />
-            Live
-          </span>
-          <span className="text-border-strong">·</span>
           <span className="tabular-nums">
             {anyFilter && grandTotal !== null
               ? `showing ${total} of ${grandTotal} events`
@@ -692,22 +673,142 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   );
 }
 
-/* Free-text search box — debounced upstream; clears with the inline ✕. */
+/* A small label beside a Segmented control (Integrity / Time). */
+function LabeledControl({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="text-[11px] uppercase tracking-wide text-faint">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/* The single "Filter" pill → Menu, folding the three server-side category filters
+ * (Agent / Action type / Status) into one searchable, grouped, multi-select menu. */
+function FilterMenu({
+  showAgent,
+  facetAgents,
+  facetTypes,
+  agents,
+  setAgents,
+  actionTypes,
+  setActionTypes,
+  statuses,
+  setStatuses,
+  count,
+}: {
+  showAgent: boolean;
+  facetAgents: string[];
+  facetTypes: string[];
+  agents: string[];
+  setAgents: (next: string[]) => void;
+  actionTypes: string[];
+  setActionTypes: (next: string[]) => void;
+  statuses: string[];
+  setStatuses: (next: string[]) => void;
+  count: number;
+}) {
+  const toggle = (arr: string[], set: (n: string[]) => void, v: string) =>
+    set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+
+  return (
+    <MenuPopover
+      placeholder="Filter agent, action, status…"
+      trigger={
+        <button
+          type="button"
+          className={cn(
+            "flex h-7 items-center gap-1.5 rounded-md border bg-card pl-2 pr-1.5 text-[12px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+            count > 0
+              ? "border-accent/40 bg-accent/[0.06] text-accent"
+              : "border-border text-muted hover:border-border-strong hover:text-foreground",
+          )}
+        >
+          <Funnel size={13} weight={count > 0 ? "fill" : "regular"} />
+          Filter
+          {count > 0 && (
+            <span className="grid h-[15px] min-w-[15px] place-items-center rounded bg-accent/15 px-1 text-[10px] font-medium tabular-nums text-accent">
+              {count}
+            </span>
+          )}
+        </button>
+      }
+    >
+      {showAgent && facetAgents.length > 0 && (
+        <MenuGroup heading="Agent">
+          {facetAgents.map((a) => (
+            <MenuItem
+              key={a}
+              label={a}
+              onSelect={() => toggle(agents, setAgents, a)}
+              trailing={{ kind: "check", selected: agents.includes(a) }}
+            />
+          ))}
+        </MenuGroup>
+      )}
+      {facetTypes.length > 0 && (
+        <>
+          <MenuSeparator />
+          <MenuGroup heading="Action type">
+            {facetTypes.map((t) => (
+              <MenuItem
+                key={t}
+                label={t}
+                onSelect={() => toggle(actionTypes, setActionTypes, t)}
+                trailing={{ kind: "check", selected: actionTypes.includes(t) }}
+              />
+            ))}
+          </MenuGroup>
+        </>
+      )}
+      <MenuSeparator />
+      <MenuGroup heading="Status">
+        {STATUS_OPTIONS.map((o) => (
+          <MenuItem
+            key={o.value}
+            label={o.label}
+            value={o.value}
+            onSelect={() => toggle(statuses, setStatuses, o.value)}
+            trailing={{ kind: "check", selected: statuses.includes(o.value) }}
+          />
+        ))}
+      </MenuGroup>
+    </MenuPopover>
+  );
+}
+
+/* Free-text search box — debounce lives HERE so a keystroke re-renders only this
+ * box, not the event list. Commits the trimmed value upstream after a pause. */
 function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [text, setText] = useState(value);
+
+  // External resets (a cleared chip / Clear all) flow back into the local input.
+  useEffect(() => {
+    setText(value);
+  }, [value]);
+
+  // Debounced commit — only fires when the trimmed text actually differs.
+  useEffect(() => {
+    const t = text.trim();
+    if (t === value) return;
+    const id = setTimeout(() => onChange(t), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [text, value, onChange]);
+
   return (
     <div className="relative flex min-w-[180px] max-w-[300px] flex-1 items-center">
       <MagnifyingGlass size={14} className="pointer-events-none absolute left-2.5 text-muted" />
       <input
         type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
         placeholder="Search agent, action, reasoning…"
         className="h-7 w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/50"
       />
-      {value && (
+      {text && (
         <button
           type="button"
-          onClick={() => onChange("")}
+          onClick={() => setText("")}
           aria-label="Clear search"
           className="absolute right-1.5 grid h-4 w-4 place-items-center rounded text-muted outline-none transition-colors hover:text-foreground"
         >
@@ -739,44 +840,6 @@ function PageBtn({
     >
       {children}
     </button>
-  );
-}
-
-/* Single-select pill group (used for Integrity + Time range). The active pill
- * carries the one indigo accent; the rest stay calm and grey. */
-function SegPills<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-[11px] uppercase tracking-wide text-faint">{label}</span>
-      <div className="flex h-7 items-center rounded-md border border-border bg-card p-0.5">
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => onChange(o.value)}
-            aria-pressed={value === o.value}
-            className={cn(
-              "h-full rounded-[4px] px-2 text-[12px] outline-none transition-colors duration-150",
-              value === o.value
-                ? "bg-accent/[0.1] font-medium text-accent"
-                : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 

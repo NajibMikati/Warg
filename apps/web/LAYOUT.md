@@ -322,11 +322,18 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   ahead of quiet actor (`agent_id`, rendered **System** for `__governance__`; shown only when NOT
   agent-scoped — say-globals-once) · `action_type` (mono — code) · cost · non-completed status · age.
   Inter + tabular-nums; mono for code only.
-- **Toolbar (tertiary, on the canvas):** search + Agent / Action / Status multi-selects + Integrity / Time
-  pills + Export + Refresh — all server-side, mirrored into the URL (shareable). Slim footer keeps
-  live/count/pagination + the tampered roll-up (the one loud signal).
-- **Rail (peek):** idle → activity summary (events on page · tampered · agents · range) + "Select an event
-  to inspect it." Selected → the event detail: integrity glyph + `describeEvent()` (plain English) + actor
+- **Toolbar (tertiary, on the canvas):** debounced **search** (debounce lives INSIDE the box, ~250ms, so a
+  keystroke never re-renders the list) + the Integrity `Any/Verified/Tampered` **Segmented** (the core
+  triage) + ONE Time **Segmented** + a single **Filter** pill → `MenuPopover` (the `Menu` primitive:
+  type-to-filter + grouped `check` items + a count badge) folding Agent / Action type / Status. Export +
+  Refresh on the right. **Filter split:** every category + search + time is **server-side** (`/api/events`);
+  **Integrity is the ONLY client-side filter** (a recomputed `/api/verify` verdict, not a DB column — it
+  refines the loaded page). All state is mirrored into the URL (shareable). Slim footer keeps
+  count/pagination + the tampered roll-up (the one loud signal) — **no "Live" pill** (demonstrate, don't
+  narrate: current data is the proof).
+- **Rail (peek):** idle → activity / **integrity** summary (the one rationed-red figure "N of M failed
+  verification" + agents + span + "Select an event to inspect it.") — events only, **never runs**. Selected →
+  the event detail: integrity glyph + `describeEvent()` (plain English) + actor
   (System) + quiet facts (when/actor/action/tool/status/cost) + `hash`/`prev_hash` (mono, **wraps** never
   scrolls) + reasoning; one `Open run →` to the run's deep dive. The heavy forensics (reverse/undo, full
   evidence, open-rule) are NOT duplicated at 280px — they live on the run page. The `EvidencePanel` sheet is
@@ -354,7 +361,23 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   `/monitor/agents/[agentId]` (the rich home: rules, trust history, recent runs/activity) — NOT duplicated
   at 280px. Marketing keeps the `agent-table.tsx` cells.
 - **Sticky selection (master-detail):** `/monitor/agents?agent=<id>` — same pattern as Runs; row stays
-  washed, rail stays rendered, scrolls into view, survives the drill-in to `[agentId]` and BACK.
+  washed, rail stays rendered, scrolls into view, survives the drill-in to `[agentId]` and BACK (the
+  `[agentId]` page's back link returns to `/monitor/agents?agent=<id>`, which re-selects + scrolls into view).
+
+### Agent detail `/monitor/agents/[agentId]`  (RESOLVED — built; recomposed off the boxed cards)
+- **Thesis:** JOB inspect one agent's standing; ANSWER its integrity + trust tier + what governs it; NEXT
+  manage rules/tiers or open its runs; SUPPRESS raw detail. Everything sits on the page ground — **no
+  bordered cards** anywhere (the boxed-Overview look is gone).
+- **Header (no box):** agent name (Inter) + the one loud `N tampered` (red, integrity only) or a calm
+  StatusGlyph + "Verified" + last-active.
+- **Stat strip (borderless):** Events / Runs / Cost / Tokens / Blocked — number over label on the page
+  ground, each the deep-link it always was; Blocked keeps a status dot when non-zero.
+- **Sections (page ground, `SectionLabel` + flowing `ListRow`s, no card, no per-row divider):** Rules
+  affecting this agent (`RuleSentence` + `OutcomeBadge` — the rule's *effect*, not a status pill) · Trust tier
+  (tier chip + suspended/incidents/time + history rows) · **Recent runs** (rows LINK to the run deep-dive
+  `/monitor/runs/<session_id>` — never rebuild run UI; this is the agent's own runs, correct here, unlike
+  Activity) · Recent activity (status→glyph, not a pill). Inter for data; mono only for code (rule
+  expressions, timestamp keys). Fills the canvas (`max-w-[1080px]`).
 
 ### Checkpoints
 - **Pattern:** banner-once + Row list (fixes the 12-identical-rows monotony).
