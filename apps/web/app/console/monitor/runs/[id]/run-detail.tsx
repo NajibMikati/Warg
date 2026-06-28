@@ -176,7 +176,7 @@ export function RunDetail({
   }, [selectedId]);
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1 min-w-0 overflow-hidden">
       {/* ── LEFT: integrity header + the step timeline (fills, scrolls) ────── */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* INTEGRITY HEADER (primary): plain text on the page ground, no banner. */}
@@ -237,7 +237,7 @@ export function RunDetail({
 
         {/* THE TIMELINE: ONE flowing list on a connector spine. The row fills the
             width: glyph · step n · plain-English lead (flex) · right metadata cluster. */}
-        <div className="min-h-0 flex-1 overflow-auto px-6 pb-8">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-8">
           <div className="relative">
             <span
               aria-hidden
@@ -288,7 +288,7 @@ export function RunDetail({
                               dotClassName={CLASS_DOT[planStep.classification]}
                             />
                           )}
-                          <span className="font-mono text-[11.5px] text-muted">
+                          <span className="max-w-[160px] truncate font-mono text-[11.5px] text-muted">
                             {e.tool_name ?? e.action_type}
                           </span>
                           {eventCost(e) && (
