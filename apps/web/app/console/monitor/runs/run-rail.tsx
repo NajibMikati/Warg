@@ -159,7 +159,7 @@ export function RunRail({ runId }: { runId: string }) {
                     </span>
                   </div>
                   {broken && (
-                    <p className="mt-0.5 text-[11px] text-tampered/80">
+                    <p className="mt-0.5 text-[11px] text-tampered/80 [overflow-wrap:anywhere]">
                       chain broke here{reason ? ` · ${reason}` : ""}
                     </p>
                   )}

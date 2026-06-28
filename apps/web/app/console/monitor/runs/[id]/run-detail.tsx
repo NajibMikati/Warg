@@ -536,9 +536,9 @@ function StepPanel({
               "…"
             )}
           </span>
-          <span className="font-medium">{verdictText}</span>
+          <span className="shrink-0 font-medium">{verdictText}</span>
           {broken && (
-            <span className="text-tampered/90">
+            <span className="min-w-0 text-tampered/90 [overflow-wrap:anywhere]">
               · {reason ?? "the hash chain breaks at this step"}
             </span>
           )}
