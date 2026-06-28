@@ -1,53 +1,62 @@
 "use client";
 
 /*
- * EVENTS VIEW — the Studio "Table Editor" grid for events, reused in two places:
- *   • /console/monitor/events        → all of the account's agents.
- *   • /console/monitor/agents/[id]   → locked to one agent (fixedAgentId).
+ * ACTIVITY — page thesis (Linear "List + rail" archetype).
+ *   JOB:      see the stream of everything that happened.
+ *   ANSWER:   what occurred, when, and by whom/what.
+ *   NEXT:     inspect an event (its detail opens in the rail; "Open run →" for the
+ *             full forensic deep-dive — reverse/undo/evidence live on the run page).
+ *   SUPPRESS: machine detail until an event is selected; filters stay tertiary.
  *
- * SEARCH + FILTERING
- * ------------------
- * Everything is scoped BY ACCOUNT first. Above the table sit a debounced search
- * box and a row of filter controls (Agent / Action type / Status multi-selects,
- * Integrity + Time-range pills). Filters combine AND across categories, OR
- * within one. All of it is SERVER-SIDE against Supabase (search via ilike OR,
- * multi-select via IN, time via a timestamp lower-bound) and paginated, so it
- * scales past tens of thousands of rows. State is mirrored into the URL query
- * string, so a filtered view is shareable and survives refresh.
+ * Reused in two places: /console/monitor/events (all of the account's agents) and
+ * the agent-scoped events view (fixedAgentId). Composed from the console list/row
+ * grammar (components/console/list) — flowing rows on the page ground, no boxed
+ * grid, no index, no chevron, the whole-row wash is the affordance. Integrity is
+ * the one rationed color (DESIGN §2): the leading StatusGlyph carries clean-vs-
+ * broken; a tampered event adds the one red property. Status (blocked/failed) is a
+ * quiet grey prop, never a filled pill. There is no "by run" view here — runs are
+ * their own first-class page; an event links to its run via "Open run →".
  *
- * The one exception is Integrity: it is a RECOMPUTED verdict (from /api/verify),
- * not a stored column, so it can't be a Supabase predicate. It is applied as a
- * refinement over the already-verified current page (and reported as such).
- *
- * Integrity is recomputed via /api/verify (never trusted). Live feed uses
- * Supabase Realtime when configured, with a slow poll as fallback.
+ * SEARCH + FILTERING (unchanged, server-side): a debounced search box + Agent /
+ * Action / Status multi-selects + Integrity / Time pills, all mirrored into the URL
+ * (shareable, survives refresh) and paginated. Integrity is a RECOMPUTED verdict
+ * (/api/verify), so it refines the already-verified current page. Live via Supabase
+ * Realtime with a slow poll fallback. Selection is sticky via ?event=<id>.
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { computeHash } from "@accountability/core/integrity";
 import {
   MagnifyingGlass,
   X,
   ArrowsClockwise,
-  ShieldCheck,
-  ShieldWarning,
   CaretLeft,
   CaretRight,
   DownloadSimple,
   Robot,
   Tag,
   CircleDashed,
+  ShieldCheck,
+  ShieldWarning,
 } from "@phosphor-icons/react";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MultiSelect, type Option } from "@/components/multi-select";
-import { EvidencePanel } from "./evidence-panel";
+import { StatusGlyph } from "@/components/console/status-glyph";
+import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { ExportSheet } from "./export-sheet";
-import { RunsList, RunTimeline, RunBackButton, buildRuns, type Run } from "./runs";
-import { EVENTS_GRID as GRID, EVENTS_COLUMNS as COLUMNS, EventsHeader, EventCells } from "./events-table";
+import {
+  ActivityRail,
+  ActivityIdleRail,
+  actorLabel,
+  eventGlyph,
+  type ActivitySummary,
+} from "./monitor/events/activity-rail";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { summarize } from "@/lib/event-format";
+import { eventCost, fmtUsd } from "@/lib/cost";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 
@@ -91,6 +100,23 @@ const INTEGRITY_OPTIONS: { value: Integrity; label: string }[] = [
 const parseList = (s: string | null): string[] =>
   s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [];
 
+/** Stable DOM id for an event row (so a returning selection can scroll into view). */
+function rowDomId(eventId: string): string {
+  return `event-row-${eventId}`;
+}
+
+/** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
+function relTime(iso: string): string {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"}`;
+}
+
 /* The exported view wraps the implementation in Suspense because it reads the
  * URL via useSearchParams (a Suspense-requiring hook in the App Router). */
 export function EventsView({ fixedAgentId }: { fixedAgentId?: string }) {
@@ -129,18 +155,22 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const [facetAgents, setFacetAgents] = useState<string[]>([]);
   const [facetTypes, setFacetTypes] = useState<string[]>([]);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
-  const [selectedId, setSelectedId] = useState<string | null>(() => sp?.get("event") ?? null);
+  // Selection is sticky in the URL (?event=<id>) so it survives back-navigation.
+  const selectedId = sp?.get("event") ?? null;
   const [sessionFilter, setSessionFilter] = useState<string | null>(() => initial("session"));
-  // Events seen across pages + fetched session siblings, so the panel can open
-  // a sibling that is not on the current page.
+  // Events seen across pages, so the rail can keep showing a selection that has
+  // since paged off the current page.
   const [cache, setCache] = useState<Record<string, AgentEvent>>({});
   const [loading, setLoading] = useState(true);
-
-  const [viewMode, setViewMode] = useState<"events" | "runs">("events");
-  const [openRunKey, setOpenRunKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const offset = page * PAGE_SIZE;
+
+  // The frame's rail slot — open the <1024px drawer through a ref so the row
+  // select handler stays referentially stable (the rail payload is memoized).
+  const { openRail } = useConsoleRail();
+  const openRef = useRef(openRail);
+  openRef.current = openRail;
 
   // Debounce the search box → q (which drives the query + URL).
   useEffect(() => {
@@ -153,7 +183,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     setPage(0);
   }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter]);
 
-  // Mirror filter state into the URL (replace, so we don't spam history).
+  // Mirror filter state + selection into the URL (replace, so we don't spam history).
   useEffect(() => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -164,10 +194,11 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     if (range !== "all") p.set("range", range);
     if (sessionFilter) p.set("session", sessionFilter);
     if (page > 0) p.set("page", String(page));
+    if (selectedId) p.set("event", selectedId);
     const qs = p.toString();
     const base = pathname ?? "";
     router.replace(qs ? `${base}?${qs}` : base, { scroll: false });
-  }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter, page, fixedAgentId, pathname, router]);
+  }, [q, agents, actionTypes, statuses, integrity, range, sessionFilter, page, selectedId, fixedAgentId, pathname, router]);
 
   // Distinct agents + action types for the dropdowns.
   useEffect(() => {
@@ -286,22 +317,6 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     [events, cache, selectedId],
   );
 
-  // Stable so the panel's sibling-fetch effect does not loop.
-  const cacheSiblings = useCallback((evs: AgentEvent[]) => {
-    if (!evs.length) return;
-    setCache((c) => {
-      const next = { ...c };
-      for (const ev of evs) next[ev.id] = ev;
-      return next;
-    });
-  }, []);
-
-  const runs = useMemo(() => buildRuns(displayEvents), [displayEvents]);
-  const openRun = useMemo<Run | null>(
-    () => runs.find((r) => r.key === openRunKey) ?? null,
-    [runs, openRunKey],
-  );
-
   const integrityRollup = useMemo(() => {
     let verified = 0;
     let tampered = 0;
@@ -367,62 +382,99 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     setSessionFilter(null);
   };
 
+  const select = useCallback(
+    (id: string) => {
+      if (id !== selectedId) {
+        const p = new URLSearchParams(sp?.toString() ?? "");
+        p.set("event", id);
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+      }
+      openRef.current();
+    },
+    [router, pathname, sp, selectedId],
+  );
+
+  // On return from a deep-dive (?event=<id> in the URL), scroll the selected row
+  // back into view once the list has resolved.
+  useEffect(() => {
+    if (!selectedId || loading) return;
+    document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, loading, events]);
+
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + events.length, total);
   const hasPrev = page > 0;
   const hasNext = offset + PAGE_SIZE < total;
 
-  const showToolbarFilters = !openRun;
+  // The idle rail's activity summary (the Approvals/Runs idle-rail pattern).
+  const activitySummary = useMemo<ActivitySummary>(
+    () => ({
+      shown: total,
+      total: grandTotal,
+      checked: integrityRollup.checked,
+      tampered: integrityRollup.tampered,
+      agents: fixedAgentId ? 1 : facetAgents.length,
+      rangeLabel: RANGE_OPTIONS.find((o) => o.value === range)?.label ?? "All time",
+    }),
+    [total, grandTotal, integrityRollup, fixedAgentId, facetAgents.length, range],
+  );
+
+  // The rail payload — memoized so the registered node is referentially stable.
+  const railInner = useMemo(() => {
+    if (selected)
+      return (
+        <ActivityRail
+          event={selected}
+          valid={integrityOf(selected)}
+          reason={verify[selected.session_id]?.byId[selected.id]?.reason}
+        />
+      );
+    return <ActivityIdleRail summary={activitySummary} />;
+  }, [selected, integrityOf, verify, activitySummary]);
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar — breadcrumb / view toggle + search + refresh */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
-        {fixedAgentId && !openRun && (
+      {/* Toolbar — on the canvas (no fill), one hairline under it. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
+        {fixedAgentId ? (
           <>
             <Link
               href="/console/monitor/agents"
-              className="flex h-[26px] items-center gap-1 rounded-md border border-border bg-card pl-1.5 pr-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent"
+              className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <CaretLeft size={14} weight="bold" />
               Agents
             </Link>
             <span className="text-border-strong">/</span>
             <span className="truncate font-mono text-[12.5px]">{fixedAgentId}</span>
-            <span className="h-4 w-px bg-border" />
-          </>
-        )}
-
-        {openRun ? (
-          <>
-            <RunBackButton label="Runs" onClick={() => setOpenRunKey(null)} />
-            <span className="truncate font-mono text-[12.5px]">{openRun.agent_id}</span>
-            <span className="text-[12px] text-muted">
-              · {openRun.events.length} event{openRun.events.length === 1 ? "" : "s"}
-            </span>
           </>
         ) : (
-          <>
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-            <span className="h-4 w-px bg-border" />
-            <SearchBox value={searchInput} onChange={setSearchInput} />
-          </>
+          <span className="text-[13px] font-medium">Activity</span>
         )}
-
-        <button
-          onClick={() => setExporting(true)}
-          className="ml-auto inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
-        >
-          <DownloadSimple size={13} />
-          Export
-        </button>
-        <button
-          onClick={() => void load()}
-          aria-label="Refresh"
-          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
-        >
-          <ArrowsClockwise size={14} />
-        </button>
+        {!loading && (
+          <span className="text-[12px] tabular-nums text-muted">
+            {anyFilter && grandTotal !== null
+              ? `${total} of ${grandTotal}`
+              : `${total} event${total === 1 ? "" : "s"}`}
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <SearchBox value={searchInput} onChange={setSearchInput} />
+          <button
+            onClick={() => setExporting(true)}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground"
+          >
+            <DownloadSimple size={13} />
+            Export
+          </button>
+          <button
+            onClick={() => void load()}
+            aria-label="Refresh"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <ArrowsClockwise size={14} />
+          </button>
+        </div>
       </div>
 
       {exporting && (
@@ -434,58 +486,56 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         />
       )}
 
-      {/* Filter controls row */}
-      {showToolbarFilters && (
-        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-2">
-          {!fixedAgentId && (
-            <MultiSelect
-              label="Agent"
-              icon={<Robot size={14} />}
-              options={facetAgents.map((a) => ({ value: a, label: a }))}
-              selected={agents}
-              onChange={setAgents}
-              searchable
-              mono
-              emptyText="No agents yet"
-            />
-          )}
+      {/* Filter controls row — tertiary, quiet on the canvas. */}
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-8 py-2">
+        {!fixedAgentId && (
           <MultiSelect
-            label="Action type"
-            icon={<Tag size={14} />}
-            options={facetTypes.map((t) => ({ value: t, label: t }))}
-            selected={actionTypes}
-            onChange={setActionTypes}
+            label="Agent"
+            icon={<Robot size={14} />}
+            options={facetAgents.map((a) => ({ value: a, label: a }))}
+            selected={agents}
+            onChange={setAgents}
             searchable
             mono
-            emptyText="No action types yet"
+            emptyText="No agents yet"
           />
-          <MultiSelect
-            label="Status"
-            icon={<CircleDashed size={14} />}
-            options={STATUS_OPTIONS}
-            selected={statuses}
-            onChange={setStatuses}
-            width="w-44"
-          />
-          <span className="hidden h-5 w-px bg-border sm:block" />
-          <SegPills
-            label="Integrity"
-            value={integrity}
-            options={INTEGRITY_OPTIONS}
-            onChange={(v) => setIntegrity(v as Integrity)}
-          />
-          <SegPills
-            label="Time"
-            value={range}
-            options={RANGE_OPTIONS}
-            onChange={(v) => setRange(v as Range)}
-          />
-        </div>
-      )}
+        )}
+        <MultiSelect
+          label="Action type"
+          icon={<Tag size={14} />}
+          options={facetTypes.map((t) => ({ value: t, label: t }))}
+          selected={actionTypes}
+          onChange={setActionTypes}
+          searchable
+          mono
+          emptyText="No action types yet"
+        />
+        <MultiSelect
+          label="Status"
+          icon={<CircleDashed size={14} />}
+          options={STATUS_OPTIONS}
+          selected={statuses}
+          onChange={setStatuses}
+          width="w-44"
+        />
+        <span className="hidden h-5 w-px bg-border sm:block" />
+        <SegPills
+          label="Integrity"
+          value={integrity}
+          options={INTEGRITY_OPTIONS}
+          onChange={(v) => setIntegrity(v as Integrity)}
+        />
+        <SegPills
+          label="Time"
+          value={range}
+          options={RANGE_OPTIONS}
+          onChange={(v) => setRange(v as Range)}
+        />
+      </div>
 
       {/* Active filter pills */}
-      {showToolbarFilters && anyFilter && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-background px-4 py-2">
+      {anyFilter && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-8 py-2">
           <span className="mr-0.5 text-[11px] uppercase tracking-wide text-faint">Filters</span>
           {filterChips.map((c) => (
             <button
@@ -508,62 +558,83 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         </div>
       )}
 
-      {viewMode === "runs" && openRun ? (
-        <RunTimeline
-          run={openRun}
-          integrityOf={integrityOf}
-          selectedId={selectedId}
-          onSelectEvent={setSelectedId}
-          onReversed={() => void load()}
-        />
-      ) : viewMode === "runs" ? (
-        <RunsList
-          runs={runs}
-          integrityOf={integrityOf}
-          loading={loading}
-          onOpen={(r) => setOpenRunKey(r.key)}
-          hrefFor={(r) => `/console/monitor/runs/${encodeURIComponent(r.id)}`}
-        />
-      ) : (
-        /* Events grid */
-        <div className="min-h-0 flex-1 overflow-auto">
-          <div className="min-w-[1040px]">
-            <EventsHeader />
-
-            {loading && events.length === 0 ? (
-              <SkeletonRows grid={GRID} cols={COLUMNS.length} rows={10} />
-            ) : displayEvents.length === 0 ? (
-              <EmptyState scoped={anyFilter} />
-            ) : (
-              displayEvents.map((e, i) => (
-                <div
-                  key={e.id}
-                  onClick={() => setSelectedId(e.id)}
-                  className={cn(
-                    GRID,
-                    "h-10 cursor-pointer transition-colors duration-100",
-                    e.id === selectedId
-                      ? "bg-accent/[0.07]"
-                      : "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03]",
-                  )}
-                >
-                  <EventCells e={e} integrity={integrityOf(e)} index={offset + i + 1} />
-                </div>
-              ))
-            )}
-          </div>
+      {/* The event stream (LIST archetype). Flowing rows on the page ground: the
+          integrity glyph leads, the plain-English action flexes, and the quiet
+          metadata cluster (actor · type · cost · age) pins right. Content-driven
+          width, left-docked; the 280px rail is fixed right. */}
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="w-full max-w-[1200px] px-8 py-6">
+          {loading && events.length === 0 ? (
+            <div className="flex flex-col gap-2.5 px-2">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <Skeleton key={i} className="h-6 w-full" />
+              ))}
+            </div>
+          ) : displayEvents.length === 0 ? (
+            <EmptyState scoped={anyFilter} />
+          ) : (
+            <ListView>
+              {displayEvents.map((e) => {
+                const valid = integrityOf(e);
+                const isActive = e.id === selectedId;
+                const cost = eventCost(e);
+                return (
+                  <ListRow
+                    key={e.id}
+                    id={rowDomId(e.id)}
+                    onClick={() => select(e.id)}
+                    selected={isActive}
+                    ariaCurrent={isActive}
+                  >
+                    <ListIdentity className="gap-2.5">
+                      <StatusGlyph state={eventGlyph(valid)} dense />
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+                        {summarize(e)}
+                      </span>
+                    </ListIdentity>
+                    <ListProps>
+                      {/* PRIMARY property — the one loud chip: integrity broke here. */}
+                      {valid === false && (
+                        <Prop className="font-medium text-tampered">
+                          <ShieldWarning size={13} weight="fill" /> tampered
+                        </Prop>
+                      )}
+                      {!fixedAgentId && (
+                        <Prop priority="md" className="text-muted">
+                          {actorLabel(e.agent_id)}
+                        </Prop>
+                      )}
+                      <Prop priority="lg" mono className="text-faint">
+                        {e.action_type}
+                      </Prop>
+                      {cost && (
+                        <Prop priority="lg" className="tabular-nums text-muted">
+                          {fmtUsd(cost.costUsd)}
+                        </Prop>
+                      )}
+                      {e.status !== "completed" && (
+                        <Prop priority="md" className="text-muted">
+                          {e.status}
+                        </Prop>
+                      )}
+                      <Prop className="tabular-nums text-faint">{relTime(e.timestamp)}</Prop>
+                    </ListProps>
+                  </ListRow>
+                );
+              })}
+            </ListView>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Footer / status bar */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
+      {/* Footer / status bar — quiet on the canvas; the tampered roll-up is the one
+          loud signal. Pagination + live state live here. */}
+      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border px-4 text-[12px] text-muted">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-verified" />
             Live
           </span>
-          <span className="text-border-strong">·</span>
-          <span className="font-mono text-[11px] text-faint">public.events</span>
           <span className="text-border-strong">·</span>
           <span className="tabular-nums">
             {anyFilter && grandTotal !== null
@@ -615,29 +686,8 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         )}
       </div>
 
-      <EvidencePanel
-        event={selected}
-        valid={selected ? integrityOf(selected) : null}
-        reason={selected ? verify[selected.session_id]?.byId[selected.id]?.reason : undefined}
-        onClose={() => setSelectedId(null)}
-        computeHash={computeHash}
-        onReversed={() => void load()}
-        onSelectEvent={setSelectedId}
-        onViewRun={(sid) => {
-          setViewMode("events");
-          setSessionFilter(sid);
-          setSelectedId(null);
-        }}
-        onViewAgent={(aid) => {
-          if (!fixedAgentId) setAgents([aid]);
-          setSessionFilter(null);
-          setSelectedId(null);
-        }}
-        onOpenRule={(ruleId) =>
-          router.push(`/console/governance/rules?rule=${encodeURIComponent(ruleId)}`)
-        }
-        onSiblingsLoaded={cacheSiblings}
-      />
+      {/* Hand the event detail / idle summary to the frame's rail slot. */}
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }
@@ -645,17 +695,14 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
 /* Free-text search box — debounced upstream; clears with the inline ✕. */
 function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="relative flex min-w-[180px] max-w-[340px] flex-1 items-center">
-      <MagnifyingGlass
-        size={14}
-        className="pointer-events-none absolute left-2.5 text-muted"
-      />
+    <div className="relative flex min-w-[180px] max-w-[300px] flex-1 items-center">
+      <MagnifyingGlass size={14} className="pointer-events-none absolute left-2.5 text-muted" />
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search agent, action, authority, reasoning…"
-        className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+        placeholder="Search agent, action, reasoning…"
+        className="h-7 w-full rounded-md border border-border bg-card pl-8 pr-7 text-[12.5px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted hover:border-border-strong focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/50"
       />
       {value && (
         <button
@@ -688,7 +735,7 @@ function PageBtn({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="grid h-[22px] w-[22px] place-items-center rounded border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:border-accent disabled:opacity-40 disabled:hover:border-border"
+      className="grid h-[22px] w-[22px] place-items-center rounded text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 disabled:hover:bg-transparent"
     >
       {children}
     </button>
@@ -711,7 +758,7 @@ function SegPills<T extends string>({
   return (
     <div className="flex items-center gap-1.5">
       <span className="text-[11px] uppercase tracking-wide text-faint">{label}</span>
-      <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
+      <div className="flex h-7 items-center rounded-md border border-border bg-card p-0.5">
         {options.map((o) => (
           <button
             key={o.value}
@@ -733,60 +780,27 @@ function SegPills<T extends string>({
   );
 }
 
-/* Segmented control: flat list of all events vs. grouped by agent run. */
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "events" | "runs";
-  onChange: (v: "events" | "runs") => void;
-}) {
-  const opts: [typeof value, string][] = [
-    ["events", "All events"],
-    ["runs", "By run"],
-  ];
-  return (
-    <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
-      {opts.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          onClick={() => onChange(v)}
-          className={cn(
-            "h-full rounded-[4px] px-2.5 text-[12px] outline-none transition-colors duration-150",
-            value === v
-              ? "bg-accent/[0.1] font-medium text-accent"
-              : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function EmptyState({ scoped }: { scoped: boolean }) {
   if (scoped) {
     return (
-      <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-        <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
-          <MagnifyingGlass size={16} />
-        </span>
-        <p className="text-[14px] font-medium">No events match these filters</p>
-        <p className="max-w-sm text-[13px] text-muted">
+      <div className="px-2 py-12">
+        <p className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+          <MagnifyingGlass size={16} className="text-faint" />
+          No events match these filters
+        </p>
+        <p className="mt-1 max-w-md text-[13px] text-muted">
           Try a broader search, a different agent, status, or time range.
         </p>
       </div>
     );
   }
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-20 text-center">
-      <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
-        <Robot size={16} />
-      </span>
-      <p className="text-[14px] font-medium">Waiting for your first event</p>
-      <p className="max-w-sm text-[13px] text-muted">
+    <div className="px-2 py-12">
+      <p className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+        <Robot size={16} className="text-faint" />
+        Waiting for your first event
+      </p>
+      <p className="mt-1 max-w-md text-[13px] text-muted">
         Point an agent at this endpoint with{" "}
         <code className="font-mono text-foreground">track(agent, {"{ endpoint }"})</code> and rows
         will stream in here.

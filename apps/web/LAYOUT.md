@@ -309,10 +309,52 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   a legend names the reversibility colors; one calm sentence explains it. Reversibility uses its color scale
   (SVG fill via CSS vars). Reads top-to-bottom, professional, not the old arc-gutter noise.
 
-### Agents
-- **Pattern:** Row list; if one agent, a **summary**, not a table (the old 1-row-table slop).
-- Story: per-agent integrity (tampered count) + trust tier.
-- Rail: selected agent → trust history, recent events, cost, tampered breakdown. `[CONFIRM]`.
+### Activity  (RESOLVED — built; Runs-template recompose)
+- **Pattern:** Row list (+ rail detail on select) — the flat event stream. There is **no "by run" view**:
+  runs are their own first-class page, so the old `All events / By run` toggle and the dead
+  `RunsList`/`RunTimeline` it rendered are GONE from Activity; an event links to its run via `Open run →`.
+- **Story:** integrity is the one rationed color (DESIGN §2). The leading StatusGlyph carries
+  verified-vs-tampered; a tampered event adds the one red property. A calm green stream; a tampered event
+  jumps out pre-attentively. Status (blocked/failed) is a quiet grey prop, never a filled/colored pill.
+- **Rows (`ListView` → `ListRow`, no grid/index/chevron, whole-row wash):** StatusGlyph (integrity:
+  `false→tampered`, `true→verified`, unknown→pending) + identity LEADS with `summarize(e)` (the
+  plain-English action — what VARIES — Inter, truncates) + props: the `tampered` chip (loud, broken only)
+  ahead of quiet actor (`agent_id`, rendered **System** for `__governance__`; shown only when NOT
+  agent-scoped — say-globals-once) · `action_type` (mono — code) · cost · non-completed status · age.
+  Inter + tabular-nums; mono for code only.
+- **Toolbar (tertiary, on the canvas):** search + Agent / Action / Status multi-selects + Integrity / Time
+  pills + Export + Refresh — all server-side, mirrored into the URL (shareable). Slim footer keeps
+  live/count/pagination + the tampered roll-up (the one loud signal).
+- **Rail (peek):** idle → activity summary (events on page · tampered · agents · range) + "Select an event
+  to inspect it." Selected → the event detail: integrity glyph + `describeEvent()` (plain English) + actor
+  (System) + quiet facts (when/actor/action/tool/status/cost) + `hash`/`prev_hash` (mono, **wraps** never
+  scrolls) + reasoning; one `Open run →` to the run's deep dive. The heavy forensics (reverse/undo, full
+  evidence, open-rule) are NOT duplicated at 280px — they live on the run page. The `EvidencePanel` sheet is
+  no longer the selection target here (kept for marketing).
+- **Sticky selection (master-detail):** `/monitor/events?event=<id>` (`router.replace`, `useSearchParams`
+  behind Suspense) — row washed + rail rendered + scrolled into view; survives back-nav. `events-view.tsx`
+  is shared with the agent-scoped view (`fixedAgentId`); marketing keeps the `events-table.tsx` cells.
+
+### Agents  (RESOLVED — built; Runs-template recompose)
+- **Pattern:** Row list (+ rail peek on select). A **flat list** that handles 1..N (a lone agent is no
+  group, never a 1-row table). `__governance__` is filtered out by the API.
+- **Story:** per-agent integrity (tampered count) + trust tier. Leading StatusGlyph carries
+  verified/tampered/checking; a tampered agent adds the one red property ("N tampered"). Red only there.
+- **Rows:** StatusGlyph (integrity) + `agent_id` (mono — it's an identifier) + props: the `N tampered` chip
+  (loud, broken only) ahead of quiet trust **tier** · runs (`sessions`) · events (`total`) · blocked
+  (non-zero) · last-active age. Inter + tabular-nums.
+- **Toolbar (tertiary):** title + count + `All / Tampered` Segmented (the integrity triage) + Refresh. The
+  old boxed footer is dropped — the idle rail carries the set summary (Runs pattern).
+- **Data (existing GETs only — no invented fields):** `/api/agents` (counts + recomputed integrity) joined
+  with the trust **tier** from `/api/governance/trust` (one batch call, by `agent_id`); **cost** from
+  `/api/costs?agent_id` fetched in the rail on select.
+- **Rail (peek):** idle → agent-set summary (agents · tampered · events · runs) + "Select an agent to
+  inspect it." Selected → integrity verdict (tampered breakdown) + trust tier (suspended / recent
+  incidents) + quiet facts (events / runs / cost / blocked / failed / last-active) + one `Open agent →` to
+  `/monitor/agents/[agentId]` (the rich home: rules, trust history, recent runs/activity) — NOT duplicated
+  at 280px. Marketing keeps the `agent-table.tsx` cells.
+- **Sticky selection (master-detail):** `/monitor/agents?agent=<id>` — same pattern as Runs; row stays
+  washed, rail stays rendered, scrolls into view, survives the drill-in to `[agentId]` and BACK.
 
 ### Checkpoints
 - **Pattern:** banner-once + Row list (fixes the 12-identical-rows monotony).
