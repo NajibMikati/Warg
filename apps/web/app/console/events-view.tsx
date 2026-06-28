@@ -4,8 +4,8 @@
  * ACTIVITY — page thesis (Linear "List + rail" archetype).
  *   JOB:      see the stream of everything that happened.
  *   ANSWER:   what occurred, when, and by whom/what.
- *   NEXT:     inspect an event (its detail opens in the rail; "Open run →" for the
- *             full forensic deep-dive — reverse/undo/evidence live on the run page).
+ *   NEXT:     inspect an event (its detail opens in the rail; "View chain →" in the
+ *             rail for the run deep-dive).
  *   SUPPRESS: machine detail until an event is selected; filters stay tertiary.
  *
  * Reused in two places: /console/monitor/events (all of the account's agents) and
