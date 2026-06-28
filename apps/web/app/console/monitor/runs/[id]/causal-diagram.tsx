@@ -1,13 +1,15 @@
 "use client";
 
 /*
- * CAUSAL DIAGRAM (deep-dive) — a polished node-link view of one run's causal
- * structure, built for a non-engineer to read top-to-bottom. Steps are clean node
- * CARDS on a connector spine; smooth bezier arcs in the left gutter draw each
- * dependency (which earlier step a step built on); the entity that links them
- * (order, refund, record) is named on the card ("needs order 1005"); the
- * point-of-no-return is a labelled lane. One accent, hairlines, the reversibility
- * color scale. Console-only — marketing keeps its own CausalGraphView.
+ * CAUSAL DIAGRAM (deep-dive) — what each step needed from the steps before it,
+ * written so a non-engineer can read it top to bottom.
+ *
+ * We deliberately DO NOT draw dependency arcs: curved lines between steps read as
+ * spaghetti and break our rules (no bespoke decoration, content on the page
+ * ground). Instead each step says its dependency in PLAIN ENGLISH and references
+ * the earlier step BY NUMBER ("Builds on step 1"), so you trace it by reading, not
+ * by following lines. A single straight spine shows order; the point of no return
+ * is one clearly labelled divider. Mirrors the Runs rail timeline grammar.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -31,14 +33,6 @@ const CLASS_LABEL: Record<Reversibility, string> = {
   compensable: "Compensable",
   pivot: "Pivot",
   irreversible: "Irreversible",
-};
-/** CSS custom-property name per class, for SVG fill/stroke. */
-const CLASS_VAR: Record<Reversibility, string> = {
-  idempotent: "--verified",
-  reversible: "--verified",
-  compensable: "--accent",
-  pivot: "--pending",
-  irreversible: "--muted",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -75,10 +69,13 @@ function humanVia(via: string): string {
   return via.replace(/:/g, " ");
 }
 
-const ROW_H = 70;
-const LANE_W = 13;
-const MAX_LANES = 5;
-const CARD_GAP = 22;
+/** "step 1" / "steps 1 and 3" / "steps 1, 2, and 4" — read like a sentence. */
+function fmtSteps(nums: number[]): string {
+  const s = nums.map((n) => `step ${n}`);
+  if (s.length === 1) return s[0];
+  if (s.length === 2) return `${s[0]} and ${s[1]}`;
+  return `${s.slice(0, -1).join(", ")}, and ${s[s.length - 1]}`;
+}
 
 export function CausalDiagram({ sessionId }: { sessionId: string }) {
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -107,39 +104,21 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
   );
   const orderOf = useMemo(() => new Map(nodes.map((n, i) => [n.event_id, i])), [nodes]);
 
-  // Arc edges: earlier (from) → later (to), greedily lane-assigned so they don't overlap.
-  const laned = useMemo(() => {
-    if (!graph) return [] as { from: number; to: number; lane: number }[];
-    const edges = graph.edges
-      .map((e) => ({ from: orderOf.get(e.from), to: orderOf.get(e.to) }))
-      .filter((e): e is { from: number; to: number } => e.from !== undefined && e.to !== undefined)
-      .sort((a, b) => Math.min(a.from, a.to) - Math.min(b.from, b.to));
-    const laneEnds: number[] = [];
-    return edges.map((e) => {
-      const lo = Math.min(e.from, e.to);
-      const hi = Math.max(e.from, e.to);
-      let lane = laneEnds.findIndex((end) => end < lo);
-      if (lane === -1) {
-        lane = laneEnds.length;
-        laneEnds.push(hi);
-      } else {
-        laneEnds[lane] = hi;
-      }
-      return { from: e.from, to: e.to, lane: Math.min(lane, MAX_LANES - 1) };
-    });
-  }, [graph, orderOf]);
-
-  // Per node: the distinct linking entities of its incoming dependencies.
-  const needsByNode = useMemo(() => {
-    const map = new Map<string, string[]>();
+  // Per node: which earlier STEPS it depends on, and the entities that link them.
+  const depsByNode = useMemo(() => {
+    const map = new Map<string, { steps: number[]; entities: string[] }>();
     if (!graph) return map;
     for (const e of graph.edges) {
-      if (orderOf.get(e.from) === undefined || orderOf.get(e.to) === undefined) continue;
+      const fromOrd = orderOf.get(e.from);
+      const toOrd = orderOf.get(e.to);
+      if (fromOrd === undefined || toOrd === undefined) continue;
+      const entry = map.get(e.to) ?? { steps: [], entities: [] };
+      if (!entry.steps.includes(fromOrd + 1)) entry.steps.push(fromOrd + 1);
       const via = humanVia(e.via);
-      const list = map.get(e.to) ?? [];
-      if (!list.includes(via)) list.push(via);
-      map.set(e.to, list);
+      if (via && !entry.entities.includes(via)) entry.entities.push(via);
+      map.set(e.to, entry);
     }
+    for (const v of map.values()) v.steps.sort((a, b) => a - b);
     return map;
   }, [graph, orderOf]);
 
@@ -156,7 +135,7 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
   }, [nodes]);
 
   if (loading) {
-    return <div className="px-2 py-12 text-center text-[12.5px] text-muted">Building the causal map…</div>;
+    return <div className="px-2 py-12 text-center text-[12.5px] text-muted">Building the map…</div>;
   }
   if (!graph || nodes.length === 0) {
     return (
@@ -166,19 +145,13 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
     );
   }
 
-  const maxLane = laned.length ? Math.max(...laned.map((l) => l.lane)) : 0;
-  const spineX = 16 + maxLane * LANE_W;
-  const cardLeft = spineX + CARD_GAP;
-  const height = nodes.length * ROW_H;
-  const y = (i: number) => i * ROW_H + ROW_H / 2;
-
   return (
     <div>
-      {/* One calm sentence so the diagram explains itself. */}
+      {/* One calm sentence so the list explains itself. */}
       <p className="mb-4 max-w-prose text-[12.5px] leading-relaxed text-muted">
-        Each step and the earlier step it built on (they touched the same order, refund, or record).
-        After the <span className="font-medium text-pending">point of no return</span>, the run can no
-        longer be cleanly undone.
+        Each step in order, and what it needed from the steps before it. After the{" "}
+        <span className="font-medium text-pending">point of no return</span>, the run can no longer
+        be cleanly undone.
       </p>
 
       {classesPresent.length > 0 && (
@@ -192,110 +165,73 @@ export function CausalDiagram({ sessionId }: { sessionId: string }) {
         </div>
       )}
 
-      <div className="relative" style={{ height }}>
-        {/* Spine + dependency arcs (left gutter). */}
-        <svg
-          width={spineX + 6}
-          height={height}
-          className="pointer-events-none absolute left-0 top-0"
-          aria-hidden
-        >
-          <defs>
-            <marker id="cd-arrow" markerWidth="7" markerHeight="7" refX="4.5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="rgb(var(--border-strong))" />
-            </marker>
-          </defs>
-          {/* Spine */}
-          <line
-            x1={spineX}
-            y1={y(0)}
-            x2={spineX}
-            y2={y(nodes.length - 1)}
-            stroke="rgb(var(--border))"
-            strokeWidth={1.5}
-          />
-          {/* Arcs: bow LEFT of the spine, one lane each. */}
-          {laned.map((e, i) => {
-            const y1 = y(e.from);
-            const y2 = y(e.to);
-            const bow = spineX - 8 - e.lane * LANE_W;
-            return (
-              <path
-                key={i}
-                d={`M ${spineX} ${y1} C ${bow} ${y1}, ${bow} ${y2}, ${spineX} ${y2}`}
-                fill="none"
-                stroke="rgb(var(--border-strong))"
-                strokeWidth={1.5}
-                strokeLinecap="round"
-                markerEnd="url(#cd-arrow)"
-              />
-            );
-          })}
-          {/* Node markers on the spine (ring punches through the spine). */}
-          {nodes.map((n, i) => (
-            <g key={n.event_id}>
-              <circle cx={spineX} cy={y(i)} r={6} fill="rgb(var(--card))" />
-              <circle cx={spineX} cy={y(i)} r={4} fill={`rgb(var(${CLASS_VAR[n.classification]}))`} />
-            </g>
-          ))}
-        </svg>
-
-        {/* Point-of-no-return lane. */}
-        {pivotOrder > 0 && (
-          <div
-            className="absolute right-0 z-10 flex items-center gap-2"
-            style={{ top: pivotOrder * ROW_H + 4, left: cardLeft }}
-          >
-            <Lock size={11} weight="fill" className="shrink-0 text-pending" />
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-pending">
-              Point of no return
-            </span>
-            <span className="h-px flex-1 bg-pending/30" />
-          </div>
-        )}
-
-        {/* Node cards. */}
+      {/* The step sequence — a straight spine (order only), plain-English deps. */}
+      <ol className="flex flex-col">
         {nodes.map((n, i) => {
-          const needs = needsByNode.get(n.event_id) ?? [];
+          const last = i === nodes.length - 1;
+          const deps = depsByNode.get(n.event_id);
+          const isPivot = pivotOrder > 0 && i === pivotOrder;
           return (
-            <div
-              key={n.event_id}
-              className="absolute flex items-center"
-              style={{ top: i * ROW_H, height: ROW_H, left: cardLeft, right: 0 }}
-            >
-              <div className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150 hover:border-border-strong">
-                <span className="w-12 shrink-0 text-[11px] tabular-nums text-faint">Step {i + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-medium text-foreground">
-                    {actionLabel(n.action_type)}
-                  </div>
-                  {needs.length > 0 ? (
-                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
-                      <span className="text-faint">needs</span>
-                      {needs.slice(0, 3).map((v) => (
-                        <span
-                          key={v}
-                          className="rounded bg-foreground/[0.05] px-1.5 py-0.5 text-muted"
-                        >
-                          {v}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-1 text-[11px] text-faint">
-                      {i === 0 ? "Where the run starts" : "Independent of earlier steps"}
-                    </div>
-                  )}
+            <li key={n.event_id} className="flex flex-col">
+              {/* The point of no return — one clear divider, not a floating label. */}
+              {isPivot && (
+                <div className="-ml-px flex items-center gap-2 py-2 pl-[7px]">
+                  <Lock size={12} weight="fill" className="shrink-0 text-pending" />
+                  <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-pending">
+                    Point of no return
+                  </span>
+                  <span className="h-px flex-1 bg-pending/30" />
+                  <span className="shrink-0 text-[11px] text-muted">
+                    steps below can&apos;t be cleanly undone
+                  </span>
                 </div>
-                <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
-                  <span className={cn("h-2 w-2 rounded-full", CLASS_DOT[n.classification])} />
-                  <DefinedTerm term={n.classification}>{CLASS_LABEL[n.classification]}</DefinedTerm>
-                </span>
+              )}
+
+              <div className="flex gap-3">
+                {/* Spine: a dot per step, a thin line joining consecutive steps. */}
+                <div className="flex w-3.5 flex-col items-center pt-1.5">
+                  <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", CLASS_DOT[n.classification])} />
+                  {!last && <span className="w-px flex-1 bg-border" />}
+                </div>
+
+                {/* The step, in words. */}
+                <div className={cn("min-w-0 flex-1", last ? "pb-1" : "pb-4")}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span className="shrink-0 text-[11px] tabular-nums text-faint">Step {i + 1}</span>
+                      <span className="truncate text-[13px] font-medium text-foreground">
+                        {actionLabel(n.action_type)}
+                      </span>
+                    </div>
+                    <DefinedTerm term={n.classification} className="shrink-0 text-[11.5px] text-muted">
+                      {CLASS_LABEL[n.classification]}
+                    </DefinedTerm>
+                  </div>
+
+                  {/* Dependency, stated in plain English by step number. */}
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                    {deps && deps.steps.length > 0 ? (
+                      <>
+                        Builds on {fmtSteps(deps.steps)}
+                        {deps.entities.length > 0 && (
+                          <span className="text-faint">
+                            {" "}
+                            (same {deps.entities.slice(0, 2).join(", ")})
+                          </span>
+                        )}
+                      </>
+                    ) : i === 0 ? (
+                      "Starts the run."
+                    ) : (
+                      "Independent of earlier steps."
+                    )}
+                  </p>
+                </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }
