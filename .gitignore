@@ -39,3 +39,6 @@ visual-audit.zip
 # Vercel CLI local files (pulled secrets / project link)
 .env*.local
 .vercel
+
+# Walkthrough test output
+walkthrough-output/
