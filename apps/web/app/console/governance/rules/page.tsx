@@ -1,23 +1,41 @@
 "use client";
 
 /*
- * GOVERNANCE → RULES — a Stripe-Radar-style guardrail ruleset.
+ * GOVERNANCE → RULES — page thesis (List on the page ground; drawer is the detail).
+ *   JOB:      author & order the guardrails that JUDGE agent actions (Stripe-Radar
+ *             mental model — warg does not orchestrate agents, it judges them).
+ *   ANSWER:   one flowing list of rules; each row is a legible sentence + verdict +
+ *             live enforcement stats. Order is meaning — first match wins.
+ *   NEXT:     click a row to edit it (the slide-in builder), toggle it, or reorder.
+ *   SUPPRESS: the mental model down to one quiet helper line; no colored banner,
+ *             no boxed rows, no per-row dividers, no footer strip.
  *
- * A dense, top-down list of rules that JUDGE agent actions that already happen
- * (warg does not build or orchestrate agents). Each row is one plain-language
- * sentence + a verdict badge, its scope, and live enforcement stats ("caught N
- * this week"). Rules evaluate top-down (first match wins) and are reorderable by
- * drag. Creating/editing opens the guided slide-in builder, which composes to
- * the SAME Policy the gateway enforces.
+ * Recomposed to the signed-off Linear template: flowing rows on the page ground
+ * (ListRow grammar), whole-row wash, edge-anchored props, console Toggle + Menu.
+ * The shared sentence renderer (RuleSentence) and the sparkline are reused; the
+ * marketing RuleRow (rule-row.tsx) is left untouched for the product page. The
+ * guided builder drawer is kept as-is.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, ArrowsClockwise } from "@phosphor-icons/react";
+import {
+  ArrowsClockwise,
+  CopySimple,
+  DotsSixVertical,
+  DotsThree,
+  PencilSimple,
+  Plus,
+  Trash,
+} from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/console/toggle";
+import { MenuItem, MenuPopover } from "@/components/console/menu";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { cn } from "@/lib/utils";
 import { RuleDrawer } from "./rule-drawer";
-import { type GuardRule } from "./shared";
-import { RuleRow, type RuleStats } from "./rule-row";
+import { RuleSentence, relTime, type GuardRule } from "./shared";
+import { Sparkline, type RuleStats } from "./rule-row";
 
 export default function RulesPage() {
   const [rules, setRules] = useState<GuardRule[]>([]);
@@ -50,7 +68,6 @@ export default function RulesPage() {
     const rule = rules.find((r) => r.id === id);
     deepLinked.current = true;
     if (rule) setEditing(rule);
-    // Clear the param so a refresh does not reopen it.
     const url = new URL(window.location.href);
     url.searchParams.delete("rule");
     window.history.replaceState(null, "", url.toString());
@@ -135,92 +152,80 @@ export default function RulesPage() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+      {/* Toolbar — title · count · the one primary action + refresh. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Rules</span>
-        <button
-          onClick={() => setCreating(true)}
-          className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white outline-none transition-colors duration-150 hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <Plus size={14} weight="bold" /> New rule
-        </button>
-        <button
-          onClick={load}
-          aria-label="Refresh"
-          className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground"
-        >
-          <ArrowsClockwise size={14} />
-        </button>
-      </div>
-
-      {/* Intro — the mental model */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
-        <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
-          Top-down
-        </span>
-        Rules are evaluated top to bottom.{" "}
-        <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
-      </div>
-
-      {/* List */}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-[1100px]">
-        {loading ? (
-          <div className="flex flex-col">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3.5">
-                <Skeleton className="h-4 w-72" />
-                <Skeleton className="ml-auto h-4 w-24" />
-              </div>
-            ))}
-          </div>
-        ) : rules.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-20 text-center">
-            <p className="text-[14px] font-medium text-foreground">No rules yet</p>
-            <p className="max-w-sm text-[13px] text-muted">
-              Create a guardrail. For example: block refunds over $1,000, or require approval when a
-              finance agent deletes records.
-            </p>
-            <button
-              onClick={() => setCreating(true)}
-              className="mt-1 flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white outline-none transition-colors hover:bg-accent-hover"
-            >
-              <Plus size={14} weight="bold" /> New rule
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col">
-            {rules.map((r, i) => (
-              <RuleRow
-                key={r.id}
-                rule={r}
-                index={i}
-                stats={stats[r.id]}
-                busy={busyId === r.id}
-                menuOpen={menuId === r.id}
-                onMenu={(open) => setMenuId(open ? r.id : null)}
-                onToggle={() => toggle(r)}
-                onEdit={() => {
-                  setMenuId(null);
-                  setEditing(r);
-                }}
-                onDuplicate={() => duplicate(r)}
-                onDelete={() => remove(r)}
-                onDragStart={() => (dragId.current = r.id)}
-                onDrop={() => onDrop(r.id)}
-              />
-            ))}
-          </div>
+        {!loading && rules.length > 0 && (
+          <span className="text-[12px] tabular-nums text-muted">
+            {rules.length} rule{rules.length === 1 ? "" : "s"} · {enabledCount} active
+          </span>
         )}
+        <div className="ml-auto flex items-center gap-2">
+          <Button onClick={() => setCreating(true)} size="sm">
+            <Plus size={14} weight="bold" /> New rule
+          </Button>
+          <button
+            onClick={load}
+            aria-label="Refresh"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <ArrowsClockwise size={14} />
+          </button>
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
-        <span className="tabular-nums">
-          {rules.length} rule{rules.length === 1 ? "" : "s"} · {enabledCount} active
-        </span>
-        <span className="font-mono text-[11px] text-foreground/60">public.policies</span>
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="w-full max-w-[1040px] px-8 py-7">
+          {/* The mental model, said once, quietly on the page ground. */}
+          {rules.length > 0 && (
+            <p className="mb-2.5 px-2 text-[12.5px] leading-relaxed text-muted">
+              Evaluated top to bottom — <span className="text-foreground">first match wins</span>.
+              Drag a rule to reorder its priority.
+            </p>
+          )}
+
+          {loading ? (
+            <div className="flex flex-col gap-2.5 px-2 py-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-6 w-full" />
+              ))}
+            </div>
+          ) : rules.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-24 text-center">
+              <p className="text-[14px] font-medium text-foreground">No rules yet</p>
+              <p className="max-w-sm text-[13px] leading-relaxed text-muted">
+                Create a guardrail. For example: block refunds over $1,000, or require approval when
+                a finance agent deletes records.
+              </p>
+              <Button onClick={() => setCreating(true)} size="sm" className="mt-1">
+                <Plus size={14} weight="bold" /> New rule
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col">
+              {rules.map((r, i) => (
+                <RuleListRow
+                  key={r.id}
+                  rule={r}
+                  index={i}
+                  stats={stats[r.id]}
+                  busy={busyId === r.id}
+                  menuOpen={menuId === r.id}
+                  onMenu={(open) => setMenuId(open ? r.id : null)}
+                  onToggle={() => toggle(r)}
+                  onEdit={() => {
+                    setMenuId(null);
+                    setEditing(r);
+                  }}
+                  onDuplicate={() => duplicate(r)}
+                  onDelete={() => remove(r)}
+                  onDragStart={() => (dragId.current = r.id)}
+                  onDrop={() => onDrop(r.id)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {(creating || editing) && (
@@ -238,6 +243,152 @@ export default function RulesPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+/* A rule row, on the page ground. Same flowing/edge-anchored grammar as ListRow,
+ * but the whole row opens the editor while hosting its own controls (toggle, menu,
+ * drag handle) — a clickable row can't be a real <button> around other buttons, so
+ * it's a div selector with stop-propagation controls (the Reversals-log pattern). */
+function RuleListRow({
+  rule,
+  index,
+  stats,
+  busy,
+  menuOpen,
+  onMenu,
+  onToggle,
+  onEdit,
+  onDuplicate,
+  onDelete,
+  onDragStart,
+  onDrop,
+}: {
+  rule: GuardRule;
+  index: number;
+  stats?: RuleStats;
+  busy: boolean;
+  menuOpen: boolean;
+  onMenu: (open: boolean) => void;
+  onToggle: () => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onDragStart: () => void;
+  onDrop: () => void;
+}) {
+  const [over, setOver] = useState(false);
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onEdit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onEdit();
+        }
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={() => {
+        setOver(false);
+        onDrop();
+      }}
+      className={cn(
+        "group flex w-full cursor-pointer items-center gap-2 rounded-md py-2 pl-1 pr-2 text-[13px] outline-none transition-colors duration-100 ease-out",
+        over
+          ? "bg-accent/[0.06]"
+          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]",
+        // Disabled rules read as "off" via the toggle and a muted ground, never by
+        // fading the row — the verdict must stay full-contrast.
+        !rule.enabled && "bg-foreground/[0.015]",
+      )}
+    >
+      {/* Drag handle — quiet, appears on hover; carries the priority. */}
+      <span
+        draggable
+        onDragStart={onDragStart}
+        onClick={stop}
+        title={`Priority ${index + 1}`}
+        className="flex h-6 w-5 shrink-0 cursor-grab items-center justify-center text-faint opacity-0 transition-opacity duration-100 active:cursor-grabbing group-hover:opacity-100"
+      >
+        <DotsSixVertical size={15} weight="bold" />
+      </span>
+
+      {/* Identity — the rule as one legible sentence (verdict pill at the end). */}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {rule.label && (
+          <span className="truncate text-[11px] font-medium text-faint">{rule.label}</span>
+        )}
+        <RuleSentence rule={rule} />
+      </div>
+
+      {/* Props — firm, edge-anchored, never squeezed. */}
+      <div className="flex shrink-0 items-center gap-x-4 gap-y-1.5">
+        <span className="hidden text-[12px] md:inline-flex">
+          {rule.agent_id ? (
+            <span className="font-mono text-[11.5px] text-muted">{rule.agent_id}</span>
+          ) : (
+            <span className="text-muted">All agents</span>
+          )}
+        </span>
+
+        <span className="hidden items-center gap-2 lg:flex" title={stats?.last_fired ? `last ${relTime(stats.last_fired)} ago` : "no firings yet"}>
+          <Sparkline data={stats?.spark ?? []} />
+          <span className="text-[12px] tabular-nums text-muted">
+            <span className="font-mono text-foreground">{stats?.week ?? 0}</span> this week
+          </span>
+        </span>
+
+        <span onClick={stop} className="flex items-center">
+          <Toggle
+            checked={rule.enabled}
+            disabled={busy}
+            onChange={onToggle}
+            ariaLabel={rule.enabled ? "Disable rule" : "Enable rule"}
+          />
+        </span>
+
+        <span onClick={stop} className="flex items-center">
+          <MenuPopover
+            open={menuOpen}
+            onOpenChange={onMenu}
+            align="end"
+            searchable={false}
+            trigger={
+              <button
+                aria-label="Rule actions"
+                className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground"
+              >
+                <DotsThree size={18} weight="bold" />
+              </button>
+            }
+          >
+            <MenuItem
+              label="Edit"
+              leading={<PencilSimple size={14} />}
+              onSelect={onEdit}
+            />
+            <MenuItem
+              label="Duplicate"
+              leading={<CopySimple size={14} />}
+              onSelect={onDuplicate}
+            />
+            <MenuItem
+              label="Delete"
+              destructive
+              leading={<Trash size={14} />}
+              onSelect={onDelete}
+            />
+          </MenuPopover>
+        </span>
+      </div>
     </div>
   );
 }

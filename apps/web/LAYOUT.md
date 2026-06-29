@@ -420,37 +420,43 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   `reversibility/reversal-rail.tsx` (new). `rev-bits.tsx` (helpers/types) shared with marketing → reused
   untouched; `rules-drawer.tsx` unchanged.
 
-### Governance — Rules / Rule activity / Trust tiers — SHIPPED (alignment + tier de-box)
-- **The one cross-cutting fix — `OutcomeBadge` → quiet `PillLabel`.** The verdict chip (block / require_approval
-  / alert / log / allow) was a *filled* colored chip — the banned filled status pill. Restyled at the
-  shared-component level (`rules/shared.tsx`) to `PillLabel` grammar: a status DOT + neutral text, hairline,
-  **no fill**. Every consumer inherits it (Rules, Rule activity, agent-detail, **and** the marketing showcases
-  — consistency by design). Dot hues kept distinct without the fill: block=red, require_approval=**amber**
-  (moved off grey so it doesn't collide with grey "log"), alert=indigo, allow=green, log=grey.
-- **Rules (`/console/governance/rules`) — light.** Already flowing `RuleRow`s (drag · sentence · scope ·
-  sparkline · toggle · ⋮); the only change is the inherited quiet verdict. Create/edit stays the 480px
-  `RuleDrawer` Sheet — verified on-system (SectionLabel, mono combo inputs, live preview, dot+text outcome
-  picker, indigo primary save, quiet template buttons) → no rebuild. Intro banner + `public.policies` footer
-  kept. All mutation paths preserved (POST/PATCH/DELETE/reorder).
-- **Rule activity (`/console/governance/activity`) — light.** Read-only replay log; rows stay `FiringCells`
-  in `FIRING_GRID` linking to the event evidence. The verdict inherits the quiet `PillLabel`. The outcome
-  view-filter moved from bordered chips to a quiet **`Segmented`** (dot + label + count, inset-wash active),
-  client-side only. Footer "replayed over recent evidence" kept, muted.
-- **Trust tiers (`/console/governance/tiers`) — real de-box** (the only boxed-card page). All three sections
-  moved onto the page ground under `SectionLabel`s, no `rounded-lg border` cards:
-  - **Tier definitions** = a de-boxed reference list (console-local; reads `TIERS`): tier `PillLabel` + summary
-    + baseline, with the **count** the one varying figure (right-pinned). Definitions stated once. (`TierCard`
-    stays carded for the marketing showcase's 4-up grid — that layout genuinely wants cards; the data is the
-    same `TierDef`.)
-  - **warg-native conditions** = de-boxed reference rows (inline/breaker tag + label + detail).
-  - **Agents** = de-boxed flowing rows (outer box dropped; `TIERS_GRID` header on the page ground). `AgentRow`
-    restyled in place (shared → showcase inherits): tier as quiet `PillLabel`; **StatusGlyph carries standing**
-    (suspended→tampered, breaker→blocked, eligible→verified, clean→verified); the incident count is the one
-    **red** signal, only when >0. ALL inline mutation controls preserved exactly (fail-mode select,
-    promote/demote/suspend/reinstate → POST `/api/governance/trust`), indigo only on primary.
-- **Exports preserved** (marketing imports intact): `GuardRule`, `RuleRow`, `RuleStats`, `OutcomeBadge`,
-  `RuleSentence`, `OP_GLYPH`, `OUTCOME_META`, `Firing`, `FiringCells`, `FiringHeader`, `FIRING_GRID`,
-  `AgentRow`, `TierCard`, `TIERS_GRID`, `TIER_TONE`, `AgentTrust` (+ new `TIER_DOT`).
+### Governance — Rules / Rule activity / Trust tiers — SHIPPED (full recompose)
+All three pages ditched their project-start design (column grids, drag-column, sparkline columns, colored
+banner, footer strips, the boxed table) and were rebuilt to the signed-off Linear template: **flowing rows on
+the page ground** (no card, no per-row divider, edge-anchored props, whole-row wash), quiet `px-8` toolbar with
+the count beside the title, `max-w-[1040px] px-8 py-7` canvas. The **rail is deliberately not used** here — these
+are config/log surfaces whose "detail" already lives elsewhere (Rules → its drawer, Rule activity → the event,
+Trust tiers → inline controls + the agent's page). The console rows are **built from primitives**; the marketing
+shared components (`RuleRow`, `FiringCells`/`FIRING_GRID`, `AgentRow`/`TierCard`) are **left untouched** for the
+product showcases, and the shared *renderers* (`RuleSentence`, `Sparkline`, `OutcomeBadge`) are reused.
+- **The cross-cutting verdict chip — `OutcomeBadge` = quiet `PillLabel`** (`rules/shared.tsx`): a status DOT +
+  neutral text, hairline, **no fill** (the banned filled status pill is gone). Dot hues distinct without fill:
+  block=red, require_approval=**amber**, alert=indigo, allow=green, log=grey.
+- **Rules (`/console/governance/rules`).** Flowing rows on the page ground (console-local `RuleListRow`). Each
+  row: a quiet hover-only **drag handle** (reorder/priority) · the rule as one legible `RuleSentence` (mono
+  conditions, verdict `PillLabel` at the end) · edge-anchored props (scope, `Sparkline` + "N this week",
+  console **`Toggle`**, **`MenuPopover`** ⋮ → Edit/Duplicate/Delete). **Whole-row click opens the edit drawer**
+  (div `role=button`; toggle/menu/drag stop-propagation — the Reversals-log pattern). Disabled rule → muted
+  ground, never faded. The mental model is one quiet helper line ("first match wins · drag to reorder"); the
+  colored banner and the `public.policies` footer are gone, the count moved into the toolbar. `RuleDrawer` kept
+  as-is. `?rule=` deep-link + all mutations (POST/PATCH/DELETE/reorder) preserved.
+- **Rule activity (`/console/governance/activity`).** Read-only log as flowing `ListView`/`ListRow`s (the whole
+  row is the `href` to the triggering event). Identity leads with `rule_label` + the matched condition beneath
+  (mono `field op threshold · obs N`); props = agent (mono) · action (mono) · verdict `PillLabel` · time +
+  a hover external-link glyph. Quiet **`Segmented`** verdict filter (dot + label + count), client-side. Footer
+  "replayed over recent evidence" kept, muted. No leading glyph — the verdict pill is the signal.
+- **Trust tiers (`/console/governance/tiers`).** Reference above, list below — all de-boxed under `SectionLabel`s:
+  - **Tier definitions** + **warg-native conditions** = de-boxed reference lists (console-local; tier `PillLabel`
+    + summary/baseline, count right-pinned · inline/breaker tag + label + detail). Stated once.
+  - **Agents** = flowing rows (console-local `AgentTierRow`), **no column grid / no header**. Identity:
+    **StatusGlyph carries standing** (suspended→tampered, breaker→blocked, eligible→verified, clean→verified) +
+    `agent_id` (mono link) with the standing gloss beneath (incident count the one **red** signal); props =
+    events · tier `PillLabel` · time-in-tier · fail-mode select · promote/demote/suspend/reinstate. ALL inline
+    mutations preserved exactly (→ POST `/api/governance/trust`), indigo only on primary.
+- **Exports preserved** (marketing imports intact, components unchanged): `GuardRule`, `RuleRow`, `RuleStats`,
+  `Sparkline`, `OutcomeBadge`, `RuleSentence`, `OP_GLYPH`, `OUTCOME_META`, `Firing`, `FiringCells`,
+  `FiringHeader`, `FIRING_GRID`, `fmtFiring`, `AgentRow`, `TierCard`, `TIERS_GRID`, `TIER_TONE`, `TIER_DOT`,
+  `AgentTrust`.
 
 ---
 
