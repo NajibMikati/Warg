@@ -8,6 +8,7 @@
  */
 
 import { cn } from "@/lib/utils";
+import { PillLabel } from "@/components/console/pill";
 
 export type Operator = ">" | ">=" | "<" | "<=" | "==" | "!=";
 export type Outcome = "block" | "require_approval" | "alert" | "log" | "allow";
@@ -60,7 +61,9 @@ export const OUTCOME_META: Record<
   { label: string; dot: string; text: string; ring: string }
 > = {
   block: { label: "Block", dot: "bg-tampered", text: "text-tampered", ring: "border-tampered/30 bg-tampered/10" },
-  require_approval: { label: "Require approval", dot: "bg-pending", text: "text-pending", ring: "border-pending/30 bg-pending/10" },
+  // Amber dot (not grey): keeps it distinct from the grey "Log" dot now that the
+  // badge is an unfilled PillLabel and the fill no longer carries the color.
+  require_approval: { label: "Require approval", dot: "bg-blocked", text: "text-blocked", ring: "border-blocked/30 bg-blocked/10" },
   alert: { label: "Alert", dot: "bg-accent", text: "text-accent", ring: "border-accent/30 bg-accent/10" },
   allow: { label: "Allow", dot: "bg-verified", text: "text-verified", ring: "border-verified/30 bg-verified/10" },
   log: { label: "Log", dot: "bg-muted", text: "text-muted", ring: "border-border bg-foreground/[0.05]" },
@@ -68,21 +71,12 @@ export const OUTCOME_META: Record<
 
 export const OUTCOME_ORDER: Outcome[] = ["block", "require_approval", "alert", "log", "allow"];
 
+/* The verdict as a quiet display chip — a status DOT + neutral text, no filled
+ * background (the system's PillLabel grammar, which "REPLACES filled-background
+ * status pills"). The dot color carries the outcome; the text stays neutral. */
 export function OutcomeBadge({ outcome, className }: { outcome: Outcome; className?: string }) {
   const m = OUTCOME_META[outcome];
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium",
-        m.ring,
-        m.text,
-        className,
-      )}
-    >
-      <span className={cn("h-1.5 w-1.5 rounded-full", m.dot)} />
-      {m.label}
-    </span>
-  );
+  return <PillLabel label={m.label} dotClassName={m.dot} className={cn("shrink-0", className)} />;
 }
 
 function Mono({ children }: { children: React.ReactNode }) {

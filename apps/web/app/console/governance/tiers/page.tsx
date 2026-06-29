@@ -12,10 +12,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowsClockwise } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SectionLabel } from "@/components/ui/typography";
+import { PillLabel } from "@/components/console/pill";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { TIERS, NATIVE_CONDITIONS, type Tier } from "@/lib/trust";
-import { AgentRow, TierCard, TIERS_GRID as GRID, type AgentTrust } from "./tier-row";
+import { AgentRow, TIERS_GRID as GRID, TIER_DOT, type AgentTrust } from "./tier-row";
 
 export default function TiersPage() {
   const [agents, setAgents] = useState<AgentTrust[]>([]);
@@ -75,80 +77,86 @@ export default function TiersPage() {
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-[1080px] px-6 py-6">
-          {/* Per-tier inherited policy */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* ── Tier definitions (reference, de-boxed) — the definitions are constant,
+                the COUNT is what varies per tier (stated once, on the page ground). ── */}
+          <SectionLabel>Trust tiers</SectionLabel>
+          <div className="mt-2 flex flex-col gap-3">
             {TIERS.map((t) => (
-              <TierCard key={t.id} t={t} count={counts[t.id]} />
-            ))}
-          </div>
-
-          {/* warg-native conditions */}
-          <h2 className="mb-2 mt-7 text-[11px] font-semibold uppercase tracking-wider text-faint">
-            warg-native conditions
-          </h2>
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            {NATIVE_CONDITIONS.map((c, i) => (
-              <div
-                key={c.key}
-                className={cn(
-                  "flex items-start gap-3 px-4 py-2.5",
-                  i < NATIVE_CONDITIONS.length - 1 && "border-b border-border",
-                )}
-              >
-                <span className="mt-0.5 inline-flex h-4 items-center rounded bg-foreground/[0.06] px-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-                  {c.enforced === "inline" ? "inline" : "breaker"}
+              <div key={t.id} className="flex items-start gap-3 px-2">
+                <PillLabel label={t.label} dotClassName={TIER_DOT[t.id]} className="mt-px shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] leading-snug text-foreground">{t.summary}</p>
+                  <p className="text-[12px] leading-snug text-muted">{t.baseline}</p>
+                </div>
+                <span className="shrink-0 text-right">
+                  <span className="text-[13px] tabular-nums text-foreground">{counts[t.id]}</span>{" "}
+                  <span className="text-[11px] text-faint">agent{counts[t.id] === 1 ? "" : "s"}</span>
                 </span>
-                <div className="min-w-0">
-                  <div className="text-[12.5px] font-medium text-foreground">{c.label}</div>
-                  <div className="text-[12px] text-muted">{c.detail}</div>
-                </div>
               </div>
             ))}
           </div>
 
-          {/* Agents by tier */}
-          <h2 className="mb-2 mt-7 text-[11px] font-semibold uppercase tracking-wider text-faint">
-            Agents
-          </h2>
-          <div className="overflow-hidden rounded-lg border border-border">
-            <div className={cn("grid border-b border-border bg-surface text-[11px] font-medium uppercase tracking-wide text-muted", GRID)}>
-              <div className="px-4 py-2.5">Agent</div>
-              <div className="px-4 py-2.5">Tier</div>
-              <div className="px-4 py-2.5">In tier</div>
-              <div className="px-4 py-2.5">Status</div>
-              <div className="px-4 py-2.5">Failure mode</div>
-              <div className="px-4 py-2.5 text-right">Actions</div>
-            </div>
-
-            {loading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className={cn("grid items-center border-b border-border last:border-b-0", GRID)}>
-                  <div className="px-4 py-3"><Skeleton className="h-3 w-28" /></div>
-                  <div className="px-4 py-3"><Skeleton className="h-4 w-20" /></div>
-                  <div className="px-4 py-3"><Skeleton className="h-3 w-10" /></div>
-                  <div className="px-4 py-3"><Skeleton className="h-3 w-40" /></div>
-                  <div className="px-4 py-3"><Skeleton className="h-7 w-20" /></div>
-                  <div className="flex justify-end px-4 py-3"><Skeleton className="h-7 w-24" /></div>
+          {/* ── warg-native conditions (reference, de-boxed) ─────────────────── */}
+          <div className="mt-8">
+            <SectionLabel>warg-native conditions</SectionLabel>
+            <div className="mt-2 flex flex-col gap-2.5">
+              {NATIVE_CONDITIONS.map((c) => (
+                <div key={c.key} className="flex items-start gap-3 px-2">
+                  <span className="mt-0.5 inline-flex h-4 items-center rounded bg-foreground/[0.06] px-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                    {c.enforced === "inline" ? "inline" : "breaker"}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-medium text-foreground">{c.label}</div>
+                    <div className="text-[12px] text-muted">{c.detail}</div>
+                  </div>
                 </div>
-              ))
-            ) : agents.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-                <p className="text-[14px] font-medium text-foreground">No agents yet</p>
-                <p className="text-[13px] text-muted">
-                  Connect an agent so warg can grade its trust from real activity.
-                </p>
-                <Link
-                  href="/console/settings/connect"
-                  className="mt-1 text-[13px] font-medium text-accent outline-none hover:underline"
-                >
-                  Open Connect
-                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Agents (de-boxed flowing rows on the page ground) ────────────── */}
+          <div className="mt-8">
+            <SectionLabel>Agents</SectionLabel>
+            <div className="mt-2">
+              <div className={cn("grid border-b border-border text-[11px] font-medium uppercase tracking-wide text-faint", GRID)}>
+                <div className="px-4 py-2.5">Agent</div>
+                <div className="px-4 py-2.5">Tier</div>
+                <div className="px-4 py-2.5">In tier</div>
+                <div className="px-4 py-2.5">Status</div>
+                <div className="px-4 py-2.5">Failure mode</div>
+                <div className="px-4 py-2.5 text-right">Actions</div>
               </div>
-            ) : (
-              agents.map((a) => (
-                <AgentRow key={a.agent_id} a={a} busy={busy === a.agent_id} onPost={post} />
-              ))
-            )}
+
+              {loading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className={cn("grid items-center border-b border-border last:border-b-0", GRID)}>
+                    <div className="px-4 py-3"><Skeleton className="h-3 w-28" /></div>
+                    <div className="px-4 py-3"><Skeleton className="h-4 w-20" /></div>
+                    <div className="px-4 py-3"><Skeleton className="h-3 w-10" /></div>
+                    <div className="px-4 py-3"><Skeleton className="h-3 w-40" /></div>
+                    <div className="px-4 py-3"><Skeleton className="h-7 w-20" /></div>
+                    <div className="flex justify-end px-4 py-3"><Skeleton className="h-7 w-24" /></div>
+                  </div>
+                ))
+              ) : agents.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
+                  <p className="text-[14px] font-medium text-foreground">No agents yet</p>
+                  <p className="text-[13px] text-muted">
+                    Connect an agent so warg can grade its trust from real activity.
+                  </p>
+                  <Link
+                    href="/console/settings/connect"
+                    className="mt-1 text-[13px] font-medium text-accent outline-none hover:underline"
+                  >
+                    Open Connect
+                  </Link>
+                </div>
+              ) : (
+                agents.map((a) => (
+                  <AgentRow key={a.agent_id} a={a} busy={busy === a.agent_id} onPost={post} />
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>

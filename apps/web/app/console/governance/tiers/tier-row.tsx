@@ -8,8 +8,10 @@
  */
 
 import Link from "next/link";
-import { ArrowUp, ArrowDown, Prohibit, ShieldWarning, CheckCircle } from "@phosphor-icons/react";
+import { ArrowUp, ArrowDown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { StatusGlyph } from "@/components/console/status-glyph";
+import { PillLabel } from "@/components/console/pill";
 import { TIER_ORDER, tierDef, tierRank, type Tier, type TierDef } from "@/lib/trust";
 
 export interface AgentTrust {
@@ -36,6 +38,15 @@ export const TIER_TONE: Record<Tier, string> = {
   supervised: "border-blocked/30 bg-blocked/10 text-blocked",
   trusted: "border-accent/30 bg-accent/10 text-accent",
   principal: "border-verified/30 bg-verified/10 text-verified",
+};
+
+/** Just the dot color per tier — for the quiet PillLabel treatment (dot + neutral
+ *  text), the on-system replacement for the filled TIER_TONE chip. */
+export const TIER_DOT: Record<Tier, string> = {
+  observed: "bg-pending",
+  supervised: "bg-blocked",
+  trusted: "bg-accent",
+  principal: "bg-verified",
 };
 
 export function TierCard({ t, count }: { t: TierDef; count: number }) {
@@ -77,35 +88,49 @@ export function AgentRow({
         <div className="text-[11px] text-faint tabular-nums">{a.total} events</div>
       </div>
 
-      <div className="px-4 py-3">
-        <span className={cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium", TIER_TONE[a.tier])}>
-          {tierDef(a.tier).label}
-        </span>
-        {!a.assigned && <span className="ml-1 text-[10px] text-faint">default</span>}
+      <div className="flex items-center gap-1.5 px-4 py-3">
+        <PillLabel label={tierDef(a.tier).label} dotClassName={TIER_DOT[a.tier]} />
+        {!a.assigned && <span className="text-[10px] text-faint">default</span>}
       </div>
 
       <div className="px-4 py-3 font-mono text-[12px] tabular-nums text-muted">
         {a.time_in_tier_days === null ? "·" : `${a.time_in_tier_days}d`}
       </div>
 
-      <div className="min-w-0 px-4 py-3">
+      {/* Standing — the StatusGlyph carries the state; the incident count is the
+          one loud (red) signal, and only when it is non-zero. */}
+      <div className="flex min-w-0 items-center gap-2 px-4 py-3">
         {a.suspended ? (
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-tampered">
-            <Prohibit size={13} weight="bold" /> Suspended
-          </span>
+          <>
+            <StatusGlyph state="tampered" dense tooltip={false} />
+            <span className="truncate text-[12px] font-medium text-tampered">Suspended</span>
+          </>
         ) : a.breaker ? (
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-blocked" title={a.breaker.reason}>
-            <ShieldWarning size={13} weight="fill" />
-            {a.breaker.action === "suspend" ? "Suspend suggested" : `Demote to ${a.breaker.to}`}: {a.breaker.reason}
-          </span>
+          <>
+            <StatusGlyph state="blocked" dense tooltip={false} />
+            <span className="truncate text-[12px] text-blocked" title={a.breaker.reason}>
+              {a.breaker.action === "suspend" ? "Suspend suggested" : `Demote to ${a.breaker.to}`}: {a.breaker.reason}
+            </span>
+          </>
         ) : a.suggestion ? (
-          <span className="inline-flex items-center gap-1.5 text-[12px] text-verified" title={a.suggestion.reason}>
-            <CheckCircle size={13} weight="fill" /> Eligible for {tierDef(a.suggestion.to).label}
-          </span>
+          <>
+            <StatusGlyph state="verified" dense tooltip={false} />
+            <span className="truncate text-[12px] text-secondary" title={a.suggestion.reason}>
+              Eligible for {tierDef(a.suggestion.to).label}
+            </span>
+          </>
+        ) : a.incidents > 0 ? (
+          <>
+            <StatusGlyph state="neutral" dense tooltip={false} />
+            <span className="truncate text-[12px] font-medium text-tampered">
+              {a.incidents} recent incident{a.incidents === 1 ? "" : "s"}
+            </span>
+          </>
         ) : (
-          <span className="text-[12px] text-faint">
-            {a.incidents > 0 ? `${a.incidents} recent incident${a.incidents === 1 ? "" : "s"}` : "Clean"}
-          </span>
+          <>
+            <StatusGlyph state="verified" dense tooltip={false} />
+            <span className="truncate text-[12px] text-faint">Clean</span>
+          </>
         )}
       </div>
 

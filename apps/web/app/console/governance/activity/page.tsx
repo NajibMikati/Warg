@@ -11,8 +11,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowsClockwise, FunnelSimple } from "@phosphor-icons/react";
+import { ArrowsClockwise } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Segmented } from "@/components/console/segmented";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { OUTCOME_META, OUTCOME_ORDER, type Outcome } from "../rules/shared";
@@ -61,22 +62,36 @@ export default function ActivityPage() {
         </button>
       </div>
 
-      {/* Outcome filter chips. Only show outcomes that have actually fired, so an
-          empty log never reads as a row of zero-count template chips. */}
+      {/* Outcome view filter — quiet Segmented (inset wash), not loud filled chips.
+          Only outcomes that have actually fired appear, so an empty log never reads
+          as a row of zero-count template chips. Client-side view filter only. */}
       {firings.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2">
-          <FunnelSimple size={13} className="text-faint" />
-          <Chip label="All" count={firings.length} active={filter === "all"} onClick={() => setFilter("all")} />
-          {OUTCOME_ORDER.filter((o) => (counts[o] ?? 0) > 0).map((o) => (
-            <Chip
-              key={o}
-              label={OUTCOME_META[o].label}
-              count={counts[o] ?? 0}
-              dot={OUTCOME_META[o].dot}
-              active={filter === o}
-              onClick={() => setFilter(o)}
-            />
-          ))}
+        <div className="flex shrink-0 items-center border-b border-border px-4 py-2">
+          <Segmented<Outcome | "all">
+            value={filter}
+            onChange={setFilter}
+            ariaLabel="Filter by verdict"
+            options={[
+              {
+                value: "all",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    All <span className="tabular-nums text-faint">{firings.length}</span>
+                  </span>
+                ),
+              },
+              ...OUTCOME_ORDER.filter((o) => (counts[o] ?? 0) > 0).map((o) => ({
+                value: o,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", OUTCOME_META[o].dot)} />
+                    {OUTCOME_META[o].label}
+                    <span className="tabular-nums text-faint">{counts[o] ?? 0}</span>
+                  </span>
+                ),
+              })),
+            ]}
+          />
         </div>
       )}
 
@@ -117,44 +132,3 @@ export default function ActivityPage() {
   );
 }
 
-function Chip({
-  label,
-  count,
-  active,
-  dot,
-  onClick,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  dot?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "flex h-[26px] items-center gap-1.5 rounded-md border px-2 text-[12px] outline-none transition-colors",
-        active
-          ? "border-accent/40 bg-accent/[0.08] text-foreground"
-          : "border-border bg-card text-muted hover:border-border-strong hover:text-foreground",
-      )}
-    >
-      {dot && <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />}
-      {label}
-      <span className="font-mono text-[11px] tabular-nums text-faint">{count}</span>
-    </button>
-  );
-}
-
-function fmt(ts: string): string {
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
