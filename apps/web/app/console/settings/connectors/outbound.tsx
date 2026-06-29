@@ -232,18 +232,7 @@ export function OutboundConnectors() {
   };
 
   return (
-    <section className="mt-12 border-t border-border pt-9">
-      <div className="mb-3">
-        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-          Outbound connectors
-        </h2>
-        <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">
-          Secondary. Where warg sends evidence and asks a human to approve. The connection methods
-          above are how agents get into warg; these are where warg acts back on the world to undo an
-          action. Native connectors execute the inverse with your own credentials.
-        </p>
-      </div>
-
+    <section className="mt-7">
       {notice && (
         <p
           aria-live="polite"
@@ -406,8 +395,8 @@ function hostOfUrl(url: string): string {
 }
 
 /* The universal MCP connector, captured + governed, no native connector needed.
- * A real primary action routes to the MCP door in the hero above so the featured
- * card earns its weight rather than sitting inert. */
+ * Its primary action routes to the inbound MCP door (Connect agents) where you
+ * put warg in front of any MCP server, so the featured card earns its weight. */
 function McpUniversalCard() {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
@@ -427,7 +416,7 @@ function McpUniversalCard() {
       </div>
       <div className="mt-3.5 flex items-center gap-2 border-t border-border pt-3.5">
         <Link
-          href="/console/settings/connectors?path=mcp"
+          href="/console/settings/connect?path=mcp"
           className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           Set up MCP server <ArrowRight size={13} />

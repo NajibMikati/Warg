@@ -617,8 +617,8 @@ function GetConnected() {
           icon={<Plug size={16} />}
           title="Connect an agent"
           description="Point your client's base URL at the warg gateway and add your API key. A two-line change."
-          href="/console/settings/connectors"
-          cta="Open Connectors"
+          href="/console/settings/connect"
+          cta="Connect agents"
         />
         <GetConnectedCard
           icon={<BookOpen size={16} />}

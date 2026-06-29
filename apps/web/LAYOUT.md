@@ -480,16 +480,19 @@ Settings is a **sidebar takeover** (§1.2): the product Rail is replaced by `Set
   control right, a hairline between rows from the card's `divide-y`.
 - **Tables for dense matrices** (Billing usage + invoices) and a **red-bordered card for the danger zone**
   (General → Delete workspace).
-- **Connectors (`/console/settings/connectors`) — the priority page, hierarchy not a flat grid.** It merges the
-  old `/connect` + `/connectors`. **HERO (inbound):** the three connection methods (Gateway / MCP / SDK) as the
-  `ConnectTabs` activation stepper (`embedded`) — how agents reach warg; allowed to break the section-list
-  pattern. **SECONDARY (outbound, `connectors/outbound.tsx`):** where warg sends evidence/asks approval — the
-  universal "Any MCP server" featured card + the grouped category grid + the existing config drawers/OAuth
-  round-trip (unchanged). `?path=` deep-links a hero door. `/connect` 302s here.
+- **Doors, two pages, two directions** (inbound and outbound are distinct destinations, never one grid):
+  - **Connect agents (`/console/settings/connect`, inbound):** how agents reach warg. The `ConnectTabs`
+    activation flow — a method selector (Gateway / MCP / SDK) over a numbered stepper that ends listening for
+    the first governed request. An activation journey, allowed to break the section-list pattern. `?path=`
+    deep-links a method.
+  - **Integrations (`/console/settings/connectors`, outbound):** where warg sends evidence, asks approval, and
+    acts back on the world to reverse an action. The universal "Any MCP server" featured card + the grouped
+    category grid + the config drawers/OAuth round-trip (unchanged). Route stays `/connectors` because the
+    OAuth connect/callback lands here (`?connect=`, `?connected=`, `?error=`).
 - **AI & Agents (`/console/settings/agents`)** is the agent's config home (§1.2 seam 2): identity card + reserved
   Skills / Automations.
 - **Pages & data reality:** real — General, Appearance, API keys (+ "Clear unused"), Security
-  (Access/Redaction/Custom patterns), Connectors, Webhooks (`/api/compensation-endpoints`), Evidence bundles
+  (Access/Redaction/Custom patterns), Connect agents, Integrations, Webhooks (`/api/compensation-endpoints`), Evidence bundles
   (`/api/export`, reuses `ExportSheet`). Honest stubs (no API yet) — Members, Billing (table-led shell, no
   fabricated numbers), Audit log (links to live Activity + Integrity trails), Notifications (links to Slack
   approvals). No data/API/semantics changed. Marketing exports (`@/components/marketing/brand-marks`) untouched.

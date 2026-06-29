@@ -213,10 +213,10 @@ function TiersInner() {
                     Connect an agent so warg can grade its trust from real activity.
                   </p>
                   <Link
-                    href="/console/settings/connectors"
+                    href="/console/settings/connect"
                     className="mt-1 text-[13px] font-medium text-accent outline-none hover:underline"
                   >
-                    Open Connectors
+                    Connect agents
                   </Link>
                 </div>
               ) : (

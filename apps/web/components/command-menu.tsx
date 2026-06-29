@@ -86,8 +86,8 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     heading: "Settings",
     items: [
       { label: "General", icon: GearSix, keywords: "settings workspace name", perform: (c) => c.go("/console/settings") },
-      { label: "Connect agents", icon: Plugs, keywords: "gateway base url provider key mcp sdk inbound door", perform: (c) => c.go("/console/settings/connectors") },
-      { label: "Connectors", icon: PlugsConnected, keywords: "stripe webhook compensation executor runtime undo outbound", perform: (c) => c.go("/console/settings/connectors") },
+      { label: "Connect agents", icon: Plugs, keywords: "gateway base url provider key mcp sdk inbound door", perform: (c) => c.go("/console/settings/connect") },
+      { label: "Integrations", icon: PlugsConnected, keywords: "connectors stripe webhook compensation executor runtime undo outbound", perform: (c) => c.go("/console/settings/connectors") },
       { label: "API keys", icon: Key, keywords: "token secret", perform: (c) => c.go("/console/settings/keys") },
       { label: "Security", icon: ShieldCheck, keywords: "auth ingest", perform: (c) => c.go("/console/settings/security") },
     ],
@@ -95,7 +95,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
   {
     heading: "Actions",
     items: [
-      { label: "Add MCP server", icon: PlugsConnected, keywords: "mcp proxy tool server register connect door", perform: (c) => c.go("/console/settings/connectors?path=mcp") },
+      { label: "Add MCP server", icon: PlugsConnected, keywords: "mcp proxy tool server register connect door", perform: (c) => c.go("/console/settings/connect?path=mcp") },
       { label: "Open documentation", icon: BookOpen, keywords: "docs help guide quickstart", perform: (c) => c.go("/docs") },
       { label: "Toggle theme", icon: Sun, keywords: "dark light appearance mode", perform: (c) => c.toggleTheme() },
     ],

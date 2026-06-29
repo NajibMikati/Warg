@@ -622,7 +622,8 @@ const SETTINGS_GROUPS: {
   {
     label: "Workspace",
     items: [
-      { href: "/console/settings/connectors", label: "Connectors" },
+      { href: "/console/settings/connect", label: "Connect agents" },
+      { href: "/console/settings/connectors", label: "Integrations" },
       { href: "/console/settings/agents", label: "AI & Agents" },
       { href: "/console/settings/keys", label: "API keys" },
       { href: "/console/settings/webhooks", label: "Webhooks" },
