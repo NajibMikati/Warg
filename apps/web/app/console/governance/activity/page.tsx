@@ -1,34 +1,69 @@
 "use client";
 
 /*
- * GOVERNANCE → RULE ACTIVITY — page thesis (read-only log on the page ground).
- *   JOB:      prove the rules work — see every time a guardrail CAUGHT a real event.
- *   ANSWER:   a filterable log; each row is the rule that fired + the condition it
- *             matched, with the agent, action, verdict, and time.
- *   NEXT:     open the triggering event's evidence (the whole row is the link).
- *   SUPPRESS: the matcher mechanics down to one quiet footer line — these are
+ * GOVERNANCE > RULE ACTIVITY. Read-only log on the page ground, detail in the
+ * rail (the same third tier as Runs / Reversals).
+ *   JOB:      prove the rules work, see every time a guardrail CAUGHT a real event.
+ *   ANSWER:   a filterable log; each row is the rule that fired plus the agent,
+ *             action, verdict, and time.
+ *   NEXT:     select a firing to inspect it in the rail (the matched condition, the
+ *             observed value) and open the triggering event from there.
+ *   SUPPRESS: the matcher mechanics down to one quiet footer line, these are
  *             replayed over real evidence with the gateway's own matcher.
  *
- * Recomposed to the signed-off Linear template: flowing ListRows on the page ground
- * (no column grid, no per-row dividers), edge-anchored props, a quiet Segmented
- * verdict filter. The shared firing cells (firing-row.tsx) are left untouched for
- * the marketing product page; the console builds its rows from primitives.
+ * Flowing ListRows on the page ground, a quiet Segmented verdict filter, sticky
+ * ?firing= selection into the rail. The shared firing cells (firing-row.tsx) are
+ * left untouched for the marketing product page; the console builds its own rows.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, ArrowsClockwise } from "@phosphor-icons/react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowsClockwise } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/console/segmented";
 import { ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { OUTCOME_META, OUTCOME_ORDER, OP_GLYPH, OutcomeBadge, type Outcome } from "../rules/shared";
 import { fmtFiring, type Firing } from "./firing-row";
+import { ActivityIdleRail, FiringRail, type ActivitySummary } from "./firing-rail";
+
+function firingId(f: Firing): string {
+  return `${f.rule_id}:${f.event_id}`;
+}
+function rowDomId(id: string): string {
+  return `firing-row-${id}`;
+}
+
+function spanLabel(items: { timestamp: string }[]): string {
+  const ds = items.map((i) => new Date(i.timestamp).getTime()).filter((n) => !Number.isNaN(n));
+  if (ds.length === 0) return "none";
+  const fmt = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const lo = fmt(Math.min(...ds));
+  const hi = fmt(Math.max(...ds));
+  return lo === hi ? lo : `${lo} to ${hi}`;
+}
 
 export default function ActivityPage() {
+  return (
+    <Suspense fallback={<div className="h-full bg-background" />}>
+      <ActivityInner />
+    </Suspense>
+  );
+}
+
+function ActivityInner() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+
   const [firings, setFirings] = useState<Firing[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Outcome | "all">("all");
+
+  const selectedId = sp?.get("firing") ?? null;
+  const { openRail } = useConsoleRail();
 
   const load = useCallback(() => {
     fetch(`/api/governance/activity?account_id=${ACCOUNT}`, { cache: "no-store" })
@@ -44,6 +79,18 @@ export default function ActivityPage() {
     return () => clearInterval(t);
   }, [load]);
 
+  const select = useCallback(
+    (id: string) => {
+      if (id !== selectedId) {
+        const p = new URLSearchParams(sp?.toString() ?? "");
+        p.set("firing", id);
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+      }
+      openRail();
+    },
+    [router, pathname, sp, selectedId, openRail],
+  );
+
   const shown = useMemo(
     () => (filter === "all" ? firings : firings.filter((f) => f.outcome === filter)),
     [firings, filter],
@@ -54,6 +101,23 @@ export default function ActivityPage() {
     for (const f of firings) c[f.outcome] = (c[f.outcome] ?? 0) + 1;
     return c;
   }, [firings]);
+
+  const selected = useMemo(
+    () => (selectedId ? firings.find((f) => firingId(f) === selectedId) ?? null : null),
+    [firings, selectedId],
+  );
+
+  useEffect(() => {
+    if (!selectedId || loading) return;
+    document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, loading]);
+
+  const summary = useMemo<ActivitySummary>(
+    () => ({ count: firings.length, counts, span: spanLabel(firings) }),
+    [firings, counts],
+  );
+
+  const railInner = selected ? <FiringRail f={selected} /> : <ActivityIdleRail summary={summary} />;
 
   return (
     <div className="flex h-full flex-col">
@@ -73,9 +137,8 @@ export default function ActivityPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="w-full max-w-[1040px] px-8 py-7">
-          {/* Outcome view filter — quiet Segmented (inset wash), not loud filled chips.
-              Only outcomes that have actually fired appear, so an empty log never reads
-              as a row of zero-count template chips. Client-side view filter only. */}
+          {/* Outcome view filter: a quiet Segmented (inset wash), not loud filled
+              chips. Only outcomes that have actually fired appear. Client-side only. */}
           {firings.length > 0 && (
             <div className="mb-3 px-1">
               <Segmented<Outcome | "all">
@@ -113,43 +176,44 @@ export default function ActivityPage() {
               ))}
             </div>
           ) : shown.length === 0 ? (
-            <p className="px-2 py-16 max-w-2xl text-[13px] leading-relaxed text-muted">
+            <p className="max-w-2xl px-2 py-16 text-[13px] leading-relaxed text-muted">
               No rule firings yet. When a rule matches real traffic it shows up here, linked to the
               triggering event.
             </p>
           ) : (
             <ListView>
-              {shown.map((f, i) => (
-                <ListRow
-                  key={`${f.rule_id}-${f.event_id}-${i}`}
-                  href={`/console/monitor/events?event=${encodeURIComponent(f.event_id)}`}
-                  className="group"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-[13px] text-foreground">{f.rule_label}</span>
-                    {f.field && (
-                      <span className="truncate font-mono text-[11.5px] text-faint">
-                        {f.field} {f.operator ? OP_GLYPH[f.operator] : ""} {f.threshold}
-                        {f.observed !== undefined ? ` · obs ${f.observed}` : ""}
-                      </span>
-                    )}
-                  </div>
-                  <ListProps>
-                    <Prop mono priority="md" className="text-muted">
-                      {f.agent_id}
-                    </Prop>
-                    <Prop mono priority="md" className="text-foreground">
-                      {f.action}
-                    </Prop>
-                    <OutcomeBadge outcome={f.outcome} />
-                    <Prop className="tabular-nums text-faint">{fmtFiring(f.timestamp)}</Prop>
-                    <ArrowSquareOut
-                      size={13}
-                      className="text-faint opacity-0 transition-opacity group-hover:opacity-100"
-                    />
-                  </ListProps>
-                </ListRow>
-              ))}
+              {shown.map((f) => {
+                const id = firingId(f);
+                return (
+                  <ListRow
+                    key={id}
+                    id={rowDomId(id)}
+                    onClick={() => select(id)}
+                    selected={id === selectedId}
+                    ariaCurrent={id === selectedId}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[13px] text-foreground">{f.rule_label}</span>
+                      {f.field && (
+                        <span className="truncate font-mono text-[11.5px] text-faint">
+                          {f.field} {f.operator ? OP_GLYPH[f.operator] : ""} {f.threshold}
+                          {f.observed !== undefined ? ` · obs ${f.observed}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    <ListProps>
+                      <Prop mono priority="md" className="text-muted">
+                        {f.agent_id}
+                      </Prop>
+                      <Prop mono priority="md" className="text-foreground">
+                        {f.action}
+                      </Prop>
+                      <OutcomeBadge outcome={f.outcome} />
+                      <Prop className="tabular-nums text-faint">{fmtFiring(f.timestamp)}</Prop>
+                    </ListProps>
+                  </ListRow>
+                );
+              })}
             </ListView>
           )}
         </div>
@@ -159,6 +223,8 @@ export default function ActivityPage() {
         <span className="tabular-nums">{shown.length} firing{shown.length === 1 ? "" : "s"}</span>
         <span className="text-[11px] text-faint">replayed over recent evidence</span>
       </div>
+
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }

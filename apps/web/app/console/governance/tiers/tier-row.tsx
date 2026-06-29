@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Trust-tier presentational pieces — the per-tier summary card and the agent
+ * Trust-tier presentational pieces: the per-tier summary card and the agent
  * row. Extracted so the console Trust-tiers page and the marketing product page
  * render the SAME card + row. Behavior arrives via callbacks; the marketing
  * surface passes no-ops inside a non-interactive frame.
@@ -40,7 +40,7 @@ export const TIER_TONE: Record<Tier, string> = {
   principal: "border-verified/30 bg-verified/10 text-verified",
 };
 
-/** Just the dot color per tier — for the quiet PillLabel treatment (dot + neutral
+/** Just the dot color per tier, for the quiet PillLabel treatment (dot + neutral
  *  text), the on-system replacement for the filled TIER_TONE chip. */
 export const TIER_DOT: Record<Tier, string> = {
   observed: "bg-pending",
@@ -97,7 +97,7 @@ export function AgentRow({
         {a.time_in_tier_days === null ? "·" : `${a.time_in_tier_days}d`}
       </div>
 
-      {/* Standing — the StatusGlyph carries the state; the incident count is the
+      {/* Standing: the StatusGlyph carries the state; the incident count is the
           one loud (red) signal, and only when it is non-zero. */}
       <div className="flex min-w-0 items-center gap-2 px-4 py-3">
         {a.suspended ? (

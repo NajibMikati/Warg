@@ -1,54 +1,61 @@
 "use client";
 
 /*
- * GOVERNANCE → RULES — page thesis (List on the page ground; drawer is the detail).
- *   JOB:      author & order the guardrails that JUDGE agent actions (Stripe-Radar
- *             mental model — warg does not orchestrate agents, it judges them).
- *   ANSWER:   one flowing list of rules; each row is a legible sentence + verdict +
- *             live enforcement stats. Order is meaning — first match wins.
- *   NEXT:     click a row to edit it (the slide-in builder), toggle it, or reorder.
- *   SUPPRESS: the mental model down to one quiet helper line; no colored banner,
- *             no boxed rows, no per-row dividers, no footer strip.
+ * GOVERNANCE > RULES. List on the page ground, detail in the rail (the same
+ * third tier as Runs / Reversals / Checkpoints).
+ *   JOB:      author and order the guardrails that JUDGE agent actions (the
+ *             Stripe-Radar model: warg does not orchestrate agents, it judges them).
+ *   ANSWER:   one flowing list; each row is a legible sentence plus its verdict.
+ *   NEXT:     select a row to inspect it in the rail (conditions, scope, enforcement),
+ *             then edit, duplicate, delete, or toggle it from there. Drag to reorder.
+ *   SUPPRESS: the conditions, stats, and actions move off the row into the rail, so
+ *             the row stays a clean sentence. No boxed rows, no per-row dividers.
  *
- * Recomposed to the signed-off Linear template: flowing rows on the page ground
- * (ListRow grammar), whole-row wash, edge-anchored props, console Toggle + Menu.
- * The identity is the rule as ONE clean sentence (unboxed inline mono — no grey
- * code chips); the verdict is an edge-anchored OutcomeBadge prop on the right, the
- * same grammar as the Rule-activity log. Only pure helpers from shared are reused
- * (ruleConditions / OutcomeBadge); the marketing RuleRow (rule-row.tsx) is left
- * untouched for the product page, and the guided builder drawer is kept as-is.
+ * The row is a clean selectable sentence (sticky ?rule=); the rail carries the rest.
+ * Pure helpers from shared are reused (ruleConditions); the marketing RuleRow
+ * (rule-row.tsx) is left untouched, and the guided builder drawer is kept as-is.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ArrowsClockwise,
-  CopySimple,
-  DotsSixVertical,
-  DotsThree,
-  PencilSimple,
-  Plus,
-  Trash,
-} from "@phosphor-icons/react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowsClockwise, DotsSixVertical, Plus } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/console/toggle";
-import { MenuItem, MenuPopover } from "@/components/console/menu";
-import { ListProps, Prop } from "@/components/console/list";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RuleDrawer } from "./rule-drawer";
-import { OutcomeBadge, relTime, ruleConditions, type GuardRule } from "./shared";
+import { OutcomeBadge, ruleConditions, type GuardRule } from "./shared";
 import { type RuleStats } from "./rule-row";
+import { RuleRail, RulesIdleRail, type RulesSummary } from "./rule-rail";
+
+function rowDomId(id: string): string {
+  return `rule-row-${id}`;
+}
 
 export default function RulesPage() {
+  return (
+    <Suspense fallback={<div className="h-full bg-background" />}>
+      <RulesInner />
+    </Suspense>
+  );
+}
+
+function RulesInner() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+
   const [rules, setRules] = useState<GuardRule[]>([]);
   const [stats, setStats] = useState<Record<string, RuleStats>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<GuardRule | null>(null);
   const [creating, setCreating] = useState(false);
-  const [menuId, setMenuId] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
+
+  const selectedId = sp?.get("rule") ?? null;
+  const { openRail } = useConsoleRail();
 
   const load = useCallback(() => {
     fetch(`/api/policies?account_id=${ACCOUNT}&stats=1`, { cache: "no-store" })
@@ -62,100 +69,143 @@ export default function RulesPage() {
   }, []);
   useEffect(load, [load]);
 
-  // Deep link from the Evidence panel ("Governing rule") opens that rule once.
-  const deepLinked = useRef(false);
+  const select = useCallback(
+    (id: string) => {
+      if (id !== selectedId) {
+        const p = new URLSearchParams(sp?.toString() ?? "");
+        p.set("rule", id);
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+      }
+      openRail();
+    },
+    [router, pathname, sp, selectedId, openRail],
+  );
+
   useEffect(() => {
-    if (deepLinked.current || rules.length === 0) return;
-    const id = new URLSearchParams(window.location.search).get("rule");
-    if (!id) return;
-    const rule = rules.find((r) => r.id === id);
-    deepLinked.current = true;
-    if (rule) setEditing(rule);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("rule");
-    window.history.replaceState(null, "", url.toString());
-  }, [rules]);
+    if (!selectedId || loading) return;
+    document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, loading]);
 
-  const toggle = async (r: GuardRule) => {
-    setBusyId(r.id);
-    setRules((prev) => prev.map((x) => (x.id === r.id ? { ...x, enabled: !x.enabled } : x)));
-    try {
-      await fetch("/api/policies", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: r.id, account_id: ACCOUNT, enabled: !r.enabled }),
-      });
-    } catch {
-      load();
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const toggle = useCallback(
+    async (r: GuardRule) => {
+      setBusyId(r.id);
+      setRules((prev) => prev.map((x) => (x.id === r.id ? { ...x, enabled: !x.enabled } : x)));
+      try {
+        await fetch("/api/policies", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: r.id, account_id: ACCOUNT, enabled: !r.enabled }),
+        });
+      } catch {
+        load();
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [load],
+  );
 
-  const remove = async (r: GuardRule) => {
-    setMenuId(null);
-    setRules((prev) => prev.filter((x) => x.id !== r.id));
-    try {
-      await fetch(`/api/policies?id=${encodeURIComponent(r.id)}&account_id=${ACCOUNT}`, {
-        method: "DELETE",
-      });
-    } catch {
-      load();
-    }
-  };
+  const remove = useCallback(
+    async (r: GuardRule) => {
+      setRules((prev) => prev.filter((x) => x.id !== r.id));
+      try {
+        await fetch(`/api/policies?id=${encodeURIComponent(r.id)}&account_id=${ACCOUNT}`, {
+          method: "DELETE",
+        });
+      } catch {
+        load();
+      }
+    },
+    [load],
+  );
 
-  const duplicate = async (r: GuardRule) => {
-    setMenuId(null);
-    try {
-      await fetch("/api/policies", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          account_id: ACCOUNT,
-          action_type: r.action_type,
-          field: r.field,
-          operator: r.operator,
-          threshold: r.threshold,
-          outcome: r.outcome,
-          agent_id: r.agent_id,
-          all: r.all ?? [],
-          label: r.label ? `${r.label} (copy)` : undefined,
-        }),
-      });
-      load();
-    } catch {
-      load();
-    }
-  };
+  const duplicate = useCallback(
+    async (r: GuardRule) => {
+      try {
+        await fetch("/api/policies", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            account_id: ACCOUNT,
+            action_type: r.action_type,
+            field: r.field,
+            operator: r.operator,
+            threshold: r.threshold,
+            outcome: r.outcome,
+            agent_id: r.agent_id,
+            all: r.all ?? [],
+            label: r.label ? `${r.label} (copy)` : undefined,
+          }),
+        });
+        load();
+      } catch {
+        load();
+      }
+    },
+    [load],
+  );
 
-  // ── Drag reorder ──────────────────────────────────────────────────────────
-  const onDrop = async (targetId: string) => {
-    const from = dragId.current;
-    dragId.current = null;
-    if (!from || from === targetId) return;
-    const next = [...rules];
-    const fromIdx = next.findIndex((r) => r.id === from);
-    const toIdx = next.findIndex((r) => r.id === targetId);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const [moved] = next.splice(fromIdx, 1);
-    next.splice(toIdx, 0, moved!);
-    setRules(next);
-    try {
-      await fetch("/api/policies/reorder", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ account_id: ACCOUNT, order: next.map((r) => r.id) }),
-      });
-    } catch {
-      load();
-    }
-  };
+  const onDrop = useCallback(
+    async (targetId: string) => {
+      const from = dragId.current;
+      dragId.current = null;
+      if (!from || from === targetId) return;
+      const next = [...rules];
+      const fromIdx = next.findIndex((r) => r.id === from);
+      const toIdx = next.findIndex((r) => r.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved!);
+      setRules(next);
+      try {
+        await fetch("/api/policies/reorder", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ account_id: ACCOUNT, order: next.map((r) => r.id) }),
+        });
+      } catch {
+        load();
+      }
+    },
+    [rules, load],
+  );
 
   const enabledCount = rules.filter((r) => r.enabled).length;
+  const selectedIndex = selectedId ? rules.findIndex((r) => r.id === selectedId) : -1;
+  const selected = selectedIndex >= 0 ? rules[selectedIndex]! : null;
+
+  const summary = useMemo<RulesSummary>(
+    () => ({
+      total: rules.length,
+      active: enabledCount,
+      firedThisWeek: Object.values(stats).reduce((sum, s) => sum + (s?.week ?? 0), 0),
+    }),
+    [rules.length, enabledCount, stats],
+  );
+
+  const railInner = selected ? (
+    <RuleRail
+      rule={selected}
+      index={selectedIndex}
+      stats={stats[selected.id]}
+      busy={busyId === selected.id}
+      onToggle={() => toggle(selected)}
+      onEdit={() => setEditing(selected)}
+      onDuplicate={() => duplicate(selected)}
+      onDelete={() => {
+        remove(selected);
+        const p = new URLSearchParams(sp?.toString() ?? "");
+        p.delete("rule");
+        router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+      }}
+    />
+  ) : (
+    <RulesIdleRail summary={summary} />
+  );
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar — title · count · the one primary action + refresh. */}
+      {/* Toolbar: title, count, the one primary action, refresh. */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Rules</span>
         {!loading && rules.length > 0 && (
@@ -179,10 +229,9 @@ export default function RulesPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="w-full max-w-[1040px] px-8 py-7">
-          {/* The mental model, said once, quietly on the page ground. */}
           {rules.length > 0 && (
             <p className="mb-2.5 px-2 text-[12.5px] leading-relaxed text-muted">
-              Evaluated top to bottom — <span className="text-foreground">first match wins</span>.
+              Evaluated top to bottom, <span className="text-foreground">first match wins</span>.
               Drag a rule to reorder its priority.
             </p>
           )}
@@ -211,17 +260,8 @@ export default function RulesPage() {
                   key={r.id}
                   rule={r}
                   index={i}
-                  stats={stats[r.id]}
-                  busy={busyId === r.id}
-                  menuOpen={menuId === r.id}
-                  onMenu={(open) => setMenuId(open ? r.id : null)}
-                  onToggle={() => toggle(r)}
-                  onEdit={() => {
-                    setMenuId(null);
-                    setEditing(r);
-                  }}
-                  onDuplicate={() => duplicate(r)}
-                  onDelete={() => remove(r)}
+                  selected={r.id === selectedId}
+                  onSelect={select}
                   onDragStart={() => (dragId.current = r.id)}
                   onDrop={() => onDrop(r.id)}
                 />
@@ -246,38 +286,28 @@ export default function RulesPage() {
           }}
         />
       )}
+
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }
 
-/* A rule row, on the page ground. Same flowing/edge-anchored grammar as ListRow,
- * but the whole row opens the editor while hosting its own controls (toggle, menu,
- * drag handle) — a clickable row can't be a real <button> around other buttons, so
- * it's a div selector with stop-propagation controls (the Reversals-log pattern). */
+/* A rule row, on the page ground. The whole row selects (opens the rail); the
+ * drag handle reorders (stop-propagation so it never also selects). Same flowing
+ * grammar as ListRow, but a clickable row that hosts its own drag handle can't be
+ * a real button around another button, so it is a div selector. */
 function RuleListRow({
   rule,
   index,
-  stats,
-  busy,
-  menuOpen,
-  onMenu,
-  onToggle,
-  onEdit,
-  onDuplicate,
-  onDelete,
+  selected,
+  onSelect,
   onDragStart,
   onDrop,
 }: {
   rule: GuardRule;
   index: number;
-  stats?: RuleStats;
-  busy: boolean;
-  menuOpen: boolean;
-  onMenu: (open: boolean) => void;
-  onToggle: () => void;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
+  selected: boolean;
+  onSelect: (id: string) => void;
   onDragStart: () => void;
   onDrop: () => void;
 }) {
@@ -285,13 +315,15 @@ function RuleListRow({
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <div
+      id={rowDomId(rule.id)}
       role="button"
       tabIndex={0}
-      onClick={onEdit}
+      aria-current={selected}
+      onClick={() => onSelect(rule.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onEdit();
+          onSelect(rule.id);
         }
       }}
       onDragOver={(e) => {
@@ -307,14 +339,16 @@ function RuleListRow({
         "group flex min-h-[42px] w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
         over
           ? "bg-accent/[0.06]"
-          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
-        // Disabled rules read as "off" via the toggle and a muted ground, never by
-        // fading the row — the verdict must stay full-contrast.
-        !rule.enabled && "bg-foreground/[0.015]",
+          : selected
+            ? "bg-accent/[0.08] text-foreground"
+            : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
+        // Disabled rules read as off via a muted ground, never by fading the row,
+        // so the verdict stays full contrast.
+        !rule.enabled && !selected && "bg-foreground/[0.015]",
       )}
     >
-      {/* Drag handle — quiet, appears on hover; carries the priority. Pulled into
-          the row gutter so the identity stays flush with the other console lists. */}
+      {/* Drag handle, quiet, appears on hover; pulled into the gutter so the
+          identity stays flush with the other console lists. */}
       <span
         draggable
         onDragStart={onDragStart}
@@ -325,7 +359,7 @@ function RuleListRow({
         <DotsSixVertical size={15} weight="bold" />
       </span>
 
-      {/* Identity — the rule as one clean sentence (unboxed mono, no verdict). */}
+      {/* Identity: the rule as one clean sentence (no verdict, no stats). */}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {rule.label && (
           <span className="truncate text-[11px] font-medium text-faint">{rule.label}</span>
@@ -333,85 +367,19 @@ function RuleListRow({
         <RuleLine rule={rule} />
       </div>
 
-      {/* Props — firm, edge-anchored, calm. The sentence already carries scope +
-          action, so the right zone is just enforcement + verdict + controls. No
-          per-row sparkline: a 7px bar chart on every row is decorative chartjunk
-          that fights the rule it describes. One quiet number, detail on hover. */}
-      <ListProps>
-        <Prop priority="lg" className="tabular-nums">
-          <span
-            title={
-              stats?.last_fired
-                ? `Last fired ${relTime(stats.last_fired)} ago`
-                : "No firings yet"
-            }
-            className="inline-flex items-center gap-1"
-          >
-            {stats?.week ? (
-              <>
-                <span className="text-muted">{stats.week}</span>
-                <span className="text-faint">this week</span>
-              </>
-            ) : (
-              <span className="text-faint">no firings yet</span>
-            )}
-          </span>
-        </Prop>
-
-        {/* Verdict — edge-anchored quiet PillLabel, same as the Rule-activity log. */}
+      {/* Props: the verdict, plus a quiet off marker when disabled. */}
+      <div className="flex shrink-0 items-center gap-3">
+        {!rule.enabled && (
+          <span className="text-[11px] font-medium uppercase tracking-wide text-faint">Off</span>
+        )}
         <OutcomeBadge outcome={rule.outcome} />
-
-        <span onClick={stop} className="flex items-center">
-          <Toggle
-            checked={rule.enabled}
-            disabled={busy}
-            onChange={onToggle}
-            ariaLabel={rule.enabled ? "Disable rule" : "Enable rule"}
-          />
-        </span>
-
-        <span onClick={stop} className="flex items-center">
-          <MenuPopover
-            open={menuOpen}
-            onOpenChange={onMenu}
-            align="end"
-            searchable={false}
-            trigger={
-              <button
-                aria-label="Rule actions"
-                className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground"
-              >
-                <DotsThree size={18} weight="bold" />
-              </button>
-            }
-          >
-            <MenuItem
-              label="Edit"
-              leading={<PencilSimple size={14} />}
-              onSelect={onEdit}
-            />
-            <MenuItem
-              label="Duplicate"
-              leading={<CopySimple size={14} />}
-              onSelect={onDuplicate}
-            />
-            <MenuItem
-              label="Delete"
-              destructive
-              leading={<Trash size={14} />}
-              onSelect={onDelete}
-            />
-          </MenuPopover>
-        </span>
-      </ListProps>
+      </div>
     </div>
   );
 }
 
-/* The rule as one legible sentence — the console identity. Unlike the shared
- * RuleSentence (boxed code chips + inline verdict, kept for the marketing row and
- * the drawer preview), this renders DE-BOXED inline mono and carries NO verdict —
- * the verdict is an edge-anchored prop. Pure helpers (ruleConditions) are reused. */
+/* The rule as one legible sentence, the console identity. De-boxed inline mono
+ * (no grey code chips), no verdict (the verdict is a prop). Pure helpers reused. */
 function RuleLine({ rule }: { rule: GuardRule }) {
   const conds = ruleConditions(rule);
   const agent = rule.agent_id;

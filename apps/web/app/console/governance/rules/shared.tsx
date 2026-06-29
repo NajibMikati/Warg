@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Shared guardrail-rule primitives — the plain-language sentence renderer and
+ * Shared guardrail-rule primitives: the plain-language sentence renderer and
  * the outcome badge, reused by the Rules list, the rule builder drawer and the
  * Activity log. A rule reads as ONE legible sentence + a colored verdict, the
  * Stripe-Radar mental model: warg JUDGES actions, it does not orchestrate them.
@@ -71,7 +71,7 @@ export const OUTCOME_META: Record<
 
 export const OUTCOME_ORDER: Outcome[] = ["block", "require_approval", "alert", "log", "allow"];
 
-/* The verdict as a quiet display chip — a status DOT + neutral text, no filled
+/* The verdict as a quiet display chip: a status DOT + neutral text, no filled
  * background (the system's PillLabel grammar, which "REPLACES filled-background
  * status pills"). The dot color carries the outcome; the text stays neutral. */
 export function OutcomeBadge({ outcome, className }: { outcome: Outcome; className?: string }) {

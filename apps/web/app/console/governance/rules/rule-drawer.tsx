@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * RULE BUILDER — a guided slide-in (same 480px drawer as the evidence panel),
+ * RULE BUILDER. A guided slide-in (same 480px drawer as the evidence panel),
  * NOT a canvas. You compose ONE sentence:
  *
  *   WHEN  [agent?]  [action_type]  [+ numeric conditions]
@@ -263,7 +263,7 @@ export function RuleDrawer({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {/* Templates — one-click starting points (new rule only). */}
+          {/* Templates: one-click starting points (new rule only). */}
           {!isEdit && (
             <div className="mb-4">
               <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-faint">
@@ -421,7 +421,7 @@ export function RuleDrawer({
             })}
           </div>
 
-          {/* On evaluation error — per-rule fail-closed opt-in. */}
+          {/* On evaluation error: per-rule fail-closed opt-in. */}
           <SectionLabel>On evaluation error</SectionLabel>
           <select
             value={draft.onError}

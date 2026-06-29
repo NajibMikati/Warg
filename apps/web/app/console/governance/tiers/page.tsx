@@ -1,37 +1,61 @@
 "use client";
 
 /*
- * GOVERNANCE → TRUST TIERS — page thesis (reference sections + a flowing agents list).
- *   JOB:      govern agents by graduated, earned autonomy — a tier per agent, not a
+ * GOVERNANCE > TRUST TIERS. Reference sections plus a flowing agents list on the
+ * page ground, agent detail and every control in the rail (the same third tier as
+ * Runs / Reversals).
+ *   JOB:      govern agents by graduated, earned autonomy, a tier per agent, not a
  *             hand-written rule each. Promotion is earned from clean history; the
  *             circuit breaker revokes trust automatically. Changes are accountable.
- *   ANSWER:   the tier ladder + warg-native conditions as quiet reference (said once
- *             on the page ground); the agents themselves as a flowing list.
- *   NEXT:     promote / demote / suspend an agent, set its failure mode, or open it.
- *   SUPPRESS: the model down to two de-boxed reference blocks; no cards, no table.
+ *   ANSWER:   the tier ladder plus warg-native conditions as quiet reference (said
+ *             once on the page ground); the agents themselves as a flowing list.
+ *   NEXT:     select an agent to inspect it, then promote / demote / suspend or set
+ *             its failure mode from the rail.
+ *   SUPPRESS: the model down to two de-boxed reference blocks; the controls move off
+ *             the row into the rail, so the row stays a quiet glyph + id + tier.
  *
- * Recomposed to the signed-off Linear template: the agents table is now flowing
- * ListRows on the page ground (StatusGlyph carries standing; inline controls in the
- * edge-anchored props), and the reference sits above it de-boxed. The marketing
- * AgentRow/TierCard (tier-row.tsx) are left untouched for the product page.
+ * The marketing AgentRow / TierCard (tier-row.tsx) are left untouched for the
+ * product page; the console builds its own selectable rows.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowsClockwise } from "@phosphor-icons/react";
+import { ArrowsClockwise } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SectionLabel } from "@/components/ui/typography";
-import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
+import { StatusGlyph } from "@/components/console/status-glyph";
 import { PillLabel } from "@/components/console/pill";
+import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
-import { TIERS, NATIVE_CONDITIONS, TIER_ORDER, tierDef, tierRank, type Tier } from "@/lib/trust";
+import { TIERS, NATIVE_CONDITIONS, tierDef, type Tier } from "@/lib/trust";
 import { TIER_DOT, type AgentTrust } from "./tier-row";
+import { TierRail, TiersIdleRail, standingOf, type TiersSummary } from "./tier-rail";
+
+function rowDomId(id: string): string {
+  return `agent-row-${id}`;
+}
 
 export default function TiersPage() {
+  return (
+    <Suspense fallback={<div className="h-full bg-background" />}>
+      <TiersInner />
+    </Suspense>
+  );
+}
+
+function TiersInner() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+
   const [agents, setAgents] = useState<AgentTrust[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+
+  const selectedId = sp?.get("agent") ?? null;
+  const { openRail } = useConsoleRail();
 
   const load = useCallback(() => {
     setLoading(true);
@@ -42,6 +66,23 @@ export default function TiersPage() {
       .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
+
+  const select = useCallback(
+    (id: string) => {
+      if (id !== selectedId) {
+        const p = new URLSearchParams(sp?.toString() ?? "");
+        p.set("agent", id);
+        router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+      }
+      openRail();
+    },
+    [router, pathname, sp, selectedId, openRail],
+  );
+
+  useEffect(() => {
+    if (!selectedId || loading) return;
+    document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, loading]);
 
   const post = useCallback(
     async (body: Record<string, unknown>) => {
@@ -65,6 +106,27 @@ export default function TiersPage() {
     for (const a of agents) c[a.tier] += 1;
     return c;
   }, [agents]);
+
+  const selected = useMemo(
+    () => (selectedId ? agents.find((a) => a.agent_id === selectedId) ?? null : null),
+    [agents, selectedId],
+  );
+
+  const summary = useMemo<TiersSummary>(
+    () => ({
+      total: agents.length,
+      counts,
+      eligible: agents.filter((a) => a.suggestion && !a.breaker && !a.suspended).length,
+      breakers: agents.filter((a) => a.breaker).length,
+    }),
+    [agents, counts],
+  );
+
+  const railInner = selected ? (
+    <TierRail a={selected} busy={busy === selected.agent_id} onPost={post} />
+  ) : (
+    <TiersIdleRail summary={summary} />
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -91,8 +153,8 @@ export default function TiersPage() {
             from clean history and revoked by the circuit breaker.
           </p>
 
-          {/* ── Tier definitions (reference, de-boxed) — definitions are constant; the
-                COUNT is what varies, stated once on the page ground. ──────────────── */}
+          {/* Tier definitions (reference, de-boxed). The definitions are constant;
+              the COUNT is what varies, stated once on the page ground. */}
           <SectionLabel>Trust tiers</SectionLabel>
           <div className="mt-2 flex flex-col gap-3">
             {TIERS.map((t) => (
@@ -110,7 +172,7 @@ export default function TiersPage() {
             ))}
           </div>
 
-          {/* ── warg-native conditions (reference, de-boxed) ─────────────────── */}
+          {/* warg-native conditions (reference, de-boxed). */}
           <div className="mt-8">
             <SectionLabel>warg-native conditions</SectionLabel>
             <div className="mt-2 flex flex-col gap-2.5">
@@ -128,7 +190,7 @@ export default function TiersPage() {
             </div>
           </div>
 
-          {/* ── Agents — flowing rows on the page ground (the thing that varies) ── */}
+          {/* Agents, flowing selectable rows on the page ground (the thing that varies). */}
           <div className="mt-9">
             <SectionLabel>Agents</SectionLabel>
             <div className="mt-2 flex flex-col">
@@ -153,77 +215,62 @@ export default function TiersPage() {
                 </div>
               ) : (
                 agents.map((a) => (
-                  <AgentTierRow key={a.agent_id} a={a} busy={busy === a.agent_id} onPost={post} />
+                  <AgentTierRow
+                    key={a.agent_id}
+                    a={a}
+                    selected={a.agent_id === selectedId}
+                    onSelect={select}
+                  />
                 ))
               )}
             </div>
           </div>
         </div>
       </div>
+
+      <ConsoleRail>{railInner}</ConsoleRail>
     </div>
   );
 }
 
-/* Standing → the StatusGlyph state + its one-line gloss. The glyph is the
- * pre-attentive mark; the incident count is the single loud (red) signal. */
-function standingOf(a: AgentTrust): { glyph: GlyphState; text: string; tone: string; title?: string } {
-  if (a.suspended) {
-    return { glyph: "tampered", text: "Suspended", tone: "font-medium text-tampered" };
-  }
-  if (a.breaker) {
-    return {
-      glyph: "blocked",
-      text:
-        a.breaker.action === "suspend"
-          ? `Suspend suggested · ${a.breaker.reason}`
-          : `Demote to ${a.breaker.to} · ${a.breaker.reason}`,
-      tone: "text-blocked",
-      title: a.breaker.reason,
-    };
-  }
-  if (a.suggestion) {
-    return {
-      glyph: "verified",
-      text: `Eligible for ${tierDef(a.suggestion.to).label}`,
-      tone: "text-secondary",
-      title: a.suggestion.reason,
-    };
-  }
-  if (a.incidents > 0) {
-    return {
-      glyph: "neutral",
-      text: `${a.incidents} recent incident${a.incidents === 1 ? "" : "s"}`,
-      tone: "font-medium text-tampered",
-    };
-  }
-  return { glyph: "verified", text: "Clean", tone: "text-faint" };
-}
-
+/* An agent row, on the page ground. The whole row selects (opens the rail); the
+ * glyph carries standing, the id and tier identify it, and the controls live in
+ * the rail. Clean and scannable, no inline mutation controls. */
 function AgentTierRow({
   a,
-  busy,
-  onPost,
+  selected,
+  onSelect,
 }: {
   a: AgentTrust;
-  busy: boolean;
-  onPost: (body: Record<string, unknown>) => void;
+  selected: boolean;
+  onSelect: (id: string) => void;
 }) {
-  const rank = tierRank(a.tier);
-  const up = TIER_ORDER[rank + 1];
-  const down = TIER_ORDER[rank - 1];
   const standing = standingOf(a);
   return (
-    <div className="group flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-[13px] transition-colors duration-100 ease-out hover:bg-foreground/[0.04]">
+    <div
+      id={rowDomId(a.agent_id)}
+      role="button"
+      tabIndex={0}
+      aria-current={selected}
+      onClick={() => onSelect(a.agent_id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(a.agent_id);
+        }
+      }}
+      className={cn(
+        "group flex min-h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
+        selected
+          ? "bg-accent/[0.08] text-foreground"
+          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
+      )}
+    >
       <StatusGlyph state={standing.glyph} dense tooltip={false} className="shrink-0" />
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5">
-          <Link
-            href={`/console/monitor/agents/${encodeURIComponent(a.agent_id)}`}
-            className="truncate font-mono text-[12.5px] text-foreground outline-none hover:text-accent hover:underline"
-          >
-            {a.agent_id}
-          </Link>
+          <span className="truncate font-mono text-[12.5px] text-foreground">{a.agent_id}</span>
           {!a.assigned && <span className="shrink-0 text-[10px] text-faint">default</span>}
         </span>
         <span className={cn("truncate text-[12px]", standing.tone)} title={standing.title}>
@@ -231,116 +278,10 @@ function AgentTierRow({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-x-3 gap-y-1.5">
-        <span className="hidden tabular-nums text-[12px] text-faint lg:inline">
-          {a.total} events
-        </span>
+      <div className="flex shrink-0 items-center gap-3">
+        <span className="hidden tabular-nums text-[12px] text-faint lg:inline">{a.total} events</span>
         <PillLabel label={tierDef(a.tier).label} dotClassName={TIER_DOT[a.tier]} />
-        <span className="hidden w-7 text-right font-mono text-[12px] tabular-nums text-muted md:inline">
-          {a.time_in_tier_days === null ? "·" : `${a.time_in_tier_days}d`}
-        </span>
-
-        <select
-          value={a.fail_mode}
-          onChange={(e) => onPost({ agent_id: a.agent_id, fail_mode: e.target.value })}
-          disabled={busy}
-          aria-label={`Failure mode for ${a.agent_id}`}
-          title={
-            a.fail_mode === "closed"
-              ? "Fail closed blocks the action if warg cannot evaluate it. Safer for high-risk agents but can interrupt them during a warg outage."
-              : "Fail open lets the action through if warg cannot evaluate it. This is the default."
-          }
-          className={cn(
-            "h-7 rounded-md border bg-card px-1.5 text-[11.5px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
-            a.fail_mode === "closed" ? "border-blocked/40 text-blocked" : "border-border text-muted",
-          )}
-        >
-          <option value="open">Fail open</option>
-          <option value="closed">Fail closed</option>
-        </select>
-
-        <div className="flex items-center gap-1">
-          {a.suspended ? (
-            <RowBtn label="Reinstate" onClick={() => onPost({ agent_id: a.agent_id, action: "reinstate" })} disabled={busy} />
-          ) : (
-            <>
-              {a.breaker && (
-                <RowBtn
-                  label={a.breaker.action === "suspend" ? "Suspend" : "Demote"}
-                  tone="danger"
-                  onClick={() =>
-                    a.breaker!.action === "suspend"
-                      ? onPost({ agent_id: a.agent_id, action: "suspend", reason: a.breaker!.reason })
-                      : onPost({ agent_id: a.agent_id, tier: a.breaker!.to, previous: a.tier, reason: a.breaker!.reason })
-                  }
-                  disabled={busy}
-                />
-              )}
-              {up && (
-                <IconBtn label={`Promote to ${tierDef(up).label}`} onClick={() => onPost({ agent_id: a.agent_id, tier: up, previous: a.tier })} disabled={busy}>
-                  <ArrowUp size={14} weight="bold" />
-                </IconBtn>
-              )}
-              {down && (
-                <IconBtn label={`Demote to ${tierDef(down).label}`} onClick={() => onPost({ agent_id: a.agent_id, tier: down, previous: a.tier })} disabled={busy}>
-                  <ArrowDown size={14} weight="bold" />
-                </IconBtn>
-              )}
-            </>
-          )}
-        </div>
       </div>
     </div>
-  );
-}
-
-function RowBtn({
-  label,
-  onClick,
-  disabled,
-  tone,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  tone?: "danger";
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "h-7 rounded-md border px-2.5 text-[11.5px] font-medium outline-none transition-colors duration-150 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent/50",
-        tone === "danger"
-          ? "border-tampered/30 bg-tampered/10 text-tampered hover:bg-tampered/15"
-          : "border-border bg-card text-foreground hover:border-border-strong hover:bg-foreground/[0.04]",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
-function IconBtn({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent/50"
-    >
-      {children}
-    </button>
   );
 }

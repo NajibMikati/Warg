@@ -1,21 +1,21 @@
 "use client";
 
 /*
- * COSTS — the console's flagship data page. Cost is the story, so the page leads
+ * COSTS. The console's flagship data page. Cost is the story, so the page leads
  * with the total and a spend-over-time chart, then breaks spend down:
  *
- *   1. Metric strip   — Total cost is the hero (leftmost, nothing competes),
+ *   1. Metric strip: Total cost is the hero (leftmost, nothing competes),
  *      Tokens / LLM calls / Avg per call read subordinate.
- *   2. Spend over time — a restrained area chart that breathes directly on the
+ *   2. Spend over time: a restrained area chart that breathes directly on the
  *      page (no card frame); only the tables get hairline containment.
- *   3. By agent / By model — right-sized: a single row collapses to a summary
+ *   3. By agent / By model: right-sized, a single row collapses to a summary
  *      line (collapseSingle), never a one-row table.
- *   4. Top N runs by cost — the scannable list; cost is the emphasized column.
+ *   4. Top N runs by cost: the scannable list; cost is the emphasized column.
  *
- * Still + flat: depth from surface tokens + hairlines, never shadows; one accent
- * (the chart line = spend); functional motion only; the chart never animates. All
- * figures are DERIVED from recorded llm_completion usage — zero overhead on the
- * agent path. Read-only against /api/costs (poll); contract untouched.
+ * Still and flat: depth from surface tokens and hairlines, never shadows; one
+ * accent (the chart line = spend); functional motion only; the chart never
+ * animates. All figures are DERIVED from recorded llm_completion usage, zero
+ * overhead on the agent path. Read-only against /api/costs (poll); contract untouched.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -26,7 +26,7 @@ import { fmtTime } from "@/lib/event-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendChart, type ChartPoint } from "@/components/console/chart";
 import { CostTable, SectionHeader, Stat, fmtInt, type CostRow } from "./cost-table";
-import { cn } from "@/lib/utils";
+import { Segmented } from "@/components/console/segmented";
 
 const POLL_MS = 10000;
 
@@ -65,39 +65,12 @@ interface CostData {
   scanned: number;
 }
 
-/** Human window summary — Inter prose, never a mono timestamp range. */
+/** Human window summary. Inter prose, never a mono timestamp range. */
 function windowSummary(range: RangeKey, to: string | null): string {
   if (range === "7d") return "Last 7 days";
   if (range === "30d") return "Last 30 days";
   const d = to ? new Date(to) : new Date();
   return `Last 24 hours · ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-}
-
-// One hairline-bordered track wrapping the three segments; gap-px reveals the
-// border between them. Press feedback is transform-only (occasional action,
-// minimal motion), gated by motion-safe for reduced-motion users.
-function RangeControl({ value, onChange }: { value: RangeKey; onChange: (k: RangeKey) => void }) {
-  return (
-    <div className="inline-flex h-[26px] items-center gap-px overflow-hidden rounded-md border border-border bg-border">
-      {RANGES.map((r) => {
-        const active = r.key === value;
-        return (
-          <button
-            key={r.key}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(r.key)}
-            className={cn(
-              "inline-flex h-full items-center px-2.5 text-[12px] leading-none tabular-nums outline-none transition-transform duration-[120ms] ease-out motion-safe:active:scale-[0.98]",
-              active ? "bg-card text-foreground" : "bg-surface text-muted hover:text-foreground",
-            )}
-          >
-            {r.label}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export default function CostsPage() {
@@ -118,7 +91,7 @@ export default function CostsPage() {
     }
   }, [range]);
 
-  // Refetch (and reset the poll) whenever the range changes — the server re-windows
+  // Refetch (and reset the poll) whenever the range changes; the server re-windows
   // and re-buckets, so the chart visibly changes per range. Real filtering, no fakes.
   useEffect(() => {
     void load();
@@ -167,7 +140,7 @@ export default function CostsPage() {
   }));
   const modelRows: CostRow[] = (data?.models ?? []).map((m) => ({
     key: m.model,
-    // A model id is a literal code token (versioned key) — mono is correct here.
+    // A model id is a literal code token (versioned key), so mono is correct here.
     label: <span className="truncate font-mono text-[12.5px] text-foreground">{m.model}</span>,
     bucket: m,
   }));
@@ -188,15 +161,20 @@ export default function CostsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar — range control + refresh read as one right-side cluster */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4">
+      {/* Toolbar: range control + refresh as one right-side cluster. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Costs</span>
         <div className="ml-auto flex items-center gap-2">
-          <RangeControl value={range} onChange={setRange} />
+          <Segmented<RangeKey>
+            value={range}
+            onChange={setRange}
+            ariaLabel="Time range"
+            options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+          />
           <button
             onClick={() => void load()}
             aria-label="Refresh"
-            className="ui-tap grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted outline-none hover:border-border-strong hover:text-foreground"
+            className="grid h-7 w-7 place-items-center rounded-md text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <ArrowsClockwise size={14} />
           </button>
@@ -204,8 +182,8 @@ export default function CostsPage() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-5 px-6 py-6">
-          {/* 1 — Metric strip (Total cost = hero, leftmost). Borderless: the
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5 px-8 py-7">
+          {/* 1. Metric strip (Total cost = hero, leftmost). Borderless: the
               numbers sit on the page, hierarchy from size + color, not a box. */}
           <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
             <Stat
@@ -224,7 +202,7 @@ export default function CostsPage() {
             <Stat label="Avg / call" loading={loading} value={t ? fmtUsd(avg) : ""} sub="mean priced call" />
           </div>
 
-          {/* 2 — Spend over time (borderless: breathes on the page) */}
+          {/* 2. Spend over time (borderless: breathes on the page) */}
           <section>
             <SectionHeader>Spend over time</SectionHeader>
             <p className="mt-0.5 text-[12px] text-faint">{windowText}</p>
@@ -246,7 +224,7 @@ export default function CostsPage() {
             </div>
           </section>
 
-          {/* 3 — Breakdowns: single rows collapse to summaries */}
+          {/* 3. Breakdowns: single rows collapse to summaries */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <CostTable
               title="By agent"
@@ -266,12 +244,12 @@ export default function CostsPage() {
             />
           </div>
 
-          {/* 4 — Top runs by cost (the scannable list) */}
+          {/* 4. Top runs by cost (the scannable list) */}
           <CostTable title={runsTitle} head="run" loading={loading} empty="No runs with cost in this range." rows={runRows} />
 
           <p className="text-[11.5px] leading-relaxed text-faint">
             Derived at read time from recorded <span className="font-mono">llm_completion</span> token usage at
-            provider list prices. Scanned {data ? fmtInt(data.scanned) : "—"} events in the selected range.
+            provider list prices. Scanned {fmtInt(data?.scanned ?? 0)} events in the selected range.
           </p>
         </div>
       </div>

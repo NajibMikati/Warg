@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * RuleRow — one row of the Governance ▸ Rules list. Extracted from the page so it
+ * RuleRow. One row of the Governance ▸ Rules list. Extracted from the page so it
  * is the single source of truth for how a guardrail renders: the console list and
  * the marketing product page import the SAME component, so any change here shows
  * up in both. The row is presentational; all behavior arrives via callbacks (the

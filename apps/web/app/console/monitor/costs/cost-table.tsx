@@ -1,14 +1,14 @@
 "use client";
 
 /*
- * Cost presentational pieces — the metric Stat tile and the per-bucket CostTable
+ * Cost presentational pieces: the metric Stat tile and the per-bucket CostTable
  * (by agent / model / run). Extracted so the console Costs page and the
  * marketing product page render the SAME tables. The console links rows to the
  * agent; the marketing surface renders them statically.
  *
  * Two console-doctrine details live here so every block stays consistent:
  *   - SectionHeader: ONE quiet section-label treatment (sentence-case sans on the
- *     page ground) shared by the chart and every table — no filled caps-bars, no
+ *     page ground) shared by the chart and every table, no filled caps-bars, no
  *     boxed cards. Hierarchy is type + spacing, not borders.
  *   - collapseSingle: a table with exactly one row is not a table. It renders a
  *     compact summary line (label · calls · tokens · cost) with no column header.
@@ -78,7 +78,7 @@ export function CostTable({
   const single = collapseSingle && !loading && rows.length === 1;
   const isEmpty = !loading && rows.length === 0;
 
-  // A block is a quiet label + its content sitting on the page ground — no card,
+  // A block is a quiet label + its content sitting on the page ground, no card,
   // no hairline container, no boxed cells. Hierarchy comes from type and spacing;
   // a whole-row hover wash is the only chrome. Absence is a single muted line.
   return (

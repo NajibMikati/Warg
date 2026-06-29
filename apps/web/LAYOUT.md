@@ -420,48 +420,45 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   `reversibility/reversal-rail.tsx` (new). `rev-bits.tsx` (helpers/types) shared with marketing → reused
   untouched; `rules-drawer.tsx` unchanged.
 
-### Governance — Rules / Rule activity / Trust tiers — SHIPPED (full recompose)
+### Governance: Rules / Rule activity / Trust tiers: SHIPPED (List + rail)
 All three pages ditched their project-start design (column grids, drag-column, sparkline columns, colored
-banner, footer strips, the boxed table) and were rebuilt to the signed-off Linear template: **flowing rows on
-the page ground** (no card, no per-row divider, edge-anchored props, whole-row wash), quiet `px-8` toolbar with
-the count beside the title, `max-w-[1040px] px-8 py-7` canvas. The **rail is deliberately not used** here — these
-are config/log surfaces whose "detail" already lives elsewhere (Rules → its drawer, Rule activity → the event,
-Trust tiers → inline controls + the agent's page). The console rows are **built from primitives**; the marketing
-shared components (`RuleRow`, `FiringCells`/`FIRING_GRID`, `AgentRow`/`TierCard`) are **left untouched** for the
-product showcases, and the shared *renderers* (`RuleSentence`, `Sparkline`, `OutcomeBadge`) are reused.
-- **The cross-cutting verdict chip — `OutcomeBadge` = quiet `PillLabel`** (`rules/shared.tsx`): a status DOT +
+banner, footer strips, the boxed table) and were rebuilt to the signed-off **List + rail** blueprint, the same
+third tier as Runs / Reversals / Checkpoints: **flowing rows on the page ground** (no card, no per-row divider,
+edge-anchored props, whole-row wash), a quiet `px-8` toolbar with the count beside the title, a
+`max-w-[1040px] px-8 py-7` canvas, and a **`ConsoleRail`** that opens on select with **sticky `?...=` URL
+selection** (Suspense + `useSearchParams`, accent wash, `scrollIntoView`). The console rows are **built from
+primitives**; the marketing shared components (`RuleRow`, `FiringCells`/`FIRING_GRID`, `AgentRow`/`TierCard`) are
+**left untouched** for the product showcases. Every governance + costs source file is **em-dash free**.
+- **The cross-cutting verdict chip, `OutcomeBadge` = quiet `PillLabel`** (`rules/shared.tsx`): a status DOT +
   neutral text, hairline, **no fill** (the banned filled status pill is gone). Dot hues distinct without fill:
   block=red, require_approval=**amber**, alert=indigo, allow=green, log=grey.
-- **Rules (`/console/governance/rules`).** Flowing rows on the page ground (console-local `RuleListRow`). Each
-  row: a quiet hover-only **drag handle** (reorder/priority) · the rule as one legible **de-boxed** sentence
-  (console-local `RuleLine` — unboxed inline mono, NO grey code chips, NO inline verdict; the boxed shared
-  `RuleSentence` stays for the marketing row + drawer preview) · the verdict as an **edge-anchored
-  `OutcomeBadge` prop** (same grammar as the Rule-activity log, not buried mid-sentence) · edge-anchored
-  props (one calm enforcement metric — "N this week" muted, last-fired on hover; **no per-row sparkline** —
-  a 7px bar chart on every row is decorative chartjunk that fights the rule it describes — and **no scope prop**,
-  since the sentence already names the agent + action), the verdict, then the
-  console **`Toggle`**, **`MenuPopover`** ⋮ → Edit/Duplicate/Delete). **Whole-row click opens the edit drawer**
-  (div `role=button`; toggle/menu/drag stop-propagation — the Reversals-log pattern). Disabled rule → muted
-  ground, never faded. The mental model is one quiet helper line ("first match wins · drag to reorder"); the
-  colored banner and the `public.policies` footer are gone, the count moved into the toolbar. `RuleDrawer` kept
-  as-is. `?rule=` deep-link + all mutations (POST/PATCH/DELETE/reorder) preserved.
-- **Rule activity (`/console/governance/activity`).** Read-only log as flowing `ListView`/`ListRow`s (the whole
-  row is the `href` to the triggering event). Identity leads with `rule_label` + the matched condition beneath
-  (mono `field op threshold · obs N`); props = agent (mono) · action (mono) · verdict `PillLabel` · time +
-  a hover external-link glyph. Quiet **`Segmented`** verdict filter (dot + label + count), client-side. Footer
-  "replayed over recent evidence" kept, muted. No leading glyph — the verdict pill is the signal.
-- **Trust tiers (`/console/governance/tiers`).** Reference above, list below — all de-boxed under `SectionLabel`s:
-  - **Tier definitions** + **warg-native conditions** = de-boxed reference lists (console-local; tier `PillLabel`
-    + summary/baseline, count right-pinned · inline/breaker tag + label + detail). Stated once.
-  - **Agents** = flowing rows (console-local `AgentTierRow`), **no column grid / no header**. Identity:
-    **StatusGlyph carries standing** (suspended→tampered, breaker→blocked, eligible→verified, clean→verified) +
-    `agent_id` (mono link) with the standing gloss beneath (incident count the one **red** signal); props =
-    events · tier `PillLabel` · time-in-tier · fail-mode select · promote/demote/suspend/reinstate. ALL inline
-    mutations preserved exactly (→ POST `/api/governance/trust`), indigo only on primary.
+- **Rules (`/console/governance/rules`).** The row is a clean **selectable sentence** (`?rule=`): a quiet
+  hover-only **drag handle** (reorder/priority), the rule as one de-boxed `RuleLine` (unboxed inline mono, no
+  grey code chips, no inline verdict), the verdict as an edge-anchored `OutcomeBadge`, and a quiet "Off" marker
+  when disabled. **Everything heavier moves into the rail** (`rule-rail.tsx`): the conditions spelled out, scope,
+  priority, the enforcement facts + the `Sparkline` (the trend belongs in the detail, never on every row), and
+  the actions (Edit opens the `RuleDrawer`, Duplicate, Delete, plus the enable Toggle). Idle rail: count, active,
+  fired-this-week. `RuleDrawer` kept as the editor; all mutations (POST/PATCH/DELETE/reorder) preserved.
+- **Rule activity (`/console/governance/activity`).** Read-only log as flowing `ListRow`s that **select** into
+  the rail (`?firing=`, composite `rule_id:event_id`). Identity leads with `rule_label` + the matched condition
+  beneath (mono `field op threshold · obs N`); props = agent (mono), action (mono), verdict `PillLabel`, time.
+  The rail (`firing-rail.tsx`) shows the matched condition with the observed value and the "Open triggering
+  event" deep-link. Idle rail: caught count, verdict breakdown, span. Quiet `Segmented` verdict filter kept.
+- **Trust tiers (`/console/governance/tiers`).** Reference above, list below, all de-boxed under `SectionLabel`s:
+  - **Tier definitions** + **warg-native conditions** = de-boxed reference lists, stated once.
+  - **Agents** = flowing **selectable** rows (`?agent=`), no column grid, no header, **no inline controls**.
+    Identity: `StatusGlyph` carries standing (suspended→tampered, breaker→blocked, eligible/clean→verified) +
+    `agent_id` with the standing gloss beneath (incident count the one **red** signal); props = events, tier
+    `PillLabel`. **All controls move into the rail** (`tier-rail.tsx`): tier, time-in-tier, incidents, the
+    breaker/suggestion reasoning, the fail-mode select, and promote/demote/suspend/reinstate. Idle rail: tier
+    distribution + eligible/breaker counts. All mutations preserved exactly (POST `/api/governance/trust`).
 - **Exports preserved** (marketing imports intact, components unchanged): `GuardRule`, `RuleRow`, `RuleStats`,
   `Sparkline`, `OutcomeBadge`, `RuleSentence`, `OP_GLYPH`, `OUTCOME_META`, `Firing`, `FiringCells`,
   `FiringHeader`, `FIRING_GRID`, `fmtFiring`, `AgentRow`, `TierCard`, `TIERS_GRID`, `TIER_TONE`, `TIER_DOT`,
   `AgentTrust`.
+- **Costs (`/console/monitor/costs`).** Aligned to the system: `px-8` toolbar (grey background dropped), the
+  bespoke range buttons swapped for the `Segmented` primitive, the refresh button matched to the ghost style,
+  `max-w-[1040px] px-8 py-7` canvas, and the em-dash placeholder removed. Data contract and chart untouched.
 
 ---
 

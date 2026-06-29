@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Firing row — one row of the Governance ▸ Rule activity log. Extracted so the
+ * Firing row. One row of the Governance ▸ Rule activity log. Extracted so the
  * console log and the marketing product page render the SAME cells. The console
  * wraps these cells in a <Link> to the triggering event; the marketing surface
  * renders them in a plain (non-interactive) row.
