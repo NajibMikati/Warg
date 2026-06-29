@@ -193,7 +193,9 @@ function ActivityInner() {
                     ariaCurrent={id === selectedId}
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[13px] text-foreground">{f.rule_label}</span>
+                      <span className="flex min-h-[24px] min-w-0 items-center">
+                        <span className="truncate text-[13px] text-foreground">{f.rule_label}</span>
+                      </span>
                       {f.field && (
                         <span className="truncate font-mono text-[11.5px] text-faint">
                           {f.field} {f.operator ? OP_GLYPH[f.operator] : ""} {f.threshold}

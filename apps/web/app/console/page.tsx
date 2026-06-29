@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * OVERVIEW — the console home (default landing). Mirrors Supabase Studio's project
- * home: status-first, dense, grounded. Identity row → KPI status strip →
- * recent activity → explore directory → get-connected (until the workspace has
- * agents).
+ * OVERVIEW. The console home (default landing): status-first, dense, grounded,
+ * all on the page ground (no boxed cards). Identity row, then the KPI status
+ * strip, the activity chart, the action/outcome mix, recent activity, and a
+ * get-connected block until the workspace has agents.
  *
  * All data is read-only via existing APIs (/api/agents, /api/events, /api/approvals,
  * /api/costs)
@@ -24,7 +24,9 @@ import {
 } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
-import { StatusBadge, type Status } from "@/components/badges";
+import { type Status } from "@/components/badges";
+import { PillLabel } from "@/components/console/pill";
+import { ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -143,12 +145,12 @@ export default function OverviewPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <div className="flex h-12 shrink-0 items-center border-b border-border bg-surface px-4">
+      <div className="flex h-12 shrink-0 items-center border-b border-border px-8">
         <span className="text-[13px] font-medium text-foreground">Overview</span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-6 px-6 py-6">
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 px-8 py-7">
           {/* Identity row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -161,12 +163,11 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          {/* Status strip — Supabase reports-style: one calm row of metrics
-              separated by hairlines. Each metric is a button into its detail
-              view. Numbers stay neutral; color lives only in the small sub-line
-              or a leading status dot — never on the value itself. */}
-          <div className="overflow-hidden rounded-lg border border-border bg-border">
-            <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-6">
+          {/* Status strip: one calm row of metrics on the page ground (no boxed
+              grid). Each metric links into its detail view; numbers stay neutral,
+              color lives only in the leading dot or the small sub-line, never on
+              the value itself. */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
               {/* Act-now metrics lead: approvals + blocked. */}
               <Stat
                 label="Pending approvals"
@@ -225,14 +226,13 @@ export default function OverviewPage() {
                 href="/console/monitor/costs"
                 loading={loading}
               />
-            </div>
           </div>
 
-          {/* Activity over time — the signature "view" of the home page */}
+          {/* Activity over time: the signature view of the home page. */}
           <ActivityChart events={recentWindow} />
 
-          {/* Mix breakdowns — what the agents did and how it resolved */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Mix breakdowns: what the agents did and how it resolved. */}
+          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
             <ActionMix events={recentWindow} />
             <OutcomeMix events={recentWindow} />
           </div>
@@ -240,13 +240,13 @@ export default function OverviewPage() {
           {/* Recent activity */}
           <RecentActivity events={recent} />
 
-          {/* Get connected — only until the workspace has agents. */}
+          {/* Get connected: only until the workspace has agents. */}
           {showGetConnected && <GetConnected />}
         </div>
       </div>
 
       {/* Bottom status bar */}
-      <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border bg-surface px-3 text-[12px] text-muted">
+      <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border px-8 text-[12px] text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-verified" />
           Live
@@ -324,10 +324,22 @@ function HealthLine({
   );
 }
 
+const STATUS_PILL: Partial<Record<Status, { label: string; dot: string }>> = {
+  completed: { label: "Completed", dot: "bg-verified" },
+  blocked: { label: "Blocked", dot: "bg-blocked" },
+  pending: { label: "Pending", dot: "bg-pending" },
+  failed: { label: "Failed", dot: "bg-failed" },
+};
+
+function StatusPill({ status }: { status: Status }) {
+  const m = STATUS_PILL[status];
+  return <PillLabel label={m?.label ?? status} dotClassName={m?.dot ?? "bg-muted"} />;
+}
+
 function RecentActivity({ events }: { events: AgentEvent[] | null }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3 px-2">
         <SectionLabel>Recent activity</SectionLabel>
         <Link
           href="/console/monitor/events"
@@ -339,18 +351,13 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
       </div>
 
       {events === null ? (
-        <div className="divide-y divide-border">
+        <div className="flex flex-col gap-2.5 px-2 py-1">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-3 flex-1" />
-              <Skeleton className="h-4 w-16" />
-            </div>
+            <Skeleton key={i} className="h-6 w-full" />
           ))}
         </div>
       ) : events.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+        <div className="flex flex-col items-center gap-2 py-12 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
             <Pulse size={16} />
           </span>
@@ -360,34 +367,34 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border">
+        <ListView>
           {events.map((e) => (
-            <Link
-              key={e.id}
-              href="/console/monitor/events"
-              className="flex items-center gap-3 px-4 py-2.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
-            >
-              <span className="w-[150px] shrink-0 font-mono text-[12px] tabular-nums text-faint">
-                {fmtTime(e.timestamp)}
-              </span>
-              <span className="w-[140px] shrink-0 truncate font-mono text-[12px] text-secondary">
-                {e.agent_id}
-              </span>
-              <span className="hidden w-[140px] shrink-0 truncate font-mono text-[12px] text-secondary md:block">
-                {e.action_type}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{summarize(e)}</span>
-              <StatusBadge status={e.status as Status} />
-            </Link>
+            <ListRow key={e.id} href={`/console/monitor/events?event=${encodeURIComponent(e.id)}`}>
+              <div className="flex min-w-0 flex-1 items-center gap-3 lg:min-h-[24px]">
+                <span className="shrink-0 font-mono text-[12px] tabular-nums text-faint">
+                  {fmtTime(e.timestamp)}
+                </span>
+                <span className="hidden max-w-[150px] shrink-0 truncate font-mono text-[12px] text-secondary sm:block">
+                  {e.agent_id}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{summarize(e)}</span>
+              </div>
+              <ListProps>
+                <Prop mono priority="md" className="text-secondary">
+                  {e.action_type}
+                </Prop>
+                <StatusPill status={e.status as Status} />
+              </ListProps>
+            </ListRow>
           ))}
-        </div>
+        </ListView>
       )}
     </section>
   );
 }
 
-/* ── Activity over time ───────────────────────────────────────────────
- * The signature "view" of the home: events bucketed across the recent window
+/* Activity over time.
+ * The signature view of the home: events bucketed across the recent window
  * into a calm, monochrome bar chart. Hovering a bar reads out its count and
  * time. No fills beyond foreground tints, so it stays on the clean vibe. */
 function bucketEvents(events: AgentEvent[], n: number): { count: number; start: number }[] {
@@ -426,8 +433,8 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
   const sparse = total > 0 && total < 12;
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3 px-2">
         <SectionLabel>Activity</SectionLabel>
         <span className="font-mono text-[11px] tabular-nums text-faint">
           {active
@@ -435,7 +442,7 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
             : `${fmtInt(total)} events in window`}
         </span>
       </div>
-      <div className="px-4 py-4">
+      <div className="px-2">
         {events === null ? (
           <Skeleton className="h-28 w-full" />
         ) : total === 0 ? (
@@ -483,7 +490,7 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
   );
 }
 
-/* ── Mix breakdowns ───────────────────────────────────────────────────*/
+/* Mix breakdowns. */
 function topCounts(events: AgentEvent[], key: (e: AgentEvent) => string, n: number) {
   const m = new Map<string, number>();
   for (const e of events) {
@@ -501,11 +508,11 @@ function ActionMix({ events }: { events: AgentEvent[] | null }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-      <div className="border-b border-border px-4 py-2.5">
+    <section className="flex flex-col gap-2.5">
+      <div className="px-2">
         <SectionLabel>By action</SectionLabel>
       </div>
-      <div className="flex-1 px-4 py-3.5">
+      <div className="flex-1 px-2">
         {events === null ? (
           <div className="flex flex-col gap-3">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -555,11 +562,11 @@ function OutcomeMix({ events }: { events: AgentEvent[] | null }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-      <div className="border-b border-border px-4 py-2.5">
+    <section className="flex flex-col gap-2.5">
+      <div className="px-2">
         <SectionLabel>By outcome</SectionLabel>
       </div>
-      <div className="flex-1 px-4 py-3.5">
+      <div className="flex-1 px-2">
         {events === null ? (
           <div className="flex flex-col gap-3">
             <Skeleton className="h-2.5 w-full rounded-full" />
@@ -662,10 +669,10 @@ function GetConnectedCard({
   );
 }
 
-/* A single metric cell — a button into its detail view. Calm: grey label
- * (optional leading status dot), a neutral tabular value (never colored), and a
- * small sub-line that carries any semantic color. A faint arrow appears on hover
- * so it reads as actionable without shouting. */
+/* A single metric, a link into its detail view, sitting on the page ground (no
+ * box). Calm: grey label (optional leading status dot), a neutral tabular value
+ * (never colored), and a small sub-line that carries any semantic color. A faint
+ * arrow appears beside the label on hover so it reads as actionable. */
 function Stat({
   label,
   value,
@@ -682,13 +689,14 @@ function Stat({
   loading?: boolean;
 }) {
   return (
-    <Link
-      href={href}
-      className="group relative flex h-full flex-col gap-2 bg-card px-4 py-3.5 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:bg-foreground/[0.02]"
-    >
-      <span className="flex items-center gap-1.5 text-[12px] text-muted">
+    <Link href={href} className="group flex flex-col gap-1.5 outline-none">
+      <span className="flex items-center gap-1.5 text-[12px] text-muted transition-colors duration-150 group-hover:text-foreground group-focus-visible:text-foreground">
         {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
         {label}
+        <ArrowUpRight
+          size={12}
+          className="text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+        />
       </span>
       {loading ? (
         <Skeleton className="h-[26px] w-14" />
@@ -698,10 +706,6 @@ function Stat({
         </span>
       )}
       <span className="min-h-[15px] text-[11px] text-faint">{!loading && sub}</span>
-      <ArrowUpRight
-        size={13}
-        className="absolute right-3 top-3.5 text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
-      />
     </Link>
   );
 }

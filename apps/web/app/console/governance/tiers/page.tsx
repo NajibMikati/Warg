@@ -260,16 +260,18 @@ function AgentTierRow({
         }
       }}
       className={cn(
-        "group flex min-h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
+        "group flex min-h-[42px] w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
         selected
           ? "bg-accent/[0.08] text-foreground"
           : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
       )}
     >
-      <StatusGlyph state={standing.glyph} dense tooltip={false} className="shrink-0" />
+      <span className="flex min-h-[24px] shrink-0 items-center">
+        <StatusGlyph state={standing.glyph} dense tooltip={false} />
+      </span>
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5">
+        <span className="flex min-h-[24px] items-center gap-1.5">
           <span className="truncate font-mono text-[12.5px] text-foreground">{a.agent_id}</span>
           {!a.assigned && <span className="shrink-0 text-[10px] text-faint">default</span>}
         </span>
@@ -278,7 +280,7 @@ function AgentTierRow({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex min-h-[24px] shrink-0 items-center gap-3">
         <span className="hidden tabular-nums text-[12px] text-faint lg:inline">{a.total} events</span>
         <PillLabel label={tierDef(a.tier).label} dotClassName={TIER_DOT[a.tier]} />
       </div>

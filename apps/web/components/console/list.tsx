@@ -72,7 +72,11 @@ export function ListRow({
   const cls = cn(
     ROW_BASE,
     dense ? "min-h-[34px] py-1.5" : "min-h-[42px] py-2",
-    stack ? "flex-col gap-1.5" : "flex-col gap-1.5 lg:flex-row lg:items-center lg:gap-3",
+    // lg:items-start (not center) so a row's primary line keeps a constant
+    // baseline whether or not it carries a sub-line. Identity + props each define
+    // a 24px first-line band (below) that their content centers in, so single and
+    // two-line rows line up across the list instead of drifting.
+    stack ? "flex-col gap-1.5" : "flex-col gap-1.5 lg:flex-row lg:items-start lg:gap-3",
     selected
       ? "bg-accent/[0.08] text-foreground"
       : interactive &&
@@ -181,15 +185,27 @@ export function ListGroupHeader({
   return <div className={cn(base, className)}>{inner}</div>;
 }
 
-/** Left zone: the flexing identity. Grows, then truncates. */
+/** Left zone: the flexing identity. Grows, then truncates. Holds the 24px
+ *  first-line band so a single-line identity centers on the same baseline the
+ *  props sit on (the row is top-aligned, see ListRow). */
 export function ListIdentity({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex min-w-0 flex-1 items-center gap-2", className)}>{children}</div>;
+  return (
+    <div className={cn("flex min-w-0 flex-1 items-center gap-2 lg:min-h-[24px]", className)}>
+      {children}
+    </div>
+  );
 }
 
-/** Right zone: firm property chips. Shrink-0, wrap, constant gap. */
+/** Right zone: firm property chips. Shrink-0, wrap, constant gap. The 24px band
+ *  keeps the chips centered on the primary line in a top-aligned row. */
 export function ListProps({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5", className)}>
+    <div
+      className={cn(
+        "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 lg:min-h-[24px]",
+        className,
+      )}
+    >
       {children}
     </div>
   );

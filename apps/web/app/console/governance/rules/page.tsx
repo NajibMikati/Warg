@@ -336,7 +336,7 @@ function RuleListRow({
         onDrop();
       }}
       className={cn(
-        "group flex min-h-[42px] w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
+        "group flex min-h-[42px] w-full cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
         over
           ? "bg-accent/[0.06]"
           : selected
@@ -359,16 +359,20 @@ function RuleListRow({
         <DotsSixVertical size={15} weight="bold" />
       </span>
 
-      {/* Identity: the rule as one clean sentence (no verdict, no stats). */}
+      {/* Identity: the rule as one clean sentence (no verdict, no stats). The
+          sentence is the banded primary line so every rule lines up on the same
+          baseline; the optional human label sits quietly beneath it. */}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-h-[24px] min-w-0 items-center">
+          <RuleLine rule={rule} />
+        </span>
         {rule.label && (
           <span className="truncate text-[11px] font-medium text-faint">{rule.label}</span>
         )}
-        <RuleLine rule={rule} />
       </div>
 
       {/* Props: the verdict, plus a quiet off marker when disabled. */}
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex min-h-[24px] shrink-0 items-center gap-3">
         {!rule.enabled && (
           <span className="text-[11px] font-medium uppercase tracking-wide text-faint">Off</span>
         )}
