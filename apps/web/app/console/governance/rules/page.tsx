@@ -12,9 +12,11 @@
  *
  * Recomposed to the signed-off Linear template: flowing rows on the page ground
  * (ListRow grammar), whole-row wash, edge-anchored props, console Toggle + Menu.
- * The shared sentence renderer (RuleSentence) and the sparkline are reused; the
- * marketing RuleRow (rule-row.tsx) is left untouched for the product page. The
- * guided builder drawer is kept as-is.
+ * The identity is the rule as ONE clean sentence (unboxed inline mono — no grey
+ * code chips); the verdict is an edge-anchored OutcomeBadge prop on the right, the
+ * same grammar as the Rule-activity log. Only pure helpers from shared are reused
+ * (ruleConditions / OutcomeBadge); the marketing RuleRow (rule-row.tsx) is left
+ * untouched for the product page, and the guided builder drawer is kept as-is.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,7 +36,7 @@ import { MenuItem, MenuPopover } from "@/components/console/menu";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RuleDrawer } from "./rule-drawer";
-import { RuleSentence, relTime, type GuardRule } from "./shared";
+import { OutcomeBadge, relTime, ruleConditions, type GuardRule } from "./shared";
 import { Sparkline, type RuleStats } from "./rule-row";
 
 export default function RulesPage() {
@@ -301,7 +303,7 @@ function RuleListRow({
         onDrop();
       }}
       className={cn(
-        "group flex w-full cursor-pointer items-center gap-2 rounded-md py-2 pl-1 pr-2 text-[13px] outline-none transition-colors duration-100 ease-out",
+        "group flex min-h-[42px] w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
         over
           ? "bg-accent/[0.06]"
           : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]",
@@ -310,27 +312,28 @@ function RuleListRow({
         !rule.enabled && "bg-foreground/[0.015]",
       )}
     >
-      {/* Drag handle — quiet, appears on hover; carries the priority. */}
+      {/* Drag handle — quiet, appears on hover; carries the priority. Pulled into
+          the row gutter so the identity stays flush with the other console lists. */}
       <span
         draggable
         onDragStart={onDragStart}
         onClick={stop}
         title={`Priority ${index + 1}`}
-        className="flex h-6 w-5 shrink-0 cursor-grab items-center justify-center text-faint opacity-0 transition-opacity duration-100 active:cursor-grabbing group-hover:opacity-100"
+        className="-ml-1.5 flex h-6 w-4 shrink-0 cursor-grab items-center justify-center text-faint opacity-0 transition-opacity duration-100 active:cursor-grabbing group-hover:opacity-100"
       >
         <DotsSixVertical size={15} weight="bold" />
       </span>
 
-      {/* Identity — the rule as one legible sentence (verdict pill at the end). */}
+      {/* Identity — the rule as one clean sentence (unboxed mono, no verdict). */}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {rule.label && (
           <span className="truncate text-[11px] font-medium text-faint">{rule.label}</span>
         )}
-        <RuleSentence rule={rule} />
+        <RuleLine rule={rule} />
       </div>
 
       {/* Props — firm, edge-anchored, never squeezed. */}
-      <div className="flex shrink-0 items-center gap-x-4 gap-y-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
         <span className="hidden text-[12px] md:inline-flex">
           {rule.agent_id ? (
             <span className="font-mono text-[11.5px] text-muted">{rule.agent_id}</span>
@@ -345,6 +348,9 @@ function RuleListRow({
             <span className="font-mono text-foreground">{stats?.week ?? 0}</span> this week
           </span>
         </span>
+
+        {/* Verdict — edge-anchored quiet PillLabel, same as the Rule-activity log. */}
+        <OutcomeBadge outcome={rule.outcome} />
 
         <span onClick={stop} className="flex items-center">
           <Toggle
@@ -390,5 +396,50 @@ function RuleListRow({
         </span>
       </div>
     </div>
+  );
+}
+
+/* The rule as one legible sentence — the console identity. Unlike the shared
+ * RuleSentence (boxed code chips + inline verdict, kept for the marketing row and
+ * the drawer preview), this renders DE-BOXED inline mono and carries NO verdict —
+ * the verdict is an edge-anchored prop. Pure helpers (ruleConditions) are reused. */
+function RuleLine({ rule }: { rule: GuardRule }) {
+  const conds = ruleConditions(rule);
+  const agent = rule.agent_id;
+  const anyAction = rule.action_type === "*";
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] leading-relaxed text-foreground">
+      <span className="text-muted">When</span>
+      {agent && (
+        <>
+          <span className="text-muted">agent</span>
+          <span className="font-mono text-[12px]">{agent}</span>
+        </>
+      )}
+      {conds.length > 0 ? (
+        <>
+          {conds.map((c, i) => (
+            <span key={i} className="flex items-baseline gap-1.5">
+              {i > 0 && <span className="text-muted">and</span>}
+              <span className="font-mono text-[12px]">{c}</span>
+            </span>
+          ))}
+          {anyAction ? (
+            <span className="text-muted">on any action</span>
+          ) : (
+            <>
+              <span className="text-muted">on</span>
+              <span className="font-mono text-[12px]">{rule.action_type}</span>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          {agent ? <span className="text-muted">runs</span> : null}
+          <span className="font-mono text-[12px]">{rule.action_type}</span>
+          {!agent && <span className="text-muted">is called</span>}
+        </>
+      )}
+    </span>
   );
 }
