@@ -577,11 +577,8 @@ export function AskWarg() {
                   </button>
                 ))}
               </div>
-              <p className="mt-5 flex items-center justify-center gap-1.5 text-[11.5px] text-muted">
-                <kbd className="grid h-[18px] min-w-[18px] place-items-center rounded border border-border bg-background px-1 text-[11px] font-medium text-muted">
-                  @
-                </kbd>
-                to mention a run or agent
+              <p className="mt-5 text-[11.5px] text-muted">
+                Type <span className="font-medium text-secondary">@</span> to mention a run or agent
               </p>
               <Link
                 href="/console/settings/agents"
@@ -660,7 +657,7 @@ export function AskWarg() {
             </div>
           )}
           {/* One rounded composer (Linear): the field, then a toolbar row underneath. */}
-          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2 transition-colors duration-150 focus-within:border-border-strong">
+          <div className="flex flex-col gap-1.5 rounded-xl bg-foreground/[0.04] px-3 py-2 transition-colors duration-150 focus-within:bg-foreground/[0.06]">
             <textarea
               ref={inputRef}
               value={input}
@@ -698,11 +695,8 @@ export function AskWarg() {
               className="max-h-28 min-h-[24px] w-full resize-none bg-transparent text-[13px] leading-relaxed outline-none placeholder:text-faint"
             />
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1 text-[11px] text-faint">
-                <kbd className="grid h-[16px] min-w-[16px] place-items-center rounded border border-border px-1 text-[10.5px] font-medium text-faint">
-                  @
-                </kbd>
-                mention
+              <span className="text-[11px] text-faint">
+                <span className="font-medium text-muted">@</span> to mention
               </span>
               <button
                 type="submit"
