@@ -197,9 +197,10 @@ export function OutboundConnectors() {
   };
 
   // The catalog, honest by construction: native labels come from the real
-  // descriptors, soon cards carry only "Coming soon". Order keeps the four
-  // executing connectors and the two platform arms first.
-  const CATALOG: CatalogCard[] = [...NATIVE_CARDS, SLACK_CARD, SDK_CARD, WEBHOOK_CARD, ...SOON_CARDS];
+  // descriptors. Configurable connectors are what works TODAY and lead the page;
+  // the roadmap is kept separate and quiet so this reads as "what works", never a
+  // wall of inert placeholders.
+  const AVAILABLE: CatalogCard[] = [...NATIVE_CARDS, SLACK_CARD, SDK_CARD, WEBHOOK_CARD];
   const CATEGORY_ORDER: CatalogCard["category"][] = [
     "Payments",
     "Developer",
@@ -210,10 +211,6 @@ export function OutboundConnectors() {
     "Productivity",
     "Universal",
   ];
-  const groups = CATEGORY_ORDER.map((label) => ({
-    label,
-    cards: CATALOG.filter((c) => c.category === label),
-  })).filter((g) => g.cards.length > 0);
 
   const isConnected = (card: CatalogCard): boolean => {
     if (card.drawer === "runtime") return runtimeConnected;
@@ -229,6 +226,82 @@ export function OutboundConnectors() {
     if (card.drawer === "webhook")
       return <BrandMark name="Webhook" icon={Lightning} color={WEBHOOK_COLOR} size="card" />;
     return <BrandMark name={card.name} size="card" />;
+  };
+
+  // Configurable connectors first, with connected ones bubbling to the front; the
+  // roadmap is sorted by category then name for a calm, scannable chip grid.
+  const available = [...AVAILABLE].sort((a, b) => {
+    const rank = (c: CatalogCard) => (isConnected(c) ? 0 : 1);
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
+  });
+  const roadmap = [...SOON_CARDS].sort((a, b) => {
+    const d = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
+    return d !== 0 ? d : a.name.localeCompare(b.name);
+  });
+  const connectedCount = available.filter(isConnected).length;
+
+  /* One configurable connector tile. Closes over the connect/disconnect actions
+   * and the drawer state, so the card knows how to act on click. */
+  const renderConnectorCard = (card: CatalogCard, i: number) => {
+    const connected = isConnected(card);
+    const oauth = Boolean(card.oauth) && Boolean(card.connectorId);
+    const rec = connectorRecord(card);
+    let onAction: (() => void) | undefined;
+    let primaryLabel: string | undefined;
+    let secondary: { label: string; onClick: () => void } | undefined;
+    let manage: ManageMenu | undefined;
+    if (connected) {
+      // Connected: a quiet Manage menu. OAuth gets Reconnect + Disconnect;
+      // credential/runtime connectors get Configure (their existing drawer).
+      if (oauth) {
+        manage = {
+          items: [
+            { label: "Reconnect", onClick: () => connectOAuth(card.connectorId!) },
+            ...(card.drawer
+              ? [{ label: card.secondaryLabel ?? "Configure", onClick: () => setDrawer(card.drawer!) }]
+              : []),
+            ...(rec
+              ? [
+                  {
+                    label: "Disconnect",
+                    danger: true,
+                    confirm: true,
+                    onClick: () => void disconnect(rec.id),
+                  },
+                ]
+              : []),
+          ],
+        };
+      } else if (card.drawer) {
+        const open = () => setDrawer(card.drawer!);
+        manage = { onManage: open };
+      }
+    } else if (oauth) {
+      primaryLabel = "Connect";
+      onAction = () => connectOAuth(card.connectorId!);
+      if (card.drawer)
+        secondary = { label: card.secondaryLabel ?? "Use API key", onClick: () => setDrawer(card.drawer!) };
+    } else if (card.drawer) {
+      onAction = () => setDrawer(card.drawer!);
+    }
+    return (
+      <ConnectorCard
+        key={card.name}
+        index={i}
+        mark={markFor(card)}
+        name={card.name}
+        description={card.description}
+        labels={card.labels}
+        status={connected ? "connected" : "available"}
+        identity={connected ? connectedIdentity(card, rec, runtimes, endpoint) : undefined}
+        connectedAt={connected ? rec?.updated_at : undefined}
+        onAction={onAction}
+        primaryLabel={primaryLabel}
+        secondary={secondary}
+        manage={manage}
+      />
+    );
   };
 
   return (
@@ -248,81 +321,28 @@ export function OutboundConnectors() {
 
       <McpUniversalCard />
 
-      <div className="mt-7 flex flex-col gap-7">
-        {groups.map((g) => (
-          <ConnectorGroup key={g.label} label={g.label}>
-            {g.cards.map((card, i) => {
-              const connected = card.status !== "soon" && isConnected(card);
-              const oauth = Boolean(card.oauth) && Boolean(card.connectorId);
-              const rec = connectorRecord(card);
-              let onAction: (() => void) | undefined;
-              let primaryLabel: string | undefined;
-              let secondary: { label: string; onClick: () => void } | undefined;
-              let manage: ManageMenu | undefined;
-              if (card.status === "soon") {
-                /* no action */
-              } else if (connected) {
-                // Connected: a quiet Manage menu. OAuth gets Reconnect + Disconnect;
-                // credential/runtime connectors get Configure (their existing drawer).
-                if (oauth) {
-                  manage = {
-                    items: [
-                      { label: "Reconnect", onClick: () => connectOAuth(card.connectorId!) },
-                      ...(card.drawer
-                        ? [
-                            {
-                              label: card.secondaryLabel ?? "Configure",
-                              onClick: () => setDrawer(card.drawer!),
-                            },
-                          ]
-                        : []),
-                      ...(rec
-                        ? [
-                            {
-                              label: "Disconnect",
-                              danger: true,
-                              confirm: true,
-                              onClick: () => void disconnect(rec.id),
-                            },
-                          ]
-                        : []),
-                    ],
-                  };
-                } else if (card.drawer) {
-                  const open = () => setDrawer(card.drawer!);
-                  manage = { onManage: open };
-                }
-              } else if (oauth) {
-                primaryLabel = "Connect";
-                onAction = () => connectOAuth(card.connectorId!);
-                if (card.drawer)
-                  secondary = {
-                    label: card.secondaryLabel ?? "Use API key",
-                    onClick: () => setDrawer(card.drawer!),
-                  };
-              } else if (card.drawer) {
-                onAction = () => setDrawer(card.drawer!);
-              }
-              return (
-                <ConnectorCard
-                  key={card.name}
-                  index={i}
-                  mark={markFor(card)}
-                  name={card.name}
-                  description={card.description}
-                  labels={card.labels}
-                  status={card.status === "soon" ? "soon" : connected ? "connected" : "available"}
-                  identity={connected ? connectedIdentity(card, rec, runtimes, endpoint) : undefined}
-                  connectedAt={connected ? rec?.updated_at : undefined}
-                  onAction={onAction}
-                  primaryLabel={primaryLabel}
-                  secondary={secondary}
-                  manage={manage}
-                />
-              );
-            })}
-          </ConnectorGroup>
-        ))}
+      <div className="mt-9">
+        <CatalogHeading
+          title="Available now"
+          hint={connectedCount > 0 ? `${connectedCount} connected` : `${available.length} ready`}
+          description="Native connectors that execute the inverse with your own credentials, plus the SDK and webhook arms."
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {available.map((card, i) => renderConnectorCard(card, i))}
+        </div>
+      </div>
+
+      <div className="mt-9">
+        <CatalogHeading
+          title="On the roadmap"
+          hint={`${roadmap.length}`}
+          description="Captured and governed today through the universal MCP proxy above. Native one-click execution lands per connector."
+        />
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {roadmap.map((card) => (
+            <RoadmapChip key={card.name} name={card.name} />
+          ))}
+        </div>
       </div>
 
       {drawer === "stripe" && (
@@ -436,11 +456,38 @@ function McpUniversalCard() {
 
 type ConnectorStatus = "connected" | "available" | "soon";
 
-function ConnectorGroup({ label, children }: { label: string; children: React.ReactNode }) {
+/* A sub-section heading inside the catalog: a small bold title, an optional
+ * right-aligned count, and an optional one-line description. Sits above a grid. */
+function CatalogHeading({
+  title,
+  hint,
+  description,
+}: {
+  title: string;
+  hint?: string;
+  description?: string;
+}) {
   return (
-    <div>
-      <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-faint">{label}</h3>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    <div className="mb-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h3>
+        {hint && <span className="shrink-0 text-[12px] tabular-nums text-faint">{hint}</span>}
+      </div>
+      {description && (
+        <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>
+      )}
+    </div>
+  );
+}
+
+/* A roadmap connector: just its real logo + name in a quiet chip. No button, no
+ * capability claims, so the roadmap reads as a calm, scannable grid that is
+ * clearly secondary to the connectors that work today. */
+function RoadmapChip({ name }: { name: string }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+      <BrandMark name={name} size="card" />
+      <span className="min-w-0 flex-1 truncate text-[13px] text-secondary">{name}</span>
     </div>
   );
 }
