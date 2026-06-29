@@ -152,7 +152,7 @@ export default function OverviewPage() {
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 px-8 py-7">
           {/* Identity row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-2">
             <div>
               <PageTitle>{workspace.name}</PageTitle>
               <HealthLine
@@ -167,7 +167,7 @@ export default function OverviewPage() {
               grid). Each metric links into its detail view; numbers stay neutral,
               color lives only in the leading dot or the small sub-line, never on
               the value itself. */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 px-2 sm:grid-cols-3 lg:grid-cols-6">
               {/* Act-now metrics lead: approvals + blocked. */}
               <Stat
                 label="Pending approvals"
@@ -245,13 +245,9 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      {/* Bottom status bar */}
+      {/* Bottom status bar. No "Live" pill (LAYOUT.md): demonstrate liveness by
+          letting the numbers update, never by announcing it. */}
       <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border px-8 text-[12px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-verified" />
-          Live
-        </span>
-        <span className="text-border-strong">·</span>
         <span className="font-mono text-[11px] text-faint">public.events</span>
         <span className="text-border-strong">·</span>
         <span className="tabular-nums">
@@ -611,14 +607,14 @@ function OutcomeMix({ events }: { events: AgentEvent[] | null }) {
 
 function GetConnected() {
   return (
-    <section>
-      <div className="mb-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-foreground">Get connected</h2>
-        <p className="mt-0.5 text-[13px] text-muted">
+    <section className="flex flex-col gap-2.5">
+      <div className="px-2">
+        <SectionLabel>Get connected</SectionLabel>
+        <p className="mt-1 text-[13px] text-muted">
           Route an agent through the gateway to start capturing evidence.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-1 sm:grid-cols-2">
         <GetConnectedCard
           icon={<Plug size={16} />}
           title="Connect an agent"
@@ -654,16 +650,18 @@ function GetConnectedCard({
   return (
     <Link
       href={href}
-      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02] focus-visible:border-accent"
+      className="group flex items-start gap-3 rounded-md px-2 py-3 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
     >
-      <span className="grid h-8 w-8 place-items-center rounded-md bg-accent/10 text-accent">
+      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-foreground/[0.05] text-secondary transition-colors duration-150 group-hover:text-foreground">
         {icon}
       </span>
-      <span className="text-[13.5px] font-medium text-foreground">{title}</span>
-      <span className="text-[12.5px] leading-relaxed text-muted">{description}</span>
-      <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-accent">
-        {cta}
-        <ArrowUpRight size={14} />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[13.5px] font-medium text-foreground">{title}</span>
+        <span className="text-[12.5px] leading-relaxed text-muted">{description}</span>
+        <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-accent">
+          {cta}
+          <ArrowUpRight size={14} />
+        </span>
       </span>
     </Link>
   );
