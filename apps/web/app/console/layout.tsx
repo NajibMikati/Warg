@@ -175,24 +175,29 @@ function ShellHelp() {
  * total — sidebar + content — never three. */
 function SettingsSidebar({ pathname }: { pathname: string }) {
   const back = useBackToApp();
+  // Mirror the product Rail EXACTLY (same width, same header, same nav padding) so
+  // crossing into Settings never shifts the workspace switcher or drops the search.
+  // The only difference is the nav body: "Back to app" takes Overview's slot as the
+  // first row, then the grouped settings nav.
   return (
-    <aside className="relative z-30 flex w-[228px] shrink-0 flex-col bg-shell-ground">
-      <div className="flex flex-col gap-0.5 px-3 pb-1 pt-2.5">
-        <Link
-          href={back}
-          aria-label="Back to app"
-          className="group flex h-7 items-center gap-1.5 rounded-control px-2 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <CaretLineLeft size={14} className="shrink-0 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" />
-          Back to app
-        </Link>
-        <div className="px-2 pb-1 pt-2">
-          <WorkspaceSwitcher />
-        </div>
+    <aside className="relative z-30 w-[228px] shrink-0">
+      <div className="flex h-full flex-col bg-shell-ground">
+        <SidebarHeader expanded />
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1">
+          <Link
+            href={back}
+            aria-label="Back to app"
+            className="group flex h-7 items-center gap-2.5 rounded-control px-2 text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <CaretLineLeft
+              size={16}
+              className="shrink-0 transition-transform duration-150 ease-out group-hover:-translate-x-0.5"
+            />
+            <span className="min-w-0 flex-1 truncate">Back to app</span>
+          </Link>
+          <SettingsNav pathname={pathname} />
+        </nav>
       </div>
-      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-4">
-        <SettingsNav pathname={pathname} />
-      </nav>
     </aside>
   );
 }
@@ -405,18 +410,6 @@ function Rail({ pathname }: { pathname: string }) {
     </aside>
   );
 }
-
-/* Quiet, non-interactive group header (Settings sub-nav). Collapses to a hairline
- * rule when the rail is icon-only, so the groups still read without text. */
-function RailGroup({ label, expanded }: { label: string; expanded: boolean }) {
-  if (!expanded) return <div className="mx-2 my-2 h-px bg-border" aria-hidden />;
-  return (
-    <div className="truncate px-2 pb-1 pt-5 text-[11px] font-medium text-faint">
-      {label}
-    </div>
-  );
-}
-
 /* Collapsible nav section (Linear's "Workspace ▾ / Your teams ▾"). The header is a
  * button: a caret that rotates open + the section label; clicking toggles the section
  * and its items hide. Icon-only rail can't show labels, so there it degrades to the
@@ -448,19 +441,21 @@ function RailSection({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="group flex h-6 items-center gap-1 rounded-control px-2 text-[11px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[12px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
       >
-        {/* Caret is hidden at rest and fades in on hover/focus (Linear). Its space is
-            reserved so the label never shifts; it rotates 90° to point down when open. */}
+        {/* Linear: the label leads and a small caret sits right after it, rotating to
+            point down when the section is open. The caret stays visible (dimmed) so the
+            disclosure affordance always reads, and the label's left edge lines up with
+            the item icons below it. */}
+        <span className="truncate">{label}</span>
         <CaretRight
-          size={9}
+          size={10}
           weight="bold"
           className={cn(
-            "shrink-0 text-muted opacity-0 transition-[transform,opacity] duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100",
+            "shrink-0 text-faint transition-transform duration-150 ease-out group-hover:text-muted",
             open && "rotate-90",
           )}
         />
-        <span className="truncate">{label}</span>
       </button>
       {open && <div className="flex flex-col gap-0.5">{children}</div>}
     </div>
@@ -645,35 +640,62 @@ const SETTINGS_GROUPS: {
   },
 ];
 
+/* The settings sub-nav, same grammar as the product rail (Linear): each category
+ * is a collapsible group whose header is the label + a caret that points down when
+ * open. Items are text-only (no per-row icon), aligned under the group label. */
 function SettingsNav({ pathname }: { pathname: string }) {
+  const { isOpen, toggleGroup } = useCollapsedGroups();
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <nav className="flex flex-col gap-px">
-      {SETTINGS_GROUPS.map((g) => (
-        <div key={g.label} className="flex flex-col gap-px">
-          <RailGroup label={g.label} expanded />
-          {g.items.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              className={cn(
-                "flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                isActive(t.href, t.exact)
-                  ? "bg-foreground/[0.07] font-medium text-foreground"
-                  : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-              )}
+    <div className="flex flex-col gap-0.5">
+      {SETTINGS_GROUPS.map((g) => {
+        const key = `settings:${g.label}`;
+        const open = isOpen(key);
+        return (
+          <div key={g.label} className="flex flex-col gap-0.5 pt-3 first:pt-1">
+            <button
+              type="button"
+              onClick={() => toggleGroup(key)}
+              aria-expanded={open}
+              className="group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[12px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
             >
-              <span className="flex-1 truncate">{t.label}</span>
-              {t.soon && (
-                <span className="rounded-control bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-faint">
-                  Soon
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
-      ))}
-    </nav>
+              <span className="truncate">{g.label}</span>
+              <CaretRight
+                size={10}
+                weight="bold"
+                className={cn(
+                  "shrink-0 text-faint transition-transform duration-150 ease-out group-hover:text-muted",
+                  open && "rotate-90",
+                )}
+              />
+            </button>
+            {open && (
+              <div className="flex flex-col gap-0.5">
+                {g.items.map((t) => (
+                  <Link
+                    key={t.href}
+                    href={t.href}
+                    className={cn(
+                      "flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                      isActive(t.href, t.exact)
+                        ? "bg-foreground/[0.07] font-medium text-foreground"
+                        : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+                    )}
+                  >
+                    <span className="flex-1 truncate">{t.label}</span>
+                    {t.soon && (
+                      <span className="rounded-control bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-faint">
+                        Soon
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
