@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * useQuickstartKey — gives the Connect tab a real, copy-paste-ready API key with
+ * useQuickstartKey, gives the Connect tab a real, copy-paste-ready API key with
  * zero clicks, while the server keeps storing only hashes.
  *
  * On first use for an account (nothing cached in this browser), it provisions a

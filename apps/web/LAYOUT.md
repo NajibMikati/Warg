@@ -36,7 +36,7 @@ four tokens. **LOCKED — 12/10/6/full is the scale and the nesting law (child �
 ```
 ┌ nav ─────╷ ┌ content ───────────────────────┐ ┌ rail ─┐
 │ 228px    │ │ fluid (max-measure ~1080 dash  │ │ 280px │
-│ /64px    │ │  ~760 settings)                │ │ (poly,│
+│ /64px    │ │  ~720 settings)                │ │ (poly,│
 │ full-ht  │ │ WHITE canvas, rounded-frame,   │ │ fixed)│
 │ chrome,  │ │ floats on the grey ground      │ │ float │
 │ search   │ └────────────────────────────────┘ └───────┘
@@ -108,8 +108,13 @@ applies; shadows beyond the faint resting one are reserved for true overlays.
   the rail is *identical when it appears*, not that it always appears.**
 - **Gutter + seam + status strip:** the `p-2` gutter floats the white panels on the grey ground; `gap-2`
   is the seam between the canvas and the rail; `pb-10` shortens the canvas + rail so the slim status strip
-  (bottom-left "?" help, bottom-right Ask warg) clears below them. The Settings sub-nav carries `border-r`
-  (it sits inside the chrome, before the floating canvas).
+  (bottom-left "?" help, bottom-right Ask warg) clears below them.
+- **Settings is a sidebar TAKEOVER (Linear's settings model), not a Level-2 panel:** under
+  `/console/settings` the product Rail is **replaced** by a single Settings sidebar (`SettingsSidebar` in
+  `layout.tsx`) — a quiet "Back to app" row that returns to the last product page (remembered in
+  `sessionStorage`), the `WorkspaceSwitcher` identity, then the grouped settings nav (Account / Workspace
+  / Team). Two tiers only: sidebar + content. There is no third panel and no `⌘.` collapse here. The
+  content canvas has no top toolbar — each settings page owns its title via `PageHeader`.
 
 ### 1.3 Elevation (luminance first — DESIGN §6)
 The nav + grey ground are one chrome (`bg-shell-ground`); the content canvas + rail are WHITE
@@ -459,6 +464,35 @@ primitives**; the marketing shared components (`RuleRow`, `FiringCells`/`FIRING_
 - **Costs (`/console/monitor/costs`).** Aligned to the system: `px-8` toolbar (grey background dropped), the
   bespoke range buttons swapped for the `Segmented` primitive, the refresh button matched to the ghost style,
   `max-w-[1040px] px-8 py-7` canvas, and the em-dash placeholder removed. Data contract and chart untouched.
+
+### Settings: SHIPPED (Linear's single-column settings model)
+Settings is a **sidebar takeover** (§1.2): the product Rail is replaced by `SettingsSidebar` (Back to app +
+`WorkspaceSwitcher` + grouped nav), two tiers only, no top toolbar. Every page follows ONE pattern, owned by
+`settings/ui.tsx`:
+- **Centered ~720px column** (`ScaffoldContainer`, `max-w-[720px]`). One palette with the console — the canvas
+  is `bg-background` (#FCFCFD) and each card is `bg-card` (#FFFFFF), so the card lifts off the canvas with **no
+  third grey**. Hairlines stay `border` (#E8E9EC), softened to `border/70` for inner row dividers. Accent
+  `#5B5BD6` for toggles-on / primary / links. (The earlier two-column "left rail beside the card" model and the
+  1100px width are retired.)
+- **One card PER SECTION, heading ABOVE the card** (`ScaffoldSection` / `Section`): a small `font-semibold`
+  section heading + grey description, then a single rounded card. Never a heading as a left column.
+- **56px breathing rows** (`StateRow` / `SettingRow`, `min-h-[56px]`): bold label + grey description left,
+  control right, a hairline between rows from the card's `divide-y`.
+- **Tables for dense matrices** (Billing usage + invoices) and a **red-bordered card for the danger zone**
+  (General → Delete workspace).
+- **Connectors (`/console/settings/connectors`) — the priority page, hierarchy not a flat grid.** It merges the
+  old `/connect` + `/connectors`. **HERO (inbound):** the three connection methods (Gateway / MCP / SDK) as the
+  `ConnectTabs` activation stepper (`embedded`) — how agents reach warg; allowed to break the section-list
+  pattern. **SECONDARY (outbound, `connectors/outbound.tsx`):** where warg sends evidence/asks approval — the
+  universal "Any MCP server" featured card + the grouped category grid + the existing config drawers/OAuth
+  round-trip (unchanged). `?path=` deep-links a hero door. `/connect` 302s here.
+- **AI & Agents (`/console/settings/agents`)** is the agent's config home (§1.2 seam 2): identity card + reserved
+  Skills / Automations.
+- **Pages & data reality:** real — General, Appearance, API keys (+ "Clear unused"), Security
+  (Access/Redaction/Custom patterns), Connectors, Webhooks (`/api/compensation-endpoints`), Evidence bundles
+  (`/api/export`, reuses `ExportSheet`). Honest stubs (no API yet) — Members, Billing (table-led shell, no
+  fabricated numbers), Audit log (links to live Activity + Integrity trails), Notifications (links to Slack
+  approvals). No data/API/semantics changed. Marketing exports (`@/components/marketing/brand-marks`) untouched.
 
 ---
 

@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * REDACTION — strip secrets from recorded EVIDENCE before it is hashed.
+ * REDACTION, strip secrets from recorded EVIDENCE before it is hashed.
  *
  * Two layers: conservative built-in detectors (toggleable) and custom patterns
  * (key-path glob OR regex). Redaction runs in the recording helper before the

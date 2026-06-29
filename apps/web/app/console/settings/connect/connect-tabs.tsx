@@ -1,12 +1,12 @@
 "use client";
 
 /*
- * CONNECT — three doors, one evidence chain (Level-3 in-page tabs):
+ * CONNECT, three doors, one evidence chain (Level-3 in-page tabs):
  *
- *   Gateway  — swap your LLM base URL; warg gates what the model asks for.
- *   MCP      — put warg in front of any MCP server; warg gates the action
+ *   Gateway, swap your LLM base URL; warg gates what the model asks for.
+ *   MCP, put warg in front of any MCP server; warg gates the action
  *              where it executes.
- *   SDK      — wrap your own code; warg gates deep in-process actions.
+ *   SDK, wrap your own code; warg gates deep in-process actions.
  *
  * Each tab body is a numbered stepper (the Resend onboarding pattern): a
  * vertical spine of steps, each with a title and a copyable value or snippet.
@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
 export type Door = "gateway" | "mcp" | "sdk";
 
 /*
- * CONNECT is an ACTIVATION JOURNEY, not a settings form — a focused, centered,
+ * CONNECT is an ACTIVATION JOURNEY, not a settings form, a focused, centered,
  * single column (Stripe/Clerk onboarding). The path selector drives a live step
  * flow: each step checks off as its signal arrives, and the final step polls for
  * the first governed request, then settles into a green "received" state.
@@ -57,19 +57,25 @@ export function ConnectTabs({
   origin,
   account,
   initialDoor = "gateway",
+  embedded = false,
 }: {
   origin: string;
   account: string;
   initialDoor?: Door;
+  /* When embedded (inside the Connectors page hero), drop the standalone page
+   * header + centered narrow column; the parent owns the layout. */
+  embedded?: boolean;
 }) {
   const [door, setDoor] = useState<Door>(initialDoor);
-  return (
-    <div className="mx-auto w-full max-w-[680px] px-6 py-8">
-      <PageHeader
-        title="Connect agents"
-        description="Inbound — route an agent through warg so every action it takes is gated, recorded, and reversible. Pick the door that matches how your agent runs."
-      />
-      <div className="mt-6 flex justify-center">
+  const body = (
+    <>
+      {!embedded && (
+        <PageHeader
+          title="Connect agents"
+          description="Inbound, route an agent through warg so every action it takes is gated, recorded, and reversible. Pick the door that matches how your agent runs."
+        />
+      )}
+      <div className={embedded ? "flex justify-center" : "mt-6 flex justify-center"}>
         <SegmentedControl
           ariaLabel="Connection path"
           value={door}
@@ -87,8 +93,10 @@ export function ConnectTabs({
         {door === "mcp" && <McpTab origin={origin} account={account} />}
         {door === "sdk" && <SdkTab origin={origin} account={account} />}
       </div>
-    </div>
+    </>
   );
+  if (embedded) return body;
+  return <div className="mx-auto w-full max-w-[680px] px-6 py-8">{body}</div>;
 }
 
 function CaptionedField({ label, value }: { label: string; value: string }) {
@@ -102,9 +110,9 @@ function CaptionedField({ label, value }: { label: string; value: string }) {
 
 /* ── Provider × Client controls ────────────────────────────────────────────
  * Two independent axes, not one merged list:
- *   • Provider (OpenAI / Anthropic) — the only real providers warg speaks to.
+ *   • Provider (OpenAI / Anthropic), the only real providers warg speaks to.
  *     A segmented toggle (exactly two). Sets the base URL + which key warg uses.
- *   • Client (Direct SDK / LangChain / …) — how you call it. A searchable list
+ *   • Client (Direct SDK / LangChain / …), how you call it. A searchable list
  *     that scales; it only reshapes the snippet.
  * The snippet is generated from the pair, so framework + Anthropic is correct
  * (a single merged list always assumed OpenAI). */
@@ -249,7 +257,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <FlowStep
         done
         title="Choose provider and how you call it"
-        description="The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap — no rewrites."
+        description="The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap, no rewrites."
       >
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
@@ -281,7 +289,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <FlowStep
         done={received}
         title="Send your first request"
-        description={`Drop-in setup for ${chosenClient.name} on ${providerName} — the base URL is the only change. Your real key is filled in below.`}
+        description={`Drop-in setup for ${chosenClient.name} on ${providerName}, the base URL is the only change. Your real key is filled in below.`}
         last
       >
         <div className="flex flex-col gap-2.5">

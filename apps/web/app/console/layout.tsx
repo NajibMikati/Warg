@@ -33,7 +33,6 @@ import {
   ChartLineUp,
   ArrowCounterClockwise,
   CaretLineLeft,
-  CaretLineRight,
   CaretRight,
   MagnifyingGlass,
   Question,
@@ -75,24 +74,21 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   );
 }
 
-/* Inner shell — the rail is the primary nav; Settings keeps a collapsible
- * Level-2 panel because its pages do not live in the rail. */
+/* Inner shell — the primary nav. In the product the grouped Rail leads; under
+ * Settings the Rail is REPLACED by a single Settings sidebar (Linear's settings
+ * takeover) so settings reads as a clean two-tier sidebar + content. */
 function Shell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
-  const { panelCollapsed, togglePanel } = useSidebarPref();
-  const hasPanel = pathname.startsWith("/console/settings");
+  const inSettings = pathname.startsWith("/console/settings");
 
-  // ⌘. / Ctrl+. toggles the Settings sub-nav panel.
+  // Remember the last product page so Settings' "Back to app" returns there.
   useEffect(() => {
-    if (!hasPanel) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === ".") {
-        e.preventDefault();
-        togglePanel();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hasPanel, togglePanel]);
+    if (inSettings) return;
+    try {
+      sessionStorage.setItem("warg.lastProductPath", pathname);
+    } catch {
+      /* ignore unavailable storage */
+    }
+  }, [inSettings, pathname]);
 
   // Linear-style floating panes. The full-height nav and the grey ground share ONE chrome
   // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
@@ -103,9 +99,7 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
   // in the sidebar header.
   return (
     <div className="relative flex min-h-0 flex-1 bg-shell-ground">
-      <Rail pathname={pathname} />
-      {hasPanel && !panelCollapsed && <SettingsPanel pathname={pathname} onCollapse={togglePanel} />}
-      {hasPanel && panelCollapsed && <PanelReopen onExpand={togglePanel} />}
+      {inSettings ? <SettingsSidebar pathname={pathname} /> : <Rail pathname={pathname} />}
       {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
           page would unmount → unregister its rail → remount, an infinite loop).
           Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
@@ -174,25 +168,48 @@ function ShellHelp() {
   );
 }
 
-/* Slim strip shown when the Settings sub-nav is collapsed. */
-function PanelReopen({ onExpand }: { onExpand: () => void }) {
+/* ── Settings sidebar: the Level-1 takeover ──────────────────────────────────
+ * Under /console/settings the product Rail is replaced by THIS single sidebar
+ * (Linear's settings model): a quiet "Back to app" row that returns to the last
+ * product page, the workspace identity, then the grouped settings nav. Two tiers
+ * total — sidebar + content — never three. */
+function SettingsSidebar({ pathname }: { pathname: string }) {
+  const back = useBackToApp();
   return (
-    <div className="flex w-7 shrink-0 flex-col items-center border-r border-border bg-shell-ground pt-2.5">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onExpand}
-            aria-label="Expand sidebar (⌘.)"
-            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <CaretLineRight size={16} />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right">Expand sidebar (⌘.)</TooltipContent>
-      </Tooltip>
-    </div>
+    <aside className="relative z-30 flex w-[228px] shrink-0 flex-col bg-shell-ground">
+      <div className="flex flex-col gap-0.5 px-3 pb-1 pt-2.5">
+        <Link
+          href={back}
+          aria-label="Back to app"
+          className="group flex h-7 items-center gap-1.5 rounded-control px-2 text-[13px] font-medium text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <CaretLineLeft size={14} className="shrink-0 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" />
+          Back to app
+        </Link>
+        <div className="px-2 pb-1 pt-2">
+          <WorkspaceSwitcher />
+        </div>
+      </div>
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-4">
+        <SettingsNav pathname={pathname} />
+      </nav>
+    </aside>
   );
+}
+
+/* The path Settings' "Back to app" returns to: the last product page visited in
+ * this session, falling back to Overview. Read on mount to stay SSR-safe. */
+function useBackToApp() {
+  const [path, setPath] = useState("/console");
+  useEffect(() => {
+    try {
+      const last = sessionStorage.getItem("warg.lastProductPath");
+      if (last && !last.startsWith("/console/settings")) setPath(last);
+    } catch {
+      /* ignore unavailable storage */
+    }
+  }, []);
+  return path;
 }
 
 /* ── Sidebar header ──────────────────────────────────────────────────
@@ -595,33 +612,6 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
   );
 }
 
-/* ── Level 2: Settings sub-nav panel ─────────────────────────────── */
-function SettingsPanel({ pathname, onCollapse }: { pathname: string; onCollapse: () => void }) {
-  return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-shell-ground">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 text-[14px] font-semibold">
-        Settings
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={onCollapse}
-              aria-label="Collapse sidebar (⌘.)"
-              className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              <CaretLineLeft size={15} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">Collapse sidebar (⌘.)</TooltipContent>
-        </Tooltip>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        <SettingsNav pathname={pathname} />
-      </div>
-    </aside>
-  );
-}
-
 const SETTINGS_GROUPS: {
   label: string;
   items: { href: string; label: string; exact?: boolean; soon?: boolean }[];
@@ -631,16 +621,19 @@ const SETTINGS_GROUPS: {
     items: [
       { href: "/console/settings", label: "General", exact: true },
       { href: "/console/settings/appearance", label: "Appearance" },
+      { href: "/console/settings/notifications", label: "Notifications", soon: true },
     ],
   },
   {
     label: "Workspace",
     items: [
-      { href: "/console/settings/connect", label: "Connect agents" },
+      { href: "/console/settings/connectors", label: "Connectors" },
       { href: "/console/settings/agents", label: "AI & Agents" },
-      { href: "/console/settings/connectors", label: "Outbound connectors" },
       { href: "/console/settings/keys", label: "API keys" },
+      { href: "/console/settings/webhooks", label: "Webhooks" },
       { href: "/console/settings/security", label: "Security" },
+      { href: "/console/settings/evidence", label: "Evidence bundles" },
+      { href: "/console/settings/audit", label: "Audit log", soon: true },
     ],
   },
   {

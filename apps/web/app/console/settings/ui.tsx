@@ -1,6 +1,6 @@
 "use client";
 
-/* Shared settings primitives — the single-column Stripe/Linear model. See DESIGN.md. */
+/* Shared settings primitives, the single-column Stripe/Linear model. See DESIGN.md. */
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
@@ -23,17 +23,20 @@ export function PageHeader({
   );
 }
 
-/* ── Scaffold shell — the wide two-column settings model (Stripe/Vercel) ────*/
+/* ── Scaffold shell, the centered single-column settings model (Linear) ────
+ * One palette with the console: the canvas is `bg-background` (#FCFCFD) and each
+ * card is `bg-card` (#FFFFFF), so the card lifts off the canvas without a third
+ * grey. ~720px keeps a comfortable measure. */
 
-/** The page frame: a centered, wide column. Holds PageHeader + ScaffoldSections. */
+/** The page frame: a centered ~720px column. Holds PageHeader + sections. */
 export function ScaffoldContainer({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[1100px] px-8 py-8">{children}</div>;
+  return <div className="mx-auto w-full max-w-[720px] px-6 py-8">{children}</div>;
 }
 
 /**
- * A settings section: a left rail (title + description) beside a right content
- * column. Below `lg` the rail stacks above the content. Every section carries a
- * description so the left rail is never empty.
+ * A settings section: a small heading ABOVE its card (never a left column). The
+ * child is the section's single card (one card per section). Below `lg` nothing
+ * changes; the column is already centered and narrow.
  */
 export function ScaffoldSection({
   title,
@@ -45,10 +48,10 @@ export function ScaffoldSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-b border-border py-8 first:pt-2 last:border-b-0 lg:grid-cols-[minmax(0,1fr),minmax(0,2fr)]">
-      <div>
-        <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
-        <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
+    <section className="mt-9 first:mt-7">
+      <div className="mb-2.5">
+        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
+        <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -67,7 +70,7 @@ export function SettingsCard({
 }) {
   return (
     <div className="rounded-xl border border-border bg-card">
-      <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
+      <div className={mode === "list" ? "divide-y divide-border/70" : "flex flex-col gap-3.5 p-4"}>
         {children}
       </div>
       {footer}
@@ -75,7 +78,7 @@ export function SettingsCard({
   );
 }
 
-/* ── Section — header above a full-width card; LIST or FORM body ────────────*/
+/* ── Section, header above a full-width card; LIST or FORM body ────────────*/
 export function Section({
   title,
   description,
@@ -90,16 +93,16 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10 first:mt-8">
-      <div className="mb-3">
-        <h2 className="text-[14px] font-medium text-foreground">{title}</h2>
-        {description && <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>}
+    <section className="mt-9 first:mt-7">
+      <div className="mb-2.5">
+        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
+        {description && <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>}
       </div>
       {mode === "bare" ? (
         <div className="flex flex-col gap-3">{children}</div>
       ) : (
         <div className="rounded-xl border border-border bg-card">
-          <div className={mode === "list" ? "divide-y divide-border" : "flex flex-col gap-3 p-4"}>
+          <div className={mode === "list" ? "divide-y divide-border/70" : "flex flex-col gap-3.5 p-4"}>
             {children}
           </div>
           {footer}
@@ -109,7 +112,33 @@ export function Section({
   );
 }
 
-/* ── CardFooter — the home for a section's one primary action ──────────────*/
+/* ── SettingRow, the canonical 56px settings row ──────────────────────────
+ * Bold label + grey description on the left, a control on the right, sitting in
+ * a breathing 56px band. Lives inside a `mode="list"` card so the hairline
+ * between rows comes from the card's `divide-y`. This is the spec's core row. */
+export function SettingRow({
+  label,
+  description,
+  children,
+}: {
+  label: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[56px] items-center justify-between gap-6 px-4 py-2.5">
+      <div className="min-w-0">
+        <div className="text-[13px] font-medium text-foreground">{label}</div>
+        {description && (
+          <p className="mt-0.5 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>
+        )}
+      </div>
+      {children != null && <div className="flex shrink-0 items-center justify-end gap-2.5">{children}</div>}
+    </div>
+  );
+}
+
+/* ── CardFooter, the home for a section's one primary action ──────────────*/
 export function CardFooter({
   helper,
   children,
@@ -125,7 +154,7 @@ export function CardFooter({
   );
 }
 
-/* ── StateRow — the dense Stripe/Linear list row (52px) ────────────────────*/
+/* ── StateRow, the dense Stripe/Linear list row (52px) ────────────────────*/
 export function StateRow({
   leading,
   name,
@@ -140,15 +169,29 @@ export function StateRow({
   trailing?: React.ReactNode;
 }) {
   return (
-    <div className="flex h-11 items-center gap-3 px-3.5">
+    <div className="flex min-h-[56px] items-center gap-3 px-4 py-2.5">
       {leading != null && (
         <span className="flex shrink-0 items-center justify-center">{leading}</span>
       )}
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-[13px] text-foreground", mono && "font-mono tabular-nums")}>
+        <div
+          className={cn(
+            "truncate text-[13px] text-foreground",
+            mono ? "font-mono tabular-nums" : "font-medium",
+          )}
+        >
           {name}
         </div>
-        {meta != null && <div className="truncate text-[11px] tabular-nums text-muted">{meta}</div>}
+        {meta != null && (
+          <div
+            className={cn(
+              "truncate text-[12px] text-muted",
+              mono && "tabular-nums font-mono text-[11px]",
+            )}
+          >
+            {meta}
+          </div>
+        )}
       </div>
       {trailing != null && (
         <div className="flex shrink-0 items-center gap-2.5">{trailing}</div>
@@ -226,14 +269,14 @@ export function QuietButton({
   );
 }
 
-/* ── EmptyState — inside a LIST card when n = 0 ────────────────────────────*/
+/* ── EmptyState, inside a LIST card when n = 0 ────────────────────────────*/
 export function EmptyState({ children }: { children: React.ReactNode }) {
   return <div className="px-3.5 py-5">{children}</div>;
 }
 
 /*
  * Minimal two-tone highlight: comments, strings, and a small keyword set read in
- * --muted; everything else in --foreground. Not a rainbow — just enough contrast
+ * --muted; everything else in --foreground. Not a rainbow, just enough contrast
  * to make a snippet scannable. The copied text is always the raw `code`, so the
  * spans never affect what lands on the clipboard.
  */
@@ -259,7 +302,7 @@ function highlightInto(text: string, out: React.ReactNode[], key: { i: number })
 /*
  * Two-tone keyword/string/comment highlight. When `mark` is given (the user's
  * real injected key), every occurrence is wrapped in a faint accent background so
- * the eye lands on "your value, already filled in" — the accent wins over string
+ * the eye lands on "your value, already filled in", the accent wins over string
  * coloring. The clipboard copy is always the raw `code`, untouched by spans.
  */
 function highlight(code: string, mark?: string): React.ReactNode[] {
@@ -286,7 +329,7 @@ function highlight(code: string, mark?: string): React.ReactNode[] {
   return out;
 }
 
-/* ── CodeBlock — the hero. A tab header with the filename + a copy button that
+/* ── CodeBlock, the hero. A tab header with the filename + a copy button that
  * confirms inline; two-tone body in JetBrains Mono. Hairline border, no shadow.
  * Lines wrap (overflow-wrap: anywhere) so a long URL or key never forces a
  * horizontal scrollbar. `highlight` marks the injected key with a faint accent. */
@@ -343,7 +386,7 @@ export function CodeBlock({
   );
 }
 
-/* ── SegmentedControl — Stripe/Linear path & language selector. The active pill
+/* ── SegmentedControl, Stripe/Linear path & language selector. The active pill
  * slides between options (transform + width, 180ms ease-out) rather than jumping.
  * Reduced motion drops the slide (the global motion block strips the transition).
  */
@@ -446,9 +489,9 @@ export function Stagger({ index, children }: { index: number; children: React.Re
   );
 }
 
-/* ── StepFlow — the activation journey spine (Stripe/Clerk onboarding) ──────
+/* ── StepFlow, the activation journey spine (Stripe/Clerk onboarding) ──────
  * A subtle vertical connector rule with small nodes that fill to a green check as
- * each step completes — never big numbered circles. Decorative motion is limited
+ * each step completes, never big numbered circles. Decorative motion is limited
  * to the node's color transition; reduced motion keeps the color, drops nothing
  * essential. */
 export function StepFlow({ children }: { children: React.ReactNode }) {
@@ -503,7 +546,7 @@ export function FlowStep({
   );
 }
 
-/* ── Row — label left, control right (FORM mode) ───────────────────────────*/
+/* ── Row, label left, control right (FORM mode) ───────────────────────────*/
 export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -518,7 +561,7 @@ export function Divider() {
 }
 
 /*
- * Switch — interactive (optional onChange) with a keyboard focus ring. When
+ * Switch, interactive (optional onChange) with a keyboard focus ring. When
  * read-only (no onChange) it renders as a static indicator. Track/thumb tint only.
  */
 export function Switch({
@@ -571,30 +614,33 @@ export function Switch({
   );
 }
 
-/** "Coming soon" stub used by Members + Billing tabs. */
+/** "Coming soon" stub: a page header above one quiet card. Used by the reserved
+ *  settings routes (Members, Audit log, Notifications) that have no data yet. */
 export function ComingSoon({
   title,
   description,
+  note,
   icon,
 }: {
   title: string;
   description: string;
+  note?: string;
   icon: React.ReactNode;
 }) {
   return (
     <ScaffoldContainer>
       <PageHeader title={title} description={description} />
-      <ScaffoldSection title={title} description={description}>
-        <div className="rounded-lg border border-border bg-card">
-          <div className="flex flex-col items-center gap-2.5 py-10 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-lg border border-border text-faint">
-              {icon}
-            </span>
-            <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-            <p className="max-w-sm text-[13px] text-muted">{description}</p>
-          </div>
+      <div className="mt-7 rounded-xl border border-border bg-card">
+        <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
+          <span className="grid h-10 w-10 place-items-center rounded-xl border border-border text-faint">
+            {icon}
+          </span>
+          <p className="text-[13px] font-medium text-foreground">Coming soon</p>
+          <p className="max-w-sm text-pretty text-[12.5px] leading-relaxed text-muted">
+            {note ?? description}
+          </p>
         </div>
-      </ScaffoldSection>
+      </div>
     </ScaffoldContainer>
   );
 }

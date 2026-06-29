@@ -1,12 +1,12 @@
 "use client";
 
 /*
- * Brand marks — real, full-color product logos on a crisp white app-icon tile
+ * Brand marks, real, full-color product logos on a crisp white app-icon tile
  * (the marketplace standard: Vercel/Raycast/Linear integration grids). Logos
  * come from Simple Icons where they ship one; the brands Simple Icons drops for
  * trademark reasons (Slack, Twilio, SendGrid, Salesforce, AWS, OpenAI) render
  * their OFFICIAL multi-color mark from brand-logos.tsx. There is no lettered
- * fallback for a cited service — every external product shows its real logo.
+ * fallback for a cited service, every external product shows its real logo.
  */
 
 import {
@@ -96,8 +96,8 @@ export const BRAND: Record<string, Brand> = {
 
 /*
  * An app-icon tile. Two framings:
- *   • "sm" / "md" — the white app-icon tile (used inside drawers).
- *   • "card"      — the catalog-grid frame: an identical 32px hairline square
+ *   • "sm" / "md", the white app-icon tile (used inside drawers).
+ *   • "card", the catalog-grid frame: an identical 32px hairline square
  *                   (8px radius, no shadow), same optical glyph size for every
  *                   connector, so a grid of brands reads as one calm system
  *                   rather than a ransom note of mismatched logos.

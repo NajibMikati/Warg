@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * API KEYS — keys are auto-provisioned (never an empty "generate" state). The
+ * API KEYS, keys are auto-provisioned (never an empty "generate" state). The
  * server stores only a SHA-256 hash + short prefix, so existing keys are shown
  * masked; a freshly created or ROLLED key is revealed exactly once in a callout.
  * "Roll" mints a new key and revokes the old one (invalidating it).
@@ -148,6 +148,30 @@ export function ApiKeysSection() {
   };
 
   const activeKeys = keys.filter((k) => !k.revoked);
+  const unusedKeys = activeKeys.filter((k) => !k.last_used_at);
+
+  // Revoke every key that has never authenticated a request. If they are ALL
+  // unused, keep one so the account never drops to an empty "generate" state
+  // (the self-heal would otherwise mint + reveal a fresh key).
+  const clearUnused = async () => {
+    const toRevoke =
+      unusedKeys.length === activeKeys.length ? unusedKeys.slice(1) : unusedKeys;
+    if (toRevoke.length === 0) return;
+    setBusy(true);
+    try {
+      for (const k of toRevoke) {
+        await fetch(
+          `/api/keys?id=${encodeURIComponent(k.id)}&account_id=${encodeURIComponent(account)}`,
+          { method: "DELETE" },
+        );
+      }
+      void load();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canClearUnused =
+    (unusedKeys.length === activeKeys.length ? unusedKeys.length - 1 : unusedKeys.length) > 0;
 
   return (
     <ScaffoldContainer>
@@ -159,7 +183,7 @@ export function ApiKeysSection() {
       {revealed && (
         <ScaffoldSection
           title="New key"
-          description={`Copy this now — it won’t be shown again. Keys are stored hashed; only the prefix is kept.`}
+          description={`Copy this now, it won’t be shown again. Keys are stored hashed; only the prefix is kept.`}
         >
           <CodeBlock label={revealed.label} code={revealed.raw} />
         </ScaffoldSection>
@@ -211,7 +235,18 @@ export function ApiKeysSection() {
       </ScaffoldSection>
 
       <ScaffoldSection title="Active keys" description="Keys with write access to this account. Roll to rotate or revoke to invalidate.">
-        <SettingsCard mode="list">
+        <SettingsCard
+          mode="list"
+          footer={
+            canClearUnused ? (
+              <CardFooter helper="Revoke keys that have never authenticated a request.">
+                <QuietButton onClick={clearUnused} disabled={busy}>
+                  <Trash size={13} className="mr-1.5" /> Clear unused
+                </QuietButton>
+              </CardFooter>
+            ) : undefined
+          }
+        >
         {loading && activeKeys.length === 0 ? (
           <KeyRowSkeleton />
         ) : activeKeys.length === 0 ? (

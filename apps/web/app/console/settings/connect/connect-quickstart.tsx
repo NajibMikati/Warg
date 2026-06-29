@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * Connect building blocks — the reusable pieces the Gateway stepper assembles:
+ * Connect building blocks, the reusable pieces the Gateway stepper assembles:
  * a masked API key field (reveal / copy / roll), the provider-key field
  * (encrypted on save, shown masked), a live "waiting for first request"
  * indicator, and the provider-tabbed code snippets.
@@ -35,7 +35,7 @@ export const PROVIDER_LOGO: Record<Provider, LogoCmp> = {
   anthropic: SiAnthropic as LogoCmp,
 };
 
-/* ── API key — masked, with Reveal / Copy / Roll ───────────────────────────*/
+/* ── API key, masked, with Reveal / Copy / Roll ───────────────────────────*/
 export function ApiKeyField({
   rawKey,
   prefix,
@@ -110,12 +110,12 @@ function IconBtn({
 
 /* ── Live activation listener ───────────────────────────────────────────────
  * The activation peak. Every great developer product (Stripe Workbench, Resend,
- * Clerk onboarding) does the same thing here: it does not merely flip a label —
+ * Clerk onboarding) does the same thing here: it does not merely flip a label,
  * the FIRST real event materializes inline the instant it lands, as living proof
  * the wire is connected. The empty "listening" state stays calm (one breathing
  * live dot, no big CTA pointing at an empty log); when the event arrives the row
  * settles to green, reveals the actual event (what · who · when), and only then
- * does the deep link earn prominence. Polls the EXISTING /api/events endpoint —
+ * does the deep link earn prominence. Polls the EXISTING /api/events endpoint,
  * no new surface. Folded into the final setup step, never its own ceremony. */
 export function WaitingIndicator({
   account,
@@ -256,7 +256,7 @@ function relativeTime(ts?: string | null): string {
 }
 
 /*
- * Workspace-key REFERENCE — the user's warg key is theirs to USE, not something
+ * Workspace-key REFERENCE, the user's warg key is theirs to USE, not something
  * they give warg. On Connect we only reference it: reveal + copy + a link to the
  * API keys tab (the single source of truth for create/rotate/revoke). No roll
  * widget here, so the two credential concepts never blur together.
@@ -437,10 +437,10 @@ export function ProviderKeyField({
 
 /* ── Provider × Client ─────────────────────────────────────────────────────
  * warg's gateway speaks two protocols: OpenAI and Anthropic. Those are the only
- * real PROVIDERS — they decide the base URL and which key warg uses upstream.
+ * real PROVIDERS, they decide the base URL and which key warg uses upstream.
  * A framework (LangChain, LlamaIndex, …) is not a provider; it's a CLIENT that
  * wraps one. So setup is two independent choices: which provider, and how you
- * call it. We generate the exact snippet for that pair — including framework +
+ * call it. We generate the exact snippet for that pair, including framework +
  * Anthropic, which a single merged list got wrong. */
 export type ProviderId = Provider; // "openai" | "anthropic"
 export type ClientId =
