@@ -248,10 +248,8 @@ export default function OverviewPage() {
       {/* Bottom status bar. No "Live" pill (LAYOUT.md): demonstrate liveness by
           letting the numbers update, never by announcing it. */}
       <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border px-8 text-[12px] text-muted">
-        <span className="font-mono text-[11px] text-faint">public.events</span>
-        <span className="text-border-strong">·</span>
         <span className="tabular-nums">
-          {metrics ? `${fmtInt(metrics.eventsToday)} today` : "…"}
+          {metrics ? `${fmtInt(metrics.eventsToday)} events today` : "…"}
         </span>
         {atomicAppend !== null && atomicAppend !== true && (
           <>

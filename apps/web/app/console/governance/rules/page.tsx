@@ -183,24 +183,32 @@ function RulesInner() {
     [rules.length, enabledCount, stats],
   );
 
-  const railInner = selected ? (
-    <RuleRail
-      rule={selected}
-      index={selectedIndex}
-      stats={stats[selected.id]}
-      busy={busyId === selected.id}
-      onToggle={() => toggle(selected)}
-      onEdit={() => setEditing(selected)}
-      onDuplicate={() => duplicate(selected)}
-      onDelete={() => {
-        remove(selected);
-        const p = new URLSearchParams(sp?.toString() ?? "");
-        p.delete("rule");
-        router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
-      }}
-    />
-  ) : (
-    <RulesIdleRail summary={summary} />
+  // Memoized so ConsoleRail receives a stable node: it registers its children in
+  // a useEffect keyed on the node, so a fresh element every render would loop.
+  const railInner = useMemo(
+    () =>
+      selected ? (
+        <RuleRail
+          rule={selected}
+          index={selectedIndex}
+          stats={stats[selected.id]}
+          busy={busyId === selected.id}
+          onToggle={() => toggle(selected)}
+          onEdit={() => setEditing(selected)}
+          onDuplicate={() => duplicate(selected)}
+          onDelete={() => {
+            remove(selected);
+            const p = new URLSearchParams(sp?.toString() ?? "");
+            p.delete("rule");
+            router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, {
+              scroll: false,
+            });
+          }}
+        />
+      ) : (
+        <RulesIdleRail summary={summary} />
+      ),
+    [selected, selectedIndex, stats, busyId, toggle, duplicate, remove, summary, router, pathname, sp],
   );
 
   return (

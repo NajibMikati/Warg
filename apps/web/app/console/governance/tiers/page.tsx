@@ -122,10 +122,16 @@ function TiersInner() {
     [agents, counts],
   );
 
-  const railInner = selected ? (
-    <TierRail a={selected} busy={busy === selected.agent_id} onPost={post} />
-  ) : (
-    <TiersIdleRail summary={summary} />
+  // Memoized so ConsoleRail receives a stable node (its effect is keyed on the
+  // node); a fresh element every render would loop the shell.
+  const railInner = useMemo(
+    () =>
+      selected ? (
+        <TierRail a={selected} busy={busy === selected.agent_id} onPost={post} />
+      ) : (
+        <TiersIdleRail summary={summary} />
+      ),
+    [selected, busy, post, summary],
   );
 
   return (

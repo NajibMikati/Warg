@@ -117,7 +117,12 @@ function ActivityInner() {
     [firings, counts],
   );
 
-  const railInner = selected ? <FiringRail f={selected} /> : <ActivityIdleRail summary={summary} />;
+  // Memoized so ConsoleRail receives a stable node (its effect is keyed on the
+  // node); a fresh element every render would loop the shell.
+  const railInner = useMemo(
+    () => (selected ? <FiringRail f={selected} /> : <ActivityIdleRail summary={summary} />),
+    [selected, summary],
+  );
 
   return (
     <div className="flex h-full flex-col">
