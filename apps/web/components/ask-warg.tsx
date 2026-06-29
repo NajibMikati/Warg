@@ -1,24 +1,24 @@
 "use client";
 
 /*
- * Ask warg — the CONVERSATIONAL SURFACE of warg's agent (mirrors Linear's "Ask
- * Linear"). Per Linear's model the agent is a first-class workspace ACTOR — a
- * teammate you ask, @-mention, and assign work to — and this panel is ONE surface
+ * Ask warg: the CONVERSATIONAL SURFACE of warg's agent (mirrors Linear's "Ask
+ * Linear"). Per Linear's model the agent is a first-class workspace ACTOR (a
+ * teammate you ask, @-mention, and assign work to) and this panel is ONE surface
  * of it, not a generic chatbot and not search. Its configuration home is
- * Settings → AI & Agents (linked from the welcome state); a future pass makes it an
+ * Settings, AI & Agents (linked from the welcome state); a future pass makes it an
  * actor on records (approvals, runs) via the same actor treatment as the non-human
  * __governance__/System actor. This file is only the conversational shell.
  *
- * Trigger — a QUIET ghost affordance (icon + "Ask warg" + a history icon) docked to the
+ * Trigger: a QUIET ghost affordance (icon + "Ask warg" + a history icon) docked to the
  * shell's bottom-right corner (the strip the shortened canvas + rail leave below them),
  * no fill/border/resting-shadow (Linear's "Ask Linear").
  * It POPS OUT a floating CARD over the canvas, anchored to that corner: transform-origin
- * bottom-right, scale + fade, 200ms strong ease-out. The card is its own window —
+ * bottom-right, scale + fade, 200ms strong ease-out. The card is its own window:
  * radius-surface, soft overlay shadow (the one allowed resting shadow, DESIGN §6), with
- * expand / minimize / close controls and a Beta tag — NOT a layout-pushing drawer.
+ * expand / minimize / close controls and a Beta tag, NOT a layout-pushing drawer.
  *
  * Presentational for now: the welcome state, suggestions, and composer match Linear's
- * layout; submitting echoes the message and a "coming soon" note — the real assistant is
+ * layout; submitting echoes the message and a "coming soon" note. The real assistant is
  * wired later in its own deliberate pass. Composed from the design tokens.
  */
 
@@ -53,10 +53,10 @@ import {
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 
-/* ── @-mention: turn the composer into a way to point warg at a specific record ──
+/* @-mention: turn the composer into a way to point warg at a specific record.
  * Typing "@" opens a picker of this workspace's agents and recent runs; choosing
  * one inserts a precise handle (the agent_id or run id) the assistant can look up
- * with its tools. The list is fetched once, lazily, on the first "@" — no cost
+ * with its tools. The list is fetched once, lazily, on the first "@": no cost
  * until used, and zero LLM involvement in the picker itself. */
 type MentionItem = { type: "agent" | "run"; id: string; label: string };
 type ActiveMention = { query: string; start: number; end: number };
@@ -79,7 +79,7 @@ const SUGGESTIONS: { icon: Icon; text: string }[] = [
 ];
 
 /* Decoupled bridge so any record (a run, an agent) can open Ask warg pre-filled
- * and on-demand — the AI half of the feature. Hover teaches the generic terms for
+ * and on-demand, the AI half of the feature. Hover teaches the generic terms for
  * free; clicking "Ask warg about this" spends one cheap Haiku call on THIS record. */
 export const ASK_WARG_EVENT = "ask-warg:ask";
 export function askWarg(prompt: string) {
@@ -87,7 +87,7 @@ export function askWarg(prompt: string) {
   window.dispatchEvent(new CustomEvent(ASK_WARG_EVENT, { detail: { prompt } }));
 }
 
-/* ── A past conversation, persisted to localStorage so the history button works ── */
+/* A past conversation, persisted to localStorage so the history button works. */
 type Chat = { id: string; title: string; messages: Msg[]; updatedAt: number };
 const STORE_KEY = "warg.chats.v1";
 
@@ -123,9 +123,9 @@ function relTime(ts: number): string {
   return `${d}d ago`;
 }
 
-/* ── Minimal, dependency-free markdown for warg's replies ─────────────────────
+/* Minimal, dependency-free markdown for warg's replies.
  * The model is told to format with **bold**, `code`, and bullet/numbered lists.
- * We render exactly those (plus paragraphs) as React nodes — never raw HTML, so
+ * We render exactly those (plus paragraphs) as React nodes, never raw HTML, so
  * there is no injection surface. Anything else falls through as plain text. */
 function mdInline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -444,7 +444,7 @@ export function AskWarg() {
 
   return (
     <div ref={wrapRef} className="absolute bottom-2 right-4 z-30">
-      {/* Pop-out panel — anchored to the corner, grows up-left from the trigger. */}
+      {/* Pop-out panel, anchored to the corner, grows up-left from the trigger. */}
       <div
         ref={panelRef}
         role="dialog"
@@ -631,7 +631,7 @@ export function AskWarg() {
           }}
           className="relative shrink-0 p-2.5"
         >
-          {/* @-mention picker — floats above the composer; choosing inserts a handle. */}
+          {/* @-mention picker: floats above the composer; choosing inserts a handle. */}
           {mentionOpen && (
             <div className="absolute bottom-full left-2.5 right-2.5 mb-1 max-h-56 overflow-y-auto rounded-control border border-border bg-card py-1 shadow-lg">
               {mentionMatches.map((it, i) => (
@@ -660,7 +660,7 @@ export function AskWarg() {
             </div>
           )}
           {/* One rounded composer (Linear): the field, then a toolbar row underneath. */}
-          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2 transition-colors duration-150 focus-within:border-border-strong">
             <textarea
               ref={inputRef}
               value={input}
@@ -717,9 +717,9 @@ export function AskWarg() {
         </form>
       </div>
 
-      {/* Trigger — a QUIET ghost affordance docked to the shell's bottom-right corner
+      {/* Trigger: a QUIET ghost affordance docked to the shell's bottom-right corner
           (Linear's "Ask Linear"): an icon + label button with a small history icon beside
-          it. No fill, no border, no resting shadow — nearly invisible until wanted. */}
+          it. No fill, no border, no resting shadow; nearly invisible until wanted. */}
       <div className="flex items-center gap-0.5">
         <button
           type="button"
