@@ -33,11 +33,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/console/toggle";
 import { MenuItem, MenuPopover } from "@/components/console/menu";
+import { ListProps, Prop } from "@/components/console/list";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RuleDrawer } from "./rule-drawer";
 import { OutcomeBadge, relTime, ruleConditions, type GuardRule } from "./shared";
-import { Sparkline, type RuleStats } from "./rule-row";
+import { type RuleStats } from "./rule-row";
 
 export default function RulesPage() {
   const [rules, setRules] = useState<GuardRule[]>([]);
@@ -306,7 +307,7 @@ function RuleListRow({
         "group flex min-h-[42px] w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out",
         over
           ? "bg-accent/[0.06]"
-          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]",
+          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] active:bg-foreground/[0.04]",
         // Disabled rules read as "off" via the toggle and a muted ground, never by
         // fading the row — the verdict must stay full-contrast.
         !rule.enabled && "bg-foreground/[0.015]",
@@ -332,22 +333,30 @@ function RuleListRow({
         <RuleLine rule={rule} />
       </div>
 
-      {/* Props — firm, edge-anchored, never squeezed. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-        <span className="hidden text-[12px] md:inline-flex">
-          {rule.agent_id ? (
-            <span className="font-mono text-[11.5px] text-muted">{rule.agent_id}</span>
-          ) : (
-            <span className="text-muted">All agents</span>
-          )}
-        </span>
-
-        <span className="hidden items-center gap-2 lg:flex" title={stats?.last_fired ? `last ${relTime(stats.last_fired)} ago` : "no firings yet"}>
-          <Sparkline data={stats?.spark ?? []} />
-          <span className="text-[12px] tabular-nums text-muted">
-            <span className="font-mono text-foreground">{stats?.week ?? 0}</span> this week
+      {/* Props — firm, edge-anchored, calm. The sentence already carries scope +
+          action, so the right zone is just enforcement + verdict + controls. No
+          per-row sparkline: a 7px bar chart on every row is decorative chartjunk
+          that fights the rule it describes. One quiet number, detail on hover. */}
+      <ListProps>
+        <Prop priority="lg" className="tabular-nums">
+          <span
+            title={
+              stats?.last_fired
+                ? `Last fired ${relTime(stats.last_fired)} ago`
+                : "No firings yet"
+            }
+            className="inline-flex items-center gap-1"
+          >
+            {stats?.week ? (
+              <>
+                <span className="text-muted">{stats.week}</span>
+                <span className="text-faint">this week</span>
+              </>
+            ) : (
+              <span className="text-faint">no firings yet</span>
+            )}
           </span>
-        </span>
+        </Prop>
 
         {/* Verdict — edge-anchored quiet PillLabel, same as the Rule-activity log. */}
         <OutcomeBadge outcome={rule.outcome} />
@@ -394,7 +403,7 @@ function RuleListRow({
             />
           </MenuPopover>
         </span>
-      </div>
+      </ListProps>
     </div>
   );
 }

@@ -437,7 +437,9 @@ product showcases, and the shared *renderers* (`RuleSentence`, `Sparkline`, `Out
   (console-local `RuleLine` — unboxed inline mono, NO grey code chips, NO inline verdict; the boxed shared
   `RuleSentence` stays for the marketing row + drawer preview) · the verdict as an **edge-anchored
   `OutcomeBadge` prop** (same grammar as the Rule-activity log, not buried mid-sentence) · edge-anchored
-  props (scope, `Sparkline` + "N this week",
+  props (one calm enforcement metric — "N this week" muted, last-fired on hover; **no per-row sparkline** —
+  a 7px bar chart on every row is decorative chartjunk that fights the rule it describes — and **no scope prop**,
+  since the sentence already names the agent + action), the verdict, then the
   console **`Toggle`**, **`MenuPopover`** ⋮ → Edit/Duplicate/Delete). **Whole-row click opens the edit drawer**
   (div `role=button`; toggle/menu/drag stop-propagation — the Reversals-log pattern). Disabled rule → muted
   ground, never faded. The mental model is one quiet helper line ("first match wins · drag to reorder"); the
