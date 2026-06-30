@@ -83,7 +83,9 @@ function Monogram({ text, size }: { text: string; size: number }) {
   );
 }
 
-export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: number }) {
+/* The bundled monochrome mark (Simple Icon / OpenAI path / monogram). Used on its
+ * own when Logo Link is off, and as the fallback behind the live logo when it's on. */
+function BundledMark({ id, size }: { id: FrameworkId; size: number }) {
   switch (id) {
     case "openai":
       return <OpenAIMark size={size} />;
@@ -102,4 +104,52 @@ export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: numbe
     default:
       return <Monogram text={MONOGRAM[id] ?? id} size={size} />;
   }
+}
+
+/* Domains for Logo Link. `null` keeps the bundled mark (no clean per-product
+ * domain logo: LangGraph and AutoGen resolve to their parent's mark). */
+const FRAMEWORK_DOMAINS: Record<FrameworkId, string | null> = {
+  openai: "openai.com",
+  anthropic: "anthropic.com",
+  langchain: "langchain.com",
+  langgraph: null,
+  llamaindex: "llamaindex.ai",
+  crewai: "crewai.com",
+  autogen: null,
+  vercel: "vercel.com",
+  pydantic: "pydantic.dev",
+  mastra: "mastra.ai",
+};
+
+/*
+ * External framework logos come from Context.dev Logo Link when
+ * NEXT_PUBLIC_LOGOLINK_KEY is set, the same source as the console connector
+ * marks. The bundled monochrome mark stays underneath as a graceful fallback if
+ * the image fails or the key is unset, so the strip never breaks. Note: Logo
+ * Link returns FULL-COLOR logos, so enabling the key turns this strip from
+ * monochrome to color.
+ */
+export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: number }) {
+  const bundled = <BundledMark id={id} size={size} />;
+  const domain = FRAMEWORK_DOMAINS[id];
+  const logoLinkId = process.env.NEXT_PUBLIC_LOGOLINK_KEY;
+  if (!domain || !logoLinkId) return bundled;
+  return (
+    <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        {bundled}
+      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
+        alt={`${id} logo`}
+        loading="lazy"
+        className="relative object-contain"
+        style={{ width: size, height: size }}
+        onError={(e) => {
+          e.currentTarget.style.display = "none";
+        }}
+      />
+    </span>
+  );
 }
