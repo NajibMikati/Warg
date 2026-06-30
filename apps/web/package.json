@@ -26,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "context.dev": "^1.41.0",
     "framer-motion": "^12.40.0",
     "fumadocs-core": "14.7.7",
     "fumadocs-mdx": "11.5.6",
