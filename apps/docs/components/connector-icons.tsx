@@ -29,7 +29,8 @@ const DOMAINS: Record<string, string | null> = {
   shopify: "shopify.com",
   postgres: "postgresql.org",
   slack: "slack.com",
-  gmail: null,
+  gmail: "gmail.com",
+  // No clean Sheets icon by domain in Logo Link, so it keeps its bundled mark.
   googlesheets: null,
 };
 

@@ -29,7 +29,9 @@ export function ConnectorLogo({
   const Logo = brand?.logo;
   const Icon = brand?.icon;
   const color = brand?.color ?? "#6B7280";
-  const glyph = Math.round(size * 0.5);
+  // Fallback glyph fills more of the tile so a bundled mark (e.g. Sheets) reads
+  // at a similar size to the full-bleed Logo Link app-icons next to it.
+  const glyph = Math.round(size * 0.62);
   const radius = Math.round(size * 0.27);
 
   const bundled = Logo ? (

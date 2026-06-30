@@ -109,8 +109,11 @@ const LOGO_DOMAIN_OVERRIDES: Record<string, string | null> = {
   Jira: "atlassian.com",
   Datadog: "datadoghq.com",
   QuickBooks: "quickbooks.intuit.com",
+  Gmail: "gmail.com",
+  // Logo Link has no clean Google Sheets icon by domain (sheets/workspace
+  // resolve to Gmail's envelope, docs to the generic Google "G"), so Sheets
+  // keeps its bundled official mark.
   "Google Sheets": null,
-  Gmail: null,
 };
 
 /** The domain Logo Link should fetch for a brand name, or null to skip it. */
@@ -156,7 +159,9 @@ export function BrandMark({
   const domain = !icon ? logoDomainFor(name) : null;
   const useLogoLink = Boolean(domain && logoLinkId);
 
-  const glyphSize = size === "card" ? 16 : size === "sm" ? 15 : 19;
+  // Fallback glyph fills more of the tile so a bundled mark (e.g. Sheets) reads
+  // at a similar size to the full-bleed Logo Link app-icons next to it.
+  const glyphSize = size === "card" ? 20 : size === "sm" ? 18 : 23;
   const glyph = Logo ? (
     <Logo size={glyphSize} color={c} />
   ) : Icon ? (
