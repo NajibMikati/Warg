@@ -7,25 +7,41 @@ import {
   SiGmail,
   SiGooglesheets,
 } from "@icons-pack/react-simple-icons";
+import { LogoLinkIcon } from "./logo-link-icon";
 
 /*
  * Connector brand logos for the docs sidebar (resolved by the Fumadocs loader's
  * `icon` hook, see lib/source.ts). Each mark sits in a small white app-icon tile
  * with a hairline ring — warg's established connector treatment (see the
  * marketing ConnectorLogo) — so a near-black mark like GitHub stays visible in
- * dark mode and the row reads as one calm system. These render in the nav only;
- * the page itself never shows the mark.
+ * dark mode and the row reads as one calm system. External marks come from
+ * Context.dev Logo Link (same source as the rest of the site) when the key is
+ * set, with the bundled Simple Icon kept underneath as a fallback. These render
+ * in the nav only; the page itself never shows the mark.
  */
 
 const GLYPH = 11;
 
-function Tile({ color, children }: { color: string; children: ReactNode }) {
+/* Logo Link domains per frontmatter icon name; null keeps the bundled mark. */
+const DOMAINS: Record<string, string | null> = {
+  stripe: "stripe.com",
+  github: "github.com",
+  shopify: "shopify.com",
+  postgres: "postgresql.org",
+  slack: "slack.com",
+  gmail: null,
+  googlesheets: null,
+};
+
+function Tile({ name, color, children }: { name: string; color: string; children: ReactNode }) {
   return (
     <span
       className="grid size-[18px] shrink-0 place-items-center rounded-[5px] bg-white ring-1 ring-black/10"
       style={{ color }}
     >
-      {children}
+      <LogoLinkIcon domain={DOMAINS[name] ?? null} size={GLYPH} alt={`${name} logo`}>
+        {children}
+      </LogoLinkIcon>
     </span>
   );
 }
@@ -46,13 +62,13 @@ function SlackMark({ size = GLYPH }: { size?: number }) {
 
 /* Frontmatter `icon:` value -> the tiled brand mark. */
 const ICONS: Record<string, ReactNode> = {
-  stripe: <Tile color="#635BFF"><SiStripe size={GLYPH} color="#635BFF" /></Tile>,
-  github: <Tile color="#181717"><SiGithub size={GLYPH} color="#181717" /></Tile>,
-  shopify: <Tile color="#5E8E3E"><SiShopify size={GLYPH} color="#5E8E3E" /></Tile>,
-  postgres: <Tile color="#4169E1"><SiPostgresql size={GLYPH} color="#4169E1" /></Tile>,
-  slack: <Tile color="#611F69"><SlackMark /></Tile>,
-  gmail: <Tile color="#EA4335"><SiGmail size={GLYPH} color="#EA4335" /></Tile>,
-  googlesheets: <Tile color="#0F9D58"><SiGooglesheets size={GLYPH} color="#0F9D58" /></Tile>,
+  stripe: <Tile name="stripe" color="#635BFF"><SiStripe size={GLYPH} color="#635BFF" /></Tile>,
+  github: <Tile name="github" color="#181717"><SiGithub size={GLYPH} color="#181717" /></Tile>,
+  shopify: <Tile name="shopify" color="#5E8E3E"><SiShopify size={GLYPH} color="#5E8E3E" /></Tile>,
+  postgres: <Tile name="postgres" color="#4169E1"><SiPostgresql size={GLYPH} color="#4169E1" /></Tile>,
+  slack: <Tile name="slack" color="#611F69"><SlackMark /></Tile>,
+  gmail: <Tile name="gmail" color="#EA4335"><SiGmail size={GLYPH} color="#EA4335" /></Tile>,
+  googlesheets: <Tile name="googlesheets" color="#0F9D58"><SiGooglesheets size={GLYPH} color="#0F9D58" /></Tile>,
 };
 
 /** Resolve a frontmatter icon name to a connector logo, or undefined. */
