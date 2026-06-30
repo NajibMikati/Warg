@@ -106,74 +106,41 @@ function BundledMark({ id, size }: { id: FrameworkId; size: number }) {
   }
 }
 
-/* Domains for Logo Link. `null` keeps the bundled mark (no clean per-product
- * domain logo: LangGraph and AutoGen resolve to their parent's mark). */
-const FRAMEWORK_DOMAINS: Record<FrameworkId, string | null> = {
-  openai: "openai.com",
-  anthropic: "anthropic.com",
-  langchain: "langchain.com",
-  langgraph: null,
-  llamaindex: "llamaindex.ai",
-  crewai: "crewai.com",
-  autogen: null,
-  vercel: "vercel.com",
-  pydantic: "pydantic.dev",
-  mastra: "mastra.ai",
-};
-
 /*
- * Shared Logo Link overlay. When NEXT_PUBLIC_LOGOLINK_KEY is set and a domain is
- * given, it layers the live full-color Context.dev CDN logo over the bundled
- * fallback mark; if the key is unset or the image fails, the bundled mark shows
- * through untouched, so a surface never breaks. This is the single source every
- * external logo on the site routes through (framework strip, integrations grid,
- * docs, how-it-works model marks).
+ * Logo Link delivers SQUARE, full-bleed brand app-icons (each with its own
+ * background, e.g. Stripe's solid purple tile), not transparent symbols, so the
+ * correct treatment is to let the image BE the tile, edge to edge, the way every
+ * marketplace grid (Linear / Vercel / Raycast) renders integration icons.
+ *
+ * LogoLinkFill renders that image absolutely positioned to fill its parent. The
+ * parent must be `relative overflow-hidden` and sized, with the bundled fallback
+ * mark sitting underneath; if the key is unset (returns null) or the image fails
+ * (onError hides it), the bundled mark shows through, so a tile never breaks.
  */
-export function LogoLinkOverlay({
-  domain,
-  size,
-  alt,
-  children,
-}: {
-  domain: string | null;
-  size: number;
-  alt: string;
-  children: React.ReactNode;
-}) {
+export function LogoLinkFill({ domain, alt }: { domain: string | null; alt: string }) {
   const logoLinkId = process.env.NEXT_PUBLIC_LOGOLINK_KEY;
-  if (!domain || !logoLinkId) return <>{children}</>;
+  if (!domain || !logoLinkId) return null;
   return (
-    <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
-      <span aria-hidden className="absolute inset-0 grid place-items-center">
-        {children}
-      </span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
-        alt={alt}
-        loading="lazy"
-        className="relative object-contain"
-        style={{ width: size, height: size }}
-        onError={(e) => {
-          e.currentTarget.style.display = "none";
-        }}
-      />
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
+      alt={alt}
+      loading="lazy"
+      className="absolute inset-0 h-full w-full object-cover"
+      onError={(e) => {
+        e.currentTarget.style.display = "none";
+      }}
+    />
   );
 }
 
 /*
- * External framework logos come from Context.dev Logo Link when
- * NEXT_PUBLIC_LOGOLINK_KEY is set, the same source as the console connector
- * marks. The bundled monochrome mark stays underneath as a graceful fallback if
- * the image fails or the key is unset, so the strip never breaks. Note: Logo
- * Link returns FULL-COLOR logos, so enabling the key turns this strip from
- * monochrome to color.
+ * The agent-framework strip is a deliberate MONOCHROME logo wall with
+ * opacity-based emphasis, so it renders the bundled single-color marks (Simple
+ * Icons / OpenAI path / monogram). Logo Link's full-color app-icons belong on the
+ * integration/connector tiles (see ConnectorLogo and the console BrandMark), not
+ * in this faded monochrome row, where colored squares would read as noise.
  */
 export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: number }) {
-  return (
-    <LogoLinkOverlay domain={FRAMEWORK_DOMAINS[id]} size={size} alt={`${id} logo`}>
-      <BundledMark id={id} size={size} />
-    </LogoLinkOverlay>
-  );
+  return <BundledMark id={id} size={size} />;
 }

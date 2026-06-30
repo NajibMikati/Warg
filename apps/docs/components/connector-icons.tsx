@@ -7,7 +7,7 @@ import {
   SiGmail,
   SiGooglesheets,
 } from "@icons-pack/react-simple-icons";
-import { LogoLinkIcon } from "./logo-link-icon";
+import { LogoLinkFill } from "./logo-link-icon";
 
 /*
  * Connector brand logos for the docs sidebar (resolved by the Fumadocs loader's
@@ -36,12 +36,13 @@ const DOMAINS: Record<string, string | null> = {
 function Tile({ name, color, children }: { name: string; color: string; children: ReactNode }) {
   return (
     <span
-      className="grid size-[18px] shrink-0 place-items-center rounded-[5px] bg-white ring-1 ring-black/10"
+      className="relative grid size-[18px] shrink-0 place-items-center overflow-hidden rounded-[5px] bg-white ring-1 ring-black/10"
       style={{ color }}
     >
-      <LogoLinkIcon domain={DOMAINS[name] ?? null} size={GLYPH} alt={`${name} logo`}>
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
         {children}
-      </LogoLinkIcon>
+      </span>
+      <LogoLinkFill domain={DOMAINS[name] ?? null} alt={`${name} logo`} />
     </span>
   );
 }

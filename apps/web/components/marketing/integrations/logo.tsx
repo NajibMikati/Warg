@@ -13,7 +13,7 @@
  */
 
 import { BRAND, logoDomainFor } from "@/app/console/settings/brand-marks";
-import { LogoLinkOverlay } from "@/components/marketing/brand-marks";
+import { LogoLinkFill } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 export function ConnectorLogo({
@@ -45,15 +45,16 @@ export function ConnectorLogo({
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center bg-white ring-1 ring-black/[0.07]",
+        "relative grid shrink-0 place-items-center overflow-hidden bg-white ring-1 ring-black/[0.07]",
         "shadow-[0_1px_2px_rgba(16,18,29,0.06),0_4px_12px_-6px_rgba(16,18,29,0.12)]",
         className,
       )}
       style={{ width: size, height: size, borderRadius: radius, color }}
     >
-      <LogoLinkOverlay domain={logoDomainFor(name)} size={glyph} alt={`${name} logo`}>
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
         {bundled}
-      </LogoLinkOverlay>
+      </span>
+      <LogoLinkFill domain={logoDomainFor(name)} alt={`${name} logo`} />
     </span>
   );
 }

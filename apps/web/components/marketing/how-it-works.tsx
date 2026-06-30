@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Copy } from "@phosphor-icons/react";
 import { SiGooglegemini, SiMistralai, SiOllama } from "@icons-pack/react-simple-icons";
-import { FrameworkMark, LogoLinkOverlay, type FrameworkId } from "@/components/marketing/brand-marks";
+import { FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
@@ -64,14 +64,7 @@ function Fit({ w, h, children }: { w: number; h: number; children: React.ReactNo
   );
 }
 
-/* ── Model marks outside the framework set. Logo Link layers the live color logo
- * over the bundled monochrome mark when the key is set, so these stay consistent
- * with the FrameworkMark neighbors in the same grid. ───────────────────────── */
-const EXTRA_DOMAINS: Record<string, string> = {
-  googlegemini: "gemini.google.com",
-  mistralai: "mistral.ai",
-  ollama: "ollama.com",
-};
+/* ── Real brand marks (monochrome), consistent with the FrameworkMark wall. ─── */
 const EXTRA_MARKS: Record<string, (size: number) => React.ReactElement> = {
   googlegemini: (size) => <SiGooglegemini size={size} aria-hidden />,
   mistralai: (size) => <SiMistralai size={size} aria-hidden />,
@@ -79,13 +72,7 @@ const EXTRA_MARKS: Record<string, (size: number) => React.ReactElement> = {
 };
 function Logo({ id }: { id: string }) {
   const extra = EXTRA_MARKS[id];
-  if (extra) {
-    return (
-      <LogoLinkOverlay domain={EXTRA_DOMAINS[id] ?? null} size={17} alt={`${id} logo`}>
-        {extra(17)}
-      </LogoLinkOverlay>
-    );
-  }
+  if (extra) return extra(17);
   return <FrameworkMark id={id as FrameworkId} size={17} />;
 }
 

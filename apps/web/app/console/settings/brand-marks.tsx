@@ -179,25 +179,22 @@ export function BrandMark({
       className={cn("relative grid shrink-0 place-items-center overflow-hidden", frame)}
       style={{ color: c }}
     >
-      {useLogoLink ? (
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        {glyph}
+      </span>
+      {useLogoLink && (
         <>
-          <span aria-hidden className="absolute inset-0 grid place-items-center">
-            {glyph}
-          </span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
             alt={`${name} logo`}
             loading="lazy"
-            className="relative object-contain"
-            style={{ width: glyphSize, height: glyphSize }}
+            className="absolute inset-0 h-full w-full object-cover"
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
           />
         </>
-      ) : (
-        glyph
       )}
     </span>
   );
