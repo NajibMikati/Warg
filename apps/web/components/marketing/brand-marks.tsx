@@ -122,27 +122,35 @@ const FRAMEWORK_DOMAINS: Record<FrameworkId, string | null> = {
 };
 
 /*
- * External framework logos come from Context.dev Logo Link when
- * NEXT_PUBLIC_LOGOLINK_KEY is set, the same source as the console connector
- * marks. The bundled monochrome mark stays underneath as a graceful fallback if
- * the image fails or the key is unset, so the strip never breaks. Note: Logo
- * Link returns FULL-COLOR logos, so enabling the key turns this strip from
- * monochrome to color.
+ * Shared Logo Link overlay. When NEXT_PUBLIC_LOGOLINK_KEY is set and a domain is
+ * given, it layers the live full-color Context.dev CDN logo over the bundled
+ * fallback mark; if the key is unset or the image fails, the bundled mark shows
+ * through untouched, so a surface never breaks. This is the single source every
+ * external logo on the site routes through (framework strip, integrations grid,
+ * docs, how-it-works model marks).
  */
-export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: number }) {
-  const bundled = <BundledMark id={id} size={size} />;
-  const domain = FRAMEWORK_DOMAINS[id];
+export function LogoLinkOverlay({
+  domain,
+  size,
+  alt,
+  children,
+}: {
+  domain: string | null;
+  size: number;
+  alt: string;
+  children: React.ReactNode;
+}) {
   const logoLinkId = process.env.NEXT_PUBLIC_LOGOLINK_KEY;
-  if (!domain || !logoLinkId) return bundled;
+  if (!domain || !logoLinkId) return <>{children}</>;
   return (
     <span className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
       <span aria-hidden className="absolute inset-0 grid place-items-center">
-        {bundled}
+        {children}
       </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
-        alt={`${id} logo`}
+        alt={alt}
         loading="lazy"
         className="relative object-contain"
         style={{ width: size, height: size }}
@@ -151,5 +159,21 @@ export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: numbe
         }}
       />
     </span>
+  );
+}
+
+/*
+ * External framework logos come from Context.dev Logo Link when
+ * NEXT_PUBLIC_LOGOLINK_KEY is set, the same source as the console connector
+ * marks. The bundled monochrome mark stays underneath as a graceful fallback if
+ * the image fails or the key is unset, so the strip never breaks. Note: Logo
+ * Link returns FULL-COLOR logos, so enabling the key turns this strip from
+ * monochrome to color.
+ */
+export function FrameworkMark({ id, size = 22 }: { id: FrameworkId; size?: number }) {
+  return (
+    <LogoLinkOverlay domain={FRAMEWORK_DOMAINS[id]} size={size} alt={`${id} logo`}>
+      <BundledMark id={id} size={size} />
+    </LogoLinkOverlay>
   );
 }

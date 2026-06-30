@@ -2,15 +2,18 @@
 
 /*
  * ConnectorLogo - one uniform logo tile used everywhere on the integrations
- * surface (hero, featured, grid, per-connector pages). Marks are real vector
- * logos (Simple Icons / official brand SVGs via the shared BRAND registry), so
- * they stay razor-sharp at any size, never blurry raster. One treatment: a
- * white rounded-square tile with a hairline ring, the brand's own mark centered,
- * same optical glyph ratio at every size. Pass `size` in px; the radius and
- * glyph scale with it so a row of tiles reads as one calm system.
+ * surface (hero, featured, grid, per-connector pages). External marks come from
+ * Context.dev Logo Link (the same source as the console connector marks) when
+ * NEXT_PUBLIC_LOGOLINK_KEY is set, with the bundled Simple Icon / official brand
+ * SVG kept UNDERNEATH as a razor-sharp fallback if the image fails or the key is
+ * unset. One treatment: a white rounded-square tile with a hairline ring, the
+ * brand's own mark centered, same optical glyph ratio at every size. Pass `size`
+ * in px; the radius and glyph scale with it so a row of tiles reads as one calm
+ * system.
  */
 
-import { BRAND } from "@/app/console/settings/brand-marks";
+import { BRAND, logoDomainFor } from "@/app/console/settings/brand-marks";
+import { LogoLinkOverlay } from "@/components/marketing/brand-marks";
 import { cn } from "@/lib/utils";
 
 export function ConnectorLogo({
@@ -29,6 +32,16 @@ export function ConnectorLogo({
   const glyph = Math.round(size * 0.5);
   const radius = Math.round(size * 0.27);
 
+  const bundled = Logo ? (
+    <Logo size={glyph} color={color} />
+  ) : Icon ? (
+    <Icon size={glyph} color={color} />
+  ) : (
+    <span className="font-semibold leading-none" style={{ color, fontSize: glyph - 4 }}>
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+
   return (
     <span
       className={cn(
@@ -38,15 +51,9 @@ export function ConnectorLogo({
       )}
       style={{ width: size, height: size, borderRadius: radius, color }}
     >
-      {Logo ? (
-        <Logo size={glyph} color={color} />
-      ) : Icon ? (
-        <Icon size={glyph} color={color} />
-      ) : (
-        <span className="font-semibold leading-none" style={{ color, fontSize: glyph - 4 }}>
-          {name.charAt(0).toUpperCase()}
-        </span>
-      )}
+      <LogoLinkOverlay domain={logoDomainFor(name)} size={glyph} alt={`${name} logo`}>
+        {bundled}
+      </LogoLinkOverlay>
     </span>
   );
 }

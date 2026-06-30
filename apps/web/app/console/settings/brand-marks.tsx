@@ -114,7 +114,7 @@ const LOGO_DOMAIN_OVERRIDES: Record<string, string | null> = {
 };
 
 /** The domain Logo Link should fetch for a brand name, or null to skip it. */
-function logoDomainFor(name: string): string | null {
+export function logoDomainFor(name: string): string | null {
   if (name in LOGO_DOMAIN_OVERRIDES) return LOGO_DOMAIN_OVERRIDES[name];
   const slug = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   return slug ? `${slug}.com` : null;
