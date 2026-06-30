@@ -1,4 +1,35 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createMDX } from "fumadocs-mdx/next";
+
+/*
+ * Single source of truth for env vars: load the MONOREPO-ROOT .env (the one you
+ * paste keys into) into process.env before the app compiles, so a key pasted
+ * once in the root .env reaches the web app, no separate apps/web/.env.local
+ * needed. Dependency-free parser; existing process.env (e.g. the Vercel
+ * dashboard at build time) always wins, and Next still also reads apps/web/.env*.
+ */
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+for (const file of [".env", ".env.local"]) {
+  try {
+    const raw = fs.readFileSync(path.join(repoRoot, file), "utf8");
+    for (const line of raw.split("\n")) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+      if (!m || process.env[m[1]] !== undefined) continue;
+      let val = m[2].trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      process.env[m[1]] = val;
+    }
+  } catch {
+    /* no root env file at this path; fine */
+  }
+}
 
 /*
  * Docs are migrating to their own zone (apps/docs) on Composio's exact stack
