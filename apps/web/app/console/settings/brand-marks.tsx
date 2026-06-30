@@ -95,12 +95,44 @@ export const BRAND: Record<string, Brand> = {
 };
 
 /*
+ * Logo Link (Context.dev) is the source for external brand logos. Most domains
+ * derive from the brand name (slug + ".com"); these are the exceptions, either a
+ * non-".com" domain, or `null` to skip Logo Link where the bundled mark reads
+ * better (Google sub-brands resolve to the generic Google logo by domain).
+ */
+const LOGO_DOMAIN_OVERRIDES: Record<string, string | null> = {
+  Postgres: "postgresql.org",
+  Linear: "linear.app",
+  Sentry: "sentry.io",
+  Notion: "notion.so",
+  AWS: "aws.amazon.com",
+  Jira: "atlassian.com",
+  Datadog: "datadoghq.com",
+  QuickBooks: "quickbooks.intuit.com",
+  "Google Sheets": null,
+  Gmail: null,
+};
+
+/** The domain Logo Link should fetch for a brand name, or null to skip it. */
+function logoDomainFor(name: string): string | null {
+  if (name in LOGO_DOMAIN_OVERRIDES) return LOGO_DOMAIN_OVERRIDES[name];
+  const slug = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return slug ? `${slug}.com` : null;
+}
+
+/*
  * An app-icon tile. Two framings:
  *   • "sm" / "md", the white app-icon tile (used inside drawers).
  *   • "card", the catalog-grid frame: an identical 32px hairline square
  *                   (8px radius, no shadow), same optical glyph size for every
  *                   connector, so a grid of brands reads as one calm system
  *                   rather than a ransom note of mismatched logos.
+ *
+ * External brand logos come from Context.dev Logo Link: when
+ * NEXT_PUBLIC_LOGOLINK_KEY is set and the brand has a domain, the live CDN logo
+ * is embedded as an <img>, with the bundled Simple Icon / official mark kept
+ * UNDERNEATH as a graceful fallback if the image fails. Internal glyph marks
+ * (the SDK / MCP / webhook tiles, which pass `icon`) never use Logo Link.
  */
 export function BrandMark({
   name,
@@ -120,43 +152,52 @@ export function BrandMark({
   const Icon = icon ?? brand?.icon;
   const c = color ?? brand?.color ?? "#6B7280";
 
-  if (size === "card") {
-    return (
-      <span
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-card"
-        style={{ color: c }}
-      >
-        {Logo ? (
-          <Logo size={16} color={c} />
-        ) : Icon ? (
-          <Icon size={16} color={c} />
-        ) : (
-          <span className="font-semibold leading-none" style={{ color: c, fontSize: 13 }}>
-            {name.charAt(0).toUpperCase()}
-          </span>
-        )}
-      </span>
-    );
-  }
+  const logoLinkId = process.env.NEXT_PUBLIC_LOGOLINK_KEY;
+  const domain = !icon ? logoDomainFor(name) : null;
+  const useLogoLink = Boolean(domain && logoLinkId);
 
-  const tile = size === "sm" ? "h-7 w-7 rounded-[7px]" : "h-9 w-9 rounded-[9px]";
-  const glyph = size === "sm" ? 15 : 19;
+  const glyphSize = size === "card" ? 16 : size === "sm" ? 15 : 19;
+  const glyph = Logo ? (
+    <Logo size={glyphSize} color={c} />
+  ) : Icon ? (
+    <Icon size={glyphSize} color={c} />
+  ) : (
+    <span className="font-semibold leading-none" style={{ color: c, fontSize: glyphSize - 4 }}>
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+
+  const frame =
+    size === "card"
+      ? "h-8 w-8 rounded-lg border border-border bg-card"
+      : size === "sm"
+        ? "h-7 w-7 rounded-[7px] bg-white shadow-sm ring-1 ring-black/[0.06]"
+        : "h-9 w-9 rounded-[9px] bg-white shadow-sm ring-1 ring-black/[0.06]";
+
   return (
     <span
-      className={cn(
-        "grid shrink-0 place-items-center bg-white shadow-sm ring-1 ring-black/[0.06]",
-        tile,
-      )}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden", frame)}
       style={{ color: c }}
     >
-      {Logo ? (
-        <Logo size={glyph} color={c} />
-      ) : Icon ? (
-        <Icon size={glyph} color={c} />
+      {useLogoLink ? (
+        <>
+          <span aria-hidden className="absolute inset-0 grid place-items-center">
+            {glyph}
+          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`https://logos.context.dev/?publicClientId=${logoLinkId}&domain=${domain}`}
+            alt={`${name} logo`}
+            loading="lazy"
+            className="relative object-contain"
+            style={{ width: glyphSize, height: glyphSize }}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        </>
       ) : (
-        <span className="font-semibold leading-none" style={{ color: c, fontSize: glyph - 4 }}>
-          {name.charAt(0).toUpperCase()}
-        </span>
+        glyph
       )}
     </span>
   );
