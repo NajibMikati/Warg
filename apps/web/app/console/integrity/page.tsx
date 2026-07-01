@@ -268,7 +268,7 @@ function CheckpointsInner() {
             )}
 
             <Link
-              href="/docs/evidence-export"
+              href="/docs/receipts-and-checkpoints"
               className="mt-2 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
             >
               The evidence pack and how to verify it <ArrowSquareOut size={12} />

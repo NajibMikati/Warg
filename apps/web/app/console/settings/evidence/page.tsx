@@ -93,7 +93,7 @@ export default function EvidenceBundlesPage() {
             ties the export to this workspace.
           </p>
           <Link
-            href="/docs/evidence-export"
+            href="/docs/receipts-and-checkpoints"
             className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
           >
             How verification works <ArrowSquareOut size={12} />
