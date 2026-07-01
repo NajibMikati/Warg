@@ -421,10 +421,17 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
   const buckets = useMemo(() => (events ? bucketEvents(events, ACTIVITY_BUCKETS) : []), [events]);
   const max = Math.max(1, ...buckets.map((b) => b.count));
   const total = buckets.reduce((n, b) => n + b.count, 0);
+  const nonEmpty = buckets.filter((b) => b.count > 0).length;
   const active = hover != null ? buckets[hover] : null;
-  // Too few events to read as a trend: a lone tall bar beside flat dashes looks
-  // broken. Render a calm baseline instead and say plainly that data is thin.
-  const sparse = total > 0 && total < 12;
+  // A trend needs spread. Two shapes read as "broken" rather than informative:
+  //   • too few events (a handful of stubs), or
+  //   • a degenerate distribution where the whole window is crammed into one or
+  //     two buckets (a lone tall bar beside flat dashes — a historical burst).
+  // In both cases render a calm baseline and state the count plainly instead.
+  const maxShare = total > 0 ? max / total : 0;
+  const thin = total > 0 && total < 12;
+  const degenerate = total >= 12 && (nonEmpty <= 2 || maxShare > 0.6);
+  const sparse = thin || degenerate;
 
   return (
     <section className="flex flex-col gap-2.5">
@@ -451,7 +458,9 @@ function ActivityChart({ events }: { events: AgentEvent[] | null }) {
               ))}
             </div>
             <span className="text-[12.5px] text-muted">
-              Collecting events… {fmtInt(total)} so far
+              {thin
+                ? `Collecting events… ${fmtInt(total)} so far`
+                : `${fmtInt(total)} events, clustered in a short window`}
             </span>
           </div>
         ) : (
