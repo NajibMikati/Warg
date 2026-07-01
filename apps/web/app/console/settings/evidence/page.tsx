@@ -9,7 +9,6 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ArrowSquareOut, DownloadSimple } from "@phosphor-icons/react";
 import {
   PageHeader,
@@ -92,12 +91,12 @@ export default function EvidenceBundlesPage() {
             Recipients can confirm the chain is intact and unaltered offline. The signed manifest
             ties the export to this workspace.
           </p>
-          <Link
+          <a
             href="/docs/receipts-and-checkpoints"
             className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
           >
             How verification works <ArrowSquareOut size={12} />
-          </Link>
+          </a>
         </SettingsCard>
       </ScaffoldSection>
 

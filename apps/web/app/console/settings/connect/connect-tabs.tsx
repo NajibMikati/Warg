@@ -13,7 +13,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { ArrowRight, Warning, X, Plus, CaretUpDown, MagnifyingGlass, Check } from "@phosphor-icons/react";
 import { Sheet, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -736,12 +735,12 @@ const issueRefund = t.wrap(refund, {
             liveLabel="First action received"
             onReceived={onReceived}
           />
-          <Link
+          <a
             href="/docs/sdk"
             className="inline-flex w-fit items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
           >
             SDK quickstart <ArrowRight size={12} />
-          </Link>
+          </a>
         </div>
       </FlowStep>
     </StepFlow>

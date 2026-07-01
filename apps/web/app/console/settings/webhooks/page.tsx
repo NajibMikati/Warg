@@ -9,7 +9,6 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ArrowSquareOut, Plus } from "@phosphor-icons/react";
 import {
   PageHeader,
@@ -106,12 +105,12 @@ export default function WebhooksPage() {
             matches, it falls back to this webhook. The body carries the original action and the
             captured prior state so your service can compute the inverse.
           </p>
-          <Link
+          <a
             href="/docs/reversibility"
             className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
           >
             Executed vs recorded compensation <ArrowSquareOut size={12} />
-          </Link>
+          </a>
         </SettingsCard>
       </ScaffoldSection>
 

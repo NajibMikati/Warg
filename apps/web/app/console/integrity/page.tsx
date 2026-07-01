@@ -18,7 +18,6 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowSquareOut, ArrowsClockwise, DownloadSimple, SealCheck } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -267,12 +266,12 @@ function CheckpointsInner() {
               </ListView>
             )}
 
-            <Link
+            <a
               href="/docs/receipts-and-checkpoints"
               className="mt-2 inline-flex w-fit items-center gap-1 text-[12px] text-accent underline-offset-2 hover:underline"
             >
               The evidence pack and how to verify it <ArrowSquareOut size={12} />
-            </Link>
+            </a>
           </section>
         </div>
       </div>

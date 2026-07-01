@@ -444,12 +444,12 @@ function McpUniversalCard() {
         >
           Set up MCP server <ArrowRight size={13} />
         </Link>
-        <Link
+        <a
           href="/docs/mcp"
           className="inline-flex items-center gap-1 px-1 text-[13px] text-muted underline-offset-2 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground hover:underline"
         >
           How it works
-        </Link>
+        </a>
       </div>
     </div>
   );
@@ -748,12 +748,12 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
               automatically.
             </p>
           )}
-          <Link
+          <a
             href="/docs/reversibility"
             className="mt-3 inline-flex w-fit items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
           >
             Executed vs recorded compensation <ArrowSquareOut size={12} />
-          </Link>
+          </a>
         </div>
       </SheetContent>
     </Sheet>
@@ -1080,12 +1080,12 @@ function SlackDrawer({
                 deployment.
               </li>
             </ol>
-            <Link
+            <a
               href="/docs/approvals"
               className="mt-2 inline-flex items-center gap-1 text-[13px] text-accent underline-offset-2 hover:underline"
             >
               Deciding from Slack <ArrowSquareOut size={12} />
-            </Link>
+            </a>
           </div>
 
           {existing && (
@@ -1485,7 +1485,7 @@ function DrawerFooter({
 }
 
 const drawerInput =
-  "ui-tap mt-1.5 h-9 w-full rounded-lg border border-border bg-background px-2.5 font-mono text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+  "ui-tap mt-1.5 h-9 w-full rounded-control border border-border bg-inset px-2.5 font-mono text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25";
 
 const drawerGhostBtn =
   "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50";

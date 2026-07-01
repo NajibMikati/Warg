@@ -662,11 +662,13 @@ function GetConnectedCard({
   href: string;
   cta: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-start gap-3 rounded-md px-2 py-3 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
-    >
+  // /docs is a separate Next zone: use a plain anchor so we don't try to
+  // RSC-prefetch across zones (which 404s the docs app's chunks).
+  const crossZone = href.startsWith("/docs");
+  const cardClass =
+    "group flex items-start gap-3 rounded-md px-2 py-3 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]";
+  const body = (
+    <>
       <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-foreground/[0.05] text-secondary transition-colors duration-150 group-hover:text-foreground">
         {icon}
       </span>
@@ -678,6 +680,15 @@ function GetConnectedCard({
           <ArrowUpRight size={14} />
         </span>
       </span>
+    </>
+  );
+  return crossZone ? (
+    <a href={href} className={cardClass}>
+      {body}
+    </a>
+  ) : (
+    <Link href={href} className={cardClass}>
+      {body}
     </Link>
   );
 }
