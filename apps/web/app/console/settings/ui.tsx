@@ -16,9 +16,15 @@ export function PageHeader({
 }) {
   return (
     <div>
-      <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-foreground">{title}</h1>
-      {description && <p className="mt-1 text-pretty text-[13px] text-muted">{description}</p>}
-      <hr className="mt-6 h-px border-0 bg-border" />
+      <h1 className="text-[21px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">
+        {title}
+      </h1>
+      {description && (
+        <p className="mt-2 max-w-[60ch] text-pretty text-[13.5px] leading-relaxed text-muted">
+          {description}
+        </p>
+      )}
+      <hr className="mt-6 h-px border-0 bg-border/75" />
     </div>
   );
 }
@@ -30,7 +36,7 @@ export function PageHeader({
 
 /** The page frame: a centered ~720px column. Holds PageHeader + sections. */
 export function ScaffoldContainer({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[720px] px-6 py-8">{children}</div>;
+  return <div className="mx-auto w-full max-w-[720px] px-8 py-10">{children}</div>;
 }
 
 /**
@@ -48,10 +54,10 @@ export function ScaffoldSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-9 first:mt-7">
-      <div className="mb-2.5">
-        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
-        <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>
+    <section className="mt-11 first:mt-8">
+      <div className="mb-3">
+        <h2 className="text-[14px] font-semibold tracking-[-0.012em] text-foreground">{title}</h2>
+        <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>
     </section>
@@ -69,7 +75,7 @@ export function SettingsCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card">
+    <div className="rounded-surface border border-border bg-card">
       <div className={mode === "list" ? "divide-y divide-border/70" : "flex flex-col gap-3.5 p-4"}>
         {children}
       </div>
@@ -93,15 +99,15 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-9 first:mt-7">
-      <div className="mb-2.5">
-        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
-        {description && <p className="mt-1 text-pretty text-[12.5px] leading-relaxed text-muted">{description}</p>}
+    <section className="mt-11 first:mt-8">
+      <div className="mb-3">
+        <h2 className="text-[14px] font-semibold tracking-[-0.012em] text-foreground">{title}</h2>
+        {description && <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>}
       </div>
       {mode === "bare" ? (
         <div className="flex flex-col gap-3">{children}</div>
       ) : (
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-surface border border-border bg-card">
           <div className={mode === "list" ? "divide-y divide-border/70" : "flex flex-col gap-3.5 p-4"}>
             {children}
           </div>

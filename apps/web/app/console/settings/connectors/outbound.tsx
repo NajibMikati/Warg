@@ -241,9 +241,9 @@ export function OutboundConnectors() {
   });
   const connectedCount = available.filter(isConnected).length;
 
-  /* One configurable connector tile. Closes over the connect/disconnect actions
-   * and the drawer state, so the card knows how to act on click. */
-  const renderConnectorCard = (card: CatalogCard, i: number) => {
+  /* One configurable connector row. Closes over the connect/disconnect actions
+   * and the drawer state, so the row knows how to act on click. */
+  const renderConnectorRow = (card: CatalogCard, i: number) => {
     const connected = isConnected(card);
     const oauth = Boolean(card.oauth) && Boolean(card.connectorId);
     const rec = connectorRecord(card);
@@ -286,13 +286,12 @@ export function OutboundConnectors() {
       onAction = () => setDrawer(card.drawer!);
     }
     return (
-      <ConnectorCard
+      <ConnectorRow
         key={card.name}
         index={i}
         mark={markFor(card)}
         name={card.name}
         description={card.description}
-        labels={card.labels}
         status={connected ? "connected" : "available"}
         identity={connected ? connectedIdentity(card, rec, runtimes, endpoint) : undefined}
         connectedAt={connected ? rec?.updated_at : undefined}
@@ -321,27 +320,31 @@ export function OutboundConnectors() {
 
       <McpUniversalCard />
 
-      <div className="mt-9">
+      <div className="mt-11">
         <CatalogHeading
           title="Available now"
           hint={connectedCount > 0 ? `${connectedCount} connected` : `${available.length} ready`}
           description="Native connectors that execute the inverse with your own credentials, plus the SDK and webhook arms."
         />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {available.map((card, i) => renderConnectorCard(card, i))}
+        <div className="overflow-hidden rounded-surface border border-border bg-card">
+          <div className="divide-y divide-border/70">
+            {available.map((card, i) => renderConnectorRow(card, i))}
+          </div>
         </div>
       </div>
 
-      <div className="mt-9">
+      <div className="mt-11">
         <CatalogHeading
           title="On the roadmap"
           hint={`${roadmap.length}`}
           description="Captured and governed today through the universal MCP proxy above. Native one-click execution lands per connector."
         />
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {roadmap.map((card) => (
-            <RoadmapChip key={card.name} name={card.name} />
-          ))}
+        <div className="overflow-hidden rounded-surface border border-border bg-card">
+          <div className="divide-y divide-border/70">
+            {roadmap.map((card, i) => (
+              <RoadmapRow key={card.name} name={card.name} index={i} />
+            ))}
+          </div>
         </div>
       </div>
 
@@ -470,7 +473,7 @@ function CatalogHeading({
   return (
     <div className="mb-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">{title}</h3>
+        <h3 className="text-[14px] font-semibold tracking-[-0.012em] text-foreground">{title}</h3>
         {hint && <span className="shrink-0 text-[12px] tabular-nums text-faint">{hint}</span>}
       </div>
       {description && (
@@ -480,14 +483,18 @@ function CatalogHeading({
   );
 }
 
-/* A roadmap connector: just its real logo + name in a quiet chip. No button, no
- * capability claims, so the roadmap reads as a calm, scannable grid that is
- * clearly secondary to the connectors that work today. */
-function RoadmapChip({ name }: { name: string }) {
+/* A roadmap connector row: its real logo + name + a quiet "Coming soon" on the
+ * right. No button, no capability claims, so the roadmap reads as a calm,
+ * scannable list clearly secondary to the connectors that work today. */
+function RoadmapRow({ name, index }: { name: string; index: number }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+    <div
+      className="ui-row-in flex min-h-[52px] items-center gap-3 px-4 py-2"
+      style={{ ["--row-i" as string]: Math.min(index, 8) }}
+    >
       <BrandMark name={name} size="card" />
       <span className="min-w-0 flex-1 truncate text-[13px] text-secondary">{name}</span>
+      <span className="shrink-0 text-[12px] text-faint">Coming soon</span>
     </div>
   );
 }
@@ -506,12 +513,16 @@ function CapabilityChip({ label }: { label: string }) {
 type ManageItem = { label: string; onClick: () => void; danger?: boolean; confirm?: boolean };
 type ManageMenu = { onManage?: () => void; items?: ManageItem[] };
 
-function ConnectorCard({
+/* One connector as a Linear-style list row: logo tile + name/description on the
+ * left, its action (Connect / Use API key / Manage) on the right, hairline
+ * dividers between rows. Connected rows show the acting identity + a verified dot;
+ * the whole row lifts on hover. No per-item box — the card around the list holds
+ * the one border (PRIMITIVES §11). */
+function ConnectorRow({
   index,
   mark,
   name,
   description,
-  labels,
   status,
   identity,
   connectedAt,
@@ -524,7 +535,6 @@ function ConnectorCard({
   mark?: React.ReactNode;
   name: string;
   description: string;
-  labels?: string[];
   status: ConnectorStatus;
   identity?: string;
   connectedAt?: string;
@@ -533,72 +543,52 @@ function ConnectorCard({
   secondary?: { label: string; onClick: () => void };
   manage?: ManageMenu;
 }) {
-  const soon = status === "soon";
   const connected = status === "connected";
   return (
     <div
-      className={cn(
-        "ui-tap ui-row-in flex flex-col rounded-xl border border-border bg-card p-4",
-        !soon && "[@media(hover:hover)and(pointer:fine)]:hover:border-border-strong",
-        soon && "opacity-[0.82]",
-      )}
+      className="ui-tap ui-row-in group flex min-h-[60px] items-center gap-3 px-4 py-2.5 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.02]"
       style={{ ["--row-i" as string]: Math.min(index ?? 0, 8) }}
     >
-      <div className="flex items-start justify-between gap-2">
-        {mark ?? <BrandMark name={name} size="card" />}
+      <span className="shrink-0">{mark ?? <BrandMark name={name} size="card" />}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-medium text-foreground">{name}</span>
+          {connected && <StatusDot tone="verified" />}
+        </div>
+        {connected ? (
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[12.5px] text-muted">
+            {identity ? (
+              <span className="truncate font-mono text-secondary">{identity}</span>
+            ) : (
+              "Connected"
+            )}
+            {connectedAt && <span className="shrink-0 text-faint">· {relTime(connectedAt)}</span>}
+          </p>
+        ) : (
+          <p className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted">{description}</p>
+        )}
       </div>
-      <span className="mt-3 truncate text-[13px] font-medium text-foreground">{name}</span>
-      {connected ? (
-        <div className="mt-1.5 flex min-h-[36px] flex-col gap-0.5">
-          <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
-            <StatusDot tone="verified" />
-            {identity ? <span className="truncate font-mono text-secondary">{identity}</span> : "Connected"}
-          </span>
-          {connectedAt && (
-            <span className="font-mono text-[11px] tabular-nums text-muted">
-              connected {relTime(connectedAt)}
-            </span>
-          )}
-        </div>
-      ) : (
-        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] leading-relaxed text-muted">
-          {description}
-        </p>
-      )}
-      {!connected && !soon && labels && labels.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {labels.map((l) => (
-            <CapabilityChip key={l} label={l} />
-          ))}
-        </div>
-      )}
-      {/* Action row, pinned to the bottom so every tile's button sits on the same
-       * baseline regardless of how many capability chips a card carries. */}
-      <div className="mt-auto flex items-center gap-2 pt-3.5">
-        {soon ? (
-          <span className="inline-flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-border text-[13px] font-medium text-faint">
-            Coming soon
-          </span>
-        ) : connected ? (
+      <div className="flex shrink-0 items-center gap-1">
+        {connected ? (
           <ManageControl name={name} manage={manage} />
         ) : (
           <>
-            <button
-              type="button"
-              onClick={onAction}
-              className="ui-press inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              {primaryLabel ?? "Connect"}
-            </button>
             {secondary && (
               <button
                 type="button"
                 onClick={secondary.onClick}
-                className="ui-tap inline-flex h-8 shrink-0 items-center rounded-lg px-2.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="ui-tap hidden h-8 items-center rounded-control px-2.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 sm:inline-flex"
               >
                 {secondary.label}
               </button>
             )}
+            <button
+              type="button"
+              onClick={onAction}
+              className="ui-press inline-flex h-8 items-center rounded-control border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+            >
+              {primaryLabel ?? "Connect"}
+            </button>
           </>
         )}
       </div>
