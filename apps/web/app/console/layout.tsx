@@ -607,21 +607,18 @@ function RailApprovals({ active, expanded }: { active: boolean; expanded: boolea
   );
 }
 
+/* Grouped like Linear: workspace-level settings lead (General first), personal
+ * preferences sit under "Account", and people/plan under "Team". "General" is
+ * workspace identity, so it belongs with the workspace — not mixed into the
+ * personal Account group. */
 const SETTINGS_GROUPS: {
   label: string;
   items: { href: string; label: string; exact?: boolean; soon?: boolean }[];
 }[] = [
   {
-    label: "Account",
-    items: [
-      { href: "/console/settings", label: "General", exact: true },
-      { href: "/console/settings/appearance", label: "Appearance" },
-      { href: "/console/settings/notifications", label: "Notifications", soon: true },
-    ],
-  },
-  {
     label: "Workspace",
     items: [
+      { href: "/console/settings", label: "General", exact: true },
       { href: "/console/settings/connect", label: "Connect agents" },
       { href: "/console/settings/connectors", label: "Integrations" },
       { href: "/console/settings/agents", label: "AI & Agents" },
@@ -630,6 +627,13 @@ const SETTINGS_GROUPS: {
       { href: "/console/settings/security", label: "Security" },
       { href: "/console/settings/evidence", label: "Evidence bundles" },
       { href: "/console/settings/audit", label: "Audit log", soon: true },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { href: "/console/settings/appearance", label: "Appearance" },
+      { href: "/console/settings/notifications", label: "Notifications", soon: true },
     ],
   },
   {
