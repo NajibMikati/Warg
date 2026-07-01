@@ -61,29 +61,31 @@ export default function GeneralPage() {
           }
         >
           <Row label="Workspace icon">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <WorkspaceAvatar
                 name={name || workspace.name}
                 icon={icon}
-                className="h-10 w-10 text-[20px]"
+                className="h-9 w-9 text-[19px] ring-1 ring-inset ring-border"
               />
-              <Input
+              <input
                 value={icon}
                 onChange={(e) => setIconValue(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && save()}
                 maxLength={4}
                 placeholder="🧵"
                 aria-label="Workspace icon (emoji)"
-                className="w-16 px-0 text-center text-[18px]"
+                className="ui-tap h-9 w-14 rounded-control bg-inset text-center text-[17px] text-foreground outline-none placeholder:text-faint focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25"
               />
-              {icon.trim() && (
+              {icon.trim() ? (
                 <button
                   type="button"
                   onClick={() => setIconValue("")}
-                  className="text-[12.5px] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+                  className="ui-tap h-9 rounded-control px-2 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/25"
                 >
                   Remove
                 </button>
+              ) : (
+                <span className="text-[12.5px] text-faint">Emoji</span>
               )}
             </div>
           </Row>
