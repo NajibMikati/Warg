@@ -20,7 +20,6 @@ import {
   DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
-import { WorkspaceAvatar } from "@/components/workspace-switcher";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function GeneralPage() {
@@ -62,30 +61,33 @@ export default function GeneralPage() {
         >
           <Row label="Workspace icon">
             <div className="flex items-center gap-2.5">
-              <WorkspaceAvatar
-                name={name || workspace.name}
-                icon={icon}
-                className="h-9 w-9 text-[19px] ring-1 ring-inset ring-border"
-              />
-              <input
-                value={icon}
-                onChange={(e) => setIconValue(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && save()}
-                maxLength={4}
-                placeholder="🧵"
-                aria-label="Workspace icon (emoji)"
-                className="ui-tap h-9 w-14 rounded-control bg-inset text-center text-[17px] text-foreground outline-none placeholder:text-faint focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25"
-              />
+              {/* One tile that IS the control: type an emoji, or see the initial
+                  as a ghost until you do. No separate preview to contradict it. */}
+              <div className="relative h-10 w-10 shrink-0">
+                <input
+                  value={icon}
+                  onChange={(e) => setIconValue(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && save()}
+                  maxLength={4}
+                  aria-label="Workspace icon (emoji)"
+                  className="ui-tap peer h-10 w-10 rounded-control bg-inset text-center text-[20px] leading-none text-foreground caret-accent outline-none focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/30"
+                />
+                {!icon.trim() && (
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center text-[15px] font-semibold text-secondary transition-opacity duration-150 peer-focus-visible:opacity-0">
+                    {(name || workspace.name).slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+              </div>
               {icon.trim() ? (
                 <button
                   type="button"
                   onClick={() => setIconValue("")}
-                  className="ui-tap h-9 rounded-control px-2 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/25"
+                  className="ui-tap h-8 rounded-control px-2 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/25"
                 >
                   Remove
                 </button>
               ) : (
-                <span className="text-[12.5px] text-faint">Emoji</span>
+                <span className="text-[12.5px] text-faint">Type an emoji</span>
               )}
             </div>
           </Row>
