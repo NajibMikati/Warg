@@ -90,7 +90,9 @@ export default function OverviewPage() {
           cache: "no-store",
         }),
         fetch(`/api/approvals?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
-        fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}`, { cache: "no-store" }),
+        // 30d so the headline Spend reflects real usage (matches the Costs page);
+        // a bare /api/costs defaults to 24h and reads $0.00 whenever today is quiet.
+        fetch(`/api/costs?account_id=${encodeURIComponent(ACCOUNT)}&range=30d`, { cache: "no-store" }),
       ]);
       const agentsData = await agentsRes.json();
       const todayData = await todayRes.json();
@@ -222,7 +224,13 @@ export default function OverviewPage() {
               <Stat
                 label="Spend"
                 value={metrics ? fmtUsd(metrics.spendUsd) : ""}
-                sub={metrics ? `${fmtInt(metrics.modelCalls)} model calls` : undefined}
+                sub={
+                  metrics
+                    ? metrics.modelCalls > 0
+                      ? `${fmtInt(metrics.modelCalls)} calls · 30d`
+                      : "no spend in 30d"
+                    : undefined
+                }
                 href="/console/monitor/costs"
                 loading={loading}
               />
