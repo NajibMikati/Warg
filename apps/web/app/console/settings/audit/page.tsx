@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ListMagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
-import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, StateRow } from "../ui";
+import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, StateRow, ReservedPanel } from "../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +22,10 @@ export default function AuditLogPage() {
         title="Settings changes"
         description="Who changed workspace settings, and when. This trail is not recorded yet, it arrives with the Members + roles pass so each change can be attributed to a person."
       >
-        <div className="rounded-xl border border-border bg-card">
-          <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-border text-faint">
-              <ListMagnifyingGlass size={20} />
-            </span>
-            <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-            <p className="max-w-sm text-pretty text-[12.5px] leading-relaxed text-muted">
-              Settings changes will be attributed and listed here once members and roles land.
-            </p>
-          </div>
-        </div>
+        <ReservedPanel
+          icon={<ListMagnifyingGlass size={20} />}
+          note="Settings changes will be attributed and listed here once members and roles land."
+        />
       </ScaffoldSection>
 
       <ScaffoldSection

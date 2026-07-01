@@ -640,8 +640,37 @@ export function Switch({
   );
 }
 
-/** "Coming soon" stub: a page header above one quiet card. Used by the reserved
- *  settings routes (Members, Audit log, Notifications) that have no data yet. */
+/** A composed reserved/empty panel: a recessed icon chip, a quiet status pill,
+ *  and one explanatory line. The single treatment for every "not built yet"
+ *  surface (reserved routes, reserved sections) so they read intentional, not
+ *  like an unfinished box. */
+export function ReservedPanel({
+  icon,
+  label = "Coming soon",
+  note,
+}: {
+  icon: React.ReactNode;
+  label?: string;
+  note: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-surface border border-border bg-card">
+      <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+        <span className="grid h-12 w-12 place-items-center rounded-surface bg-inset text-muted ring-1 ring-inset ring-border/70">
+          {icon}
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-foreground/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted">
+          <span className="h-1.5 w-1.5 rounded-full bg-pending/70" />
+          {label}
+        </span>
+        <p className="max-w-sm text-pretty text-[13px] leading-relaxed text-muted">{note}</p>
+      </div>
+    </div>
+  );
+}
+
+/** "Coming soon" stub: a page header above one ReservedPanel. Used by the
+ *  reserved settings routes (Members, Audit log, Billing) that have no data yet. */
 export function ComingSoon({
   title,
   description,
@@ -656,16 +685,8 @@ export function ComingSoon({
   return (
     <ScaffoldContainer>
       <PageHeader title={title} description={description} />
-      <div className="mt-7 rounded-xl border border-border bg-card">
-        <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
-          <span className="grid h-10 w-10 place-items-center rounded-xl border border-border text-faint">
-            {icon}
-          </span>
-          <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-          <p className="max-w-sm text-pretty text-[12.5px] leading-relaxed text-muted">
-            {note ?? description}
-          </p>
-        </div>
+      <div className="mt-9">
+        <ReservedPanel icon={icon} note={note ?? description} />
       </div>
     </ScaffoldContainer>
   );

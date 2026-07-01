@@ -5,6 +5,7 @@ import {
   ScaffoldSection,
   StatusChip,
   Switch,
+  ReservedPanel,
 } from "../ui";
 
 /*
@@ -55,10 +56,9 @@ export default function AgentsSettingsPage() {
         title="Skills"
         description="Scoped capabilities the agent may use, querying runs, triaging approvals, explaining a reversal. Each skill is opt-in and audited like any other actor."
       >
-        <ReservedCard
-          icon={<GraduationCap size={18} />}
-          title="Skills arrive with the agent"
-          body="When the agent ships, its skills are configured here, granted, scoped, and revocable per workspace."
+        <ReservedPanel
+          icon={<GraduationCap size={20} />}
+          note="When the agent ships, its skills are configured here, granted, scoped, and revocable per workspace."
         />
       </ScaffoldSection>
 
@@ -66,36 +66,11 @@ export default function AgentsSettingsPage() {
         title="Automations"
         description="Standing instructions that let the agent act on its own within policy, always inside warg's approval + integrity guarantees."
       >
-        <ReservedCard
-          icon={<Lightning size={18} />}
-          title="Automations arrive with the agent"
-          body="Plan-gated. Define when the agent runs unattended and what it's allowed to do without a human in the loop."
+        <ReservedPanel
+          icon={<Lightning size={20} />}
+          note="Plan-gated. Define when the agent runs unattended and what it's allowed to do without a human in the loop."
         />
       </ScaffoldSection>
     </ScaffoldContainer>
-  );
-}
-
-/** A reserved-section placeholder, names what will live here without pretending
- *  it's built (consistent with the rest of the console's authored empty states). */
-function ReservedCard({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-card">
-      <div className="flex flex-col items-center gap-2.5 py-10 text-center">
-        <span className="grid h-10 w-10 place-items-center rounded-lg border border-border text-faint">
-          {icon}
-        </span>
-        <p className="text-[13px] font-medium text-foreground">{title}</p>
-        <p className="max-w-sm text-pretty text-[13px] text-muted">{body}</p>
-      </div>
-    </div>
   );
 }

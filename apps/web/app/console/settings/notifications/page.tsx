@@ -6,7 +6,7 @@ import {
   EnvelopeSimple,
   SlackLogo,
 } from "@phosphor-icons/react/dist/ssr";
-import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, StatusDot } from "../ui";
+import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, StatusDot, ReservedPanel } from "../ui";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -115,17 +115,10 @@ export default function NotificationsPage() {
         title="Personal preferences"
         description="What you're told about, and how often. These arrive with the Members + roles pass so they can be set per person."
       >
-        <div className="rounded-xl border border-border bg-card">
-          <div className="flex flex-col items-center gap-2.5 px-6 py-12 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-border text-faint">
-              <BellSimple size={20} />
-            </span>
-            <p className="text-[13px] font-medium text-foreground">Coming soon</p>
-            <p className="max-w-sm text-pretty text-[12.5px] leading-relaxed text-muted">
-              Per-event preferences and digests will be set here once accounts are tied to people.
-            </p>
-          </div>
-        </div>
+        <ReservedPanel
+          icon={<BellSimple size={20} />}
+          note="Per-event preferences and digests will be set here once accounts are tied to people."
+        />
       </ScaffoldSection>
     </ScaffoldContainer>
   );
