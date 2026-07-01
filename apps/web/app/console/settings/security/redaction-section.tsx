@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, PencilSimple, Trash } from "@phosphor-icons/react";
+import { Plus, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import {
   DETECTOR_INFO,
   BUILTIN_DETECTORS,
@@ -35,6 +35,7 @@ import {
   QuietButton,
   CardFooter,
   EmptyState,
+  PrimaryButton,
 } from "../ui";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 
@@ -210,9 +211,9 @@ function RuleSheet({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-lg text-muted outline-none transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ui-tap grid h-7 w-7 place-items-center rounded-control text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            ×
+            <X size={16} />
           </SheetClose>
         </header>
 
@@ -252,7 +253,7 @@ function RuleSheet({
             />
           </Field>
           {preview && (
-            <div className="mt-2 rounded-lg border border-border bg-background px-3 py-2.5">
+            <div className="mt-2 rounded-control border border-border bg-inset px-3 py-2.5">
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">Result</div>
               <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-secondary">
                 {preview.redacted}
@@ -271,8 +272,7 @@ function RuleSheet({
         </div>
 
         <CardFooter helper={canSave ? undefined : "Name plus a path or pattern is required."}>
-          <button
-            type="button"
+          <PrimaryButton
             disabled={!canSave}
             onClick={() =>
               onSave({
@@ -281,10 +281,9 @@ function RuleSheet({
                 pattern: pattern.trim() || undefined,
               })
             }
-            className="inline-flex h-8 items-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
           >
             Save pattern
-          </button>
+          </PrimaryButton>
         </CardFooter>
       </SheetContent>
     </Sheet>
@@ -292,7 +291,7 @@ function RuleSheet({
 }
 
 const inputCls =
-  "mt-1.5 w-full rounded-lg border border-border bg-card px-3 py-2 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/30";
+  "ui-tap mt-1.5 w-full rounded-control border border-border bg-inset px-3 py-2 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25";
 
 /* A loading state shaped like the detector/pattern rows (44px), so data swaps in
  * with no layout shift. */

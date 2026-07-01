@@ -96,7 +96,7 @@ export function ConnectTabs({
     </>
   );
   if (embedded) return body;
-  return <div className="mx-auto w-full max-w-[680px] px-6 py-8">{body}</div>;
+  return <div className="mx-auto w-full max-w-[720px] px-8 py-10">{body}</div>;
 }
 
 function CaptionedField({ label, value }: { label: string; value: string }) {
@@ -688,7 +688,7 @@ function Field({
 }
 
 const inputCls =
-  "ui-tap h-9 w-full rounded-lg border border-border bg-background px-2.5 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
+  "ui-tap h-9 w-full rounded-control border border-border bg-inset px-2.5 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25";
 
 /* ════════════════════════════ SDK tab ═════════════════════════════════════ */
 

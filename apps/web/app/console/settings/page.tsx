@@ -9,6 +9,8 @@ import {
   SettingsCard,
   CardFooter,
   Row,
+  Input,
+  PrimaryButton,
 } from "./ui";
 import { CopyField } from "./copy";
 import {
@@ -52,14 +54,9 @@ export default function GeneralPage() {
         <SettingsCard
           footer={
             <CardFooter helper={dirty ? "Unsaved changes" : "This name appears on evidence bundles."}>
-              <button
-                type="button"
-                onClick={save}
-                disabled={!dirty}
-                className="ui-press inline-flex h-8 items-center rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-              >
+              <PrimaryButton onClick={save} disabled={!dirty}>
                 Save changes
-              </button>
+              </PrimaryButton>
             </CardFooter>
           }
         >
@@ -70,14 +67,14 @@ export default function GeneralPage() {
                 icon={icon}
                 className="h-10 w-10 text-[20px]"
               />
-              <input
+              <Input
                 value={icon}
                 onChange={(e) => setIconValue(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && save()}
                 maxLength={4}
                 placeholder="🧵"
                 aria-label="Workspace icon (emoji)"
-                className="h-9 w-16 rounded-lg border border-border bg-background text-center text-[18px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+                className="w-16 px-0 text-center text-[18px]"
               />
               {icon.trim() && (
                 <button
@@ -91,12 +88,12 @@ export default function GeneralPage() {
             </div>
           </Row>
           <Row label="Workspace name">
-            <input
+            <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && save()}
               aria-label="Workspace name"
-              className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+              className="max-w-xs"
             />
           </Row>
         </SettingsCard>
@@ -186,13 +183,12 @@ function DeleteWorkspaceDialog({
             This removes the workspace from your console. Recorded evidence stays intact on the
             backend and is never altered. To continue, type the workspace name below.
           </DialogDescription>
-          <input
+          <Input
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             placeholder={name}
             aria-label="Type the workspace name to confirm"
             autoFocus
-            className="h-9 w-full rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none transition-colors duration-150 focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
           />
           <div className="mt-1 flex justify-end gap-2">
             <DialogClose asChild>

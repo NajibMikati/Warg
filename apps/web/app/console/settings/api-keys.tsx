@@ -21,6 +21,8 @@ import {
   EmptyState,
   CodeBlock,
   Stagger,
+  Input,
+  PrimaryButton,
 } from "./ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT } from "@/lib/account";
@@ -196,14 +198,9 @@ export function ApiKeysSection() {
         <SettingsCard
           footer={
             <CardFooter helper="A new key is revealed once on creation.">
-              <button
-                type="button"
-                onClick={onCreate}
-                disabled={busy}
-                className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
-              >
+              <PrimaryButton onClick={onCreate} disabled={busy}>
                 <Plus size={14} weight="bold" /> New key
-              </button>
+              </PrimaryButton>
             </CardFooter>
           }
         >
@@ -212,7 +209,7 @@ export function ApiKeysSection() {
             value={account}
             onChange={(e) => setAccount(e.target.value)}
             aria-label="Account"
-            className="h-9 rounded-lg border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="ui-tap h-9 rounded-control border border-border bg-inset px-2.5 text-[13px] text-foreground outline-none focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25"
           >
             {accounts.length === 0 && <option value={account}>{account}</option>}
             {accounts.map((a) => (
@@ -223,12 +220,12 @@ export function ApiKeysSection() {
           </select>
         </Row>
         <Row label="Label">
-          <input
+          <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Production agents"
             aria-label="Key label"
-            className="h-9 w-full max-w-xs rounded-lg border border-border bg-background px-2.5 text-[13px] outline-none placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="max-w-xs"
           />
         </Row>
         </SettingsCard>

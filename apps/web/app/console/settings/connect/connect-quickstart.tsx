@@ -53,7 +53,7 @@ export function ApiKeyField({
   const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
 
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1 pl-2.5">
+    <div className="flex items-center gap-1 rounded-control border border-border bg-inset p-1 pl-2.5">
       <code className="flex-1 truncate font-mono text-[13px]">{shown}</code>
       <IconBtn
         title={revealed ? "Hide" : "Reveal"}
@@ -276,7 +276,7 @@ export function WorkspaceKeyReference({
   const shown = loading ? "provisioning…" : revealed && rawKey ? rawKey : masked;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1 pl-2.5">
+      <div className="flex items-center gap-1 rounded-control border border-border bg-inset p-1 pl-2.5">
         <code className="flex-1 truncate font-mono text-[13px]">{shown}</code>
         <IconBtn
           title={revealed ? "Hide" : "Reveal"}
@@ -384,7 +384,7 @@ export function ProviderKeyField({
             value={provider}
             onChange={(e) => setProvider(e.target.value as Provider)}
             aria-label="Provider"
-            className="ui-tap h-9 rounded-lg border border-border bg-background px-2 text-[13px] outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            className="ui-tap h-9 rounded-control border border-border bg-inset px-2.5 text-[13px] text-foreground outline-none focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25"
           >
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
@@ -396,13 +396,13 @@ export function ProviderKeyField({
           onChange={(e) => setValue(e.target.value)}
           placeholder={provider === "openai" ? "sk-…" : "sk-ant-…"}
           aria-label="Provider API key"
-          className="ui-tap h-9 flex-1 rounded-lg border border-border bg-background px-2.5 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+          className="ui-tap h-9 flex-1 rounded-control border border-border bg-inset px-2.5 font-mono text-[13px] text-foreground outline-none placeholder:font-sans placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25"
         />
         <button
           type="button"
           onClick={save}
           disabled={saving || !value.trim()}
-          className="ui-press inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+          className="ui-press inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           <Lock size={14} /> Save
         </button>

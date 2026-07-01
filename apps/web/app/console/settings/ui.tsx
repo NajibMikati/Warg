@@ -2,7 +2,7 @@
 
 /* Shared settings primitives, the single-column Stripe/Linear model. See DESIGN.md. */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,8 @@ export function PageHeader({
   title: string;
   description?: string;
 }) {
+  /* No rule under the title — Linear's settings separate the header from the
+   * first section with whitespace, not a hard divider (the divider read boxy). */
   return (
     <div>
       <h1 className="text-[21px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">
@@ -24,7 +26,6 @@ export function PageHeader({
           {description}
         </p>
       )}
-      <hr className="mt-6 h-px border-0 bg-border/75" />
     </div>
   );
 }
@@ -54,7 +55,7 @@ export function ScaffoldSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-11 first:mt-8">
+    <section className="mt-11 first:mt-9">
       <div className="mb-3">
         <h2 className="text-[14px] font-semibold tracking-[-0.012em] text-foreground">{title}</h2>
         <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>
@@ -99,7 +100,7 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-11 first:mt-8">
+    <section className="mt-11 first:mt-9">
       <div className="mb-3">
         <h2 className="text-[14px] font-semibold tracking-[-0.012em] text-foreground">{title}</h2>
         {description && <p className="mt-1 text-pretty text-[13px] leading-relaxed text-muted">{description}</p>}
@@ -551,6 +552,25 @@ export function FlowStep({
     </li>
   );
 }
+
+/* ── Input, the one settings text field ───────────────────────────────────
+ * A recessed inset well (reads tactile against the white card) that lifts to a
+ * white surface with an accent ring on focus. One field style everywhere so the
+ * forms stop drifting into hand-rolled inputs. */
+export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  function Input({ className, ...rest }, ref) {
+    return (
+      <input
+        ref={ref}
+        className={cn(
+          "ui-tap h-9 w-full rounded-control border border-border bg-inset px-2.5 text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25",
+          className,
+        )}
+        {...rest}
+      />
+    );
+  },
+);
 
 /* ── Row, label left, control right (FORM mode) ───────────────────────────*/
 export function Row({ label, children }: { label: string; children: React.ReactNode }) {
