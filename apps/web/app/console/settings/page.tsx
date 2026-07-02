@@ -13,6 +13,7 @@ import {
   PrimaryButton,
 } from "./ui";
 import { CopyField } from "./copy";
+import { workspaceMarkColor } from "@/components/workspace-switcher";
 import {
   Dialog,
   DialogContent,
@@ -61,19 +62,26 @@ export default function GeneralPage() {
         >
           <Row label="Workspace icon">
             <div className="flex items-center gap-2.5">
-              {/* One tile that IS the control: type an emoji, or see the initial
-                  as a ghost until you do. No separate preview to contradict it. */}
-              <div className="relative h-10 w-10 shrink-0">
+              {/* One cohesive tile: the DEFAULT is the same colored monogram shown
+                  in the sidebar (not a flat grey letter). Focus reveals the inset
+                  well + caret; typing an emoji replaces the mark. No second preview
+                  to contradict it. */}
+              <div className="relative h-11 w-11 shrink-0">
                 <input
                   value={icon}
                   onChange={(e) => setIconValue(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && save()}
                   maxLength={4}
                   aria-label="Workspace icon (emoji)"
-                  className="ui-tap peer h-10 w-10 rounded-control bg-inset text-center text-[20px] leading-none text-foreground caret-accent outline-none focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="ui-tap peer relative z-10 h-11 w-11 rounded-control bg-transparent text-center text-[22px] leading-none text-foreground caret-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 />
+                <span aria-hidden className="pointer-events-none absolute inset-0 z-0 rounded-control bg-inset" />
                 {!icon.trim() && (
-                  <span className="pointer-events-none absolute inset-0 grid place-items-center text-[15px] font-semibold text-secondary transition-opacity duration-150 peer-focus-visible:opacity-0">
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-[1] grid place-items-center rounded-control text-[17px] font-semibold leading-none text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.25)] ring-1 ring-inset ring-black/[0.06] transition-opacity duration-150 peer-focus-visible:opacity-0"
+                    style={{ backgroundColor: workspaceMarkColor(name || workspace.name || "?") }}
+                  >
                     {(name || workspace.name).slice(0, 1).toUpperCase()}
                   </span>
                 )}
@@ -87,7 +95,7 @@ export default function GeneralPage() {
                   Remove
                 </button>
               ) : (
-                <span className="text-[12.5px] text-faint">Type an emoji</span>
+                <span className="text-[12.5px] text-faint">Type an emoji to override</span>
               )}
             </div>
           </Row>

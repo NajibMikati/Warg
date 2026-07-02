@@ -13,9 +13,33 @@ import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
 /**
- * The workspace mark — its emoji icon if set, otherwise the name initial on a
- * neutral square. Size/text is driven by the caller's className (e.g. "h-5 w-5
- * text-[11px]"). Editable in Settings → General.
+ * A small, curated set of calm jewel tones for the default (no-emoji) workspace
+ * mark. A flat grey initial reads cheap; a deterministic COLORED monogram (the
+ * Linear/Slack/Notion pattern) reads like a real identity. Hues lean cool to sit
+ * quietly beside the indigo accent — identity color, never status color.
+ */
+const MARK_COLORS = [
+  "#5B5BD6", // indigo (accent family)
+  "#4056C7", // deep blue
+  "#3E7BC7", // azure
+  "#2E9A8E", // teal
+  "#6E56CF", // violet
+  "#9A5CB4", // orchid
+  "#4E7A5B", // moss
+  "#B0637E", // dusty rose
+];
+
+/** Stable hash → palette index, so a workspace always mints the same color. */
+export function workspaceMarkColor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return MARK_COLORS[h % MARK_COLORS.length]!;
+}
+
+/**
+ * The workspace mark — the emoji icon if set (on a quiet inset tile), otherwise a
+ * deterministic colored monogram of the name initial. Size/text is driven by the
+ * caller's className (e.g. "h-5 w-5 text-[11px]"). Editable in Settings → General.
  */
 export function WorkspaceAvatar({
   name,
@@ -27,14 +51,28 @@ export function WorkspaceAvatar({
   className?: string;
 }) {
   const hasIcon = !!icon && icon.trim().length > 0;
+  if (hasIcon) {
+    return (
+      <span
+        className={cn(
+          "grid shrink-0 place-items-center rounded-control bg-inset font-normal leading-none ring-1 ring-inset ring-border/60",
+          className,
+        )}
+      >
+        {icon}
+      </span>
+    );
+  }
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center rounded-control bg-foreground/[0.07] font-semibold leading-none text-secondary",
+        "grid shrink-0 place-items-center rounded-control font-semibold leading-none text-white",
+        "shadow-[inset_0_1px_0_rgb(255_255_255_/_0.25)] ring-1 ring-inset ring-black/[0.06]",
         className,
       )}
+      style={{ backgroundColor: workspaceMarkColor(name || "?") }}
     >
-      {hasIcon ? <span className="font-normal">{icon}</span> : name.slice(0, 1).toUpperCase()}
+      {(name || "?").slice(0, 1).toUpperCase()}
     </span>
   );
 }

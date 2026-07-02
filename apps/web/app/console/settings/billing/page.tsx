@@ -72,7 +72,7 @@ function UsageTable() {
           {metrics.map((m) => (
             <tr key={m} className="text-[13px]">
               <td className="px-4 py-3 font-medium text-foreground">{m}</td>
-              <td className="px-4 py-3 text-right font-mono tabular-nums text-muted">·</td>
+              <td className="px-4 py-3 text-right font-mono tabular-nums text-faint">—</td>
               <td className="px-4 py-3 text-right font-mono tabular-nums text-muted">Unlimited</td>
             </tr>
           ))}
