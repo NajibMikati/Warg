@@ -154,7 +154,7 @@ export function CardFooter({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-11 items-center justify-between gap-4 rounded-b-xl border-t border-border px-4">
+    <div className="flex h-11 items-center justify-between gap-4 rounded-b-surface border-t border-border px-4">
       {helper ? <p className="text-[11px] text-muted">{helper}</p> : <span />}
       {children}
     </div>
@@ -226,33 +226,33 @@ export function StatusDot({
   return <span className={cn("rounded-full", size === "md" ? "h-2 w-2" : "h-1.5 w-1.5", color)} />;
 }
 
-/* ── StatusChip ────────────────────────────────────────────────────────────*/
-const CHIP_TONE: Record<string, string> = {
-  verified: "border-verified/30 bg-verified/10 text-verified",
-  blocked: "border-blocked/30 bg-blocked/10 text-blocked",
-  danger: "border-tampered/30 bg-tampered/10 text-tampered",
-  accent: "border-accent/30 bg-accent/10 text-accent",
-  neutral: "border-border bg-foreground/[0.04] text-muted",
+/* ── StatusChip — a display label: colored DOT + neutral text ────────────────
+ * PRIMITIVES.md (Pill · label): status is a dot + neutral text, NEVER a filled
+ * color block. The dot carries the state; the text stays neutral so a dense
+ * strip of chips reads calm (one of warg's three load-bearing rules). This
+ * mirrors the console's `PillLabel` so settings and the product speak one
+ * language. `dot` is accepted for back-compat but the dot is always shown. */
+const CHIP_DOT: Record<string, string> = {
+  verified: "bg-verified",
+  blocked: "bg-blocked",
+  danger: "bg-tampered",
+  accent: "bg-accent",
+  neutral: "bg-muted/50",
 };
 
 export function StatusChip({
   tone = "neutral",
-  dot = false,
   children,
 }: {
   tone?: "verified" | "blocked" | "danger" | "accent" | "neutral";
+  /** @deprecated the dot is always shown; kept so existing callers don't break. */
   dot?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-[22px] items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium",
-        CHIP_TONE[tone],
-      )}
-    >
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-      {children}
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-border px-2 text-[12px] text-secondary">
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", CHIP_DOT[tone])} />
+      <span className="truncate">{children}</span>
     </span>
   );
 }
@@ -268,7 +268,7 @@ export function QuietButton({
     <button
       type={type === "submit" ? "submit" : "button"}
       onClick={onClick}
-      className="ui-press inline-flex h-7 items-center rounded-lg border border-border bg-card px-2.5 text-[13px] text-secondary outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+      className="ui-press inline-flex h-7 items-center rounded-control border border-border bg-card px-2.5 text-[13px] text-secondary outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
       {...rest}
     >
       {children}
@@ -360,14 +360,14 @@ export function CodeBlock({
     );
   };
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-surface border border-border bg-card">
       <div className="flex h-9 items-center justify-between border-b border-border pl-3 pr-1.5">
         {label && <span className="font-mono text-[11px] text-faint">{label}</span>}
         <button
           type="button"
           aria-label={copied ? "Copied" : "Copy"}
           onClick={copy}
-          className="ui-tap ml-auto inline-flex h-6 items-center gap-1 rounded-lg px-1.5 text-[11px] text-faint outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.05] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="ui-tap ml-auto inline-flex h-6 items-center gap-1 rounded-control px-1.5 text-[11px] text-faint outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.05] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <span className="relative grid h-3.5 w-3.5 place-items-center">
             <Copy
@@ -393,10 +393,11 @@ export function CodeBlock({
   );
 }
 
-/* ── SegmentedControl, Stripe/Linear path & language selector. The active pill
- * slides between options (transform + width, 180ms ease-out) rather than jumping.
- * Reduced motion drops the slide (the global motion block strips the transition).
- */
+/* ── SegmentedControl, path & language selector. The active segment is the inset
+ * highlight WASH (bg-accent/[0.06], the same token components/console/segmented.tsx
+ * and Menu rows use) — NOT an accent block, so settings and the product share one
+ * selection language. The wash slides between options (transform + width, 180ms
+ * ease-out) rather than jumping; reduced motion drops the slide. */
 export interface Segment<T extends string> {
   id: T;
   label: string;
@@ -430,12 +431,12 @@ export function SegmentedControl<T extends string>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className="relative inline-flex h-8 flex-wrap items-center gap-0.5 rounded-lg border border-border bg-card p-0.5"
+      className="relative inline-flex h-8 flex-wrap items-center gap-0.5 rounded-control border border-border bg-surface p-0.5"
     >
       {pill && (
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-0.5 top-0.5 rounded-md bg-accent/[0.1] transition-[transform,width] duration-[180ms] ease-out-expo"
+          className="pointer-events-none absolute bottom-0.5 top-0.5 rounded-[5px] bg-accent/[0.06] transition-[transform,width] duration-[180ms] ease-out-expo"
           style={{ transform: `translateX(${pill.left - 2}px)`, width: pill.width }}
         />
       )}
@@ -452,9 +453,9 @@ export function SegmentedControl<T extends string>({
             aria-selected={sel}
             onClick={() => onChange(o.id)}
             className={cn(
-              "ui-tap relative z-10 inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              "ui-tap relative z-10 inline-flex h-full items-center gap-1.5 rounded-[5px] px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               sel
-                ? "font-medium text-accent"
+                ? "font-medium text-foreground"
                 : "text-muted [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
             )}
           >
@@ -477,7 +478,7 @@ export function PrimaryButton({
     <button
       type="button"
       className={cn(
-        "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60",
+        "ui-press inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60",
         className,
       )}
       {...rest}
@@ -601,18 +602,21 @@ export function Switch({
   onChange?: () => void;
   label?: string;
 }) {
+  /* Dimensions match components/console/toggle.tsx exactly so a toggle reads
+   * identically in settings and in the product (h-[18px] w-[30px], 14px knob). */
   const inner = (
     <span
       className={cn(
-        "relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-150",
-        checked ? "bg-accent" : "bg-foreground/15",
-        disabled && "opacity-60",
+        "relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
+        checked ? "bg-accent" : "bg-foreground/20",
+        disabled && "opacity-50",
       )}
     >
       <span
         className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-150",
-          checked ? "translate-x-[18px]" : "translate-x-0.5",
+          "inline-block h-[14px] w-[14px] rounded-full bg-white shadow-[0_1px_2px_rgb(16_18_29_/_0.25)]",
+          "transition-transform duration-200 motion-reduce:transition-none",
+          checked ? "translate-x-[14px]" : "translate-x-[2px]",
         )}
       />
     </span>

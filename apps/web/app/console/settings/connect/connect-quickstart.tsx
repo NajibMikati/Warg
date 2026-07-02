@@ -101,7 +101,7 @@ function IconBtn({
       aria-label={title}
       onClick={onClick}
       disabled={disabled}
-      className="ui-tap inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+      className="ui-tap inline-flex h-7 w-7 items-center justify-center rounded-control text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
     >
       {children}
     </button>
@@ -172,7 +172,7 @@ export function WaitingIndicator({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border transition-colors duration-200",
+        "overflow-hidden rounded-surface border transition-colors duration-200",
         connected ? "border-verified/30 bg-verified/[0.05]" : "border-border bg-card",
       )}
     >

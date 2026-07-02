@@ -174,14 +174,14 @@ function ClientPicker({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="ui-tap flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-[13px] outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="ui-tap flex h-9 w-full items-center gap-2 rounded-control border border-border bg-card px-2.5 text-[13px] outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {chosen.brand && <FrameworkMark id={chosen.brand} size={15} />}
         <span className="font-medium text-foreground">{chosen.name}</span>
         <CaretUpDown size={14} className="ml-auto shrink-0 text-faint" />
       </button>
       {open && (
-        <div className="absolute left-0 right-0 z-20 mt-1.5 overflow-hidden rounded-xl border border-border-strong bg-card">
+        <div className="absolute left-0 right-0 z-20 mt-1.5 overflow-hidden rounded-surface border border-border-strong bg-card">
           <div className="flex items-center gap-2 border-b border-border px-2.5">
             <MagnifyingGlass size={14} className="shrink-0 text-faint" />
             <input
@@ -209,7 +209,7 @@ function ClientPicker({
                       setQuery("");
                     }}
                     className={cn(
-                      "ui-tap flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none",
+                      "ui-tap flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-[13px] outline-none",
                       sel
                         ? "bg-accent/[0.08] text-foreground"
                         : "text-secondary [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
@@ -362,14 +362,14 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
         >
           <div className="flex flex-col gap-2.5">
             {servers === null ? (
-              <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="overflow-hidden rounded-surface border border-border bg-card">
                 <div className="flex h-11 items-center gap-3 px-3.5">
                   <Skeleton className="h-4 w-28" />
                   <Skeleton className="ml-auto h-[22px] w-16 rounded-full" />
                 </div>
               </div>
             ) : servers.length > 0 ? (
-              <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="overflow-hidden rounded-surface border border-border bg-card">
                 <div className="divide-y divide-border">
                   {servers.map((s) => (
                     <StateRow
@@ -396,7 +396,7 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
             <button
               type="button"
               onClick={() => setEditing("new")}
-              className="ui-press inline-flex h-8 w-fit items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="ui-press inline-flex h-8 w-fit items-center gap-1.5 rounded-control border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <Plus size={13} weight="bold" /> Add server
             </button>
@@ -535,7 +535,7 @@ function ServerDrawer({
           </SheetTitle>
           <SheetClose
             aria-label="Close"
-            className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-control text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X size={16} />
           </SheetClose>
@@ -639,7 +639,7 @@ function ServerDrawer({
               type="button"
               onClick={() => void remove()}
               disabled={removing || busy}
-              className="ui-tap inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              className="ui-tap inline-flex h-8 items-center rounded-control px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               {removing ? "Removing…" : "Remove"}
             </button>
@@ -651,7 +651,7 @@ function ServerDrawer({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="ui-tap inline-flex h-8 items-center rounded-lg border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+              className="ui-tap inline-flex h-8 items-center rounded-control border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             >
               Cancel
             </button>

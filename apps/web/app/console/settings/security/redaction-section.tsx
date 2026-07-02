@@ -126,7 +126,7 @@ export function RedactionSection() {
           }
         >
         {config === null ? (
-          <RowSkeleton rows={1} trailing="w-16 rounded-lg" />
+          <RowSkeleton rows={1} trailing="w-16 rounded-control" />
         ) : config.custom.length === 0 ? (
           <EmptyState>
             <p className="text-[13px] text-muted">

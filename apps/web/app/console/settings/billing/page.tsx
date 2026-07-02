@@ -59,7 +59,7 @@ export default function BillingPage() {
 function UsageTable() {
   const metrics = ["Events recorded", "Governed requests", "Reversals executed", "Evidence exported"];
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-surface border border-border bg-card">
       <table className="w-full text-left">
         <thead>
           <tr className="border-b border-border/70 text-[11px] font-medium uppercase tracking-wider text-faint">
@@ -87,7 +87,7 @@ function UsageTable() {
 
 function InvoicesTable() {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-surface border border-border bg-card">
       <table className="w-full text-left">
         <thead>
           <tr className="border-b border-border/70 text-[11px] font-medium uppercase tracking-wider text-faint">

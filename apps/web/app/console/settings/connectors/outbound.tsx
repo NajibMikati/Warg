@@ -422,7 +422,7 @@ function hostOfUrl(url: string): string {
  * put warg in front of any MCP server, so the featured card earns its weight. */
 function McpUniversalCard() {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="rounded-surface border border-border bg-card p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <BrandMark name="MCP" icon={Lightning} color="#0EA5E9" size="card" />
@@ -440,7 +440,7 @@ function McpUniversalCard() {
       <div className="mt-3.5 flex items-center gap-2 border-t border-border pt-3.5">
         <Link
           href="/console/settings/connect?path=mcp"
-          className="ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="ui-press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           Set up MCP server <ArrowRight size={13} />
         </Link>
@@ -630,7 +630,7 @@ function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) 
       <button
         type="button"
         onClick={manage.onManage}
-        className="ui-tap ml-auto inline-flex h-8 items-center rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="ui-tap ml-auto inline-flex h-8 items-center rounded-control px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         Manage
       </button>
@@ -648,14 +648,14 @@ function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) 
         }}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="ui-tap inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="ui-tap inline-flex h-8 items-center gap-1 rounded-control px-2 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         Manage <CaretDown size={12} className={cn("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-20 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-border-strong bg-card p-1"
+          className="absolute right-0 z-20 mt-1 min-w-[160px] overflow-hidden rounded-surface border border-border-strong bg-card p-1"
         >
           {confirming ? (
             <div className="px-2 py-1.5">
@@ -665,7 +665,7 @@ function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) 
                 <button
                   type="button"
                   onClick={() => setConfirming(null)}
-                  className="ui-tap inline-flex h-7 items-center rounded-lg border border-border px-2 text-[13px] text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="ui-tap inline-flex h-7 items-center rounded-control border border-border px-2 text-[13px] text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   Cancel
                 </button>
@@ -676,7 +676,7 @@ function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) 
                     setOpen(false);
                     setConfirming(null);
                   }}
-                  className="ui-press inline-flex h-7 items-center rounded-lg bg-tampered px-2 text-[13px] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-tampered/50"
+                  className="ui-press inline-flex h-7 items-center rounded-control bg-tampered px-2 text-[13px] font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-tampered/50"
                 >
                   Disconnect
                 </button>
@@ -696,7 +696,7 @@ function ManageControl({ name, manage }: { name: string; manage?: ManageMenu }) 
                   }
                 }}
                 className={cn(
-                  "ui-tap flex w-full items-center rounded-lg px-2 py-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  "ui-tap flex w-full items-center rounded-control px-2 py-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                   it.danger
                     ? "text-tampered [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10"
                     : "text-secondary [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] [@media(hover:hover)and(pointer:fine)]:hover:text-foreground",
@@ -731,7 +731,7 @@ function RuntimeDrawer({ runtimes, onClose }: { runtimes: Runtime[]; onClose: ()
             <CodeBlock label="registerCompensation" code={SDK_SNIPPET} />
           </div>
           {runtimes.length > 0 ? (
-            <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
+            <div className="mt-4 overflow-hidden rounded-control border border-border bg-card">
               <div className="divide-y divide-border/70">
                 {runtimes.map((r) => (
                   <StateRow
@@ -1437,7 +1437,7 @@ function DrawerHeader({
       </div>
       <SheetClose
         aria-label="Close"
-        className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-control text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/5 [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <X size={16} />
       </SheetClose>
@@ -1463,7 +1463,7 @@ function DrawerFooter({
           type="button"
           onClick={remove.onRemove}
           disabled={remove.busy}
-          className="ui-tap inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+          className="ui-tap inline-flex h-8 items-center rounded-control px-2.5 text-[13px] text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
         >
           {remove.busy ? (remove.busyLabel ?? "Removing…") : (remove.label ?? "Remove")}
         </button>
@@ -1474,7 +1474,7 @@ function DrawerFooter({
         <button
           type="button"
           onClick={onClose}
-          className="ui-tap inline-flex h-8 items-center rounded-lg border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="ui-tap inline-flex h-8 items-center rounded-control border border-border bg-card px-3.5 text-[13px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:border-border-strong [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           {closeLabel}
         </button>
@@ -1488,10 +1488,10 @@ const drawerInput =
   "ui-tap mt-1.5 h-9 w-full rounded-control border border-border bg-inset px-2.5 font-mono text-[13px] text-foreground outline-none placeholder:text-faint focus-visible:border-accent focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-accent/25";
 
 const drawerGhostBtn =
-  "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50";
+  "ui-press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50";
 
 const drawerPrimaryBtn =
-  "ui-press inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60";
+  "ui-press inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3.5 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-60";
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 

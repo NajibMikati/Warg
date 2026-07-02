@@ -174,7 +174,7 @@ export function BrandMark({
 
   const frame =
     size === "card"
-      ? "h-8 w-8 rounded-lg border border-border bg-card"
+      ? "h-8 w-8 rounded-control border border-border bg-card"
       : size === "sm"
         ? "h-7 w-7 rounded-[7px] bg-white shadow-sm ring-1 ring-black/[0.06]"
         : "h-9 w-9 rounded-[9px] bg-white shadow-sm ring-1 ring-black/[0.06]";

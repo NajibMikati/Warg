@@ -46,7 +46,7 @@ export default function AppearancePage() {
                   onClick={() => setTheme(c.value)}
                   aria-pressed={selected}
                   className={cn(
-                    "group flex flex-col gap-2.5 rounded-lg border p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "group flex flex-col gap-2.5 rounded-surface border p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                     selected
                       ? "border-accent ring-1 ring-accent/40"
                       : "border-border hover:border-border-strong",
@@ -82,7 +82,7 @@ export default function AppearancePage() {
                   onClick={() => setMode(c.value)}
                   aria-pressed={selected}
                   className={cn(
-                    "group flex flex-col gap-2.5 rounded-lg border p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                    "group flex flex-col gap-2.5 rounded-surface border p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
                     selected ? "border-accent ring-1 ring-accent/40" : "border-border hover:border-border-strong",
                   )}
                 >
@@ -131,7 +131,7 @@ export default function AppearancePage() {
 function RailPreview({ mode }: { mode: SidebarMode }) {
   const wide = mode === "expanded";
   return (
-    <span className="relative flex h-16 overflow-hidden rounded-lg border border-border bg-[var(--card)]">
+    <span className="relative flex h-16 overflow-hidden rounded-control border border-border bg-[var(--card)]">
       <span
         className={cn(
           "flex flex-col gap-1 border-r border-border bg-foreground/[0.04] transition-[width] duration-150 ease-out-expo p-1.5",
@@ -161,7 +161,7 @@ function RailPreview({ mode }: { mode: SidebarMode }) {
 function ThemePreview({ choice }: { choice: ThemeChoice }) {
   if (choice === "system") {
     return (
-      <span className="relative block h-16 overflow-hidden rounded-lg border border-border">
+      <span className="relative block h-16 overflow-hidden rounded-control border border-border">
         <span className="absolute inset-0 flex">
           <span className="w-1/2 overflow-hidden">
             <Mock dark={false} />
@@ -174,7 +174,7 @@ function ThemePreview({ choice }: { choice: ThemeChoice }) {
     );
   }
   return (
-    <span className="block h-16 overflow-hidden rounded-lg border border-border">
+    <span className="block h-16 overflow-hidden rounded-control border border-border">
       <Mock dark={choice === "dark"} />
     </span>
   );
@@ -183,7 +183,7 @@ function ThemePreview({ choice }: { choice: ThemeChoice }) {
 function Mock({ dark }: { dark: boolean }) {
   return (
     <span className={cn("flex h-full w-full p-1.5", dark ? "bg-[#141619]" : "bg-[#F7F8F9]")}>
-      <span className={cn("mr-1.5 h-full w-2 rounded-sm", dark ? "bg-white/10" : "bg-black/10")} />
+      <span className={cn("mr-1.5 h-full w-2 rounded-[3px]", dark ? "bg-white/10" : "bg-black/10")} />
       <span className="flex flex-1 flex-col gap-1">
         <span className="h-1.5 w-3/4 rounded-full bg-accent/70" />
         <span className={cn("h-1.5 w-full rounded-full", dark ? "bg-white/12" : "bg-black/10")} />

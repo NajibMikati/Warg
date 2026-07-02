@@ -271,7 +271,7 @@ export function ApiKeysSection() {
                       disabled={busy}
                       aria-label="Revoke key"
                       className={cn(
-                        "ui-tap grid h-7 w-7 place-items-center rounded-lg text-muted outline-none",
+                        "ui-tap grid h-7 w-7 place-items-center rounded-control text-muted outline-none",
                         "[@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 [@media(hover:hover)and(pointer:fine)]:hover:text-tampered focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50",
                       )}
                     >
@@ -300,8 +300,8 @@ function KeyRowSkeleton() {
             <Skeleton className="h-3.5 w-44" />
             <Skeleton className="mt-1 h-2.5 w-28" />
           </div>
-          <Skeleton className="h-7 w-16 rounded-lg" />
-          <Skeleton className="h-7 w-7 rounded-lg" />
+          <Skeleton className="h-7 w-16 rounded-control" />
+          <Skeleton className="h-7 w-7 rounded-control" />
         </div>
       ))}
     </>

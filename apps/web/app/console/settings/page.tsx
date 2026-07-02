@@ -123,7 +123,7 @@ export default function GeneralPage() {
         title="Danger zone"
         description="Irreversible actions. Deleting a workspace detaches it from this console. Recorded evidence is retained on the backend for your audit trail and is never altered."
       >
-        <div className="rounded-xl border border-tampered/30 bg-card">
+        <div className="rounded-surface border border-tampered/30 bg-card">
           <div className="flex items-center justify-between gap-4 p-4">
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-foreground">Delete this workspace</p>
@@ -135,7 +135,7 @@ export default function GeneralPage() {
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              className="ui-press inline-flex h-8 shrink-0 items-center rounded-lg border border-tampered/40 px-3 text-[13px] font-medium text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-tampered/40"
+              className="ui-press inline-flex h-8 shrink-0 items-center rounded-control border border-tampered/40 px-3 text-[13px] font-medium text-tampered outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/10 focus-visible:ring-2 focus-visible:ring-tampered/40"
             >
               Delete workspace
             </button>
@@ -176,7 +176,7 @@ function DeleteWorkspaceDialog({
       <DialogContent showClose={false} className="p-0">
         <div className="flex flex-col gap-3 p-5">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-tampered/10 text-tampered">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-tampered/10 text-tampered">
               <Warning size={17} weight="fill" />
             </span>
             <DialogTitle className="text-[14px] font-medium text-foreground">
@@ -198,7 +198,7 @@ function DeleteWorkspaceDialog({
             <DialogClose asChild>
               <button
                 type="button"
-                className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] font-medium text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="inline-flex h-8 items-center rounded-control border border-border px-3 text-[13px] font-medium text-secondary outline-none transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 Cancel
               </button>
@@ -207,7 +207,7 @@ function DeleteWorkspaceDialog({
               type="button"
               disabled={!matches}
               onClick={onConfirm}
-              className="ui-press inline-flex h-8 items-center rounded-lg bg-tampered px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/90 focus-visible:ring-2 focus-visible:ring-tampered/50 disabled:opacity-40"
+              className="ui-press inline-flex h-8 items-center rounded-control bg-tampered px-3 text-[13px] font-medium text-white outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-tampered/90 focus-visible:ring-2 focus-visible:ring-tampered/50 disabled:opacity-40"
             >
               Delete workspace
             </button>

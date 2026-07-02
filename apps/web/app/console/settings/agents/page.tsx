@@ -32,7 +32,7 @@ export default function AgentsSettingsPage() {
         title="warg agent"
         description="The built-in assistant. It appears as an actor across the workspace, on the records it touches and in the Ask warg panel, not only as a chat box."
       >
-        <div className="rounded-xl border border-border bg-card">
+        <div className="rounded-surface border border-border bg-card">
           <div className="flex min-h-[56px] items-center gap-3 px-4 py-3.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
               <Sparkle size={18} weight="fill" />

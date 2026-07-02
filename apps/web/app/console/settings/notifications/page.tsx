@@ -55,7 +55,7 @@ const CHANNELS: Channel[] = [
 function ChannelRow({ icon, label, description, value, tone, href }: Channel) {
   const body = (
     <>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control border border-border bg-card text-muted">
         {icon}
       </span>
       <div className="min-w-0 flex-1">
