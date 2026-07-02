@@ -23,7 +23,8 @@ export default function AuditLogPage() {
         description="Who changed workspace settings, and when. This trail is not recorded yet, it arrives with the Members + roles pass so each change can be attributed to a person."
       >
         <ReservedPanel
-          icon={<ListMagnifyingGlass size={20} />}
+          compact
+          icon={<ListMagnifyingGlass size={18} />}
           note="Settings changes will be attributed and listed here once members and roles land."
         />
       </ScaffoldSection>

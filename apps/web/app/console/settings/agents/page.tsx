@@ -57,7 +57,8 @@ export default function AgentsSettingsPage() {
         description="Scoped capabilities the agent may use, querying runs, triaging approvals, explaining a reversal. Each skill is opt-in and audited like any other actor."
       >
         <ReservedPanel
-          icon={<GraduationCap size={20} />}
+          compact
+          icon={<GraduationCap size={18} />}
           note="When the agent ships, its skills are configured here, granted, scoped, and revocable per workspace."
         />
       </ScaffoldSection>
@@ -67,7 +68,8 @@ export default function AgentsSettingsPage() {
         description="Standing instructions that let the agent act on its own within policy, always inside warg's approval + integrity guarantees."
       >
         <ReservedPanel
-          icon={<Lightning size={20} />}
+          compact
+          icon={<Lightning size={18} />}
           note="Plan-gated. Define when the agent runs unattended and what it's allowed to do without a human in the loop."
         />
       </ScaffoldSection>

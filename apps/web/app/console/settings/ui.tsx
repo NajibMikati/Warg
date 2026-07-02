@@ -577,7 +577,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
 export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-[13px] font-medium text-secondary">{label}</span>
+      <span className="text-[13px] font-medium text-foreground">{label}</span>
       <div className="flex min-w-0 justify-end">{children}</div>
     </div>
   );
@@ -652,11 +652,30 @@ export function ReservedPanel({
   icon,
   label = "Coming soon",
   note,
+  compact = false,
 }: {
   icon: React.ReactNode;
   label?: string;
   note: React.ReactNode;
+  /** A tighter, left-aligned row form for INLINE reserved sections (e.g. Skills,
+   *  Automations), so two stacked reserved sections don't read as two big empty
+   *  blocks. The full centered form stays the default for whole-page stubs. */
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <div className="flex items-center gap-3.5 rounded-surface border border-border bg-card px-4 py-3.5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-inset text-muted ring-1 ring-inset ring-border/70">
+          {icon}
+        </span>
+        <p className="min-w-0 flex-1 text-pretty text-[13px] leading-relaxed text-muted">{note}</p>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-foreground/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted">
+          <span className="h-1.5 w-1.5 rounded-full bg-pending/70" />
+          {label}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="rounded-surface border border-border bg-card">
       <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
