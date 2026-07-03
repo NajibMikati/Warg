@@ -69,6 +69,26 @@ export function DefinedTerm({
   );
 }
 
+/** Wrap ANY single interactive element (a link, a stat tile) so hovering it
+ *  reveals a term's definition — for surfaces where nesting a separate "?"
+ *  button would create an interactive-inside-interactive problem. Renders the
+ *  child unchanged when the term is unknown. */
+export function TermTooltip({
+  term,
+  children,
+}: {
+  term: string;
+  children: React.ReactElement;
+}) {
+  if (!glossary(term)) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <HintCard termKey={term} />
+    </Tooltip>
+  );
+}
+
 /** A quiet "?" / info dot next to a label that reveals a term's definition. */
 export function InfoHint({
   term,

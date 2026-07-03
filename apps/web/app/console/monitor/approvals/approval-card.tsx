@@ -313,7 +313,10 @@ function fmtValue(v: unknown): string {
  * and no cross-links: each line is self-contained consequence in plain English. */
 
 /** Matched rule, plain: the observed figure measured against the human's limit. */
-function ruleLead(item: Approval): string {
+/** Plain-language consequence for a held action ("$25,000 is above your $1,000
+ *  approval limit."). Exported so the Overview's decision queue speaks the exact
+ *  same dual-register grammar as the Approvals page. */
+export function ruleLead(item: Approval): string {
   const r = item.rule;
   const obs = typeof r.observed === "number" ? r.observed : triggerValue(item)?.value;
   const thr = r.threshold;

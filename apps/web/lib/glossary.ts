@@ -115,6 +115,18 @@ const ENTRIES: GlossaryEntry[] = [
     term: "Held",
     body: "An action paused by a rule, waiting for a human decision. It does not run until someone approves it.",
   },
+  {
+    term: "Blocked",
+    body: "An action a rule stopped outright. It never ran, and the attempt is recorded as evidence.",
+  },
+  {
+    term: "Spend",
+    body: "Total model cost across your agents, derived from tokens at each model's price.",
+  },
+  {
+    term: "Active agents",
+    body: "Agents that recorded at least one action in the last 24 hours.",
+  },
 ];
 
 /** key (lowercased term + a few aliases) → entry. */
@@ -127,6 +139,7 @@ const ALIASES: Record<string, string> = {
   chain: "hash chain",
   "point-of-no-return": "point of no return",
   pending: "held",
+  "pending approvals": "held",
   trust_tier: "trust tier",
   tier: "trust tier",
 };

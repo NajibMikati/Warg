@@ -14,18 +14,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Pulse, ArrowUpRight, Plug, BookOpen } from "@phosphor-icons/react";
+import { Pulse, ArrowUpRight, Plug, BookOpen, Check, X } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
 import { type Status } from "@/components/badges";
 import { PillLabel } from "@/components/console/pill";
 import { ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { Button } from "@/components/ui/button";
+import { TermTooltip } from "@/components/console/info-hint";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime, summarize } from "@/lib/event-format";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
+import { ruleLead, ageSince, type Approval } from "./monitor/approvals/approval-card";
 
 const POLL_MS = 8000;
 const RECENT_LIMIT = 8;
@@ -56,6 +59,7 @@ interface Metrics {
 export default function OverviewPage() {
   const { workspace } = useWorkspace();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [held, setHeld] = useState<Approval[]>([]);
   const [recent, setRecent] = useState<AgentEvent[] | null>(null);
   const [recentWindow, setRecentWindow] = useState<AgentEvent[] | null>(null);
   const [atomicAppend, setAtomicAppend] = useState<true | false | "fallback-enabled" | null>(null);
@@ -96,6 +100,7 @@ export default function OverviewPage() {
       const agents: AgentRow[] = agentsData.agents ?? [];
       const dayAgo = Date.now() - 24 * 60 * 60_000;
 
+      setHeld(approvalsData.approvals ?? []);
       setMetrics({
         eventsToday: todayData.total ?? 0,
         activeAgents: agents.filter((a) => new Date(a.last_active).getTime() >= dayAgo).length,
@@ -137,6 +142,30 @@ export default function OverviewPage() {
   const showGetConnected = !loading && metrics.agentCount === 0;
   const tampered = metrics ? metrics.integrityTampered : 0;
 
+  // Decide a held action from the home, same endpoint as the Approvals page.
+  // Optimistic removal; a failed POST just resyncs from the server.
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const decide = useCallback(
+    async (item: Approval, decision: "approve" | "deny") => {
+      setDeciding(item.id);
+      setHeld((prev) => prev.filter((a) => a.id !== item.id));
+      setMetrics((prev) => (prev ? { ...prev, pending: Math.max(0, prev.pending - 1) } : prev));
+      try {
+        const res = await fetch("/api/approvals", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
+        });
+        if (!res.ok) void load();
+      } catch {
+        void load();
+      } finally {
+        setDeciding(null);
+      }
+    },
+    [load],
+  );
+
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
@@ -167,6 +196,7 @@ export default function OverviewPage() {
                   numbers (a status dot at most) so no alert is voiced twice. */}
               <Stat
                 label="Pending approvals"
+                term="pending approvals"
                 value={metrics ? fmtInt(metrics.pending) : ""}
                 dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
                 href="/console/monitor/approvals"
@@ -174,6 +204,7 @@ export default function OverviewPage() {
               />
               <Stat
                 label="Blocked"
+                term="blocked"
                 value={metrics ? fmtInt(metrics.blocked) : ""}
                 dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
                 href="/console/monitor/events?status=blocked"
@@ -181,12 +212,14 @@ export default function OverviewPage() {
               />
               <Stat
                 label="Events today"
+                term="step"
                 value={metrics ? fmtInt(metrics.eventsToday) : ""}
                 href="/console/monitor/events"
                 loading={loading}
               />
               <Stat
                 label="Active agents"
+                term="active agents"
                 value={metrics ? fmtInt(metrics.activeAgents) : ""}
                 sub="last 24h"
                 href="/console/monitor/agents"
@@ -194,6 +227,7 @@ export default function OverviewPage() {
               />
               <Stat
                 label="Verified"
+                term="verified"
                 value={metrics ? fmtInt(metrics.integrityChecked - metrics.integrityTampered) : ""}
                 dotClass={tampered > 0 ? "bg-tampered" : undefined}
                 sub={metrics ? `of ${fmtInt(metrics.integrityChecked)} checked` : undefined}
@@ -202,6 +236,7 @@ export default function OverviewPage() {
               />
               <Stat
                 label="Spend"
+                term="spend"
                 value={metrics ? fmtUsd(metrics.spendUsd) : ""}
                 sub={
                   metrics
@@ -214,6 +249,12 @@ export default function OverviewPage() {
                 loading={loading}
               />
           </div>
+
+          {/* Act from home: the top of the approval queue, decidable inline.
+              Only exists while something actually waits on a human. */}
+          {held.length > 0 && (
+            <DecisionQueue held={held} busyId={deciding} onDecide={decide} />
+          )}
 
           {/* Activity over time: the signature view of the home page. */}
           <ActivityChart events={recentWindow} />
@@ -315,6 +356,71 @@ const STATUS_PILL: Partial<Record<Status, { label: string; dot: string }>> = {
 function StatusPill({ status }: { status: Status }) {
   const m = STATUS_PILL[status];
   return <PillLabel label={m?.label ?? status} dotClassName={m?.dot ?? "bg-muted"} />;
+}
+
+/* The act-from-home queue: the first few held actions, decidable inline with the
+ * SAME dual-register grammar as the Approvals page — the plain-language
+ * consequence leads ("$25,000 is above your $1,000 approval limit."), the
+ * machine detail supports quietly in mono beneath. Full context (blast radius,
+ * reversibility, trust) stays one click away on the Approvals page. */
+const QUEUE_LIMIT = 3;
+
+function DecisionQueue({
+  held,
+  busyId,
+  onDecide,
+}: {
+  held: Approval[];
+  busyId: string | null;
+  onDecide: (item: Approval, decision: "approve" | "deny") => void;
+}) {
+  const shown = held.slice(0, QUEUE_LIMIT);
+  const more = held.length - shown.length;
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3 px-2">
+        <SectionLabel>Needs your decision</SectionLabel>
+        <Link
+          href="/console/monitor/approvals"
+          className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          {more > 0 ? `View all ${fmtInt(held.length)}` : "Open approvals"}
+          <ArrowUpRight size={14} />
+        </Link>
+      </div>
+      <ListView>
+        {shown.map((item) => (
+          <ListRow key={item.id}>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] text-foreground">{ruleLead(item)}</p>
+              <p className="mt-0.5 truncate font-mono text-[11.5px] tabular-nums text-muted">
+                {item.tool_name ?? item.action_type} · {item.agent_id} ·{" "}
+                {ageSince(new Date(item.timestamp).getTime())}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={busyId === item.id}
+                onClick={() => onDecide(item, "deny")}
+              >
+                <X size={14} weight="bold" /> Deny
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={busyId === item.id}
+                onClick={() => onDecide(item, "approve")}
+              >
+                <Check size={14} weight="bold" /> Approve
+              </Button>
+            </div>
+          </ListRow>
+        ))}
+      </ListView>
+    </section>
+  );
 }
 
 function RecentActivity({ events }: { events: AgentEvent[] | null }) {
@@ -675,7 +781,9 @@ function GetConnectedCard({
 /* A single metric, a link into its detail view, sitting on the page ground (no
  * box). Calm: grey label (optional leading status dot), a neutral tabular value
  * (never colored), and a small sub-line that carries any semantic color. A faint
- * arrow appears beside the label on hover so it reads as actionable. */
+ * arrow appears beside the label on hover so it reads as actionable. When `term`
+ * matches a glossary entry, hovering the tile also teaches the term (hover to
+ * learn) — click still navigates. */
 function Stat({
   label,
   value,
@@ -683,6 +791,7 @@ function Stat({
   href,
   dotClass,
   loading,
+  term,
 }: {
   label: string;
   value: React.ReactNode;
@@ -690,8 +799,9 @@ function Stat({
   href: string;
   dotClass?: string;
   loading?: boolean;
+  term?: string;
 }) {
-  return (
+  const tile = (
     <Link href={href} className="group flex flex-col gap-1.5 outline-none">
       <span className="flex items-center gap-1.5 text-[12px] text-muted transition-colors duration-150 group-hover:text-foreground group-focus-visible:text-foreground">
         {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
@@ -711,6 +821,7 @@ function Stat({
       <span className="min-h-[15px] text-[11px] text-faint">{!loading && sub}</span>
     </Link>
   );
+  return term ? <TermTooltip term={term}>{tile}</TermTooltip> : tile;
 }
 
 function fmtInt(n: number): string {
