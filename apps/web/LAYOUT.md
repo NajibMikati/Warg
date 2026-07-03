@@ -444,7 +444,9 @@ primitives**; the marketing shared components (`RuleRow`, `FiringCells`/`FIRING_
   priority, the enforcement facts + the `Sparkline` (the trend belongs in the detail, never on every row), and
   the actions (Edit opens the `RuleDrawer`, Duplicate, Delete, plus the enable Toggle). Idle rail: count, active,
   fired-this-week. `RuleDrawer` kept as the editor; all mutations (POST/PATCH/DELETE/reorder) preserved.
-- **Rule activity (`/console/governance/activity`).** Read-only log as flowing `ListRow`s that **select** into
+- **Rule activity (`/console/governance/rules/activity`).** A toolbar **tab beside Rules** (`GovTabs` in
+  `rules/shared.tsx`) — authoring a rule and proving it fires are one job, so it is not a separate nav
+  destination (old `/governance/activity` route redirects). Read-only log as flowing `ListRow`s that **select** into
   the rail (`?firing=`, composite `rule_id:event_id`). Identity leads with `rule_label` + the matched condition
   beneath (mono `field op threshold · obs N`); props = agent (mono), action (mono), verdict `PillLabel`, time.
   The rail (`firing-rail.tsx`) shows the matched condition with the observed value and the "Open triggering
@@ -492,7 +494,8 @@ Settings is a **sidebar takeover** (§1.2): the product Rail is replaced by `Set
 - **AI & Agents (`/console/settings/agents`)** is the agent's config home (§1.2 seam 2): identity card + reserved
   Skills / Automations.
 - **Pages & data reality:** real — General, Appearance, API keys (+ "Clear unused"), Security
-  (Access/Redaction/Custom patterns), Connect agents, Integrations, Webhooks (`/api/compensation-endpoints`), Evidence bundles
+  (Access/Redaction/Custom patterns), Connect agents, Integrations (whose catalog's "Compensation webhook" card
+  is the webhook home — the old standalone Webhooks page redirects here; `/api/compensation-endpoints`), Evidence bundles
   (`/api/export`, reuses `ExportSheet`). Honest stubs (no API yet) — Members, Billing (table-led shell, no
   fabricated numbers), Audit log (links to live Activity + Integrity trails), Notifications (links to Slack
   approvals). No data/API/semantics changed. Marketing exports (`@/components/marketing/brand-marks`) untouched.

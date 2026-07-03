@@ -2,14 +2,14 @@
 
 /*
  * RULE ACTIVITY SHOWCASE - renders the REAL firing row cells + header from
- * app/console/governance/activity/firing-row.tsx, fed mock firings that stream
+ * app/console/governance/rules/activity/firing-row.tsx, fed mock firings that stream
  * in on a loop. Verdicts use the real OutcomeBadge. If the console activity row
  * changes, this updates with it.
  */
 
 import { FunnelSimple } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/activity/firing-row";
+import { FIRING_GRID, FiringCells, FiringHeader, type Firing } from "@/app/console/governance/rules/activity/firing-row";
 import { SHOWCASE_NOW, ShowcaseFrame, StreamConveyor, useInViewOnce, useReduce } from "./primitives";
 
 const POOL: Omit<Firing, "event_id" | "timestamp">[] = [

@@ -25,7 +25,7 @@ import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RuleDrawer } from "./rule-drawer";
-import { OutcomeBadge, ruleConditions, type GuardRule } from "./shared";
+import { GovTabs, OutcomeBadge, ruleConditions, type GuardRule } from "./shared";
 import { type RuleStats } from "./rule-row";
 import { RuleRail, RulesIdleRail, type RulesSummary } from "./rule-rail";
 
@@ -213,9 +213,11 @@ function RulesInner() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar: title, count, the one primary action, refresh. */}
+      {/* Toolbar: the Rules/Activity view tabs, count, the one primary action,
+          refresh. Rule activity lives here as a sibling view, not its own nav
+          destination — authoring a rule and proving it fires are one job. */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
-        <span className="text-[13px] font-medium">Rules</span>
+        <GovTabs active="rules" />
         {!loading && rules.length > 0 && (
           <span className="text-[12px] tabular-nums text-muted">
             {rules.length} rule{rules.length === 1 ? "" : "s"} · {enabledCount} active

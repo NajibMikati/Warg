@@ -8,7 +8,7 @@
  */
 
 import { ArrowSquareOut } from "@phosphor-icons/react";
-import { OutcomeBadge, OP_GLYPH, type Outcome, type Operator } from "../rules/shared";
+import { OutcomeBadge, OP_GLYPH, type Outcome, type Operator } from "../shared";
 
 export interface Firing {
   event_id: string;

@@ -67,7 +67,7 @@ const GROUPS: { heading: string; items: Item[] }[] = [
     items: [
       { label: "Rules", icon: ListChecks, keywords: "policies rules intercept block guardrail", perform: (c) => c.go("/console/governance/rules") },
       { label: "Trust tiers", icon: Stack, keywords: "tiers trust agent risk", perform: (c) => c.go("/console/governance/tiers") },
-      { label: "Rule activity", icon: ChartLineUp, keywords: "firings caught enforcement log", perform: (c) => c.go("/console/governance/activity") },
+      { label: "Rule activity", icon: ChartLineUp, keywords: "firings caught enforcement log", perform: (c) => c.go("/console/governance/rules/activity") },
     ],
   },
   {

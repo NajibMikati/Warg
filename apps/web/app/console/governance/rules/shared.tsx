@@ -7,6 +7,7 @@
  * Stripe-Radar mental model: warg JUDGES actions, it does not orchestrate them.
  */
 
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { PillLabel } from "@/components/console/pill";
 
@@ -70,6 +71,34 @@ export const OUTCOME_META: Record<
 };
 
 export const OUTCOME_ORDER: Outcome[] = ["block", "require_approval", "alert", "log", "allow"];
+
+/* Toolbar view tabs for the merged Rules surface: Rules (author the guardrails)
+ * and Activity (prove they fire). One sidebar destination, two views — the same
+ * quiet text-tab grammar as the rail items: active reads foreground on a soft
+ * wash, inactive reads muted. Links, not state, so each view keeps its own URL
+ * (?rule= / ?firing= selection survives refresh and sharing). */
+export function GovTabs({ active }: { active: "rules" | "activity" }) {
+  const tab = (href: string, key: "rules" | "activity", label: string) => (
+    <Link
+      href={href}
+      aria-current={active === key ? "page" : undefined}
+      className={cn(
+        "flex h-7 items-center rounded-md px-2 text-[13px] outline-none transition-colors duration-100",
+        active === key
+          ? "bg-foreground/[0.05] font-medium text-foreground"
+          : "text-muted hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+      )}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <div className="flex items-center gap-0.5">
+      {tab("/console/governance/rules", "rules", "Rules")}
+      {tab("/console/governance/rules/activity", "activity", "Activity")}
+    </div>
+  );
+}
 
 /* The verdict as a quiet display chip: a status DOT + neutral text, no filled
  * background (the system's PillLabel grammar, which "REPLACES filled-background

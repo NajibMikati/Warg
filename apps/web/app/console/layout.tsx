@@ -30,7 +30,6 @@ import {
   SealCheck,
   Scales,
   Stack,
-  ChartLineUp,
   ArrowCounterClockwise,
   CaretLineLeft,
   CaretRight,
@@ -353,6 +352,8 @@ function Rail({ pathname }: { pathname: string }) {
             open={isOpen("Governance")}
             onToggle={() => toggleGroup("Governance")}
           >
+            {/* Rule activity is a toolbar tab inside Rules, not a third nav
+                destination — `starts` keeps this row lit on the activity view. */}
             <RailItem
               icon={Scales}
               label="Rules"
@@ -365,13 +366,6 @@ function Rail({ pathname }: { pathname: string }) {
               label="Trust tiers"
               href="/console/governance/tiers"
               active={starts("/console/governance/tiers")}
-              expanded={expanded}
-            />
-            <RailItem
-              icon={ChartLineUp}
-              label="Rule activity"
-              href="/console/governance/activity"
-              active={starts("/console/governance/activity")}
               expanded={expanded}
             />
           </RailSection>
@@ -613,7 +607,6 @@ const SETTINGS_GROUPS: {
       { href: "/console/settings/connectors", label: "Integrations" },
       { href: "/console/settings/agents", label: "AI & Agents" },
       { href: "/console/settings/keys", label: "API keys" },
-      { href: "/console/settings/webhooks", label: "Webhooks" },
       { href: "/console/settings/security", label: "Security" },
       { href: "/console/settings/evidence", label: "Evidence bundles" },
       { href: "/console/settings/audit", label: "Audit log", soon: true },

@@ -13,7 +13,7 @@
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { OUTCOME_META, OUTCOME_ORDER, OP_GLYPH, OutcomeBadge, type Outcome } from "../rules/shared";
+import { OUTCOME_META, OUTCOME_ORDER, OP_GLYPH, OutcomeBadge, type Outcome } from "../shared";
 import { fmtFiring, type Firing } from "./firing-row";
 
 export interface ActivitySummary {
