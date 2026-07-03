@@ -14,14 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Pulse,
-  ShieldCheck,
-  ShieldWarning,
-  ArrowUpRight,
-  Plug,
-  BookOpen,
-} from "@phosphor-icons/react";
+import { Pulse, ArrowUpRight, Plug, BookOpen } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageTitle, SectionLabel } from "@/components/ui/typography";
 import { type Status } from "@/components/badges";
@@ -170,12 +163,12 @@ export default function OverviewPage() {
               color lives only in the leading dot or the small sub-line, never on
               the value itself. */}
           <div className="grid grid-cols-2 gap-x-6 gap-y-6 px-2 sm:grid-cols-3 lg:grid-cols-6">
-              {/* Act-now metrics lead: approvals + blocked. */}
+              {/* The health line above is the ONE alarm home; these stay quiet
+                  numbers (a status dot at most) so no alert is voiced twice. */}
               <Stat
                 label="Pending approvals"
                 value={metrics ? fmtInt(metrics.pending) : ""}
                 dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
-                sub={metrics && metrics.pending > 0 ? "awaiting your review" : "queue clear"}
                 href="/console/monitor/approvals"
                 loading={loading}
               />
@@ -183,11 +176,9 @@ export default function OverviewPage() {
                 label="Blocked"
                 value={metrics ? fmtInt(metrics.blocked) : ""}
                 dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
-                sub={metrics && metrics.blocked > 0 ? "policy-blocked actions" : "none blocked"}
                 href="/console/monitor/events?status=blocked"
                 loading={loading}
               />
-              {/* Context + reassurance follow. */}
               <Stat
                 label="Events today"
                 value={metrics ? fmtInt(metrics.eventsToday) : ""}
@@ -197,7 +188,7 @@ export default function OverviewPage() {
               <Stat
                 label="Active agents"
                 value={metrics ? fmtInt(metrics.activeAgents) : ""}
-                sub={metrics && metrics.activeAgents === 0 ? "no activity in 24h" : "last 24h"}
+                sub="last 24h"
                 href="/console/monitor/agents"
                 loading={loading}
               />
@@ -205,21 +196,9 @@ export default function OverviewPage() {
                 label="Verified"
                 value={metrics ? fmtInt(metrics.integrityChecked - metrics.integrityTampered) : ""}
                 dotClass={tampered > 0 ? "bg-tampered" : undefined}
+                sub={metrics ? `of ${fmtInt(metrics.integrityChecked)} checked` : undefined}
                 href={tampered > 0 ? "/console/monitor/events?integrity=tampered" : "/console/monitor/agents"}
                 loading={loading}
-                sub={
-                  metrics ? (
-                    tampered > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-tampered">
-                        <ShieldWarning size={12} weight="fill" /> {fmtInt(tampered)} failed verification
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-verified">
-                        <ShieldCheck size={12} weight="fill" /> all events verified
-                      </span>
-                    )
-                  ) : undefined
-                }
               />
               <Stat
                 label="Spend"

@@ -3,12 +3,12 @@
 /*
  * Console shell — Supabase Studio's navigation grammar, Warg's content.
  *
- *   RAIL (far left)  A single always-labeled, grouped nav. Overview on top,
- *                    then the four product pillars as parent groups — MONITOR /
- *                    GOVERNANCE / REVERSIBILITY / INTEGRITY (the same four the
- *                    landing bento and Product menu use) — with Settings and Docs
- *                    pinned at the foot. No icon-only resting state: every
- *                    destination shows its text label at all times.
+ *   RAIL (far left)  A single always-labeled nav. Overview on top, then two
+ *                    multi-item groups — MONITOR / GOVERNANCE — then Reversals
+ *                    and Integrity as flat top-level items (a one-item group is
+ *                    pure chrome; grouping is for sets, not singletons), with
+ *                    Settings and Docs pinned at the foot. No icon-only resting
+ *                    state: every destination shows its text label at all times.
  *   PANEL (Level 2)  Only Settings keeps a sub-nav panel (its pages are not in
  *                    the rail). It collapses with ⌘. to hand width back.
  *   IN-PAGE TABS     Level-3 tabs (e.g. Events: All events / By run) live inside
@@ -376,12 +376,10 @@ function Rail({ pathname }: { pathname: string }) {
             />
           </RailSection>
 
-          <RailSection
-            label="Reversibility"
-            expanded={expanded}
-            open={isOpen("Reversibility")}
-            onToggle={() => toggleGroup("Reversibility")}
-          >
+          {/* Reversals + Integrity are single destinations — a one-item collapsible
+              group is pure chrome (a header + caret guarding one row), so they sit
+              at top level like Overview. Grouping is for sets, not singletons. */}
+          <div className="mt-3 flex flex-col gap-0.5">
             <RailItem
               icon={ArrowCounterClockwise}
               label="Reversals"
@@ -389,22 +387,14 @@ function Rail({ pathname }: { pathname: string }) {
               active={starts("/console/reversibility")}
               expanded={expanded}
             />
-          </RailSection>
-
-          <RailSection
-            label="Integrity"
-            expanded={expanded}
-            open={isOpen("Integrity")}
-            onToggle={() => toggleGroup("Integrity")}
-          >
             <RailItem
               icon={SealCheck}
-              label="Checkpoints"
+              label="Integrity"
               href="/console/integrity"
               active={starts("/console/integrity")}
               expanded={expanded}
             />
-            </RailSection>
+          </div>
           </nav>
         </div>
     </aside>

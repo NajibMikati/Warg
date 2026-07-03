@@ -18,7 +18,7 @@ export default function IntegrationsPage() {
     <ScaffoldContainer>
       <PageHeader
         title="Integrations"
-        description="Where warg sends evidence, asks for approval, and acts back on the world to reverse an action. Connect a destination so warg can reach it with your own credentials."
+        description="Where warg sends evidence, asks for approval, and reverses actions — with your own credentials."
       />
       {/* useSearchParams (OAuth return params) needs a Suspense boundary. */}
       <Suspense fallback={null}>

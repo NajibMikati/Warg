@@ -95,14 +95,11 @@ function ChannelRow({ icon, label, description, value, tone, href }: Channel) {
 export default function NotificationsPage() {
   return (
     <ScaffoldContainer>
-      <PageHeader
-        title="Notifications"
-        description="Where warg reaches you. Approval routing is live today; personal channels arrive with Members."
-      />
+      <PageHeader title="Notifications" description="Where warg reaches you." />
 
       <ScaffoldSection
         title="Notification methods"
-        description="Choose how warg reaches you. Notifications about held actions will always also appear in the console."
+        description="Held actions always also appear in the console."
       >
         <SettingsCard mode="list">
           {CHANNELS.map((c) => (
@@ -113,11 +110,12 @@ export default function NotificationsPage() {
 
       <ScaffoldSection
         title="Personal preferences"
-        description="What you're told about, and how often. These arrive with the Members + roles pass so they can be set per person."
+        description="What you're told about, and how often."
       >
         <ReservedPanel
-          icon={<BellSimple size={20} />}
-          note="Per-event preferences and digests will be set here once accounts are tied to people."
+          compact
+          icon={<BellSimple size={18} />}
+          note="Per-event preferences and digests arrive once accounts are tied to people."
         />
       </ScaffoldSection>
     </ScaffoldContainer>

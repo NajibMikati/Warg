@@ -23,10 +23,7 @@ export default function BillingPage() {
         description="Your plan, what you've used this period, and your invoices."
       />
 
-      <ScaffoldSection
-        title="Plan"
-        description="The plan this workspace is on. Metered billing is not enabled yet, the console is open during the developer preview."
-      >
+      <ScaffoldSection title="Plan" description="The plan this workspace is on.">
         <SettingsCard mode="list">
           <StateRow
             mono={false}
@@ -39,7 +36,7 @@ export default function BillingPage() {
 
       <ScaffoldSection
         title="Usage this period"
-        description="What this workspace has recorded and governed. Metered usage appears here once billing is enabled."
+        description="Metered usage appears here once billing is enabled."
       >
         <UsageTable />
       </ScaffoldSection>
@@ -78,9 +75,6 @@ function UsageTable() {
           ))}
         </tbody>
       </table>
-      <div className="border-t border-border/70 px-4 py-2.5 text-[11px] text-faint">
-        Metering is off during the developer preview.
-      </div>
     </div>
   );
 }

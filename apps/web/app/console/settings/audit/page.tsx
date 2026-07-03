@@ -13,14 +13,11 @@ export const dynamic = "force-dynamic";
 export default function AuditLogPage() {
   return (
     <ScaffoldContainer>
-      <PageHeader
-        title="Audit log"
-        description="A record of changes to this workspace. A dedicated settings audit trail is on the way; the trails below are live today."
-      />
+      <PageHeader title="Audit log" description="Who changed what in this workspace." />
 
       <ScaffoldSection
         title="Settings changes"
-        description="Who changed workspace settings, and when. This trail is not recorded yet, it arrives with the Members + roles pass so each change can be attributed to a person."
+        description="Arrives with Members, so each change can be attributed to a person."
       >
         <ReservedPanel
           compact

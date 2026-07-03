@@ -24,7 +24,7 @@ export default function SecurityPage() {
 
       <ScaffoldSection
         title="Access"
-        description="How writes into this workspace are authenticated, and the integrity guarantee that holds regardless of these settings."
+        description="How writes into this workspace are authenticated."
       >
         <SettingsCard mode="list">
           <StateRow

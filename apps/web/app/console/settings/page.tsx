@@ -113,7 +113,7 @@ export default function GeneralPage() {
 
       <ScaffoldSection
         title="Identifiers"
-        description="The account scope every API read and recorded event is bound to. Reference these when you reach out to support."
+        description="The scope every API read and recorded event is bound to."
       >
         <SettingsCard mode="list">
           <div className="flex flex-col gap-1.5 px-3.5 py-3.5">
@@ -129,7 +129,7 @@ export default function GeneralPage() {
 
       <ScaffoldSection
         title="Danger zone"
-        description="Irreversible actions. Deleting a workspace detaches it from this console. Recorded evidence is retained on the backend for your audit trail and is never altered."
+        description="Irreversible actions. Recorded evidence is never altered."
       >
         <div className="rounded-surface border border-tampered/30 bg-card">
           <div className="flex items-center justify-between gap-4 p-4">

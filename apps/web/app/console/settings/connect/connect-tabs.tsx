@@ -71,7 +71,7 @@ export function ConnectTabs({
       {!embedded && (
         <PageHeader
           title="Connect agents"
-          description="Inbound, route an agent through warg so every action it takes is gated, recorded, and reversible. Pick the door that matches how your agent runs."
+          description="Route an agent through warg so every action is gated, recorded, and reversible."
         />
       )}
       <div className={embedded ? "flex justify-center" : "mt-6 flex justify-center"}>
@@ -256,7 +256,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <FlowStep
         done
         title="Choose provider and how you call it"
-        description="The provider sets the base URL and which key warg uses upstream; your client just changes the code shape. Everything is a base-URL swap, no rewrites."
+        description="Everything is a base-URL swap — no rewrites."
       >
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
@@ -272,7 +272,7 @@ function GatewayTab({ origin, account }: { origin: string; account: string }) {
       <FlowStep
         done={keySaved}
         title="Add your keys"
-        description="Your warg key (yours to use) authenticates the request. Your provider key is something you give warg, stored encrypted so it can call the model upstream for you."
+        description="Your warg key authenticates the request; your provider key is stored encrypted so warg can call the model for you."
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">

@@ -83,7 +83,7 @@ export function RedactionSection() {
     <>
       <ScaffoldSection
         title="Redaction"
-        description="Redaction applies to recorded evidence only, before it is hashed. Forwarded traffic is never modified, and no unredacted copy is stored."
+        description="Strips secrets from recorded evidence before it is hashed. Forwarded traffic is never touched."
       >
         <SettingsCard mode="list">
         {config === null ? (
@@ -110,12 +110,12 @@ export function RedactionSection() {
 
       <ScaffoldSection
         title="Custom patterns"
-        description="Redact by key path (e.g. inputs.card or inputs.*.token) or by a regex over string values. Either match redacts."
+        description="Match a key path (inputs.card) or a regex over string values."
       >
         <SettingsCard
           mode="list"
           footer={
-            <CardFooter helper="Match a key path or a value pattern.">
+            <CardFooter>
               <QuietButton
                 onClick={() => setEditing({ index: -1, rule: { name: "" } })}
                 aria-label="Add custom redaction pattern"

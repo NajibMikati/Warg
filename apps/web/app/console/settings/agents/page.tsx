@@ -25,12 +25,12 @@ export default function AgentsSettingsPage() {
     <ScaffoldContainer>
       <PageHeader
         title="AI & Agents"
-        description="warg's agent is a workspace teammate, ask it questions, @-mention it on a run or approval, and delegate work. Configure its identity, skills, and automations here."
+        description="The warg agent's identity, skills, and automations."
       />
 
       <ScaffoldSection
         title="warg agent"
-        description="The built-in assistant. It appears as an actor across the workspace, on the records it touches and in the Ask warg panel, not only as a chat box."
+        description="The built-in assistant — a workspace actor, not just a chat box."
       >
         <div className="rounded-surface border border-border bg-card">
           <div className="flex min-h-[56px] items-center gap-3 px-4 py-3.5">
@@ -54,7 +54,7 @@ export default function AgentsSettingsPage() {
 
       <ScaffoldSection
         title="Skills"
-        description="Scoped capabilities the agent may use, querying runs, triaging approvals, explaining a reversal. Each skill is opt-in and audited like any other actor."
+        description="Scoped, opt-in capabilities — audited like any other actor."
       >
         <ReservedPanel
           compact
@@ -65,7 +65,7 @@ export default function AgentsSettingsPage() {
 
       <ScaffoldSection
         title="Automations"
-        description="Standing instructions that let the agent act on its own within policy, always inside warg's approval + integrity guarantees."
+        description="Standing instructions that let the agent act on its own within policy."
       >
         <ReservedPanel
           compact

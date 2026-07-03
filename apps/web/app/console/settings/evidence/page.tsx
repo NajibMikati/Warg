@@ -56,7 +56,7 @@ export default function EvidenceBundlesPage() {
       >
         <SettingsCard
           footer={
-            <CardFooter helper="Read-only, exporting never alters recorded evidence.">
+            <CardFooter helper="Read-only — exporting never alters recorded evidence.">
               <PrimaryButton onClick={() => setExporting(true)}>
                 <DownloadSimple size={14} weight="bold" /> New export
               </PrimaryButton>
@@ -64,9 +64,14 @@ export default function EvidenceBundlesPage() {
           }
         >
           <p className="text-[13px] leading-relaxed text-muted">
-            One zip with every matching session in chain order, recomputed verification, the decision
-            and reversal logs, a signed manifest, and a zero-dependency verify.mjs. Unzip and run{" "}
-            <code className="font-mono text-[12px]">node verify.mjs</code> to verify it anywhere.
+            Unzip and run <code className="font-mono text-[12px]">node verify.mjs</code> — the bundle
+            verifies offline, without warg.{" "}
+            <a
+              href="/docs/receipts-and-checkpoints"
+              className="inline-flex items-center gap-1 font-medium text-accent underline-offset-2 hover:underline"
+            >
+              How verification works <ArrowSquareOut size={11} />
+            </a>
           </p>
         </SettingsCard>
       </ScaffoldSection>
@@ -79,24 +84,6 @@ export default function EvidenceBundlesPage() {
           {CONTENTS.map(([name, desc]) => (
             <StateRow key={name} mono={false} name={name} meta={desc} />
           ))}
-        </SettingsCard>
-      </ScaffoldSection>
-
-      <ScaffoldSection
-        title="Verifying a bundle"
-        description="The verifier has no dependencies and never contacts warg."
-      >
-        <SettingsCard>
-          <p className="text-[13px] leading-relaxed text-muted">
-            Recipients can confirm the chain is intact and unaltered offline. The signed manifest
-            ties the export to this workspace.
-          </p>
-          <a
-            href="/docs/receipts-and-checkpoints"
-            className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
-          >
-            How verification works <ArrowSquareOut size={12} />
-          </a>
         </SettingsCard>
       </ScaffoldSection>
 

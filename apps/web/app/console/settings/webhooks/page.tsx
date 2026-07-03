@@ -43,23 +43,32 @@ export default function WebhooksPage() {
     <ScaffoldContainer>
       <PageHeader
         title="Webhooks"
-        description="Outbound HTTP that warg sends to your systems. Each delivery is signed so you can verify it came from warg."
+        description="Outbound HTTP warg sends to your systems, signed on every delivery."
       />
 
       <ScaffoldSection
         title="Compensation webhook"
-        description="When warg needs to undo an action it can POST the compensation context to your endpoint, signed with HMAC-SHA256. Your service performs the inverse and replies."
+        description="When warg needs to undo an action, it POSTs the compensation context to your endpoint; your service performs the inverse."
       >
         <SettingsCard
           mode="list"
           footer={
-            !loading && !endpoint ? (
-              <CardFooter helper="warg signs every delivery; you verify with the signing secret.">
+            <CardFooter
+              helper="Tried after in-process SDK handlers. The body carries the original action and prior state."
+            >
+              {!loading && !endpoint ? (
                 <QuietButton onClick={() => setEditing(true)}>
                   <Plus size={13} weight="bold" className="mr-1" /> Add endpoint
                 </QuietButton>
-              </CardFooter>
-            ) : undefined
+              ) : (
+                <a
+                  href="/docs/reversibility"
+                  className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline"
+                >
+                  How it works <ArrowSquareOut size={11} />
+                </a>
+              )}
+            </CardFooter>
           }
         >
           {loading ? (
@@ -86,31 +95,9 @@ export default function WebhooksPage() {
             />
           ) : (
             <EmptyState>
-              <p className="text-[13px] text-muted">
-                No endpoint configured. Add one and warg will POST compensation context to it,
-                signed, whenever it needs to undo an action.
-              </p>
+              <p className="text-[13px] text-muted">No endpoint configured.</p>
             </EmptyState>
           )}
-        </SettingsCard>
-      </ScaffoldSection>
-
-      <ScaffoldSection
-        title="How it works"
-        description="The compensation webhook is the second executor warg tries, after in-process SDK handlers."
-      >
-        <SettingsCard>
-          <p className="text-[13px] leading-relaxed text-muted">
-            warg first tries an in-process SDK handler registered from your agent code. If none
-            matches, it falls back to this webhook. The body carries the original action and the
-            captured prior state so your service can compute the inverse.
-          </p>
-          <a
-            href="/docs/reversibility"
-            className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Executed vs recorded compensation <ArrowSquareOut size={12} />
-          </a>
         </SettingsCard>
       </ScaffoldSection>
 

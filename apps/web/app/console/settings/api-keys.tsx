@@ -231,7 +231,7 @@ export function ApiKeysSection() {
         </SettingsCard>
       </ScaffoldSection>
 
-      <ScaffoldSection title="Active keys" description="Keys with write access to this account. Roll to rotate or revoke to invalidate.">
+      <ScaffoldSection title="Active keys" description="Keys with write access to this account.">
         <SettingsCard
           mode="list"
           footer={
