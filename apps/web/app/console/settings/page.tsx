@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Warning } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Warning } from "@phosphor-icons/react";
 import {
   PageHeader,
   ScaffoldContainer,
@@ -69,43 +69,12 @@ export default function GeneralPage() {
           }
         >
           <Row label="Workspace icon">
-            <div className="flex items-center gap-2.5">
-              {/* One cohesive tile: the DEFAULT is the same colored monogram shown
-                  in the sidebar (not a flat grey letter). Focus reveals the inset
-                  well + caret; typing an emoji replaces the mark. No second preview
-                  to contradict it. */}
-              <div className="relative h-11 w-11 shrink-0">
-                <input
-                  value={icon}
-                  onChange={(e) => setIconValue(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && save()}
-                  maxLength={4}
-                  aria-label="Workspace icon (emoji)"
-                  className="ui-tap peer relative z-10 h-11 w-11 rounded-control bg-transparent text-center text-[22px] leading-none text-foreground caret-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                />
-                <span aria-hidden className="pointer-events-none absolute inset-0 z-0 rounded-control bg-inset" />
-                {!icon.trim() && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 z-[1] grid place-items-center rounded-control text-[17px] font-semibold leading-none text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.25)] ring-1 ring-inset ring-black/[0.06] transition-opacity duration-150 peer-focus-visible:opacity-0"
-                    style={{ backgroundColor: workspaceMarkColor(name || workspace.name || "?") }}
-                  >
-                    {(name || workspace.name).slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              {icon.trim() ? (
-                <button
-                  type="button"
-                  onClick={() => setIconValue("")}
-                  className="ui-tap h-8 rounded-control px-2 text-[12.5px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/25"
-                >
-                  Remove
-                </button>
-              ) : (
-                <span className="text-[12.5px] text-faint">Type an emoji to override</span>
-              )}
-            </div>
+            <IconPicker
+              icon={icon}
+              fallbackLetter={(name || workspace.name).slice(0, 1).toUpperCase()}
+              fallbackColor={workspaceMarkColor(name || workspace.name || "?")}
+              onChange={setIconValue}
+            />
           </Row>
           <Row label="Workspace name">
             <Input
@@ -167,6 +136,125 @@ export default function GeneralPage() {
       />
     </ScaffoldContainer>
   );
+}
+
+/* ── Icon picker ────────────────────────────────────────────────────────────
+ * The mark is CHOSEN, never typed (a text field invited words, overflow, and
+ * false dirty states). Click the tile → a popover with the default monogram
+ * plus a curated emoji grid. Selection previews immediately; Save commits. */
+
+const ICON_CHOICES = [
+  "🏢", "🚀", "🛡️", "⚡", "🤖", "🧠",
+  "🔒", "🔑", "📦", "🧭", "⚙️", "🛰️",
+  "🧪", "📊", "💳", "🛒", "🏦", "🌐",
+  "💬", "🧾", "🪝", "📮", "🧰", "⭐",
+] as const;
+
+function IconPicker({
+  icon,
+  fallbackLetter,
+  fallbackColor,
+  onChange,
+}: {
+  icon: string;
+  fallbackLetter: string;
+  fallbackColor: string;
+  onChange: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const pick = (v: string) => {
+    onChange(v);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={ref} className="relative flex items-center gap-2.5">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Change workspace icon"
+        className="ui-tap relative h-11 w-11 shrink-0 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        {icon.trim() ? (
+          <span className="grid h-full w-full place-items-center rounded-control bg-inset text-[22px] leading-none">
+            {icon}
+          </span>
+        ) : (
+          <span
+            className="grid h-full w-full place-items-center rounded-control text-[17px] font-semibold leading-none text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.25)] ring-1 ring-inset ring-black/[0.06]"
+            style={{ backgroundColor: fallbackColor }}
+          >
+            {fallbackLetter}
+          </span>
+        )}
+      </button>
+      <span className="text-[12.5px] text-faint">{icon.trim() ? "Custom icon" : "Auto from name"}</span>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Choose workspace icon"
+          className="ui-enter absolute left-0 top-[calc(100%+6px)] z-20 w-[252px] rounded-surface border border-border-strong bg-card p-2 shadow-lg"
+        >
+          <div className="grid grid-cols-6 gap-0.5">
+            {ICON_CHOICES.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => pick(e)}
+                aria-label={`Use ${e}`}
+                className={cnPickCell(icon === e)}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => pick("")}
+            className="ui-tap mt-1.5 flex w-full items-center gap-2 rounded-control border-t border-border px-2 pb-1 pt-2 text-[12.5px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <span
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-semibold leading-none text-white"
+              style={{ backgroundColor: fallbackColor }}
+            >
+              {fallbackLetter}
+            </span>
+            Use the letter monogram
+            {!icon.trim() && <ArrowCounterClockwise size={13} className="ml-auto text-faint" />}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function cnPickCell(selected: boolean): string {
+  return [
+    "ui-tap grid h-9 w-9 place-items-center rounded-control text-[19px] leading-none outline-none",
+    "[@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-accent/40",
+    selected ? "bg-accent/[0.1] ring-1 ring-accent/40" : "",
+  ].join(" ");
 }
 
 function DeleteWorkspaceDialog({

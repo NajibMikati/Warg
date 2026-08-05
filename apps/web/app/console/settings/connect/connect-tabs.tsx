@@ -402,8 +402,10 @@ function McpTab({ origin, account }: { origin: string; account: string }) {
             </button>
           </div>
         </FlowStep>
+        {/* Only the first tool call proves this step happened — a registered
+            server says nothing about the client config being in place. */}
         <FlowStep
-          done={hasServer || received}
+          done={received}
           title="Point your client"
           description="Drop the warg endpoint into your MCP client config with your workspace key."
         >

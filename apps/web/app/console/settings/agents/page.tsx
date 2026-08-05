@@ -43,11 +43,14 @@ export default function AgentsSettingsPage() {
                 <StatusChip tone="accent">Beta</StatusChip>
               </div>
               <p className="mt-0.5 text-[12px] text-muted">
-                Reads your agents, runs, approvals, and integrity. Acting on records arrives in a
-                later pass.
+                Reads your agents, runs, approvals, and integrity. On for every workspace during
+                the beta; acting on records arrives in a later pass.
               </p>
             </div>
-            <Switch checked={false} disabled label="Enable warg agent" />
+            {/* The agent IS live (Ask warg reads this workspace today), so the
+                switch shows ON — a control saying "off" about a running agent
+                would be lying. Locked until per-workspace opt-out ships. */}
+            <Switch checked disabled label="warg agent enabled" />
           </div>
         </div>
       </ScaffoldSection>
