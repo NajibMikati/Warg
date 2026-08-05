@@ -23,32 +23,34 @@ type ActionPill = {
   glyph: GlyphState;
   hint: string;
   side: "left" | "right";
-  /** Vertical position, % of hero height. */
+  /** Vertical position, % of hero height. Safe band: 12–84 (never under the
+   *  nav, never cropped by the section edge). */
   y: number;
-  /** 0 = inner lane, 1 = outer lane (further from the copy). */
+  /** 0 = inner lane (closer to the copy), 1 = outer lane (nearer the edge). */
   lane: 0 | 1;
-  rot: number;
 };
 
-/* Desktop lanes sit outside the copy column (~600px headline). Sixteen calls,
- * eight a side — a busy day of agent traffic, every fate represented. */
+/* Sixteen calls, eight a side, in a calm alternating cascade: inner lane,
+ * outer lane, inner, outer — an even rhythm down the safe band, not scatter.
+ * The right column is offset ~3% from the left so the sides don't mirror
+ * mechanically. */
 const PILLS: ActionPill[] = [
-  { label: "fetch_invoice(1188)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 6, lane: 0, rot: 1 },
-  { label: "issue_refund($4,200)", glyph: "held", hint: "Held for approval", side: "left", y: 16, lane: 1, rot: -3 },
-  { label: "DROP TABLE users", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 30, lane: 0, rot: 2 },
-  { label: "merge_pr(main)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 44, lane: 1, rot: -1 },
-  { label: "wire_transfer($)", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 58, lane: 0, rot: 2 },
-  { label: "deploy(prod)", glyph: "held", hint: "Held for approval", side: "left", y: 72, lane: 1, rot: -2 },
-  { label: "query(customers)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 86, lane: 0, rot: 1 },
-  { label: "rotate_keys()", glyph: "held", hint: "Held for approval", side: "left", y: 95, lane: 1, rot: 2 },
-  { label: "charge_card($184)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 7, lane: 0, rot: -1 },
-  { label: "send_email(all)", glyph: "held", hint: "Held for approval", side: "right", y: 17, lane: 1, rot: 2 },
-  { label: "rm -rf /tmp", glyph: "blocked", hint: "Blocked by policy", side: "right", y: 31, lane: 0, rot: -2 },
-  { label: "close_ticket(t_2291)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 45, lane: 1, rot: 1 },
-  { label: "approve_loan($2M)", glyph: "held", hint: "Held for approval", side: "right", y: 59, lane: 0, rot: -2 },
-  { label: "export_pii()", glyph: "tampered", hint: "Integrity failed", side: "right", y: 73, lane: 1, rot: 2 },
-  { label: "publish_post()", glyph: "verified", hint: "Recorded on chain", side: "right", y: 87, lane: 0, rot: -1 },
-  { label: "scale_replicas(3)", glyph: "held", hint: "Held for approval", side: "right", y: 96, lane: 1, rot: -2 },
+  { label: "fetch_invoice(1188)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 12, lane: 0 },
+  { label: "issue_refund($4,200)", glyph: "held", hint: "Held for approval", side: "left", y: 22, lane: 1 },
+  { label: "DROP TABLE users", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 32, lane: 0 },
+  { label: "merge_pr(main)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 42, lane: 1 },
+  { label: "wire_transfer($)", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 52, lane: 0 },
+  { label: "deploy(prod)", glyph: "held", hint: "Held for approval", side: "left", y: 62, lane: 1 },
+  { label: "query(customers)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 72, lane: 0 },
+  { label: "rotate_keys()", glyph: "held", hint: "Held for approval", side: "left", y: 82, lane: 1 },
+  { label: "charge_card($184)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 15, lane: 0 },
+  { label: "send_email(all)", glyph: "held", hint: "Held for approval", side: "right", y: 25, lane: 1 },
+  { label: "rm -rf /tmp", glyph: "blocked", hint: "Blocked by policy", side: "right", y: 35, lane: 0 },
+  { label: "close_ticket(t_2291)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 45, lane: 1 },
+  { label: "approve_loan($2M)", glyph: "held", hint: "Held for approval", side: "right", y: 55, lane: 0 },
+  { label: "export_pii()", glyph: "tampered", hint: "Integrity failed", side: "right", y: 65, lane: 1 },
+  { label: "publish_post()", glyph: "verified", hint: "Recorded on chain", side: "right", y: 75, lane: 0 },
+  { label: "scale_replicas(3)", glyph: "held", hint: "Held for approval", side: "right", y: 85, lane: 1 },
 ];
 
 function ActionPillChip({
@@ -122,12 +124,15 @@ function ActionPillChip({
 
 function pillPosition(p: ActionPill, layout: "desktop" | "mobile") {
   if (layout === "desktop") {
-    const lanePx = p.lane === 0 ? 340 : 445;
+    /* Anchored to the pill's OWN screen edge (left pills by `left`, right
+     * pills by `right`) so a label can never grow past the viewport. The
+     * lane hugs the copy column on wide screens and yields toward the edge
+     * on narrow desktops instead of getting cut. */
+    const inset =
+      p.lane === 0 ? "max(28px, calc(50vw - 580px))" : "max(12px, calc(50vw - 700px))";
     return {
       top: `${p.y}%`,
-      ...(p.side === "left"
-        ? { right: `calc(50% + ${lanePx}px)` }
-        : { left: `calc(50% + ${lanePx}px)` }),
+      ...(p.side === "left" ? { left: inset } : { right: inset }),
     };
   }
   /* Mobile/tablet: float at the viewport edges, inner lane closer to copy. */
@@ -166,7 +171,7 @@ function FloatingPills({
             className="warg-pill-in pointer-events-auto absolute"
             style={{
               ...pillPosition(p, layout),
-              ["--pill-delay" as string]: `${300 + i * 40}ms`,
+              ["--pill-delay" as string]: `${150 + i * 30}ms`,
             }}
           >
             <span
@@ -215,14 +220,14 @@ export function Hero() {
           {/* Static, full ink, said once: no rotating word carousel. Both
            * lines cascade word-by-word out of their own masks (family.co). */}
           <span className="block">
-            <CascadeText text="Accountability for every" mode="mount" stagger={0.06} />
+            <CascadeText text="Accountability for every" mode="mount" stagger={0.045} />
           </span>
           <span className="block">
             <CascadeText
               text="action your agents take."
               mode="mount"
-              delay={0.22}
-              stagger={0.06}
+              delay={0.12}
+              stagger={0.045}
             />
           </span>
         </h1>

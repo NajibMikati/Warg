@@ -153,14 +153,14 @@ export function Reveal({
   const reduce = useReducedMotion();
   if (reduce) return <div className={className}>{children}</div>;
   return (
-    // Crisp single rise: 0.5s, 16px, no scale. Triggers early (-40px margin)
-    // so fast scrollers never see content pop in late.
+    // Crisp single rise: 0.42s, 14px, no scale. Triggers as soon as the block
+    // clears the fold so fast scrollers never see content pop in late.
     <motion.div
       className={className}
-      initial={{ opacity: 0, transform: "translateY(16px)" }}
+      initial={{ opacity: 0, transform: "translateY(14px)" }}
       whileInView={{ opacity: 1, transform: "translateY(0px)" }}
-      viewport={{ once: true, margin: "0px 0px -40px 0px" }}
-      transition={{ duration: 0.5, delay, ease: EASE }}
+      viewport={{ once: true, margin: "0px 0px -20px 0px" }}
+      transition={{ duration: 0.42, delay, ease: EASE }}
     >
       {children}
     </motion.div>
@@ -175,7 +175,7 @@ export function CascadeText({
   text,
   mode = "view",
   delay = 0,
-  stagger = 0.04,
+  stagger = 0.035,
 }: {
   text: string;
   mode?: "view" | "mount";
@@ -216,7 +216,7 @@ export function CascadeText({
                 show: {
                   opacity: 1,
                   transform: "translateY(0%)",
-                  transition: { duration: 0.42, delay: delay + i * stagger, ease: EASE },
+                  transition: { duration: 0.35, delay: delay + i * stagger, ease: EASE },
                 },
               }}
             >

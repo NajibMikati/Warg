@@ -732,7 +732,7 @@ p {
  */
 .warg-hero-item {
   opacity: 0;
-  animation: warg-hero-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: warg-hero-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--hero-delay, 0ms);
   will-change: transform, opacity;
 }
@@ -781,7 +781,7 @@ p {
 .warg-pill-in {
   opacity: 0;
   /* Clean ease-out rise, no overshoot: 16 pills bouncing read as noise. */
-  animation: warg-pill-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: warg-pill-in 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--pill-delay, 0ms);
 }
 @keyframes warg-pill-in {
