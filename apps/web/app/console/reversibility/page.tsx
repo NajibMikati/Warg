@@ -1,25 +1,24 @@
 "use client";
 
 /*
- * REVERSALS — page thesis (List of the log + a reference section; sticky rail).
- *   JOB:      see what got reversed, and understand what CAN be reversed.
- *   ANSWER:   the reversals log (the activity) leads; the taxonomy (reference) supports.
- *   NEXT:     inspect a reversal (the rail) or jump to its original/compensating event.
- *   SUPPRESS: the reference taxonomy detail until wanted — it sits BELOW the log.
+ * REVERSALS — two plain questions, answered in plain English.
+ *   1. WHAT GOT UNDONE   — the undo history. Each row is a sentence:
+ *      "<action> undone by <inverse>", how it ran, when. The row does ONE
+ *      thing: select (opens the rail, which holds every deep-link).
+ *   2. WHAT CAN BE UNDONE — the classification, collapsed from five academic
+ *      classes into three human buckets: can be undone / nothing to undo /
+ *      cannot be undone. One summary sentence instead of ratio stats.
  *
- * Untangles the two jobs that were conflated: (a) the LOG — what actually got
- * reversed (activity, the headline) and (b) the TAXONOMY — action classes and their
- * inverses (reference, secondary). The log leads with flowing rows; each row keeps
- * its original↔compensating deep-links (the evidence trail) AND opens a detail rail
- * on select (sticky ?reversal=). Naming aligned: nav "Reversals" → page "Reversals".
- * Composed from primitives; `rev-bits.tsx` is shared with marketing and untouched
- * (its helpers/types are reused). Edit-classification drawer kept as-is.
+ * The five-class taxonomy (idempotent…irreversible) still exists in the data
+ * and the edit drawer — it is a POLICY input. But the page reads in buckets,
+ * because "compensable" answers a policy author and "can be undone" answers
+ * everyone. No "execution coverage" percentages; executability is stated per
+ * row ("runs via Stripe" / "recorded only") where it means something.
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowArcLeft, ArrowBendUpLeft, ArrowsClockwise, SlidersHorizontal } from "@phosphor-icons/react";
-import Link from "next/link";
+import { ArrowBendUpLeft, ArrowsClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/typography";
@@ -38,7 +37,7 @@ import { type Reversibility } from "@/components/badges";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { RevRulesDrawer } from "./rules-drawer";
-import { COPY, FREE, MODE_LABEL, ORDER, type Rule } from "./rev-bits";
+import { MODE_LABEL, type Rule } from "./rev-bits";
 import {
   ReversalRail,
   ReversalsIdleRail,
@@ -51,22 +50,43 @@ function rowDomId(id: string): string {
   return `reversal-row-${id}`;
 }
 
-const CLASS_LABEL: Record<Reversibility, string> = {
-  idempotent: "Idempotent",
-  reversible: "Reversible",
-  compensable: "Compensable",
-  pivot: "Pivot",
-  irreversible: "Irreversible",
+/* ── The three human buckets ────────────────────────────────────────────────
+ * The five policy classes fold into the three answers a person actually asks
+ * for. Class detail stays visible per-row as quiet support text. */
+type Bucket = "undoable" | "nothing" | "cannot";
+
+const BUCKET_OF: Record<Reversibility, Bucket> = {
+  reversible: "undoable",
+  compensable: "undoable",
+  idempotent: "nothing",
+  pivot: "cannot",
+  irreversible: "cannot",
 };
 
-/* Class → its fixed fill (same ladder as the run-detail pills): safe classes in
- * calm greens/greys, the accent for compensable, the danger end darkens. */
-const CLASS_FILL: Record<Reversibility, string> = {
-  idempotent: "bg-border-strong",
-  reversible: "bg-verified",
-  compensable: "bg-accent",
-  pivot: "bg-pending",
-  irreversible: "bg-foreground/60",
+const BUCKET_ORDER: Bucket[] = ["undoable", "nothing", "cannot"];
+
+const BUCKET_LABEL: Record<Bucket, string> = {
+  undoable: "Can be undone",
+  nothing: "Nothing to undo",
+  cannot: "Cannot be undone",
+};
+
+const BUCKET_COPY: Record<Bucket, string> = {
+  undoable: "Each action has an inverse warg applies or records.",
+  nothing: "Read-only. There is nothing to change back.",
+  cannot: "Once done, it's done — warg holds or blocks these up front instead.",
+};
+
+const BUCKET_FILL: Record<Bucket, string> = {
+  undoable: "bg-verified",
+  nothing: "bg-border-strong",
+  cannot: "bg-foreground/60",
+};
+
+/* Why a "cannot" row cannot be undone, in words instead of a class name. */
+const CANNOT_REASON: Record<string, string> = {
+  pivot: "already committed",
+  irreversible: "no inverse exists",
 };
 
 function fmtWhen(ts: string): string {
@@ -155,7 +175,7 @@ function ReversalsInner() {
     [router, pathname, sp, selectedId, openRail],
   );
 
-  // The shared keyboard-triage gesture over the reversals log.
+  // The shared keyboard-triage gesture over the undo history.
   useListNav({
     ids: useMemo(() => reversals.map((r) => r.id), [reversals]),
     selectedId,
@@ -167,26 +187,10 @@ function ReversalsInner() {
     }, [sp, router, pathname]),
   });
 
-  const grouped = useMemo(() => {
-    const g: Record<Reversibility, Rule[]> = {
-      idempotent: [], reversible: [], compensable: [], pivot: [], irreversible: [],
-    };
-    for (const r of rules) g[r.classification]?.push(r);
+  const buckets = useMemo(() => {
+    const g: Record<Bucket, Rule[]> = { undoable: [], nothing: [], cannot: [] };
+    for (const r of rules) g[BUCKET_OF[r.classification]]?.push(r);
     return g;
-  }, [rules]);
-
-  const rho = useMemo(() => {
-    if (rules.length === 0) return null;
-    const free = rules.filter((r) => FREE.includes(r.classification)).length;
-    return free / rules.length;
-  }, [rules]);
-
-  // Execution coverage: share of the undoable action space (reversible+compensable)
-  // whose inverse a connector/runtime can execute.
-  const coverage = useMemo(() => {
-    const undoable = rules.filter((r) => r.classification === "reversible" || r.classification === "compensable");
-    const covered = undoable.filter((r) => r.execution_mode).length;
-    return { covered, total: undoable.length };
   }, [rules]);
 
   const selected = useMemo(
@@ -223,7 +227,7 @@ function ReversalsInner() {
         )}
         <div className="ml-auto flex items-center gap-2">
           <Button onClick={() => setEditing(true)} variant="neutral" size="sm">
-            <SlidersHorizontal size={14} /> Edit classification
+            <SlidersHorizontal size={14} /> Classify actions
           </Button>
           <button
             onClick={load}
@@ -237,14 +241,9 @@ function ReversalsInner() {
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="w-full px-8 py-7">
-          {/* ── 1. THE LOG — what actually got reversed (the headline) ───────── */}
+          {/* ── 1. WHAT GOT UNDONE ───────────────────────────────────────────── */}
           <section className="flex flex-col gap-2.5">
-            <SectionLabel>Recent reversals</SectionLabel>
-            <p className="max-w-2xl text-[12.5px] leading-relaxed text-muted">
-              Each reversal runs through the policy engine, applies the inverse against warg&apos;s
-              derived world state, and is recorded as a new hash-chained event.
-            </p>
-
+            <SectionLabel>Undo history</SectionLabel>
             {loading ? (
               <div className="flex flex-col gap-2.5 px-2 py-1">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -252,82 +251,58 @@ function ReversalsInner() {
                 ))}
               </div>
             ) : reversals.length === 0 ? (
-              <p className="px-2 py-6 max-w-2xl text-[13px] leading-relaxed text-muted">
-                No reversals yet. Open an event and use{" "}
-                <span className="font-medium text-foreground">Undo</span>, or reverse a whole run
-                from the run timeline. It appears here instantly.
+              <p className="max-w-2xl px-2 py-6 text-[13px] leading-relaxed text-muted">
+                Nothing has been undone yet. When you reverse an action — from a run&apos;s
+                timeline or an event&apos;s <span className="font-medium text-foreground">Undo</span>{" "}
+                — it lands here as a new, hash-chained event.
               </p>
             ) : (
               <ListView>
                 {reversals.map((rv) => (
-                  <RevLogRow
-                    key={rv.id}
-                    rv={rv}
-                    selected={rv.id === selectedId}
-                    onSelect={select}
-                  />
+                  <UndoRow key={rv.id} rv={rv} selected={rv.id === selectedId} onSelect={select} />
                 ))}
               </ListView>
             )}
           </section>
 
-          {/* ── 2. THE TAXONOMY — reference: what CAN be reversed (secondary) ── */}
+          {/* ── 2. WHAT CAN BE UNDONE ────────────────────────────────────────── */}
           <section className="mt-10 flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-              <SectionLabel>Action space by class</SectionLabel>
-              {/* While loading, say nothing — a fabricated "0%" is a lie the
-                  skeleton row below already avoids telling. */}
-              {!loading && (
-                <div className="flex items-baseline gap-6">
-                  <Stat value={rho === null ? "—" : `${Math.round(rho * 100)}%`} label="reversible" />
-                  <Stat
-                    value={coverage.total === 0 ? "—" : `${Math.round((coverage.covered / coverage.total) * 100)}%`}
-                    label="execution coverage"
-                  />
-                </div>
-              )}
-            </div>
-            <p className="max-w-2xl text-[12.5px] leading-relaxed text-muted">
-              How each action type your agents take is classified, and the inverse that undoes it.
-            </p>
-
-            {/* THE SHAPE — one stacked bar of the whole action space, safe end to
-                dangerous end. The answer to "how much of what my agents do can I
-                take back?" lands before a single row is read. */}
-            {!loading && rules.length > 0 && <ActionSpaceBar grouped={grouped} total={rules.length} />}
+            <SectionLabel>What can be undone</SectionLabel>
+            {!loading && rules.length > 0 && (
+              <PlainSummary buckets={buckets} total={rules.length} />
+            )}
 
             {!loading && rules.length === 0 ? (
-              <p className="px-2 py-6 max-w-2xl text-[13px] leading-relaxed text-muted">
+              <p className="max-w-2xl px-2 py-6 text-[13px] leading-relaxed text-muted">
                 No action types classified yet. Use{" "}
-                <span className="font-medium text-foreground">Edit classification</span> to classify
-                the actions your agents take.
+                <span className="font-medium text-foreground">Classify actions</span> to declare
+                what your agents do and how each action is undone.
               </p>
             ) : (
               <div className="flex flex-col gap-1.5">
-                {ORDER.filter((c) => grouped[c].length > 0).map((c) => {
-                  const inClass = grouped[c];
-                  const isUndoable = c === "reversible" || c === "compensable";
-                  const covered = inClass.filter((r) => r.execution_mode).length;
-                  return (
-                    <div key={c}>
-                      <ListGroupHeader
-                        label={CLASS_LABEL[c]}
-                        count={inClass.length}
-                        support={COPY[c]}
-                      >
-                        {isUndoable && (
-                          <span className="tabular-nums text-[12px] text-faint">
-                            {covered}/{inClass.length} executable
-                          </span>
-                        )}
-                      </ListGroupHeader>
-                      {inClass.map((r) => (
+                {BUCKET_ORDER.filter((b) => buckets[b].length > 0).map((b) => (
+                  <div key={b}>
+                    <ListGroupHeader
+                      label={BUCKET_LABEL[b]}
+                      count={buckets[b].length}
+                      support={BUCKET_COPY[b]}
+                    />
+                    {b === "nothing" ? (
+                      /* Read-only actions don't earn one row each — a single quiet
+                         line lists them and moves on. */
+                      <div className="px-2 py-1.5">
+                        <p className="font-mono text-[12px] leading-relaxed text-muted [overflow-wrap:anywhere]">
+                          {buckets[b].map((r) => r.action_type).join("  ·  ")}
+                        </p>
+                      </div>
+                    ) : (
+                      buckets[b].map((r) => (
                         <ListRow key={r.action_type} dense>
                           <ListIdentity className="gap-2">
                             <code className="font-mono text-[12px] text-foreground [overflow-wrap:anywhere]">
                               {r.action_type}
                             </code>
-                            {r.inverse_action && (
+                            {b === "undoable" && r.inverse_action && (
                               <>
                                 <ArrowBendUpLeft size={12} className="shrink-0 text-faint" />
                                 <code className="font-mono text-[12px] text-muted [overflow-wrap:anywhere]">
@@ -337,15 +312,26 @@ function ReversalsInner() {
                             )}
                           </ListIdentity>
                           <ListProps>
-                            {r.execution_mode && (
-                              <Prop className="text-faint">{MODE_LABEL[r.execution_mode]}</Prop>
+                            {b === "undoable" && (
+                              /* The honest per-row answer: does the undo RUN, or is
+                                 it recorded for a human to carry out? */
+                              <Prop className={r.execution_mode ? "text-muted" : "text-faint"}>
+                                {r.execution_mode
+                                  ? `runs ${MODE_LABEL[r.execution_mode]}`
+                                  : "recorded only"}
+                              </Prop>
+                            )}
+                            {b === "cannot" && (
+                              <Prop className="text-faint">
+                                {CANNOT_REASON[r.classification] ?? "cannot be undone"}
+                              </Prop>
                             )}
                           </ListProps>
                         </ListRow>
-                      ))}
-                    </div>
-                  );
-                })}
+                      ))
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -361,35 +347,50 @@ function ReversalsInner() {
   );
 }
 
-/* The action-space composition bar: segments in ladder order (safe → dangerous),
- * widths proportional to the class counts, with a quiet dot legend beneath.
- * Grey/green carries safety; the red end is honest, not alarmist. */
-function ActionSpaceBar({
-  grouped,
-  total,
-}: {
-  grouped: Record<Reversibility, Rule[]>;
-  total: number;
-}) {
-  const present = ORDER.filter((c) => grouped[c].length > 0);
+/* One sentence + one three-segment bar. Replaces the "71% reversible · 0%
+ * execution coverage" stat pair nobody could act on. */
+function PlainSummary({ buckets, total }: { buckets: Record<Bucket, Rule[]>; total: number }) {
+  const undoable = buckets.undoable.length;
+  const executable = buckets.undoable.filter((r) => r.execution_mode).length;
+  const cannot = buckets.cannot.length;
+
   return (
-    <div className="flex max-w-2xl flex-col gap-2 py-1">
+    <div className="flex max-w-2xl flex-col gap-2.5">
+      <p className="text-[13px] leading-relaxed text-secondary">
+        <span className="font-medium text-foreground">
+          {undoable} of {total}
+        </span>{" "}
+        action types can be undone
+        {executable > 0 && (
+          <>
+            {" "}
+            — <span className="font-medium text-foreground">{executable}</span> automatically
+          </>
+        )}
+        .{" "}
+        {cannot > 0 && (
+          <>
+            <span className="font-medium text-foreground">{cannot}</span> cannot; warg holds or
+            blocks those up front.
+          </>
+        )}
+      </p>
       <div className="flex h-2 w-full gap-px overflow-hidden rounded-full">
-        {present.map((c) => (
+        {BUCKET_ORDER.filter((b) => buckets[b].length > 0).map((b) => (
           <span
-            key={c}
-            title={`${CLASS_LABEL[c]} · ${grouped[c].length}`}
-            className={cn("h-full", CLASS_FILL[c])}
-            style={{ width: `${(grouped[c].length / total) * 100}%`, minWidth: 8 }}
+            key={b}
+            title={`${BUCKET_LABEL[b]} · ${buckets[b].length}`}
+            className={cn("h-full", BUCKET_FILL[b])}
+            style={{ width: `${(buckets[b].length / total) * 100}%`, minWidth: 8 }}
           />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {present.map((c) => (
-          <span key={c} className="flex items-center gap-1.5 text-[11.5px] text-muted">
-            <span className={cn("h-2 w-2 shrink-0 rounded-full", CLASS_FILL[c])} />
-            {CLASS_LABEL[c]}
-            <span className="tabular-nums text-faint">{grouped[c].length}</span>
+        {BUCKET_ORDER.filter((b) => buckets[b].length > 0).map((b) => (
+          <span key={b} className="flex items-center gap-1.5 text-[11.5px] text-muted">
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", BUCKET_FILL[b])} />
+            {BUCKET_LABEL[b]}
+            <span className="tabular-nums text-faint">{buckets[b].length}</span>
           </span>
         ))}
       </div>
@@ -397,21 +398,10 @@ function ActionSpaceBar({
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <span className="flex items-baseline gap-1.5">
-      <span className="text-[16px] font-semibold tabular-nums text-foreground">{value}</span>
-      <span className="text-[12px] text-muted">{label}</span>
-    </span>
-  );
-}
-
-/* A reversals-log row. The whole row selects (opens the rail); the original and
- * compensating tokens stay inline deep-links to their Activity events (the evidence
- * trail), so a direct jump is one click and stopPropagation keeps it from also
- * selecting. Same flowing/edge-anchored grammar as ListRow, but a clickable row
- * can't legally nest anchors, so it's a div selector with stop-propagation links. */
-function RevLogRow({
+/* An undo-history row that reads as a sentence and does ONE thing: select.
+ * (The old row mixed inline deep-links with row-select — two behaviors on one
+ * surface. Every link now lives in the rail the row opens.) */
+function UndoRow({
   rv,
   selected,
   onSelect,
@@ -427,59 +417,39 @@ function RevLogRow({
   const exec = rv.metadata?.execution;
   const modeLabel = exec
     ? exec.mode === "executed" && exec.executor
-      ? MODE_LABEL[exec.executor]
-      : MODE_LABEL.recorded
+      ? `ran ${MODE_LABEL[exec.executor]}`
+      : "recorded only"
     : null;
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
-    <div
+    <ListRow
       id={rowDomId(rv.id)}
-      role="button"
-      tabIndex={0}
-      aria-current={selected}
       onClick={() => onSelect(rv.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect(rv.id);
-        }
-      }}
-      className={cn(
-        "flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-2 py-2 text-[13px] outline-none transition-colors duration-100 ease-out lg:flex-row lg:items-center lg:gap-3",
-        selected
-          ? "bg-accent/[0.08] text-foreground"
-          : "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]",
-      )}
+      selected={selected}
+      ariaCurrent={selected}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <ListIdentity className="gap-2.5">
         <StatusGlyph state={statusGlyph(rv.status)} dense />
-        {rv.outcome?.reverses ? (
-          <Link
-            href={`/console/monitor/events?event=${encodeURIComponent(rv.outcome.reverses)}`}
-            onClick={stop}
-            className="min-w-0 truncate text-[13px] text-foreground underline-offset-2 hover:text-accent hover:underline"
-          >
-            {original}
-          </Link>
-        ) : (
-          <span className="min-w-0 truncate text-[13px] text-foreground">{original}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px]">
+          <span className="font-medium text-foreground">{original}</span>
+          <span className="text-muted"> undone by </span>
+          <span className="text-foreground">{compensating}</span>
+          {args && <span className="text-faint"> ({args})</span>}
+        </span>
+      </ListIdentity>
+      <ListProps>
+        {modeLabel && (
+          <Prop priority="md" className="text-faint">
+            {modeLabel}
+          </Prop>
         )}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Link
-          href={`/console/monitor/events?event=${encodeURIComponent(rv.id)}`}
-          onClick={stop}
-          className="inline-flex items-center gap-1 font-mono text-[12px] text-muted underline-offset-2 hover:text-accent hover:underline"
-        >
-          <ArrowArcLeft size={12} className="shrink-0 text-accent" />
-          {compensating}
-          {args ? <span className="text-faint">({args})</span> : null}
-        </Link>
-        {modeLabel && <span className="text-[12px] text-faint">{modeLabel}</span>}
-        {rv.status !== "completed" && <span className="text-[12px] text-muted">{rv.status}</span>}
-        <span className="text-[12px] tabular-nums text-faint">{fmtWhen(rv.timestamp)}</span>
-      </div>
-    </div>
+        {rv.status !== "completed" && (
+          <Prop priority="md" className="text-muted">
+            {rv.status}
+          </Prop>
+        )}
+        <Prop className="tabular-nums text-faint">{fmtWhen(rv.timestamp)}</Prop>
+      </ListProps>
+    </ListRow>
   );
 }

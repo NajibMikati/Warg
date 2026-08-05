@@ -681,10 +681,13 @@ primitives (Button, Tag, StatusGlyph, PillLabel, Skeleton, charts) are inherited
   focus; the walk follows the FILTERED (visible) order. Approvals adds `x` (tick the active row
   for the bulk bar) and layers Esc: first clears the bulk selection, then the row. Approve/deny
   never get single-key shortcuts — decisions move money, they stay clicks.
-- **REVERSALS (`/console/reversibility`)** leads its taxonomy with the **action-space bar**: one
-  stacked strip in ladder order (idempotent → irreversible; grey/green safe end, accent for
-  compensable, dark for irreversible) with a dot legend + counts. "How much of what my agents do
-  can I take back?" answers before a row is read.
+- **REVERSALS (`/console/reversibility`)** answers TWO plain questions: "Undo history" (rows read
+  as sentences — `<action> undone by <inverse>` · how it ran · when; the row does ONE thing:
+  select) and "What can be undone" (the five policy classes fold into three human buckets —
+  can be undone / nothing to undo / cannot be undone — led by one English summary sentence and a
+  three-segment bar). No ratio stats; executability is stated per row ("runs via Stripe" /
+  "recorded only"). The five-class taxonomy survives in the Classify-actions drawer, where policy
+  is authored.
 - **CHECKPOINTS (`/console/integrity`)** toolbar carries the schedule pulse: "N checkpoints ·
   next in ~2h" (from newest + 6h; says "overdue" honestly) — the is-the-cron-alive read without
   a chart.
