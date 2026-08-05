@@ -30,20 +30,25 @@ type ActionPill = {
   rot: number;
 };
 
-/* Desktop lanes sit outside the copy column (~600px headline). */
+/* Desktop lanes sit outside the copy column (~600px headline). Sixteen calls,
+ * eight a side — a busy day of agent traffic, every fate represented. */
 const PILLS: ActionPill[] = [
+  { label: "fetch_invoice(1188)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 6, lane: 0, rot: 1 },
   { label: "issue_refund($4,200)", glyph: "held", hint: "Held for approval", side: "left", y: 16, lane: 1, rot: -3 },
   { label: "DROP TABLE users", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 30, lane: 0, rot: 2 },
   { label: "merge_pr(main)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 44, lane: 1, rot: -1 },
   { label: "wire_transfer($)", glyph: "blocked", hint: "Blocked by policy", side: "left", y: 58, lane: 0, rot: 2 },
   { label: "deploy(prod)", glyph: "held", hint: "Held for approval", side: "left", y: 72, lane: 1, rot: -2 },
   { label: "query(customers)", glyph: "verified", hint: "Recorded on chain", side: "left", y: 86, lane: 0, rot: 1 },
+  { label: "rotate_keys()", glyph: "held", hint: "Held for approval", side: "left", y: 95, lane: 1, rot: 2 },
+  { label: "charge_card($184)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 7, lane: 0, rot: -1 },
   { label: "send_email(all)", glyph: "held", hint: "Held for approval", side: "right", y: 17, lane: 1, rot: 2 },
   { label: "rm -rf /tmp", glyph: "blocked", hint: "Blocked by policy", side: "right", y: 31, lane: 0, rot: -2 },
   { label: "close_ticket(t_2291)", glyph: "verified", hint: "Recorded on chain", side: "right", y: 45, lane: 1, rot: 1 },
   { label: "approve_loan($2M)", glyph: "held", hint: "Held for approval", side: "right", y: 59, lane: 0, rot: -2 },
   { label: "export_pii()", glyph: "tampered", hint: "Integrity failed", side: "right", y: 73, lane: 1, rot: 2 },
   { label: "publish_post()", glyph: "verified", hint: "Recorded on chain", side: "right", y: 87, lane: 0, rot: -1 },
+  { label: "scale_replicas(3)", glyph: "held", hint: "Held for approval", side: "right", y: 96, lane: 1, rot: -2 },
 ];
 
 function ActionPillChip({
@@ -84,7 +89,9 @@ function ActionPillChip({
     >
       <span
         className={cn(
-          "inline-flex items-center whitespace-nowrap rounded-full border bg-card/95 font-mono leading-none tracking-[-0.02em] backdrop-blur-md",
+          // Solid card, no backdrop-blur: 16 blurring pills over scrolling
+          // content forced constant repaints (Emil: performance first).
+          "inline-flex items-center whitespace-nowrap rounded-full border bg-card font-mono leading-none tracking-[-0.02em]",
           "transition-[transform,opacity,box-shadow,border-color,background-color] duration-200",
           "border-border/80 shadow-[0_2px_10px_rgba(15,17,26,0.05)]",
           compact ? "gap-1.5 px-2 py-1 text-[9px] sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[10px]" : "gap-2 px-3 py-1.5 text-[11px]",

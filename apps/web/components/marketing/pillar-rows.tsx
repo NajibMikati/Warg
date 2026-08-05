@@ -48,11 +48,11 @@ export function HowWargWorksSection() {
         >
           <RecordDemo />
         </LoopRow>
+        {/* Copy left, demo right, every row — one structure, no side-swapping. */}
         <LoopRow
           title="Risky moves wait for you"
           body="Describe what needs a human in plain language. When an action crosses the line, warg holds it mid-flight until someone says go."
           plate="var(--plate-amber)"
-          flip
         >
           <HoldDemo />
         </LoopRow>

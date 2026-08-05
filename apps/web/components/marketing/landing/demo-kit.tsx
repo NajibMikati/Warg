@@ -121,10 +121,12 @@ export function WaterfallText({ text, play }: { text: string; play: boolean }) {
           key={i}
           className="mr-[0.28em] inline-block"
           initial={false}
+          // Full transform string (hardware-accelerated) and NO per-word blur
+          // filters — dozens of blurring spans were a scroll-jank tax.
           animate={
             play
-              ? { opacity: 1, y: 0, filter: "blur(0px)" }
-              : { opacity: 0, y: 4, filter: "blur(3px)" }
+              ? { opacity: 1, transform: "translateY(0px)" }
+              : { opacity: 0, transform: "translateY(4px)" }
           }
           transition={{ duration: 0.32, delay: play ? i * 0.045 : 0, ease: EASE }}
         >

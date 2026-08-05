@@ -113,7 +113,10 @@ export function RecordDemo() {
           </div>
           <motion.div
             initial={false}
-            animate={{ opacity: step >= 2 ? 1 : 0, y: step >= 2 ? 0 : 6 }}
+            animate={{
+              opacity: step >= 2 ? 1 : 0,
+              transform: step >= 2 ? "translateY(0px)" : "translateY(6px)",
+            }}
             transition={{ duration: 0.3, ease: EASE }}
             className="flex h-10 items-center gap-2.5"
           >
@@ -126,7 +129,10 @@ export function RecordDemo() {
           </motion.div>
           <motion.div
             initial={false}
-            animate={{ opacity: step >= 2 ? 1 : 0, y: step >= 2 ? 0 : 6 }}
+            animate={{
+              opacity: step >= 2 ? 1 : 0,
+              transform: step >= 2 ? "translateY(0px)" : "translateY(6px)",
+            }}
             transition={{ duration: 0.3, delay: 0.12, ease: EASE }}
             className="flex h-10 items-center gap-2.5"
           >
@@ -145,7 +151,10 @@ export function RecordDemo() {
             support — hashed and chained to the event before it. */}
         <motion.div
           initial={false}
-          animate={{ opacity: step >= 3 ? 1 : 0, y: step >= 3 ? 0 : 6 }}
+          animate={{
+            opacity: step >= 3 ? 1 : 0,
+            transform: step >= 3 ? "translateY(0px)" : "translateY(6px)",
+          }}
           transition={{ duration: 0.3, ease: EASE }}
           className="mt-2 flex items-center gap-2 border-t border-border pt-2.5"
         >
@@ -234,61 +243,66 @@ export function HoldDemo() {
           </div>
         </div>
 
-        <AnimatePresence initial={false}>
-          {!approved ? (
-            <motion.div
-              key="decide"
-              initial={{ opacity: 0, height: 0, marginTop: 0 }}
-              animate={{ opacity: 1, height: "auto", marginTop: 10 }}
-              exit={{ opacity: 0, height: 0, marginTop: 0 }}
-              transition={{ duration: 0.3, ease: EASE }}
-              className="overflow-hidden"
-            >
-              <div className="rounded-[10px] border border-border bg-surface/60">
-                <div className="px-3.5 pb-1 pt-3">
-                  <div className="text-[11px] font-medium text-muted">Why it stopped</div>
-                  {/* Dual register: the plain consequence leads, the machine
-                      condition supports quietly beneath. */}
-                  <p className="mt-1 text-[13px] leading-snug text-foreground">
-                    $25,000 is above your $1,000 approval limit.
-                  </p>
-                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
-                    amount_usd &gt;= 1000 · observed 25000
-                  </p>
-                  <p className="mt-2 text-[12px] text-muted">If this is wrong, it&apos;s fixable.</p>
-                </div>
-                <div className="flex gap-2 px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setStep(0)}
-                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-border bg-card text-[12px] font-medium text-secondary transition-colors hover:border-tampered/40 hover:text-tampered"
-                  >
-                    <X size={13} weight="bold" /> Deny
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-accent text-[12px] font-medium text-white transition-colors hover:bg-accent-hover"
-                  >
-                    <Check size={13} weight="bold" /> Approve
-                  </button>
-                </div>
+        {/* Stable container (Emil: never animate height in a loop — the card
+            was shrinking and regrowing every cycle). The decision card KEEPS
+            its space; states crossfade in place with transform+opacity only. */}
+        <div className="relative mt-3">
+          <motion.div
+            initial={false}
+            animate={{
+              opacity: approved ? 0 : 1,
+              transform: approved ? "translateY(-4px)" : "translateY(0px)",
+            }}
+            transition={{ duration: 0.25, ease: EASE }}
+            className={cn(approved && "pointer-events-none")}
+            aria-hidden={approved}
+          >
+            <div className="rounded-[10px] border border-border bg-surface/60">
+              <div className="px-3.5 pb-1 pt-3">
+                <div className="text-[11px] font-medium text-muted">Why it stopped</div>
+                {/* Dual register: the plain consequence leads, the machine
+                    condition supports quietly beneath. */}
+                <p className="mt-1 text-[13px] leading-snug text-foreground">
+                  $25,000 is above your $1,000 approval limit.
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
+                  amount_usd &gt;= 1000 · observed 25000
+                </p>
+                <p className="mt-2 text-[12px] text-muted">If this is wrong, it&apos;s fixable.</p>
               </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="executed"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3, ease: EASE }}
-              className="mt-3 text-[12px] leading-relaxed text-muted"
-            >
-              Executed once on the agent&apos;s retry. The hold and your decision are
-              both on the chain.
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <div className="flex gap-2 px-3.5 py-3">
+                <button
+                  type="button"
+                  tabIndex={approved ? -1 : 0}
+                  onClick={() => setStep(0)}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-border bg-card text-[12px] font-medium text-secondary transition-colors hover:border-tampered/40 hover:text-tampered"
+                >
+                  <X size={13} weight="bold" /> Deny
+                </button>
+                <button
+                  type="button"
+                  tabIndex={approved ? -1 : 0}
+                  onClick={() => setStep(2)}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-accent text-[12px] font-medium text-white transition-colors hover:bg-accent-hover"
+                >
+                  <Check size={13} weight="bold" /> Approve
+                </button>
+              </div>
+            </div>
+          </motion.div>
+          <motion.p
+            initial={false}
+            animate={{
+              opacity: approved ? 1 : 0,
+              transform: approved ? "translateY(0px)" : "translateY(4px)",
+            }}
+            transition={{ duration: 0.25, delay: approved ? 0.1 : 0, ease: EASE }}
+            className="pointer-events-none absolute inset-x-0 top-0 text-[12px] leading-relaxed text-muted"
+          >
+            Executed once on the agent&apos;s retry. The hold and your decision are
+            both on the chain.
+          </motion.p>
+        </div>
       </ConsoleFrame>
     </div>
   );
@@ -689,7 +703,7 @@ export function StreamDemo() {
               initial={false}
               animate={{
                 opacity: step >= i ? 1 : 0,
-                y: step >= i ? 0 : 8,
+                transform: step >= i ? "translateY(0px)" : "translateY(8px)",
               }}
               transition={{ duration: 0.32, ease: EASE }}
               className="flex h-10 items-center gap-2.5"
@@ -762,7 +776,10 @@ export function GuardDemo() {
               <motion.span
                 key={chip}
                 initial={false}
-                animate={{ opacity: step >= i ? 1 : 0, y: step >= i ? 0 : 4 }}
+                animate={{
+                  opacity: step >= i ? 1 : 0,
+                  transform: step >= i ? "translateY(0px)" : "translateY(4px)",
+                }}
                 transition={{ duration: 0.26, ease: EASE }}
                 className="inline-flex items-center rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground"
               >
@@ -774,7 +791,10 @@ export function GuardDemo() {
             <span>then</span>
             <motion.span
               initial={false}
-              animate={{ opacity: step >= 3 ? 1 : 0, y: step >= 3 ? 0 : 4 }}
+              animate={{
+                opacity: step >= 3 ? 1 : 0,
+                transform: step >= 3 ? "translateY(0px)" : "translateY(4px)",
+              }}
               transition={{ duration: 0.26, ease: EASE }}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground"
             >
