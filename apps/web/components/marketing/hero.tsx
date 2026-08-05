@@ -55,7 +55,6 @@ function ActionPillChip({
   label,
   glyph,
   hint,
-  rot,
   focused,
   dimmed,
   interactive,
@@ -66,7 +65,6 @@ function ActionPillChip({
   label: string;
   glyph: GlyphState;
   hint: string;
-  rot: number;
   focused: boolean;
   dimmed: boolean;
   interactive: boolean;
@@ -89,20 +87,18 @@ function ActionPillChip({
     >
       <span
         className={cn(
-          // Solid card, no backdrop-blur: 16 blurring pills over scrolling
-          // content forced constant repaints (Emil: performance first).
+          // Solid card, no backdrop-blur, NO rotation: tilted 11px mono text
+          // reads as a rendering bug, and the old inline rotate transform was
+          // silently overriding the hover scale. Crisp, aligned, layered.
           "inline-flex items-center whitespace-nowrap rounded-full border bg-card font-mono leading-none tracking-[-0.02em]",
           "transition-[transform,opacity,box-shadow,border-color,background-color] duration-200",
-          "border-border/80 shadow-[0_2px_10px_rgba(15,17,26,0.05)]",
-          compact ? "gap-1.5 px-2 py-1 text-[9px] sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[10px]" : "gap-2 px-3 py-1.5 text-[11px]",
+          "border-border shadow-[0_1px_2px_rgba(15,17,26,0.04),0_8px_16px_-8px_rgba(15,17,26,0.08)]",
+          compact ? "gap-1.5 px-2 py-1 text-[9px] sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[10px]" : "gap-2 px-3 py-2 text-[11px]",
           dimmed && "opacity-[0.25]",
           focused &&
             "z-20 scale-[1.06] border-border-strong bg-card opacity-100 shadow-[0_14px_36px_-10px_rgba(15,17,26,0.16)]",
         )}
-        style={{
-          transform: `rotate(${rot}deg)`,
-          transitionTimingFunction: "var(--ease-out)",
-        }}
+        style={{ transitionTimingFunction: "var(--ease-out)" }}
       >
         <StatusGlyph state={glyph} size={compact ? 11 : 13} dense tooltip={false} />
         <span className={cn("transition-colors duration-200", focused ? "text-foreground" : "text-secondary")}>
@@ -170,7 +166,7 @@ function FloatingPills({
             className="warg-pill-in pointer-events-auto absolute"
             style={{
               ...pillPosition(p, layout),
-              ["--pill-delay" as string]: `${360 + i * 55}ms`,
+              ["--pill-delay" as string]: `${300 + i * 40}ms`,
             }}
           >
             <span
@@ -185,7 +181,6 @@ function FloatingPills({
                 label={p.label}
                 glyph={p.glyph}
                 hint={p.hint}
-                rot={p.rot}
                 focused={isFocus}
                 dimmed={dimmed}
                 interactive={interactive}

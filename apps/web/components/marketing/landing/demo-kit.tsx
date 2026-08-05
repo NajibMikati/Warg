@@ -73,11 +73,12 @@ export function useTypewriter(text: string, run: boolean) {
     }
     setTyped("");
     let i = 0;
+    // 30ms/char: brisk enough that nobody waits on the typewriter.
     const id = window.setInterval(() => {
       i += 1;
       setTyped(text.slice(0, i));
       if (i >= text.length) window.clearInterval(id);
-    }, 42);
+    }, 30);
     return () => window.clearInterval(id);
   }, [run, text]);
   return typed;
@@ -128,7 +129,7 @@ export function WaterfallText({ text, play }: { text: string; play: boolean }) {
               ? { opacity: 1, transform: "translateY(0px)" }
               : { opacity: 0, transform: "translateY(4px)" }
           }
-          transition={{ duration: 0.32, delay: play ? i * 0.045 : 0, ease: EASE }}
+          transition={{ duration: 0.28, delay: play ? i * 0.035 : 0, ease: EASE }}
         >
           {word}
         </motion.span>
@@ -152,12 +153,14 @@ export function Reveal({
   const reduce = useReducedMotion();
   if (reduce) return <div className={className}>{children}</div>;
   return (
+    // Crisp single rise: 0.5s, 16px, no scale. Triggers early (-40px margin)
+    // so fast scrollers never see content pop in late.
     <motion.div
       className={className}
-      initial={{ opacity: 0, transform: "translateY(26px) scale(0.985)" }}
-      whileInView={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
-      viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-      transition={{ duration: 0.65, delay, ease: EASE }}
+      initial={{ opacity: 0, transform: "translateY(16px)" }}
+      whileInView={{ opacity: 1, transform: "translateY(0px)" }}
+      viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+      transition={{ duration: 0.5, delay, ease: EASE }}
     >
       {children}
     </motion.div>
@@ -172,7 +175,7 @@ export function CascadeText({
   text,
   mode = "view",
   delay = 0,
-  stagger = 0.05,
+  stagger = 0.04,
 }: {
   text: string;
   mode?: "view" | "mount";
@@ -207,12 +210,13 @@ export function CascadeText({
           >
             <motion.span
               className="inline-block will-change-transform"
+              // No settle-rotate: tilting words read as wobble, not craft.
               variants={{
-                hidden: { opacity: 0, transform: "translateY(115%) rotate(2.5deg)" },
+                hidden: { opacity: 0, transform: "translateY(110%)" },
                 show: {
                   opacity: 1,
-                  transform: "translateY(0%) rotate(0deg)",
-                  transition: { duration: 0.55, delay: delay + i * stagger, ease: EASE },
+                  transform: "translateY(0%)",
+                  transition: { duration: 0.42, delay: delay + i * stagger, ease: EASE },
                 },
               }}
             >
@@ -329,7 +333,6 @@ export function LoopRow({
   flip?: boolean;
   children: ReactNode;
 }) {
-  const reduce = useReducedMotion();
   return (
     <Reveal>
       <article className="rounded-2xl bg-surface p-3 md:p-4">
@@ -341,9 +344,9 @@ export function LoopRow({
             )}
           >
             <h3 className="text-[1.55rem] font-medium leading-[1.12] tracking-[-0.025em] text-foreground md:text-[1.85rem]">
-              <CascadeText text={title} delay={0.1} />
+              <CascadeText text={title} delay={0.08} />
             </h3>
-            <Reveal delay={0.28}>
+            <Reveal delay={0.14}>
               <p className="mt-3.5 max-w-md text-[15px] leading-relaxed text-secondary sm:text-[16px]">
                 {body}
               </p>
@@ -351,25 +354,16 @@ export function LoopRow({
           </div>
           <div className={cn("flex", flip ? "lg:order-1" : "lg:order-2")}>
             {/* overflow-hidden: whatever the demo animates, it stays on the
-             * plate. Fluid min-height so small screens don't get a tall void. */}
+             * plate. Fluid min-height so small screens don't get a tall void.
+             * NO second entrance on the demo — the row's Reveal already moves
+             * it; animating it again inside was the double-pop. */}
             <div
               className="flex min-h-[clamp(320px,88vw,420px)] w-full items-center justify-center overflow-hidden rounded-[16px] p-5"
               style={{ backgroundColor: plate }}
             >
-              {/* The demo settles onto the plate a beat after the row lands —
-               * the ONE entrance (Reveal's values), shared by every surface. */}
-              <motion.div
-                className="w-full max-w-[480px]"
-                inert
-                initial={
-                  reduce ? false : { opacity: 0, transform: "translateY(26px) scale(0.985)" }
-                }
-                whileInView={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
-                viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-                transition={{ duration: 0.65, delay: 0.15, ease: EASE }}
-              >
+              <div className="w-full max-w-[480px]" inert>
                 {children}
-              </motion.div>
+              </div>
             </div>
           </div>
         </div>
@@ -400,7 +394,6 @@ export function PlateCard({
   delay?: number;
   children: ReactNode;
 }) {
-  const reduce = useReducedMotion();
   return (
     <Reveal delay={delay} className={cn(!square && "h-full")}>
       <article
@@ -417,17 +410,8 @@ export function PlateCard({
           )}
           style={{ backgroundColor: plateColor }}
         >
-          <motion.div
-            className="relative w-full"
-            initial={
-              reduce ? false : { opacity: 0, transform: "translateY(26px) scale(0.985)" }
-            }
-            whileInView={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
-            viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-            transition={{ duration: 0.65, delay: delay + 0.15, ease: EASE }}
-          >
-            {children}
-          </motion.div>
+          {/* One entrance per tile: the card's Reveal moves everything. */}
+          <div className="relative w-full">{children}</div>
         </div>
         <div className="mt-4 px-1 md:mt-5">
           <h3 className="text-[16px] font-medium leading-snug tracking-[-0.01em] text-foreground">

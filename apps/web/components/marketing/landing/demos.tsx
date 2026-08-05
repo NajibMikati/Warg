@@ -67,7 +67,8 @@ function ToolToken({ children, className }: { children: string; className?: stri
 
 const RECORD_PROMPT = "Refund order 1188, the customer was double charged.";
 // 0 typing, 1 sent, 2 acting (rows land), 3 recorded (receipt), 4 rest.
-const RECORD_STEPS = [2400, 500, 1100, 900, 3400] as const;
+// Step 0 is sized to the 30ms/char typewriter plus a short beat.
+const RECORD_STEPS = [1900, 450, 1000, 850, 3200] as const;
 
 export function RecordDemo() {
   const { ref, step, playing } = useLoopSequence(RECORD_STEPS, RECORD_STEPS.length - 1);
@@ -621,7 +622,7 @@ export function TamperDemo() {
 
 const CONNECT_URL = "https://gateway.trywarg.com";
 // 0 idle, 1 typing, 2 settled, 3 connected.
-const CONNECT_STEPS = [900, 2200, 600, 3200] as const;
+const CONNECT_STEPS = [800, 1100, 500, 3200] as const;
 
 export function ConnectDemo() {
   const { ref, step, playing } = useLoopSequence(CONNECT_STEPS, CONNECT_STEPS.length - 1);

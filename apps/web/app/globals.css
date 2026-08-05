@@ -780,18 +780,14 @@ p {
  */
 .warg-pill-in {
   opacity: 0;
-  animation: warg-pill-in 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Clean ease-out rise, no overshoot: 16 pills bouncing read as noise. */
+  animation: warg-pill-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--pill-delay, 0ms);
 }
 @keyframes warg-pill-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.94);
-  }
-  /* Slight overshoot: the pill pops past full size and settles (family.co). */
-  70% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.02);
+    transform: translateY(12px) scale(0.96);
   }
   to {
     opacity: 1;
