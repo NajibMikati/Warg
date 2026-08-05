@@ -6,6 +6,10 @@
  * expand/accept, staggered chips, count-up) telling warg's loop:
  * record -> hold -> undo, then control/proof, then setup.
  *
+ * EVERY demo renders inside ConsoleFrame — shell v4 miniaturized (grey ground,
+ * labeled sidebar, floating white canvas with a toolbar). What animates on the
+ * landing page is a portrait of the dashboard itself, not a lookalike card.
+ *
  * PRODUCT TRUTH (from the console design system, DESIGN.md et al):
  *  - StatusGlyph carries state; NEVER filled green/amber status pills.
  *  - Mono ONLY for literal code: tool tokens (issue_refund), rule expressions
@@ -18,15 +22,16 @@
  *  - Approve = the one filled indigo primary. Deny = quiet outline. Never green.
  *  - Demonstrate, never narrate: no "Live" pills, no "verified" footers.
  *
- * Every demo lives in a fixed-width DemoCard with a stable min-height, animates
- * only transform/opacity/height-inside-the-card, pauses off-screen, and parks
- * on a resting frame under reduced motion. Client-only mock data, no backend.
+ * Every demo animates only transform/opacity/height inside a stable frame,
+ * pauses off-screen, and parks on a resting frame under reduced motion.
+ * Client-only mock data, no backend.
  */
 
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, ArrowUUpLeft, Check, ShieldCheck, X } from "@phosphor-icons/react";
 import { StatusGlyph } from "@/components/console/status-glyph";
 import {
+  ConsoleFrame,
   DemoCard,
   EASE,
   useCountUp,
@@ -44,7 +49,7 @@ function ToolToken({ children, className }: { children: string; className?: stri
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11.5px] leading-[1.4] text-foreground",
+        "inline-flex shrink-0 items-center rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-foreground",
         className,
       )}
     >
@@ -54,97 +59,126 @@ function ToolToken({ children, className }: { children: string; className?: stri
 }
 
 /* ----- beat 1: record -------------------------------------------------------
- * A generic agent chat. The task types into the prompt bar, sends, the agent
- * fires a tool call (spinner -> check), warg's receipt lands underneath, then
- * the agent answers in a waterfall. Mirrors Creed's ReadDemo beat-for-beat.
+ * Cause above, effect below. The task types into your agent's chat bar (the
+ * part of your stack that doesn't change), and the console's Activity page —
+ * the real frame — records each call as it lands, receipt included.
  */
 
 const RECORD_PROMPT = "Refund order 1188, the customer was double charged.";
-// 0 typing, 1 sent (bubble), 2 tool running, 3 recorded, 4 answer.
-const RECORD_STEPS = [2000, 600, 1100, 900, 3200] as const;
+// 0 typing, 1 sent, 2 acting (rows land), 3 recorded (receipt), 4 rest.
+const RECORD_STEPS = [2400, 500, 1100, 900, 3400] as const;
 
 export function RecordDemo() {
   const { ref, step, playing } = useLoopSequence(RECORD_STEPS, RECORD_STEPS.length - 1);
   const typed = useTypewriter(RECORD_PROMPT, playing && step === 0);
 
-  const reveal = (from: number) => ({
-    opacity: step >= from ? 1 : 0,
-    y: step >= from ? 0 : 6,
-  });
-
   return (
-    <div ref={ref} className="w-full">
-      <DemoCard className="min-h-[352px]">
-        <div className="space-y-2.5">
-          <motion.div
-            animate={reveal(1)}
-            transition={{ duration: 0.3, ease: EASE }}
-            className="flex justify-end"
-          >
-            <div className="max-w-[84%] rounded-[14px] bg-surface px-3.5 py-2 text-[13px] leading-snug text-foreground">
-              {RECORD_PROMPT}
-            </div>
-          </motion.div>
+    <div ref={ref} className="w-full space-y-2.5">
+      {/* Your agent's chat bar — untouched stack, the cause. */}
+      <div className="flex items-center gap-2 rounded-[12px] border border-border bg-card py-1.5 pl-3.5 pr-1.5 shadow-[0_4px_16px_rgba(15,17,26,0.05)]">
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
+          {step === 0 && typed ? (
+            <>
+              {typed}
+              <span className="warg-caret" />
+            </>
+          ) : step >= 1 ? (
+            RECORD_PROMPT
+          ) : (
+            <span className="text-faint">Ask your agent anything…</span>
+          )}
+        </span>
+        <span
+          className={cn(
+            "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] transition-colors duration-200",
+            (step === 0 && typed) || step === 1 ? "bg-accent text-white" : "bg-surface text-faint",
+          )}
+        >
+          <ArrowUp size={13} weight="bold" />
+        </span>
+      </div>
 
-          <motion.div animate={reveal(2)} transition={{ duration: 0.3, ease: EASE }} className="flex">
-            <div className="inline-flex items-center gap-2 rounded-[14px] bg-surface px-2.5 py-1.5">
-              <ToolToken>issue_refund</ToolToken>
-              <span className="text-[12px] tabular-nums text-secondary">$49.00</span>
-              {step >= 3 ? (
-                <Check size={12} weight="bold" className="text-verified" />
-              ) : (
-                <span className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-current border-t-transparent text-muted" />
-              )}
-            </div>
-          </motion.div>
-
-          {/* warg's receipt: the part no other chat has. Plain lead, mono hash
-              as quiet machine support. */}
-          <motion.div animate={reveal(3)} transition={{ duration: 0.3, ease: EASE }} className="flex">
-            <div className="inline-flex items-center gap-1.5 rounded-[14px] border border-border px-2.5 py-1.5">
-              <StatusGlyph state="verified" size={12} tooltip={false} />
-              <span className="text-[11px] font-medium text-secondary">Recorded</span>
-              <span className="font-mono text-[10px] text-faint">9f2c…41aa</span>
-            </div>
-          </motion.div>
-
-          <div className="text-[13px] leading-6 text-foreground">
-            <WaterfallText
-              text="Refund sent. The receipt is on your chain, hashed and linked to the event before it."
-              play={step >= 4}
-            />
+      {/* The console — the effect. Rows land on the real Activity page. */}
+      <ConsoleFrame page="activity" title="Activity" meta="772 events">
+        <div className="divide-y divide-border/70">
+          {/* The stream is never empty: earlier evidence rests above, exactly
+              like the live page. The new rows land beneath it. */}
+          <div className="flex h-8 items-center gap-2 opacity-60">
+            <StatusGlyph state="verified" size={13} tooltip={false} />
+            <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground">
+              Answered a shipping question for order 1174.
+            </span>
+            <span className="text-[10px] text-faint">returns-bot</span>
+            <span className="text-[10px] tabular-nums text-faint">09:41</span>
           </div>
+          <div className="flex h-8 items-center gap-2 opacity-60">
+            <StatusGlyph state="verified" size={13} tooltip={false} />
+            <ToolToken>query</ToolToken>
+            <span className="text-[11px] tabular-nums text-muted">orders</span>
+            <span className="ml-auto text-[10px] text-faint">returns-bot</span>
+            <span className="text-[10px] tabular-nums text-faint">09:41</span>
+          </div>
+          <motion.div
+            initial={false}
+            animate={{ opacity: step >= 2 ? 1 : 0, y: step >= 2 ? 0 : 6 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="flex h-8 items-center gap-2"
+          >
+            <StatusGlyph state="verified" size={13} tooltip={false} />
+            <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground">
+              Drafted the refund for the double charge.
+            </span>
+            <span className="text-[10px] text-faint">returns-bot</span>
+            <span className="text-[10px] tabular-nums text-faint">just now</span>
+          </motion.div>
+          <motion.div
+            initial={false}
+            animate={{ opacity: step >= 2 ? 1 : 0, y: step >= 2 ? 0 : 6 }}
+            transition={{ duration: 0.3, delay: 0.12, ease: EASE }}
+            className="flex h-8 items-center gap-2"
+          >
+            {step >= 3 ? (
+              <StatusGlyph state="verified" size={13} tooltip={false} />
+            ) : (
+              <span className="inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-[1.5px] border-current border-t-transparent text-muted" />
+            )}
+            <ToolToken>issue_refund</ToolToken>
+            <span className="text-[11px] tabular-nums text-secondary">$49.00</span>
+            <span className="ml-auto text-[10px] text-faint">order 1188</span>
+            <span className="text-[10px] tabular-nums text-faint">just now</span>
+          </motion.div>
         </div>
 
-        {/* Prompt bar pinned to the bottom: the task types in here, then sends. */}
-        <div className="mt-auto flex items-center gap-2 rounded-[14px] border border-border bg-card py-1.5 pl-3.5 pr-1.5">
-          <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-            {step === 0 && typed ? (
-              typed
-            ) : (
-              <span className="text-faint">Ask your agent anything…</span>
-            )}
+        {/* The receipt: the part no log file has. Plain lead, mono machine
+            support — hashed and chained to the event before it. */}
+        <motion.div
+          initial={false}
+          animate={{ opacity: step >= 3 ? 1 : 0, y: step >= 3 ? 0 : 6 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="mt-2 flex items-center gap-1.5 border-t border-border pt-2"
+        >
+          <span className="text-[10.5px] font-medium text-secondary">Recorded</span>
+          <span className="font-mono text-[9.5px] text-faint">
+            hash 9f2c…41aa · prev 8b1d…03fe
           </span>
-          <span
-            className={cn(
-              "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200",
-              step === 0 && typed ? "bg-accent text-white" : "bg-surface text-faint",
-            )}
-          >
-            <ArrowUp size={14} weight="bold" />
-          </span>
+        </motion.div>
+
+        <div className="mt-1.5 min-h-[30px] text-[11px] leading-relaxed text-muted">
+          <WaterfallText
+            text="Evidence, not logs: every call hashed and chained to the one before it, as it lands."
+            play={step >= 4}
+          />
         </div>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- beat 2: hold ----------------------------------------------------------
- * The decide moment, on the real ApprovalCard grammar: two calls land verified,
- * a wire transfer lands HELD; the decision drops down with the plain-language
+ * The decide moment on the real Approvals page: two calls land verified, a
+ * wire transfer lands HELD; the decision card drops with the plain-language
  * consequence leading and the machine condition as quiet mono support, then
- * Approve (the one filled indigo primary) resolves it and the agent's retry
- * executes. Mirrors Creed's UpdateDemo (bar -> expanded -> accepted).
+ * Approve (the one filled indigo primary) resolves it.
  */
 
 // 0 feed + held row, 1 decision expanded, 2 approved.
@@ -161,19 +195,23 @@ export function HoldDemo() {
 
   return (
     <div ref={ref} className="w-full">
-      <DemoCard className="min-h-[352px] justify-center">
+      <ConsoleFrame
+        page="approvals"
+        title="Approvals"
+        meta={approved ? "0 pending" : "1 pending"}
+      >
         <div className="divide-y divide-border/70">
           {HOLD_FEED.map((row) => (
-            <div key={row.tool} className="flex h-9 items-center gap-2.5 px-1">
-              <StatusGlyph state="verified" size={14} tooltip={false} />
+            <div key={row.tool} className="flex h-8 items-center gap-2">
+              <StatusGlyph state="verified" size={13} tooltip={false} />
               <ToolToken>{row.tool}</ToolToken>
               {row.detail ? (
-                <span className="text-[12px] tabular-nums text-muted">{row.detail}</span>
+                <span className="text-[11px] tabular-nums text-muted">{row.detail}</span>
               ) : null}
-              <span className="ml-auto text-[11px] text-faint">finance-bot</span>
+              <span className="ml-auto text-[10px] text-faint">finance-bot</span>
             </div>
           ))}
-          <div className="flex h-9 items-center gap-2.5 px-1">
+          <div className="flex h-8 items-center gap-2">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={approved ? "ok" : "held"}
@@ -183,11 +221,11 @@ export function HoldDemo() {
                 transition={{ duration: 0.22, ease: EASE }}
                 className="inline-flex"
               >
-                <StatusGlyph state={approved ? "verified" : "held"} size={14} tooltip={false} />
+                <StatusGlyph state={approved ? "verified" : "held"} size={13} tooltip={false} />
               </motion.span>
             </AnimatePresence>
             <ToolToken>wire_transfer</ToolToken>
-            <span className="text-[12px] tabular-nums text-secondary">$25,000</span>
+            <span className="text-[11px] tabular-nums text-secondary">$25,000</span>
             <span className="ml-auto">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -197,7 +235,7 @@ export function HoldDemo() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.22, ease: EASE }}
                   className={cn(
-                    "text-[11px] font-medium",
+                    "text-[10.5px] font-medium",
                     approved ? "text-muted" : "text-blocked",
                   )}
                 >
@@ -213,38 +251,38 @@ export function HoldDemo() {
             <motion.div
               key="decide"
               initial={{ opacity: 0, height: 0, marginTop: 0 }}
-              animate={{ opacity: 1, height: "auto", marginTop: 12 }}
+              animate={{ opacity: 1, height: "auto", marginTop: 10 }}
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               transition={{ duration: 0.3, ease: EASE }}
               className="overflow-hidden"
             >
-              <div className="rounded-[14px] border border-border bg-card shadow-[0_8px_24px_rgba(15,17,26,0.04)]">
-                <div className="px-3.5 pb-1 pt-3">
-                  <div className="text-[11px] font-medium text-muted">Why it stopped</div>
+              <div className="rounded-[10px] border border-border bg-surface/60">
+                <div className="px-3 pb-1 pt-2.5">
+                  <div className="text-[10px] font-medium text-muted">Why it stopped</div>
                   {/* Dual register: the plain consequence leads, the machine
                       condition supports quietly beneath. */}
-                  <p className="mt-1 text-[13px] leading-snug text-foreground">
+                  <p className="mt-1 text-[12px] leading-snug text-foreground">
                     $25,000 is above your $1,000 approval limit.
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
+                  <p className="mt-0.5 font-mono text-[10px] tabular-nums text-muted">
                     amount_usd &gt;= 1000 · observed 25000
                   </p>
-                  <p className="mt-2 text-[12px] text-muted">If this is wrong, it&apos;s fixable.</p>
+                  <p className="mt-1.5 text-[11px] text-muted">If this is wrong, it&apos;s fixable.</p>
                 </div>
-                <div className="flex gap-2 px-3.5 py-3">
+                <div className="flex gap-2 px-3 py-2.5">
                   <button
                     type="button"
                     onClick={() => setStep(0)}
-                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-border text-[12px] font-medium text-secondary transition-colors hover:border-tampered/40 hover:text-tampered"
+                    className="inline-flex min-h-[26px] flex-1 items-center justify-center gap-1 rounded-md border border-border bg-card text-[11px] font-medium text-secondary transition-colors hover:border-tampered/40 hover:text-tampered"
                   >
-                    <X size={13} weight="bold" /> Deny
+                    <X size={12} weight="bold" /> Deny
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-accent text-[12px] font-medium text-white transition-colors hover:bg-accent-hover"
+                    className="inline-flex min-h-[26px] flex-1 items-center justify-center gap-1 rounded-md bg-accent text-[11px] font-medium text-white transition-colors hover:bg-accent-hover"
                   >
-                    <Check size={13} weight="bold" /> Approve
+                    <Check size={12} weight="bold" /> Approve
                   </button>
                 </div>
               </div>
@@ -256,30 +294,30 @@ export function HoldDemo() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3, ease: EASE }}
-              className="mt-3 text-[12px] leading-relaxed text-muted"
+              className="mt-2.5 text-[11px] leading-relaxed text-muted"
             >
               Executed once on the agent&apos;s retry. The hold and your decision are
               both on the chain.
             </motion.div>
           )}
         </AnimatePresence>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- beat 3: undo ----------------------------------------------------------
- * The causal walk-back, in plain language (no taxonomy words): a finished run's
- * actions sit verified; the walk reverses them newest-first. The charge is made
- * whole by a forward compensating action; the order is already committed, so
- * undo stops there. Mirrors Creed's ScoreDemo cadence.
+ * The causal walk-back on the run's own page, in plain language (no taxonomy
+ * words): a finished run's actions sit verified; the walk reverses them
+ * newest-first. The charge is made whole by a forward compensating action;
+ * the order is already committed, so undo stops there.
  */
 
 // 0 resting (all verified), 1-3 reverse rows bottom-up, 4 done + summary.
 const UNDO_STEPS = [1600, 900, 900, 900, 3400] as const;
 
 const UNDO_ROWS = [
-  { tool: "place_order", detail: "order 9912", note: "already committed · undo stops here", stop: true },
+  { tool: "place_order", detail: "9912", note: "committed · undo stops here", stop: true },
   { tool: "charge_card", detail: "$184.00", note: "made whole by refund()", stop: false },
   { tool: "send_receipt", detail: "", note: "undone", stop: false },
   { tool: "provision_access", detail: "", note: "undone", stop: false },
@@ -292,10 +330,10 @@ export function UndoDemo() {
 
   return (
     <div ref={ref} className="w-full">
-      <DemoCard className="min-h-[352px] justify-center">
-        <div className="flex items-center gap-2 px-1 pb-2">
-          <ArrowUUpLeft size={14} className="text-secondary" />
-          <span className="text-[13px] font-medium text-foreground">Undo run</span>
+      <ConsoleFrame page="runs" title="Run" meta="4 steps · returns-bot">
+        <div className="flex items-center gap-1.5 pb-1.5">
+          <ArrowUUpLeft size={13} className="text-secondary" />
+          <span className="text-[12px] font-medium text-foreground">Undo run</span>
           <AnimatePresence>
             {step >= 4 ? (
               <motion.span
@@ -304,7 +342,7 @@ export function UndoDemo() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25, ease: EASE }}
-                className="ml-auto text-[11px] tabular-nums text-muted"
+                className="ml-auto text-[10px] tabular-nums text-muted"
               >
                 3 of 4 walked back
               </motion.span>
@@ -325,7 +363,7 @@ export function UndoDemo() {
                 key={row.tool}
                 animate={{ backgroundColor: active ? "rgb(var(--surface))" : "rgba(0,0,0,0)" }}
                 transition={{ duration: 0.3 }}
-                className="flex h-10 items-center gap-2.5 rounded-md px-1.5"
+                className="flex h-8 items-center gap-2 rounded-md px-0.5"
               >
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span
@@ -336,14 +374,14 @@ export function UndoDemo() {
                     transition={{ duration: 0.22, ease: EASE }}
                     className="inline-flex"
                   >
-                    <StatusGlyph state={reversed ? "reversed" : "verified"} size={14} tooltip={false} />
+                    <StatusGlyph state={reversed ? "reversed" : "verified"} size={13} tooltip={false} />
                   </motion.span>
                 </AnimatePresence>
                 <ToolToken className={cn(reversed && "text-muted")}>{row.tool}</ToolToken>
                 {row.detail ? (
                   <span
                     className={cn(
-                      "text-[12px] tabular-nums transition-colors duration-300",
+                      "text-[11px] tabular-nums transition-colors duration-300",
                       reversed ? "text-faint" : "text-secondary",
                     )}
                   >
@@ -355,7 +393,7 @@ export function UndoDemo() {
                   animate={{ opacity: showNote ? 1 : 0 }}
                   transition={{ duration: 0.25, ease: EASE }}
                   className={cn(
-                    "ml-auto text-right text-[11px]",
+                    "ml-auto text-right text-[10px]",
                     row.stop ? "font-medium text-blocked" : "text-muted",
                   )}
                 >
@@ -365,7 +403,7 @@ export function UndoDemo() {
                     <>
                       {row.note.includes("refund()") ? (
                         <>
-                          made whole by <span className="font-mono text-[10.5px]">refund()</span>
+                          made whole by <span className="font-mono text-[9.5px]">refund()</span>
                         </>
                       ) : (
                         row.note
@@ -378,21 +416,21 @@ export function UndoDemo() {
           })}
         </div>
 
-        <div className="mt-3 min-h-[38px] text-[12px] leading-relaxed text-muted">
+        <div className="mt-2 min-h-[34px] text-[11px] leading-relaxed text-muted">
           <WaterfallText
             text="Undo walks the chain newest first, running forward actions that make things whole, and stops where the world already committed."
             play={step >= 4}
           />
         </div>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- 2-up A: rules (interactive toggle) ------------------------------------
- * The real rule-row grammar: a rule with the console Toggle (indigo = on).
- * Flip it and the same action's fate changes in place, told by the StatusGlyph
- * and plain language, not filled pills.
+ * The real Rules page grammar: a rule row with the console Toggle (indigo =
+ * on). Flip it and the same action's fate changes in place, told by the
+ * StatusGlyph and plain language, not filled pills.
  */
 
 export function RuleToggleDemo() {
@@ -400,81 +438,85 @@ export function RuleToggleDemo() {
   const hold = step === 0;
 
   return (
-    <div ref={ref} className="mx-auto w-full max-w-[400px] space-y-3">
-      <div className="flex items-center justify-between gap-4 rounded-[14px] border border-border bg-card p-4 shadow-[0_8px_24px_rgba(15,17,26,0.04)]">
-        <div className="min-w-0">
-          <div className="text-[14px] font-medium text-foreground">Hold refunds over $1,000</div>
-          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
-            issue_refund · amount_usd &gt;= 1000
+    <div ref={ref} className="mx-auto w-full max-w-[420px]">
+      <ConsoleFrame page="rules" title="Rules" meta={hold ? "1 active" : "0 active"}>
+        <div className="flex items-center justify-between gap-3 pb-2.5">
+          <div className="min-w-0">
+            <div className="text-[12px] font-medium text-foreground">
+              Hold refunds over $1,000
+            </div>
+            <p className="mt-0.5 font-mono text-[10px] tabular-nums text-muted">
+              issue_refund · amount_usd &gt;= 1000
+            </p>
+          </div>
+          {/* The console Toggle: on = accent fill, knob right. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hold}
+            aria-label="Hold matching actions for approval"
+            onClick={() => setStep(hold ? 1 : 0)}
+            className={cn(
+              "relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors duration-200",
+              hold ? "bg-accent" : "bg-foreground/20",
+            )}
+          >
+            <span
+              className={cn(
+                "inline-block h-[14px] w-[14px] rounded-full bg-white shadow-[0_1px_2px_rgb(16_18_29_/_0.25)] transition-transform duration-200",
+                hold ? "translate-x-[14px]" : "translate-x-[2px]",
+              )}
+            />
+          </button>
+        </div>
+
+        <div className="border-t border-border pt-2.5">
+          <div className="flex items-center gap-2">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={hold ? "held" : "verified"}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ duration: 0.22, ease: EASE }}
+                className="inline-flex"
+              >
+                <StatusGlyph state={hold ? "held" : "verified"} size={14} tooltip={false} />
+              </motion.span>
+            </AnimatePresence>
+            <ToolToken>issue_refund</ToolToken>
+            <span className="text-[11px] tabular-nums text-secondary">$4,200</span>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={hold ? "t-held" : "t-ok"}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22, ease: EASE }}
+                className={cn(
+                  "ml-auto text-[10.5px] font-medium",
+                  hold ? "text-blocked" : "text-muted",
+                )}
+              >
+                {hold ? "Held" : "Recorded"}
+              </motion.span>
+            </AnimatePresence>
+          </div>
+          <p className="mt-2 min-h-[48px] text-[11px] leading-relaxed text-muted">
+            {hold
+              ? "$4,200 is above your $1,000 limit. The call waits mid-flight; nothing reaches the provider until someone approves."
+              : "The call went through and the receipt landed on the chain. Your channel got the alert."}
           </p>
         </div>
-        {/* The console Toggle: on = accent fill, knob right. */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={hold}
-          aria-label="Hold matching actions for approval"
-          onClick={() => setStep(hold ? 1 : 0)}
-          className={cn(
-            "relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors duration-200",
-            hold ? "bg-accent" : "bg-foreground/20",
-          )}
-        >
-          <span
-            className={cn(
-              "inline-block h-[14px] w-[14px] rounded-full bg-white shadow-[0_1px_2px_rgb(16_18_29_/_0.25)] transition-transform duration-200",
-              hold ? "translate-x-[14px]" : "translate-x-[2px]",
-            )}
-          />
-        </button>
-      </div>
-
-      <div className="rounded-[14px] border border-border bg-card p-4 shadow-[0_8px_24px_rgba(15,17,26,0.04)]">
-        <div className="flex items-center gap-2.5">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={hold ? "held" : "verified"}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.22, ease: EASE }}
-              className="inline-flex"
-            >
-              <StatusGlyph state={hold ? "held" : "verified"} size={15} tooltip={false} />
-            </motion.span>
-          </AnimatePresence>
-          <ToolToken>issue_refund</ToolToken>
-          <span className="text-[12px] tabular-nums text-secondary">$4,200</span>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={hold ? "t-held" : "t-ok"}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: EASE }}
-              className={cn(
-                "ml-auto text-[11px] font-medium",
-                hold ? "text-blocked" : "text-muted",
-              )}
-            >
-              {hold ? "Held" : "Recorded"}
-            </motion.span>
-          </AnimatePresence>
-        </div>
-        <p className="mt-2.5 text-[12px] leading-relaxed text-muted">
-          {hold
-            ? "$4,200 is above your $1,000 limit. The call waits mid-flight; nothing reaches the provider until someone approves."
-            : "The call went through and the receipt landed on the chain. Your channel got the alert."}
-        </p>
-      </div>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- 2-up B: tamper detection ----------------------------------------------
- * The evidence card. The record verifies, then a stored field is edited, the
- * hash recomputes on read, and the exact break is named. Keys and hashes are
- * mono (code); the amount is Inter tabular-nums. Auto-plays.
+ * The Integrity page's evidence card. The record verifies, then a stored field
+ * is edited, the hash recomputes on read, and the exact break is named. Keys
+ * and hashes are mono (code); the amount is Inter tabular-nums. Auto-plays.
  */
 
 // 0 clean, 1 field edited, 2 recomputed (mismatch named), 3 hold.
@@ -486,9 +528,9 @@ export function TamperDemo() {
   const broken = step >= 2;
 
   return (
-    <div ref={ref} className="mx-auto w-full max-w-[400px]">
-      <DemoCard>
-        <div className="flex items-center gap-2.5">
+    <div ref={ref} className="mx-auto w-full max-w-[420px]">
+      <ConsoleFrame page="integrity" title="Integrity" meta="recomputed on read">
+        <div className="flex items-center gap-2">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={broken ? "bad" : "ok"}
@@ -498,11 +540,11 @@ export function TamperDemo() {
               transition={{ duration: 0.22, ease: EASE }}
               className="inline-flex"
             >
-              <StatusGlyph state={broken ? "tampered" : "verified"} size={15} tooltip={false} />
+              <StatusGlyph state={broken ? "tampered" : "verified"} size={14} tooltip={false} />
             </motion.span>
           </AnimatePresence>
           <ToolToken>issue_refund</ToolToken>
-          <span className="font-mono text-[11px] text-faint">evt_0292</span>
+          <span className="font-mono text-[10px] text-faint">evt_0292</span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={broken ? "t-bad" : "t-ok"}
@@ -511,7 +553,7 @@ export function TamperDemo() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22, ease: EASE }}
               className={cn(
-                "ml-auto text-[11px] font-medium",
+                "ml-auto text-[10.5px] font-medium",
                 broken ? "text-tampered" : "text-muted",
               )}
             >
@@ -520,9 +562,9 @@ export function TamperDemo() {
           </AnimatePresence>
         </div>
 
-        <dl className="mt-3 space-y-1.5 border-t border-border pt-3">
-          <div className="flex items-baseline gap-3 text-[12px]">
-            <dt className="w-24 shrink-0 font-mono text-[11px] text-faint">amount_usd</dt>
+        <dl className="mt-2.5 space-y-1.5 border-t border-border pt-2.5">
+          <div className="flex items-baseline gap-3 text-[11px]">
+            <dt className="w-24 shrink-0 font-mono text-[10px] text-faint">amount_usd</dt>
             <dd>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -532,7 +574,7 @@ export function TamperDemo() {
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.22, ease: EASE }}
                   className={cn(
-                    "inline-block rounded px-1 text-[12px] tabular-nums",
+                    "inline-block rounded px-1 text-[11px] tabular-nums",
                     edited ? "bg-tampered/10 text-tampered" : "text-foreground",
                   )}
                 >
@@ -541,15 +583,15 @@ export function TamperDemo() {
               </AnimatePresence>
             </dd>
           </div>
-          <div className="flex items-baseline gap-3 text-[12px]">
-            <dt className="w-24 shrink-0 font-mono text-[11px] text-faint">stored hash</dt>
-            <dd className="font-mono text-[11px] text-secondary">9f2c…41aa</dd>
+          <div className="flex items-baseline gap-3 text-[11px]">
+            <dt className="w-24 shrink-0 font-mono text-[10px] text-faint">stored hash</dt>
+            <dd className="font-mono text-[10px] text-secondary">9f2c…41aa</dd>
           </div>
-          <div className="flex items-baseline gap-3 text-[12px]">
-            <dt className="w-24 shrink-0 font-mono text-[11px] text-faint">recomputed</dt>
+          <div className="flex items-baseline gap-3 text-[11px]">
+            <dt className="w-24 shrink-0 font-mono text-[10px] text-faint">recomputed</dt>
             <dd
               className={cn(
-                "font-mono text-[11px] transition-colors duration-300",
+                "font-mono text-[10px] transition-colors duration-300",
                 broken ? "text-tampered" : "text-secondary",
               )}
             >
@@ -558,20 +600,21 @@ export function TamperDemo() {
           </div>
         </dl>
 
-        <div className="mt-3 min-h-[34px] border-t border-border pt-2.5 text-[12px] leading-relaxed text-muted">
+        <div className="mt-2.5 min-h-[34px] border-t border-border pt-2 text-[11px] leading-relaxed text-muted">
           <WaterfallText
             text="Every read recomputes the hash instead of trusting it. One changed byte and the break is named at the exact event."
             play={broken}
           />
         </div>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- 3-up 1: connect --------------------------------------------------------
  * One line of code. The gateway URL types itself into the client config and the
- * connection confirms in plain language. Code is the one legitimate mono block.
+ * connection confirms in plain language. Code is the one legitimate mono block —
+ * this is the DEV side of the product, so it stays an editor, not a console.
  */
 
 const CONNECT_URL = "https://gateway.trywarg.com";
@@ -630,8 +673,9 @@ export function ConnectDemo() {
 }
 
 /* ----- 3-up 2: stream -----------------------------------------------------------
- * Actions land in the feed as verified evidence, one after another. No "live"
- * pill, no narration: the rows and the count ARE the demonstration.
+ * Actions land in the console's Activity canvas as verified evidence, one after
+ * another. No "live" pill, no narration: the rows and the count ARE the
+ * demonstration. Canvas-only frame — the 3-up tile is too narrow for the nav.
  */
 
 // 0-2 rows land, 3 hold with count.
@@ -649,11 +693,7 @@ export function StreamDemo() {
 
   return (
     <div ref={ref} className="w-full">
-      <DemoCard>
-        <div className="flex items-baseline gap-2 pb-1.5">
-          <span className="text-[13px] font-medium text-foreground">Activity</span>
-          <span className="text-[11px] text-faint">support-bot</span>
-        </div>
+      <ConsoleFrame page="activity" sidebar={false} title="Activity" meta="support-bot">
         <div className="divide-y divide-border/70">
           {STREAM_ROWS.map((row, i) => (
             <motion.div
@@ -664,7 +704,7 @@ export function StreamDemo() {
                 y: step >= i ? 0 : 8,
               }}
               transition={{ duration: 0.32, ease: EASE }}
-              className="flex h-9 items-center gap-2 px-1"
+              className="flex h-8 items-center gap-2"
             >
               <StatusGlyph state="verified" size={13} tooltip={false} />
               <ToolToken className="text-[10.5px]">{row.tool}</ToolToken>
@@ -682,15 +722,15 @@ export function StreamDemo() {
             {count.toLocaleString()} events recorded
           </motion.span>
         </div>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
 
 /* ----- 3-up 3: guard ------------------------------------------------------------
- * A rule assembles itself: the plain sentence leads, the expression builds in
- * mono beneath (it's code), then the console toggle arms it. Staggered cascade
- * straight from Creed's ScoreDemo.
+ * A rule assembles itself on the console's Rules canvas: the plain sentence
+ * leads, the expression builds in mono beneath (it's code), then the console
+ * toggle arms it. Staggered cascade straight from Creed's ScoreDemo.
  */
 
 // 0-2 expression chips land, 3 outcome lands, 4 enabled.
@@ -704,10 +744,10 @@ export function GuardDemo() {
 
   return (
     <div ref={ref} className="w-full">
-      <DemoCard>
+      <ConsoleFrame page="rules" sidebar={false} title="Rules" meta="new rule">
         <div className="flex items-center gap-2 pb-2.5">
-          <ShieldCheck size={14} className="text-secondary" />
-          <span className="text-[13px] font-medium text-foreground">
+          <ShieldCheck size={13} className="text-secondary" />
+          <span className="text-[12px] font-medium text-foreground">
             Hold refunds over $1,000
           </span>
           {/* The console Toggle arms the rule: on = accent, knob right. */}
@@ -727,8 +767,8 @@ export function GuardDemo() {
           </span>
         </div>
 
-        <div className="rounded-[10px] border border-border bg-surface px-3 py-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+        <div className="rounded-[10px] border border-border bg-surface px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
             <span>When</span>
             {GUARD_CHIPS.map((chip, i) => (
               <motion.span
@@ -736,19 +776,19 @@ export function GuardDemo() {
                 initial={false}
                 animate={{ opacity: step >= i ? 1 : 0, y: step >= i ? 0 : 4 }}
                 transition={{ duration: 0.26, ease: EASE }}
-                className="inline-flex items-center rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] text-foreground"
+                className="inline-flex items-center rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10.5px] text-foreground"
               >
                 {chip}
               </motion.span>
             ))}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
             <span>then</span>
             <motion.span
               initial={false}
               animate={{ opacity: step >= 3 ? 1 : 0, y: step >= 3 ? 0 : 4 }}
               transition={{ duration: 0.26, ease: EASE }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10.5px] font-medium text-foreground"
             >
               <StatusGlyph state="held" size={11} tooltip={false} />
               hold for approval
@@ -756,13 +796,13 @@ export function GuardDemo() {
           </div>
         </div>
 
-        <div className="mt-3 min-h-[34px] text-[12px] leading-relaxed text-muted">
+        <div className="mt-2.5 min-h-[34px] text-[11px] leading-relaxed text-muted">
           <WaterfallText
             text="Written once, enforced everywhere: the gateway, the MCP proxy, and the SDK."
             play={enabled}
           />
         </div>
-      </DemoCard>
+      </ConsoleFrame>
     </div>
   );
 }
