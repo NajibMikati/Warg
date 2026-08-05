@@ -60,8 +60,15 @@ export async function GET(request: Request): Promise<NextResponse> {
       limit: INTEGRITY_SCAN,
       offset: 0,
     });
+    // query() returns newest-first; verification walks prev_hash → hash, so flip
+    // to chain order BEFORE grouping. Otherwise orderByChain's fallback (when a
+    // session's links don't reconstruct) verifies a reversed chain and reports
+    // valid events as tampered — this once inflated 12 real breaks to 114.
+    const chronological = [...events].sort((a, b) =>
+      a.timestamp.localeCompare(b.timestamp),
+    );
     const bySession = new Map<string, AgentEvent[]>();
-    for (const e of events) {
+    for (const e of chronological) {
       const arr = bySession.get(e.session_id);
       if (arr) arr.push(e);
       else bySession.set(e.session_id, [e]);

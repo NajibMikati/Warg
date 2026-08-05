@@ -87,7 +87,12 @@ export async function GET(request: Request): Promise<NextResponse> {
             limit: SESSION_CAP,
             offset: 0,
           });
-          full = orderByChain(res.events);
+          // query() returns newest-first; flip to chronological BEFORE chain
+          // ordering so orderByChain's fallback (broken links) never verifies
+          // a reversed chain and marks the whole run tampered.
+          full = orderByChain(
+            [...res.events].sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
+          );
           intent = await store.getSessionIntent(accountId, r.id).catch(() => null);
         }
         const verdict = await verifyChain(full);

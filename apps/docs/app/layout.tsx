@@ -1,23 +1,23 @@
 import "./global.css";
 import { RootProvider } from "fumadocs-ui/provider/next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import type { ReactNode } from "react";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-});
-
+/* Same family pair as the console (apps/web) — one product, one voice across
+ * zones. The geist package defines --font-geist-sans/--font-geist-mono; the
+ * inline vars bridge them onto the tokens fumadocs reads. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      style={
+        {
+          "--font-sans": "var(--font-geist-sans)",
+          "--font-mono": "var(--font-geist-mono)",
+        } as React.CSSProperties
+      }
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col">

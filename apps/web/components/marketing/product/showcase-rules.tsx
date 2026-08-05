@@ -42,12 +42,13 @@ function iso(minsAgo: number): string {
   return new Date(SHOWCASE_NOW - minsAgo * 60_000).toISOString();
 }
 
-export function RulesShowcase({ lift = false }: { lift?: boolean }) {
+export function RulesShowcase({ lift = false, landing = false }: { lift?: boolean; landing?: boolean }) {
   const reduce = useReduce();
   const mounted = useMounted();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   const phase = useLoopedPhases(inView, [1500, 1700, 1700, 1700], reduce);
   const hotId = inView && !reduce ? ACTIVE[phase % ACTIVE.length] : null;
+  const rules = landing ? RULES.slice(0, 4) : RULES;
 
   const stats = useMemo<Record<string, RuleStats>>(() => {
     if (!hotId) return BASE;
@@ -56,34 +57,37 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
     return { ...BASE, [hotId]: { ...s, week: s.week + 1, last_fired: iso(0), spark } };
   }, [hotId]);
 
-  const enabledCount = RULES.filter((r) => r.enabled).length;
+  const enabledCount = rules.filter((r) => r.enabled).length;
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame lift={lift}>
-        {/* Toolbar - matches the console page chrome */}
-        <div className="flex h-12 items-center gap-2 border-b border-border bg-surface px-4">
+      <ShowcaseFrame lift={lift} landing={landing}>
+        <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium">Rules</span>
-          <span className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white">
-            <Plus size={14} weight="bold" /> New rule
-          </span>
-          <span className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted">
-            <ArrowsClockwise size={14} />
-          </span>
+          {!landing && (
+            <>
+              <span className="ml-auto flex h-[26px] items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white">
+                <Plus size={14} weight="bold" /> New rule
+              </span>
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted">
+                <ArrowsClockwise size={14} />
+              </span>
+            </>
+          )}
         </div>
 
-        {/* Intro - the mental model */}
-        <div className="flex items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
-          <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-medium text-accent">
-            Top-down
-          </span>
-          Rules are evaluated top to bottom. <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
-        </div>
+        {!landing && (
+          <div className="flex items-center gap-2 border-b border-border bg-accent/[0.04] px-4 py-2 text-[12px] text-muted">
+            <span className="inline-flex h-4 items-center rounded bg-accent/10 px-1.5 text-[10px] font-medium text-accent">
+              Top-down
+            </span>
+            Rules are evaluated top to bottom. <span className="font-medium text-foreground">First match wins</span>. Drag to reorder.
+          </div>
+        )}
 
-        {/* List - the REAL RuleRow */}
-        <ShowcaseScroll minWidth="820px">
+        <ShowcaseScroll minWidth={landing ? "100%" : "820px"}>
           <div>
-            {RULES.map((r, i) => (
+            {rules.map((r, i) => (
               <RuleRow
                 key={r.id}
                 rule={r}
@@ -106,8 +110,8 @@ export function RulesShowcase({ lift = false }: { lift?: boolean }) {
 
         {/* Footer */}
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
-          <span className="tabular-nums">{RULES.length} rules · {enabledCount} active</span>
-          <span className="font-mono text-[11px] text-foreground/60">public.policies</span>
+          <span className="tabular-nums">{rules.length} rules · {enabledCount} active</span>
+          {!landing && <span className="font-mono text-[11px] text-foreground/60">public.policies</span>}
         </div>
       </ShowcaseFrame>
     </div>

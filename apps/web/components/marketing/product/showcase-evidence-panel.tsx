@@ -18,7 +18,7 @@ const PREV = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
 const HASH = "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0";
 const RECOMPUTED = "9c2f80a4d7e1b935f0a6c8e24b7d1396";
 
-export function EvidencePanelShowcase({ lift = false }: { lift?: boolean }) {
+export function EvidencePanelShowcase({ lift = false, landing = false }: { lift?: boolean; landing?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   const phase = useLoopedPhases(inView, [2800, 3200], reduce);
@@ -26,7 +26,7 @@ export function EvidencePanelShowcase({ lift = false }: { lift?: boolean }) {
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame lift={lift}>
+      <ShowcaseFrame lift={lift} landing={landing}>
         <div className="border-b border-border bg-background px-4 py-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">

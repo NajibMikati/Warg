@@ -36,8 +36,9 @@ const C = {
   secondary: "rgb(var(--secondary-foreground))",
   muted: "rgb(var(--muted-foreground))",
   faint: "rgb(var(--faint-foreground))",
-  accent: "rgb(var(--accent))",
-  accentWash: "rgb(var(--accent) / 0.10)",
+  /* Monochrome highlight — the pulse + lit nodes use the foreground, not a hue. */
+  accent: "rgb(var(--foreground))",
+  accentWash: "rgb(var(--foreground) / 0.05)",
   border: "rgb(var(--border))",
   borderStrong: "rgb(var(--border-strong))",
   card: "rgb(var(--card))",
@@ -238,12 +239,12 @@ function Diagram({ reduce }: { reduce: boolean }) {
               alignItems: "center",
               justifyContent: "center",
               gap: 2,
-              borderColor: on ? "rgb(var(--accent) / 0.5)" : C.border,
+              borderColor: on ? "rgb(var(--foreground) / 0.4)" : C.border,
               background: on ? C.accentWash : C.card,
               transition: "background-color 0.3s, border-color 0.3s",
             }}
           >
-            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.accent : C.secondary, transition: "color 0.3s" }}>{s.k}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.fg : C.secondary, transition: "color 0.3s" }}>{s.k}</span>
             <span style={{ fontSize: 10, color: C.faint }}>{s.sub}</span>
           </div>
         );
@@ -281,12 +282,12 @@ function Diagram({ reduce }: { reduce: boolean }) {
           fontFamily: MONO,
           fontSize: 17,
           fontWeight: 600,
-          boxShadow: hubHot ? "0 0 0 4px rgb(var(--accent) / 0.22)" : "0 0 0 4px rgb(var(--accent) / 0.08)",
+          boxShadow: hubHot ? "0 0 0 4px rgb(var(--foreground) / 0.16)" : "0 0 0 4px rgb(var(--foreground) / 0.06)",
           transition: "box-shadow 0.3s ease",
         }}
       >
-        <span style={{ color: C.accent }}>//</span>
-        <span style={{ color: "#fff" }}>warg</span>
+        <span style={{ color: "rgb(var(--background) / 0.55)" }}>//</span>
+        <span style={{ color: "rgb(var(--background))" }}>warg</span>
       </div>
 
       {/* tools (right) */}
@@ -306,12 +307,12 @@ function Diagram({ reduce }: { reduce: boolean }) {
               flexDirection: "column",
               justifyContent: "center",
               gap: 2,
-              borderColor: on ? "rgb(var(--accent) / 0.5)" : C.border,
+              borderColor: on ? "rgb(var(--foreground) / 0.4)" : C.border,
               background: on ? C.accentWash : C.card,
               transition: "background-color 0.3s, border-color 0.3s",
             }}
           >
-            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.accent : C.secondary, transition: "color 0.3s" }}>{t.k}</span>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: on ? C.fg : C.secondary, transition: "color 0.3s" }}>{t.k}</span>
             <span style={{ fontSize: 10, color: C.faint }}>{t.sub}</span>
           </div>
         );
@@ -412,7 +413,7 @@ function CodePanel() {
             aria-pressed={tab === k}
             className={cn(
               "h-10 border-b-2 px-3 text-[13px] outline-none transition-colors focus-visible:text-foreground",
-              tab === k ? "border-accent font-medium text-foreground" : "border-transparent font-normal text-muted hover:text-foreground",
+              tab === k ? "border-foreground font-medium text-foreground" : "border-transparent font-normal text-muted hover:text-foreground",
             )}
           >
             {k}
@@ -470,8 +471,8 @@ export function HowItWorks() {
     <section className="bg-background px-6 py-14 sm:py-20">
       <div className="mx-auto max-w-6xl">
         <h2
-          className="mb-12 text-center tracking-[-0.02em] text-foreground"
-          style={{ fontWeight: 400, fontSize: "clamp(1.75rem, 3.4vw, 2.6rem)", lineHeight: 1.12 }}
+          className="mb-12 text-center font-medium tracking-[-0.03em] text-foreground"
+          style={{ fontSize: "clamp(1.75rem, 3.4vw, 2.6rem)", lineHeight: 1.08 }}
         >
           Simple on the surface. <span className="text-muted">Accountable underneath.</span>
         </h2>

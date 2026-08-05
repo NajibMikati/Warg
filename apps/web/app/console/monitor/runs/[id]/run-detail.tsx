@@ -67,6 +67,19 @@ function stepSummary(e: AgentEvent): string {
   return lead.charAt(0).toUpperCase() + lead.slice(1);
 }
 
+/** Compact gap between two steps — the trace-latency read ("+45s", "+2m").
+ *  Sub-second gaps return null: at that scale the gap is noise, not signal. */
+function stepGap(prevIso: string, iso: string): string | null {
+  const ms = new Date(iso).getTime() - new Date(prevIso).getTime();
+  if (!Number.isFinite(ms) || ms < 1000) return null;
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `+${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `+${m}m${s % 60 ? ` ${s % 60}s` : ""}`;
+  const h = Math.floor(m / 60);
+  return `+${h}h${m % 60 ? ` ${m % 60}m` : ""}`;
+}
+
 const CLASS_LABEL: Record<Reversibility, string> = {
   idempotent: "Idempotent",
   reversible: "Reversible",
@@ -174,6 +187,32 @@ export function RunDetail({
       .getElementById(`step-${selectedId}`)
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selectedId]);
+
+  // Keyboard stepping (the Linear issue-nav gesture): ↓/j next, ↑/k previous,
+  // Esc clears. Skipped while typing in an input or when a dialog is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (reversing || showGraph) return;
+      if (e.key === "ArrowDown" || e.key === "j") {
+        e.preventDefault();
+        setPlaying(false);
+        const next = selectedId ? Math.min(total - 1, currentIndex + 1) : 0;
+        onSelectEvent(events[next]?.id ?? null);
+      } else if (e.key === "ArrowUp" || e.key === "k") {
+        e.preventDefault();
+        setPlaying(false);
+        const prev = selectedId ? Math.max(0, currentIndex - 1) : total - 1;
+        onSelectEvent(events[prev]?.id ?? null);
+      } else if (e.key === "Escape" && selectedId && !replaying) {
+        onSelectEvent(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId, currentIndex, total, events, onSelectEvent, reversing, showGraph, replaying]);
 
   return (
     <div className="flex min-h-0 flex-1 min-w-0 overflow-hidden">
@@ -296,6 +335,11 @@ export function RunDetail({
                               {fmtUsd(eventCost(e)!.costUsd)}
                             </span>
                           )}
+                          {/* The trace read: the GAP since the previous step (where
+                              the run actually spent its time), then the clock. */}
+                          <span className="w-12 text-right font-mono text-[11px] tabular-nums text-faint">
+                            {i > 0 ? stepGap(events[i - 1].timestamp, e.timestamp) : null}
+                          </span>
                           <span className="w-16 text-right font-mono text-[11.5px] tabular-nums text-faint">
                             {fmtClock(e.timestamp)}
                           </span>
@@ -614,6 +658,22 @@ function RunOverview({
   const tampered = integ.state === "tampered";
   const cost = run.events.reduce((sum, e) => sum + (eventCost(e)?.costUsd ?? 0), 0);
 
+  // Where the run spent its time: the largest inter-step gap. A run that took
+  // 8 minutes because of ONE long wait reads differently from a steady grind.
+  const slowest = useMemo(() => {
+    let best: { index: number; label: string; ms: number } | null = null;
+    for (let i = 1; i < run.events.length; i++) {
+      const ms =
+        new Date(run.events[i].timestamp).getTime() -
+        new Date(run.events[i - 1].timestamp).getTime();
+      if (ms >= 5000 && (!best || ms > best.ms)) {
+        const label = stepGap(run.events[i - 1].timestamp, run.events[i].timestamp);
+        if (label) best = { index: i + 1, label: label.slice(1), ms };
+      }
+    }
+    return best;
+  }, [run.events]);
+
   // Reversibility mix over the loaded plan (quiet, only what's present).
   const mix = useMemo(() => {
     const counts = new Map<Reversibility, number>();
@@ -640,6 +700,15 @@ function RunOverview({
         <Fact label="Duration" value={fmtDuration(run.started_at, run.ended_at)} />
         <Fact label="Cost" value={fmtUsd(cost)} mono />
         <Fact label="Agent" value={run.agent_id} />
+        {slowest && (
+          <div className="col-span-2">
+            <Fact
+              label="Longest wait"
+              value={`${slowest.label} · before step ${slowest.index}`}
+              mono
+            />
+          </div>
+        )}
       </div>
 
       {mix.length > 0 && (

@@ -18,7 +18,10 @@ export function fmtClock(iso: string): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** Human duration between two ISO timestamps, e.g. "1.4s", "2m 03s", "—". */
+/** Human duration between two ISO timestamps, e.g. "1.4s", "2m 03s", "3h 12m",
+ *  "13 days", "—". Rolls up units so a long-lived session never reads as
+ *  "18702m 32s" — past an hour the seconds stop mattering, past two days the
+ *  minutes do too. */
 export function fmtDuration(startIso: string, endIso: string): string {
   const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return "—";
@@ -26,8 +29,11 @@ export function fmtDuration(startIso: string, endIso: string): string {
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)}s`;
   const m = Math.floor(s / 60);
-  const rem = Math.round(s % 60);
-  return `${m}m ${String(rem).padStart(2, "0")}s`;
+  if (m < 60) return `${m}m ${String(Math.round(s % 60)).padStart(2, "0")}s`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h}h ${String(m % 60).padStart(2, "0")}m`;
+  const d = Math.round(h / 24);
+  return `${d} days`;
 }
 
 /**

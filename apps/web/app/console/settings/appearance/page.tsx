@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Check, Desktop, Moon, Sun, SidebarSimple, CaretLineLeft, ArrowsOutLineHorizontal } from "@phosphor-icons/react";
+import { Check, Desktop, Moon, Sun } from "@phosphor-icons/react";
 import { PageHeader, ScaffoldContainer, ScaffoldSection, SettingsCard, Row, Divider, Switch } from "../ui";
-import { useSidebarPref, type SidebarMode } from "@/components/sidebar-pref";
+import { useSidebarPref } from "@/components/sidebar-pref";
 import { cn } from "@/lib/utils";
 
 type ThemeChoice = "system" | "light" | "dark";
@@ -15,15 +15,11 @@ const CHOICES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-const SIDEBAR_CHOICES: { value: SidebarMode; label: string; hint: string; icon: typeof Sun }[] = [
-  { value: "expanded", label: "Expanded", hint: "Labels always visible", icon: SidebarSimple },
-  { value: "hover", label: "Expand on hover", hint: "Icons at rest, labels on hover", icon: ArrowsOutLineHorizontal },
-  { value: "collapsed", label: "Collapsed", hint: "Icons only, no expand", icon: CaretLineLeft },
-];
-
 export default function AppearancePage() {
   const { theme, setTheme } = useTheme();
-  const { mode, setMode, reduceMotion, setReduceMotion } = useSidebarPref();
+  // The workbench rail is icon-only by design (no sidebar modes to configure);
+  // the pref provider still owns the reduce-motion switch.
+  const { reduceMotion, setReduceMotion } = useSidebarPref();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const active = (mounted ? (theme as ThemeChoice) : "system") ?? "system";
@@ -68,43 +64,6 @@ export default function AppearancePage() {
       </ScaffoldSection>
 
       <ScaffoldSection
-        title="Sidebar"
-        description="How the navigation rail behaves. Expand on hover keeps the rail slim while one-click access stays a hover away."
-      >
-        <SettingsCard>
-          <div className="grid grid-cols-3 gap-3">
-            {SIDEBAR_CHOICES.map((c) => {
-              const selected = mounted && mode === c.value;
-              return (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => setMode(c.value)}
-                  aria-pressed={selected}
-                  className={cn(
-                    "group flex flex-col gap-2.5 rounded-surface border p-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-                    selected ? "border-accent ring-1 ring-accent/40" : "border-border hover:border-border-strong",
-                  )}
-                >
-                  <RailPreview mode={c.value} />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-                        <c.icon size={14} weight={selected ? "fill" : "regular"} />
-                        {c.label}
-                      </span>
-                      {selected && <Check size={14} weight="bold" className="text-accent" />}
-                    </span>
-                    <span className="text-[11px] text-muted">{c.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </SettingsCard>
-      </ScaffoldSection>
-
-      <ScaffoldSection
         title="Motion"
         description="The console keeps transitions short and purposeful. Reduce motion drops non-essential animation on this device, on top of your operating system setting."
       >
@@ -124,36 +83,6 @@ export default function AppearancePage() {
         </SettingsCard>
       </ScaffoldSection>
     </ScaffoldContainer>
-  );
-}
-
-/* A tiny rail mock showing each sidebar mode at a glance. */
-function RailPreview({ mode }: { mode: SidebarMode }) {
-  const wide = mode === "expanded";
-  return (
-    <span className="relative flex h-16 overflow-hidden rounded-control border border-border bg-[var(--card)]">
-      <span
-        className={cn(
-          "flex flex-col gap-1 border-r border-border bg-foreground/[0.04] transition-[width] duration-150 ease-out-expo p-1.5",
-          wide ? "w-2/5" : "w-1/5",
-        )}
-      >
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-[2px] bg-foreground/25" />
-            {wide && <span className="h-1.5 flex-1 rounded-full bg-foreground/15" />}
-          </span>
-        ))}
-        {mode === "hover" && (
-          <span className="absolute left-[18%] top-1/2 h-1 w-1 -translate-y-1/2 rounded-full bg-accent" aria-hidden />
-        )}
-      </span>
-      <span className="flex flex-1 flex-col gap-1 p-1.5">
-        <span className="h-1.5 w-3/4 rounded-full bg-accent/60" />
-        <span className="h-1.5 w-full rounded-full bg-foreground/10" />
-        <span className="h-1.5 w-2/3 rounded-full bg-foreground/10" />
-      </span>
-    </span>
   );
 }
 

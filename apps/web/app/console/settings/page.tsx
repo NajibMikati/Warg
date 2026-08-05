@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Warning } from "@phosphor-icons/react";
 import {
   PageHeader,
@@ -13,7 +14,7 @@ import {
   PrimaryButton,
 } from "./ui";
 import { CopyField } from "./copy";
-import { workspaceMarkColor } from "@/components/workspace-switcher";
+import { firstGrapheme, workspaceMarkColor } from "@/components/workspace-switcher";
 import {
   Dialog,
   DialogContent,
@@ -26,21 +27,28 @@ import { useWorkspace } from "@/lib/workspace";
 export default function GeneralPage() {
   const { workspace, rename, setIcon, remove } = useWorkspace();
   const [name, setName] = useState(workspace.name);
-  const [icon, setIconValue] = useState(workspace.icon ?? "");
+  // Clamp legacy stored values too — the field edits ONE glyph, never a word.
+  const [icon, setIconValue] = useState(firstGrapheme(workspace.icon ?? ""));
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     setName(workspace.name);
-    setIconValue(workspace.icon ?? "");
+    setIconValue(firstGrapheme(workspace.icon ?? ""));
   }, [workspace.name, workspace.icon]);
 
   const nameDirty = name.trim() !== workspace.name && name.trim().length > 0;
-  const iconDirty = icon.trim() !== (workspace.icon ?? "");
+  // The mark is ONE glyph by contract — whatever was typed, only the first
+  // grapheme is stored (pasting a word can't overflow the tile).
+  const iconGlyph = firstGrapheme(icon);
+  const iconDirty = iconGlyph !== (workspace.icon ?? "");
   const dirty = nameDirty || iconDirty;
   const save = () => {
     if (!dirty) return;
     if (nameDirty) rename(workspace.id, name.trim());
-    if (iconDirty) setIcon(workspace.id, icon.trim());
+    if (iconDirty) setIcon(workspace.id, iconGlyph);
+    toast("Workspace updated", {
+      description: nameDirty ? `Now “${name.trim()}”` : "Icon saved",
+    });
   };
 
   return (

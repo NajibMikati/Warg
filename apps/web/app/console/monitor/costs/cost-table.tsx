@@ -38,6 +38,8 @@ export interface CostRow {
 }
 
 export const COST_GRID = "grid grid-cols-[minmax(160px,1fr)_90px_130px_120px]";
+/* The console's share-enabled variant (marketing keeps COST_GRID untouched). */
+const SHARE_GRID = "grid grid-cols-[minmax(160px,1fr)_90px_130px_120px_120px]";
 
 const ROW_HOVER =
   "ui-tap outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]";
@@ -67,6 +69,7 @@ export function CostTable({
   loading,
   empty,
   collapseSingle = false,
+  share = false,
 }: {
   title: string;
   head: string;
@@ -74,9 +77,17 @@ export function CostTable({
   loading: boolean;
   empty: string;
   collapseSingle?: boolean;
+  /** Adds a "share" column — each row's % of the table's total spend with a
+   *  proportional bar (scaled to the largest row). The triage read: WHO is the
+   *  money going to, at a glance, without doing division. */
+  share?: boolean;
 }) {
   const single = collapseSingle && !loading && rows.length === 1;
   const isEmpty = !loading && rows.length === 0;
+  const withShare = share && !single && rows.length > 1;
+  const totalCost = rows.reduce((s, r) => s + r.bucket.costUsd, 0);
+  const maxCost = rows.reduce((m, r) => Math.max(m, r.bucket.costUsd), 0);
+  const grid = withShare ? SHARE_GRID : COST_GRID;
 
   // A block is a quiet label + its content sitting on the page ground, no card,
   // no hairline container, no boxed cells. Hierarchy comes from type and spacing;
@@ -97,14 +108,15 @@ export function CostTable({
         <CompactSummary row={rows[0]} />
       ) : (
         <div className="-mx-2">
-          <div className={cn(COST_GRID, "px-2 pb-1")}>
-            {[head, "calls", "tokens", "cost"].map((c, i) => (
+          <div className={cn(grid, "px-2 pb-1")}>
+            {[head, "calls", "tokens", "cost", ...(withShare ? ["share"] : [])].map((c, i) => (
               <div key={c} className={cn("text-[11.5px] text-faint", i > 0 && "text-right")}>
                 {c}
               </div>
             ))}
           </div>
           {rows.map((r) => {
+            const pct = withShare && totalCost > 0 ? (r.bucket.costUsd / totalCost) * 100 : 0;
             const cells = (
               <>
                 <div className="min-w-0 truncate">{r.label}</div>
@@ -117,18 +129,33 @@ export function CostTable({
                 <div className="text-right text-[12.5px] tabular-nums text-foreground">
                   {fmtUsd(r.bucket.costUsd)}
                 </div>
+                {withShare && (
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-foreground/[0.06]">
+                      <span
+                        className="block h-full rounded-full bg-foreground/25"
+                        style={{
+                          width: `${maxCost > 0 ? Math.max(4, (r.bucket.costUsd / maxCost) * 100) : 0}%`,
+                        }}
+                      />
+                    </span>
+                    <span className="w-9 text-right text-[12px] tabular-nums text-muted">
+                      {pct >= 1 ? `${Math.round(pct)}%` : "<1%"}
+                    </span>
+                  </div>
+                )}
               </>
             );
             return r.href ? (
               <Link
                 key={r.key}
                 href={r.href}
-                className={cn(COST_GRID, "items-center rounded-md px-2 py-1.5", ROW_HOVER)}
+                className={cn(grid, "items-center rounded-md px-2 py-1.5", ROW_HOVER)}
               >
                 {cells}
               </Link>
             ) : (
-              <div key={r.key} className={cn(COST_GRID, "items-center px-2 py-1.5")}>
+              <div key={r.key} className={cn(grid, "items-center px-2 py-1.5")}>
                 {cells}
               </div>
             );

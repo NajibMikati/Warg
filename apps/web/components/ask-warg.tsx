@@ -443,7 +443,10 @@ export function AskWarg() {
   const mentionOpen = mention !== null && mentionMatches.length > 0;
 
   return (
-    <div ref={wrapRef} className="absolute bottom-2 right-4 z-30">
+    // Docked in the shell's STATUS STRIP — the 40px band of chrome ground the
+    // canvas leaves below it (layout.tsx). On the ground, beside nothing,
+    // overlapping nothing: the Linear "Ask Linear" corner.
+    <div ref={wrapRef} className="absolute bottom-1.5 right-3 z-30">
       {/* Pop-out panel, anchored to the corner, grows up-left from the trigger. */}
       <div
         ref={panelRef}

@@ -18,6 +18,7 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { XLogo, LinkedinLogo, ArrowRight } from "@phosphor-icons/react";
+import { CascadeText } from "@/components/marketing/landing/demo-kit";
 import { DASHBOARD_URL } from "@/lib/site";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
@@ -103,9 +104,13 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
             className="tracking-[-0.02em]"
             style={{ fontWeight: 400, fontSize: "clamp(1.875rem, 3.4vw, 2.75rem)", lineHeight: 1.1 }}
           >
-            <span className="text-foreground">{c.title}</span>
+            <span className="text-foreground">
+              <CascadeText text={c.title} />
+            </span>
             <br />
-            <span className="text-accent">{c.accent}</span>
+            <span className="text-muted">
+              <CascadeText text={c.accent} delay={0.2} />
+            </span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-[16px] leading-relaxed text-muted sm:text-[17px]">
             {c.subtitle}
@@ -113,13 +118,13 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               href={CONSOLE}
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-[14.5px] font-medium tracking-[-0.01em] text-primary-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-foreground px-5 text-[14.5px] font-medium tracking-[-0.01em] text-background outline-none transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-foreground/30 sm:w-auto"
             >
               Start building
             </Link>
             <Link
               href="/docs"
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-border px-5 text-[14.5px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50 sm:w-auto"
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-border px-5 text-[14.5px] font-medium tracking-[-0.01em] text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-foreground/30 sm:w-auto"
             >
               Read the docs
             </Link>
@@ -138,7 +143,7 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
                 aria-label="Warg home"
                 className="inline-flex items-center gap-1.5 font-mono text-[17px] font-medium tracking-tight"
               >
-                <span className="text-accent">//</span>
+                <span className="text-muted">//</span>
                 <span className="text-foreground">warg</span>
               </Link>
               <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
@@ -163,11 +168,11 @@ export function Section7_Footer({ cta }: { cta?: ClosingCta }) {
                   required
                   placeholder="Get product updates"
                   aria-label="Email address"
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-[13px] outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-[13px] outline-none transition-colors duration-150 placeholder:text-faint focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-foreground/15"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-[13px] font-medium text-foreground outline-none transition-[background-color,transform] duration-150 ease-out hover:bg-surface active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-foreground/30"
                 >
                   Subscribe
                   <ArrowRight size={13} weight="bold" />
@@ -227,7 +232,7 @@ function SocialLink({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
-      className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted outline-none transition-colors duration-150 hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="grid h-8 w-8 place-items-center rounded-lg border border-border text-muted outline-none transition-colors duration-150 hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/30"
     >
       {children}
     </a>

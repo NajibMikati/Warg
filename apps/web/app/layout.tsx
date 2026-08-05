@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+/* Geist Sans + Geist Mono — the one family pair (PRIMITIVES §"warg surfaces":
+ * mono = Geist Mono, code only). Drawn for product UI; holds at the console's
+ * 12–14px sizes. Served locally via the `geist` package (self-hosted, no
+ * Google Fonts round-trip; Next 14's google loader doesn't carry Geist). */
+const sans = GeistSans;
+const mono = GeistMono;
 
 export const metadata: Metadata = {
   title: "Warg · AI Agent Accountability",
@@ -18,7 +23,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${mono.variable}`}>
+    // geist/font exposes --font-geist-sans/--font-geist-mono; globals.css
+    // bridges those onto the app's --font-sans/--font-mono tokens.
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <body>
         <ThemeProvider>{children}</ThemeProvider>
       </body>

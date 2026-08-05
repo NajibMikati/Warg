@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/console/segmented";
 import { ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { useListNav } from "@/components/console/use-list-nav";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { GovTabs, OUTCOME_META, OUTCOME_ORDER, OP_GLYPH, OutcomeBadge, type Outcome } from "../shared";
@@ -114,10 +115,28 @@ function ActivityInner() {
     document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
   }, [selectedId, loading]);
 
-  const summary = useMemo<ActivitySummary>(
-    () => ({ count: firings.length, counts, span: spanLabel(firings) }),
-    [firings, counts],
-  );
+  const summary = useMemo<ActivitySummary>(() => {
+    const byRule = new Map<string, number>();
+    for (const f of firings) byRule.set(f.rule_label, (byRule.get(f.rule_label) ?? 0) + 1);
+    let topRule: ActivitySummary["topRule"] = null;
+    for (const [label, count] of byRule) {
+      if (!topRule || count > topRule.count) topRule = { label, count };
+    }
+    return { count: firings.length, counts, span: spanLabel(firings), topRule };
+  }, [firings, counts]);
+
+  // Keyboard triage — the shared inbox gesture, over the FILTERED list so the
+  // walk matches what's on screen.
+  useListNav({
+    ids: useMemo(() => shown.map(firingId), [shown]),
+    selectedId,
+    onSelect: select,
+    onClear: useCallback(() => {
+      const p = new URLSearchParams(sp?.toString() ?? "");
+      p.delete("firing");
+      router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+    }, [sp, router, pathname]),
+  });
 
   // Memoized so ConsoleRail receives a stable node (its effect is keyed on the
   // node); a fresh element every render would loop the shell.
@@ -143,7 +162,7 @@ function ActivityInner() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="w-full max-w-[1040px] px-8 py-7">
+        <div className="w-full px-8 py-7">
           {/* Outcome view filter: a quiet Segmented (inset wash), not loud filled
               chips. Only outcomes that have actually fired appear. Client-side only. */}
           {firings.length > 0 && (
@@ -211,7 +230,8 @@ function ActivityInner() {
                       )}
                     </div>
                     <ListProps>
-                      <Prop mono priority="md" className="text-muted">
+                      {/* Agent name is identity (sans); the action token is code (mono). */}
+                      <Prop priority="md" className="text-muted">
                         {f.agent_id}
                       </Prop>
                       <Prop mono priority="md" className="text-foreground">

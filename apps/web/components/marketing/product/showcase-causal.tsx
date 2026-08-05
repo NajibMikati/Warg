@@ -8,6 +8,7 @@
  */
 
 import { CausalGraphView, type Graph } from "@/app/console/causal-graph";
+import { cn } from "@/lib/utils";
 import { ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
 
 const ROW_H = 36;
@@ -33,7 +34,7 @@ const GRAPH: Graph = {
   pivot_index: 6,
 };
 
-export function CausalShowcase({ lift = false }: { lift?: boolean }) {
+export function CausalShowcase({ lift = false, landing = false }: { lift?: boolean; landing?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   const count = GRAPH.nodes.length;
@@ -42,16 +43,19 @@ export function CausalShowcase({ lift = false }: { lift?: boolean }) {
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame lift={lift}>
+      <ShowcaseFrame lift={lift} landing={landing}>
         <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium text-foreground">Causal graph</span>
-          <span className="ml-auto font-mono text-[11px] text-faint">session · checkout</span>
+          {!landing && <span className="ml-auto font-mono text-[11px] text-faint">session · checkout</span>}
         </div>
-        <div className="relative overflow-hidden bg-background px-4 py-4">
-          <div className="relative min-w-[420px]">
+        <div className="relative overflow-hidden bg-background px-3 py-3 sm:px-4 sm:py-4">
+          <div className={cn("relative", landing ? "min-w-0" : "min-w-[420px]")}>
             {active >= 0 && (
               <div
-                className="pointer-events-none absolute inset-x-[-8px] rounded-md bg-accent/[0.06] transition-transform duration-500"
+                className={cn(
+                  "pointer-events-none absolute inset-x-[-8px] rounded-md transition-transform duration-500 ease-out",
+                  landing ? "bg-foreground/[0.04]" : "bg-accent/[0.06]",
+                )}
                 style={{ height: ROW_H, transform: `translateY(${active * ROW_H}px)` }}
               />
             )}
@@ -60,7 +64,9 @@ export function CausalShowcase({ lift = false }: { lift?: boolean }) {
         </div>
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
           <span className="tabular-nums">{count} actions</span>
-          <span className="text-[11px] text-faint">undo walks the cone in reverse, stops at the pivot</span>
+          {!landing && (
+            <span className="text-[11px] text-faint">undo walks the cone in reverse, stops at the pivot</span>
+          )}
         </div>
       </ShowcaseFrame>
     </div>

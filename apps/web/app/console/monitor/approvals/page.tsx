@@ -22,6 +22,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import NumberFlow from "@number-flow/react";
+import { Check, X } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentSelect } from "@/components/console/agent-select";
 import { Segmented } from "@/components/console/segmented";
@@ -37,6 +41,7 @@ import {
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { cn } from "@/lib/utils";
 import {
   ApprovalCard,
   DecidedRow,
@@ -51,6 +56,10 @@ import {
 } from "./approval-card";
 
 const POLL_MS = 5000;
+
+function rowDomId(key: string): string {
+  return `approval-row-${key}`;
+}
 
 const SORTS = [
   { value: "oldest", label: "Oldest" },
@@ -206,6 +215,9 @@ export default function ApprovalsPage() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [trust, setTrust] = useState<Map<string, TrustContext>>(new Map());
+  // Multi-select for the floating bulk bar (the Linear bulk-action register):
+  // instance keys ticked via the hover checkbox, decided together.
+  const [checked, setChecked] = useState<Set<string>>(new Set());
 
   // The frame's rail slot — open/close the <1024px drawer through refs so the
   // select/decide handlers stay referentially stable (the rail content is memoized
@@ -420,16 +432,25 @@ export default function ApprovalsPage() {
     };
   }, [load]);
 
-  // One decision applied to a whole instance (identical held actions): same
-  // endpoint, once per held event id. No new decision semantics.
+  // One decision applied to one or MANY instances (identical held actions): the
+  // same endpoint, once per held event id. No new decision semantics — the bulk
+  // bar is just this loop over a selection.
   const decide = useCallback(
-    async (inst: Instance, decision: "approve" | "deny") => {
-      setBusyKey(inst.key);
-      const ids = new Set(inst.items.map((i) => i.id));
+    async (insts: Instance[], decision: "approve" | "deny") => {
+      if (insts.length === 0) return;
+      setBusyKey(insts.length === 1 ? insts[0].key : "__bulk__");
+      const allItems = insts.flatMap((i) => i.items);
+      const ids = new Set(allItems.map((i) => i.id));
+      const keys = new Set(insts.map((i) => i.key));
       setItems((prev) => prev.filter((x) => !ids.has(x.id)));
+      setChecked((prev) => {
+        const next = new Set(prev);
+        for (const k of keys) next.delete(k);
+        return next;
+      });
       try {
         const results = await Promise.all(
-          inst.items.map(async (item) => {
+          allItems.map(async (item) => {
             const res = await fetch("/api/approvals", {
               method: "POST",
               headers: { "content-type": "application/json" },
@@ -449,9 +470,24 @@ export default function ApprovalsPage() {
             })),
             ...prev.filter((d) => !ids.has(d.item.id)),
           ]);
+          const first = ok[0]!.item;
+          toast(decision === "approve" ? "Approved" : "Denied", {
+            description:
+              ok.length > 1
+                ? `${ok.length} held actions · ${first.action_type}`
+                : `${first.action_type} · ${first.agent_id}`,
+          });
         }
-        if (ok.length !== results.length) void load();
+        if (ok.length !== results.length) {
+          toast.error("Some decisions didn't save", {
+            description: "The queue has been resynced from the server.",
+          });
+          void load();
+        }
       } catch {
+        toast.error("Decision didn't save", {
+          description: "Network error — the queue has been resynced.",
+        });
         void load();
       } finally {
         setBusyKey(null);
@@ -488,6 +524,69 @@ export default function ApprovalsPage() {
     openRef.current();
   }, []);
 
+  // Rows in collapsed groups aren't on screen, so the keyboard walk skips them.
+  const visibleInstances = useMemo(
+    () =>
+      ruleGroups.flatMap((g) =>
+        ruleGroups.length > 1 && collapsed.has(g.key) ? [] : g.instances,
+      ),
+    [ruleGroups, collapsed],
+  );
+
+  const toggleCheck = useCallback((key: string) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  // Keyboard triage (the inbox gesture, shared with Activity and Run detail):
+  // ↓/j next held action, ↑/k previous, `x` ticks the active row for the bulk
+  // bar, Esc dismisses in layers (bulk selection first, then the row). Deciding
+  // stays a CLICK — approve/deny move money, so no single-key shortcuts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      if (e.key === "ArrowDown" || e.key === "j" || e.key === "ArrowUp" || e.key === "k") {
+        if (visibleInstances.length === 0) return;
+        e.preventDefault();
+        const idx = visibleInstances.findIndex((i) => i.key === activeKey);
+        const down = e.key === "ArrowDown" || e.key === "j";
+        const next =
+          idx < 0
+            ? down
+              ? 0
+              : visibleInstances.length - 1
+            : Math.min(visibleInstances.length - 1, Math.max(0, idx + (down ? 1 : -1)));
+        const inst = visibleInstances[next];
+        select(inst);
+        document.getElementById(rowDomId(inst.key))?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "x" && activeKey) {
+        toggleCheck(activeKey);
+      } else if (e.key === "Escape") {
+        if (checked.size > 0) setChecked(new Set());
+        else setSelectedKey(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visibleInstances, activeKey, select, toggleCheck, checked.size]);
+
+  // Prune ticks that no longer exist (decided elsewhere, agent filter changed).
+  const checkedInstances = useMemo(
+    () => orderedInstances.filter((i) => checked.has(i.key)),
+    [orderedInstances, checked],
+  );
+  const checkedActions = useMemo(
+    () => checkedInstances.reduce((n, i) => n + i.count, 0),
+    [checkedInstances],
+  );
+
   const toggleGroup = (key: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -512,7 +611,7 @@ export default function ApprovalsPage() {
             groupCount={activeInstance.count}
             trust={trust.get(activeInstance.rep.agent_id)}
             busy={busyKey === activeInstance.key}
-            onDecide={(d) => decide(activeInstance, d)}
+            onDecide={(d) => decide([activeInstance], d)}
           />
         </RailFrame>
       );
@@ -559,10 +658,20 @@ export default function ApprovalsPage() {
               </section>
             )}
 
-            {/* Triage insight: the whole queue clears as one pattern. */}
+            {/* Triage insight, made ACTIONABLE: one agent under one rule means the
+                queue clears as a single pattern — the link ticks every row and
+                hands off to the bulk bar (decide there, with the count visible). */}
             {onePattern && (
               <p className="text-[12.5px] leading-relaxed text-secondary">
-                One agent, one rule. You can clear the whole queue as a single pattern.
+                One agent, one rule. You can clear the whole queue as a single pattern —{" "}
+                <button
+                  type="button"
+                  onClick={() => setChecked(new Set(orderedInstances.map((i) => i.key)))}
+                  className="font-medium text-accent outline-none hover:underline focus-visible:underline"
+                >
+                  select all {summary.count}
+                </button>
+                .
               </p>
             )}
 
@@ -574,16 +683,20 @@ export default function ApprovalsPage() {
       );
     }
     return null;
-  }, [activeInstance, summary, trust, busyKey, decide]);
+  }, [activeInstance, summary, trust, busyKey, decide, orderedInstances]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       {/* Toolbar — on the canvas (no fill), one hairline under it. The title
           aligns to the column's left edge; sort/filter are tertiary (muted). */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         <span className="text-[13px] font-medium">Approvals</span>
         {shown.length > 0 && (
-          <span className="text-[12px] tabular-nums text-muted">{shown.length} pending</span>
+          <span className="text-[12px] tabular-nums text-muted">
+            {/* NumberFlow: the count DRAINS as decisions land — the digits
+                rolling down is the queue's progress bar. */}
+            <NumberFlow value={shown.length} locales="en-US" /> pending
+          </span>
         )}
         <div className="ml-auto flex items-center gap-2">
           {orderedInstances.length > 1 && (
@@ -605,14 +718,18 @@ export default function ApprovalsPage() {
           flexes with the viewport (the only variable element). Globals (agent ·
           rule · value range) live in the group header; rows show only what varies. */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[1000px] px-8 py-6">
+        <div className="w-full px-8 py-6">
           {/* TERTIARY — the count + the honest retry note, quiet on the page ground,
               aligned to the same left edge (px-2) as the group lead below. */}
           {shown.length > 0 && (
             <div className="mb-6 px-2">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[12.5px] text-muted">
-                  <span className="font-medium tabular-nums text-secondary">{shown.length}</span>{" "}
+                  <NumberFlow
+                    value={shown.length}
+                    locales="en-US"
+                    className="font-medium tabular-nums text-secondary"
+                  />{" "}
                   action{shown.length === 1 ? "" : "s"} waiting
                   {summary?.oldestAge && <> · oldest {summary.oldestAge} ago</>}
                 </p>
@@ -703,18 +820,39 @@ export default function ApprovalsPage() {
                           const order = orderLabel(inst.rep);
                           const reason = rowReason(inst.rep);
                           const isActive = inst.key === activeKey;
+                          const isChecked = checked.has(inst.key);
                           return (
                             <ListRow
                               key={inst.key}
+                              id={rowDomId(inst.key)}
                               dense
                               onClick={() => select(inst)}
                               selected={isActive}
                               ariaCurrent={isActive}
-                              className="pl-6"
+                              className="group pl-1"
                             >
                               {/* Aligned columns (fixed-width amount + order, flex reason),
                                   flowing on the row grammar — no boxed-cell grid. */}
                               <ListIdentity className="gap-3">
+                                {/* The Linear bulk-select checkbox: invisible until the
+                                    row is hovered or it's ticked; feeds the floating bar. */}
+                                <span
+                                  role="checkbox"
+                                  aria-checked={isChecked}
+                                  aria-label="Select for bulk decision"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleCheck(inst.key);
+                                  }}
+                                  className={cn(
+                                    "grid h-[15px] w-[15px] shrink-0 cursor-pointer place-items-center rounded-[4px] border transition-opacity duration-100",
+                                    isChecked
+                                      ? "border-accent bg-accent text-white opacity-100"
+                                      : "border-border-strong bg-card opacity-0 group-hover:opacity-100",
+                                  )}
+                                >
+                                  {isChecked && <Check size={10} weight="bold" />}
+                                </span>
                                 <StatusGlyph state="held" dense />
                                 {trig ? (
                                   <span className="w-[72px] shrink-0 text-[13px] tabular-nums text-foreground">
@@ -758,6 +896,44 @@ export default function ApprovalsPage() {
           )}
         </div>
       </div>
+
+      {/* The floating bulk bar (Linear's "N selected · Actions" pill): appears
+          the moment anything is ticked, floats above the list bottom-center,
+          and clears the selection in one decision. ui-enter = the discrete
+          fade/rise on mount. */}
+      {checkedInstances.length > 0 && (
+        <div className="ui-enter absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border-strong bg-card py-1 pl-3 pr-1 shadow-[0_2px_4px_rgb(16_18_23_/_0.04),0_12px_32px_-8px_rgb(16_18_23_/_0.16)]">
+          <span className="text-[12.5px] tabular-nums text-foreground">
+            <NumberFlow value={checkedActions} locales="en-US" /> selected
+          </span>
+          <button
+            type="button"
+            aria-label="Clear selection"
+            onClick={() => setChecked(new Set())}
+            className="ui-tap ml-0.5 grid h-6 w-6 place-items-center rounded-md text-muted outline-none hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <X size={12} weight="bold" />
+          </button>
+          <span aria-hidden className="mx-1.5 h-4 w-px bg-border" />
+          <Button
+            variant="neutral"
+            size="sm"
+            disabled={busyKey === "__bulk__"}
+            onClick={() => void decide(checkedInstances, "deny")}
+          >
+            <X size={13} weight="bold" />
+            Deny
+          </Button>
+          <Button
+            size="sm"
+            disabled={busyKey === "__bulk__"}
+            onClick={() => void decide(checkedInstances, "approve")}
+          >
+            <Check size={13} weight="bold" />
+            Approve
+          </Button>
+        </div>
+      )}
 
       {/* Hand the decide-with-context payload to the frame's rail slot. */}
       <ConsoleRail>{railInner}</ConsoleRail>

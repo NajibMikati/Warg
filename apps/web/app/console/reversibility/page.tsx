@@ -33,6 +33,7 @@ import {
   Prop,
 } from "@/components/console/list";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { useListNav } from "@/components/console/use-list-nav";
 import { type Reversibility } from "@/components/badges";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,16 @@ const CLASS_LABEL: Record<Reversibility, string> = {
   compensable: "Compensable",
   pivot: "Pivot",
   irreversible: "Irreversible",
+};
+
+/* Class → its fixed fill (same ladder as the run-detail pills): safe classes in
+ * calm greens/greys, the accent for compensable, the danger end darkens. */
+const CLASS_FILL: Record<Reversibility, string> = {
+  idempotent: "bg-border-strong",
+  reversible: "bg-verified",
+  compensable: "bg-accent",
+  pivot: "bg-pending",
+  irreversible: "bg-foreground/60",
 };
 
 function fmtWhen(ts: string): string {
@@ -144,6 +155,18 @@ function ReversalsInner() {
     [router, pathname, sp, selectedId, openRail],
   );
 
+  // The shared keyboard-triage gesture over the reversals log.
+  useListNav({
+    ids: useMemo(() => reversals.map((r) => r.id), [reversals]),
+    selectedId,
+    onSelect: select,
+    onClear: useCallback(() => {
+      const p = new URLSearchParams(sp?.toString() ?? "");
+      p.delete("reversal");
+      router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+    }, [sp, router, pathname]),
+  });
+
   const grouped = useMemo(() => {
     const g: Record<Reversibility, Rule[]> = {
       idempotent: [], reversible: [], compensable: [], pivot: [], irreversible: [],
@@ -213,7 +236,7 @@ function ReversalsInner() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="w-full max-w-[1040px] px-8 py-7">
+        <div className="w-full px-8 py-7">
           {/* ── 1. THE LOG — what actually got reversed (the headline) ───────── */}
           <section className="flex flex-col gap-2.5">
             <SectionLabel>Recent reversals</SectionLabel>
@@ -252,17 +275,26 @@ function ReversalsInner() {
           <section className="mt-10 flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
               <SectionLabel>Action space by class</SectionLabel>
-              <div className="flex items-baseline gap-6">
-                <Stat value={rho === null ? "0%" : `${Math.round(rho * 100)}%`} label="reversible" />
-                <Stat
-                  value={coverage.total === 0 ? "0%" : `${Math.round((coverage.covered / coverage.total) * 100)}%`}
-                  label="execution coverage"
-                />
-              </div>
+              {/* While loading, say nothing — a fabricated "0%" is a lie the
+                  skeleton row below already avoids telling. */}
+              {!loading && (
+                <div className="flex items-baseline gap-6">
+                  <Stat value={rho === null ? "—" : `${Math.round(rho * 100)}%`} label="reversible" />
+                  <Stat
+                    value={coverage.total === 0 ? "—" : `${Math.round((coverage.covered / coverage.total) * 100)}%`}
+                    label="execution coverage"
+                  />
+                </div>
+              )}
             </div>
             <p className="max-w-2xl text-[12.5px] leading-relaxed text-muted">
               How each action type your agents take is classified, and the inverse that undoes it.
             </p>
+
+            {/* THE SHAPE — one stacked bar of the whole action space, safe end to
+                dangerous end. The answer to "how much of what my agents do can I
+                take back?" lands before a single row is read. */}
+            {!loading && rules.length > 0 && <ActionSpaceBar grouped={grouped} total={rules.length} />}
 
             {!loading && rules.length === 0 ? (
               <p className="px-2 py-6 max-w-2xl text-[13px] leading-relaxed text-muted">
@@ -325,6 +357,42 @@ function ReversalsInner() {
       )}
 
       <ConsoleRail>{railInner}</ConsoleRail>
+    </div>
+  );
+}
+
+/* The action-space composition bar: segments in ladder order (safe → dangerous),
+ * widths proportional to the class counts, with a quiet dot legend beneath.
+ * Grey/green carries safety; the red end is honest, not alarmist. */
+function ActionSpaceBar({
+  grouped,
+  total,
+}: {
+  grouped: Record<Reversibility, Rule[]>;
+  total: number;
+}) {
+  const present = ORDER.filter((c) => grouped[c].length > 0);
+  return (
+    <div className="flex max-w-2xl flex-col gap-2 py-1">
+      <div className="flex h-2 w-full gap-px overflow-hidden rounded-full">
+        {present.map((c) => (
+          <span
+            key={c}
+            title={`${CLASS_LABEL[c]} · ${grouped[c].length}`}
+            className={cn("h-full", CLASS_FILL[c])}
+            style={{ width: `${(grouped[c].length / total) * 100}%`, minWidth: 8 }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {present.map((c) => (
+          <span key={c} className="flex items-center gap-1.5 text-[11.5px] text-muted">
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", CLASS_FILL[c])} />
+            {CLASS_LABEL[c]}
+            <span className="tabular-nums text-faint">{grouped[c].length}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

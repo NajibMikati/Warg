@@ -45,7 +45,7 @@ export function Section6_TrustBar() {
           </span>
           <a
             href="/security"
-            className="inline-flex items-center gap-1 text-[13.5px] font-medium text-accent outline-none transition-opacity duration-150 hover:opacity-80 focus-visible:underline"
+            className="inline-flex items-center gap-1 text-[13.5px] font-medium text-foreground outline-none transition-opacity duration-150 hover:opacity-80 focus-visible:underline"
           >
             More on Security
             <ArrowRight size={14} weight="bold" />

@@ -19,19 +19,20 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowsClockwise, Robot } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretDown, CaretUp, Robot, ShieldWarning } from "@phosphor-icons/react";
 import { Segmented } from "@/components/console/segmented";
 import { StatusGlyph } from "@/components/console/status-glyph";
-import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { AgentMark } from "@/components/console/agent-mark";
+import { Tag, type TagHue } from "@/components/console/tag";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
+import { cn } from "@/lib/utils";
 import type { AgentRow } from "./agent-table";
 import {
   AgentRail,
   AgentsIdleRail,
-  agentGlyph,
   tierLabel,
   type AgentTrust,
   type AgentsSummary,
@@ -45,9 +46,37 @@ const VIEWS = [
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
 
+/* Sortable columns (the data-table register earns real sorting): each key maps
+ * a row to its comparable value. Default (null) keeps the server's order. */
+type SortKey = "runs" | "events" | "blocked" | "active";
+const SORT_VALUE: Record<SortKey, (a: AgentRow) => number> = {
+  runs: (a) => a.sessions,
+  events: (a) => a.total,
+  blocked: (a) => a.blocked,
+  active: (a) => new Date(a.last_active).getTime(),
+};
+
 /** Stable DOM id for an agent row (so a returning selection can scroll into view). */
 function rowDomId(agentId: string): string {
   return `agent-row-${agentId}`;
+}
+
+/* Tier → identity hue (explicit, not hashed — tiers are an ORDERED ladder, so
+ * their colors are fixed: principal indigo, trusted mint, supervised sky,
+ * untrusted rose). Cool pastel plates only — amber/beige is banned. */
+function tierHue(tier: string | undefined | null): TagHue {
+  switch (tier) {
+    case "principal":
+      return "indigo";
+    case "trusted":
+      return "mint";
+    case "supervised":
+      return "sky";
+    case "untrusted":
+      return "rose";
+    default:
+      return "indigo";
+  }
 }
 
 /** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
@@ -84,6 +113,8 @@ function AgentsView() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [trust, setTrust] = useState<Record<string, AgentTrust>>({});
   const [loading, setLoading] = useState(true);
+  // Column sort: click a numeric header → desc, again → asc, again → off.
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
 
   const { openRail } = useConsoleRail();
   const openRef = useRef(openRail);
@@ -135,10 +166,20 @@ function AgentsView() {
     [agents],
   );
 
-  const shown = useMemo(
-    () => (view === "tampered" ? agents.filter((a) => a.integrity.state === "tampered") : agents),
-    [agents, view],
-  );
+  const shown = useMemo(() => {
+    const base = view === "tampered" ? agents.filter((a) => a.integrity.state === "tampered") : agents;
+    if (!sort) return base;
+    const val = SORT_VALUE[sort.key];
+    return [...base].sort((a, b) => (sort.dir === "desc" ? val(b) - val(a) : val(a) - val(b)));
+  }, [agents, view, sort]);
+
+  const toggleSort = useCallback((key: SortKey) => {
+    setSort((prev) => {
+      if (prev?.key !== key) return { key, dir: "desc" };
+      if (prev.dir === "desc") return { key, dir: "asc" };
+      return null;
+    });
+  }, []);
 
   const summary = useMemo<AgentsSummary>(
     () => ({
@@ -205,72 +246,148 @@ function AgentsView() {
         </div>
       </div>
 
-      {/* The agent list (LIST archetype). The integrity glyph leads, the agent id
-          flexes, and the quiet cluster (tier · runs · events · age) pins right; a
-          tampered agent adds the one loud red property. */}
+      {/* The agent TABLE (the numbered data-table register from the references):
+          # / identity (mark + name) / tier tag / integrity / runs / events /
+          blocked / age. Column headers are quiet landmarks; the row is the
+          selection affordance (opens the peek rail). */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[1100px] px-8 py-6">
-          {loading && agents.length === 0 ? (
-            <div className="flex flex-col gap-2.5 px-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-6 w-full" />
-              ))}
-            </div>
-          ) : shown.length === 0 ? (
+        {loading && agents.length === 0 ? (
+          <div className="flex flex-col gap-2.5 px-8 py-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-8 w-full" />
+            ))}
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="px-8 py-2">
             <EmptyState view={view} hasAgents={agents.length > 0} />
-          ) : (
-            <ListView>
-              {shown.map((a) => {
-                const isActive = a.agent_id === selectedId;
-                const t = trust[a.agent_id];
-                return (
-                  <ListRow
-                    key={a.agent_id}
-                    id={rowDomId(a.agent_id)}
-                    onClick={() => select(a.agent_id)}
-                    selected={isActive}
-                    ariaCurrent={isActive}
-                  >
-                    <ListIdentity className="gap-2.5">
-                      <StatusGlyph state={agentGlyph(a.integrity.state)} dense />
-                      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">
-                        {a.agent_id}
+          </div>
+        ) : (
+          <div role="table" aria-label="Agents" className="min-w-[760px]">
+            <div
+              role="row"
+              className="sticky top-0 z-10 grid h-9 grid-cols-[56px_minmax(220px,1fr)_130px_130px_80px_90px_90px_100px] items-center border-b border-border bg-surface pr-4 text-[11.5px] font-medium text-muted"
+            >
+              <span role="columnheader" className="pl-6 text-faint">
+                #
+              </span>
+              <span role="columnheader">Agent</span>
+              <span role="columnheader">Trust tier</span>
+              <span role="columnheader">Integrity</span>
+              <SortHeader label="Runs" k="runs" sort={sort} onToggle={toggleSort} />
+              <SortHeader label="Events" k="events" sort={sort} onToggle={toggleSort} />
+              <SortHeader label="Blocked" k="blocked" sort={sort} onToggle={toggleSort} />
+              <SortHeader label="Last active" k="active" sort={sort} onToggle={toggleSort} />
+            </div>
+            {shown.map((a, i) => {
+              const isActive = a.agent_id === selectedId;
+              const t = trust[a.agent_id];
+              return (
+                <button
+                  key={a.agent_id}
+                  type="button"
+                  role="row"
+                  id={rowDomId(a.agent_id)}
+                  onClick={() => select(a.agent_id)}
+                  aria-current={isActive || undefined}
+                  className={cn(
+                    "ui-tap grid h-11 w-full grid-cols-[56px_minmax(220px,1fr)_130px_130px_80px_90px_90px_100px] items-center border-b border-border pr-4 text-left outline-none focus-visible:bg-foreground/[0.04]",
+                    isActive ? "bg-foreground/[0.045]" : "hover:bg-foreground/[0.025]",
+                  )}
+                >
+                  <span role="cell" className="pl-6 text-[11.5px] tabular-nums text-faint">
+                    {i + 1}
+                  </span>
+                  <span role="cell" className="flex min-w-0 items-center gap-2.5 pr-4">
+                    <AgentMark id={a.agent_id} />
+                    {/* An agent name is an identity, not code — sans (DESIGN §3). */}
+                    <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                      {a.agent_id}
+                    </span>
+                  </span>
+                  <span role="cell" className="pr-3">
+                    <Tag hue={tierHue(t?.tier)}>{tierLabel(t?.tier)}</Tag>
+                  </span>
+                  <span role="cell" className="pr-3">
+                    {a.integrity.state === "tampered" ? (
+                      <span className="inline-flex items-center gap-1 text-[12px] font-medium tabular-nums text-tampered">
+                        <ShieldWarning size={13} weight="fill" />
+                        {a.integrity.tampered} tampered
                       </span>
-                    </ListIdentity>
-                    <ListProps>
-                      {/* PRIMARY property — the one loud chip: integrity is broken. */}
-                      {a.integrity.state === "tampered" && (
-                        <Prop className="font-medium text-tampered">
-                          {a.integrity.tampered} tampered
-                        </Prop>
-                      )}
-                      <Prop priority="md" className="text-muted">
-                        {tierLabel(t?.tier)}
-                      </Prop>
-                      <Prop priority="lg" className="tabular-nums text-muted">
-                        {a.sessions} run{a.sessions === 1 ? "" : "s"}
-                      </Prop>
-                      <Prop priority="lg" className="tabular-nums text-muted">
-                        {a.total} event{a.total === 1 ? "" : "s"}
-                      </Prop>
-                      {a.blocked > 0 && (
-                        <Prop priority="lg" className="tabular-nums text-muted">
-                          {a.blocked} blocked
-                        </Prop>
-                      )}
-                      <Prop className="tabular-nums text-faint">{relTime(a.last_active)}</Prop>
-                    </ListProps>
-                  </ListRow>
-                );
-              })}
-            </ListView>
-          )}
-        </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+                        <StatusGlyph
+                          state={a.integrity.state === "checking" ? "neutral" : "verified"}
+                          dense
+                          tooltip={false}
+                        />
+                        {a.integrity.state === "checking" ? "checking…" : "verified"}
+                      </span>
+                    )}
+                  </span>
+                  <span role="cell" className="text-right text-[12.5px] tabular-nums text-secondary">
+                    {a.sessions}
+                  </span>
+                  <span role="cell" className="text-right text-[12.5px] tabular-nums text-secondary">
+                    {a.total}
+                  </span>
+                  <span
+                    role="cell"
+                    className={cn(
+                      "text-right text-[12.5px] tabular-nums",
+                      a.blocked > 0 ? "text-secondary" : "text-faint",
+                    )}
+                  >
+                    {a.blocked > 0 ? a.blocked : "—"}
+                  </span>
+                  <span role="cell" className="text-right text-[12px] tabular-nums text-muted">
+                    {relTime(a.last_active)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Hand the agent peek / idle summary to the frame's rail slot. */}
       <ConsoleRail>{railInner}</ConsoleRail>
     </div>
+  );
+}
+
+/** A sortable numeric column header: click cycles desc → asc → off. The caret
+ *  appears only while the column drives the order (quiet landmarks otherwise). */
+function SortHeader({
+  label,
+  k,
+  sort,
+  onToggle,
+}: {
+  label: string;
+  k: SortKey;
+  sort: { key: SortKey; dir: "asc" | "desc" } | null;
+  onToggle: (k: SortKey) => void;
+}) {
+  const active = sort?.key === k;
+  return (
+    <button
+      type="button"
+      role="columnheader"
+      aria-sort={active ? (sort!.dir === "desc" ? "descending" : "ascending") : undefined}
+      onClick={() => onToggle(k)}
+      className={cn(
+        "ui-tap inline-flex items-center justify-end gap-1 rounded-control px-1 py-0.5 text-right outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        active ? "text-foreground" : "text-muted hover:text-foreground",
+      )}
+    >
+      {label}
+      {active &&
+        (sort!.dir === "desc" ? (
+          <CaretDown size={10} weight="bold" className="shrink-0" />
+        ) : (
+          <CaretUp size={10} weight="bold" className="shrink-0" />
+        ))}
+    </button>
   );
 }
 

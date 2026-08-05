@@ -7,8 +7,9 @@
  *   JOB:      govern agents by graduated, earned autonomy, a tier per agent, not a
  *             hand-written rule each. Promotion is earned from clean history; the
  *             circuit breaker revokes trust automatically. Changes are accountable.
- *   ANSWER:   the tier ladder plus warg-native conditions as quiet reference (said
- *             once on the page ground); the agents themselves as a flowing list.
+ *   ANSWER:   the agents LEAD (the varying, actionable part — same order as
+ *             Reversals: activity first, reference second); the tier ladder and
+ *             warg-native conditions follow as quiet reference, said once.
  *   NEXT:     select an agent to inspect it, then promote / demote / suspend or set
  *             its failure mode from the rail.
  *   SUPPRESS: the model down to two de-boxed reference blocks; the controls move off
@@ -26,6 +27,7 @@ import { SectionLabel } from "@/components/ui/typography";
 import { StatusGlyph } from "@/components/console/status-glyph";
 import { PillLabel } from "@/components/console/pill";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { useListNav } from "@/components/console/use-list-nav";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { cn } from "@/lib/utils";
@@ -84,6 +86,18 @@ function TiersInner() {
     document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
   }, [selectedId, loading]);
 
+  // The shared keyboard-triage gesture over the agents list.
+  useListNav({
+    ids: useMemo(() => agents.map((a) => a.agent_id), [agents]),
+    selectedId,
+    onSelect: select,
+    onClear: useCallback(() => {
+      const p = new URLSearchParams(sp?.toString() ?? "");
+      p.delete("agent");
+      router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+    }, [sp, router, pathname]),
+  });
+
   const post = useCallback(
     async (body: Record<string, unknown>) => {
       setBusy(String(body.agent_id));
@@ -141,6 +155,12 @@ function TiersInner() {
         {!loading && agents.length > 0 && (
           <span className="text-[12px] tabular-nums text-muted">
             {agents.length} agent{agents.length === 1 ? "" : "s"}
+            {summary.eligible > 0 && (
+              <span className="text-verified"> · {summary.eligible} eligible for promotion</span>
+            )}
+            {summary.breakers > 0 && (
+              <span className="text-tampered"> · {summary.breakers} breaker tripped</span>
+            )}
           </span>
         )}
         <button
@@ -153,29 +173,65 @@ function TiersInner() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="w-full max-w-[1040px] px-8 py-7">
+        <div className="w-full px-8 py-7">
           <p className="mb-6 max-w-2xl px-1 text-[12.5px] leading-relaxed text-muted">
             Govern by tier, not by a rule per agent. Each tier inherits a baseline; trust is earned
             from clean history and revoked by the circuit breaker.
           </p>
 
+          {/* Agents LEAD — the varying, actionable part. Reference sits below. */}
+          <SectionLabel>Agents</SectionLabel>
+          <div className="mt-2 flex flex-col">
+            {loading ? (
+              <div className="flex flex-col gap-2.5 px-2 py-1">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-7 w-full" />
+                ))}
+              </div>
+            ) : agents.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
+                <p className="text-[14px] font-medium text-foreground">No agents yet</p>
+                <p className="text-[13px] text-muted">
+                  Connect an agent so warg can grade its trust from real activity.
+                </p>
+                <Link
+                  href="/console/settings/connect"
+                  className="mt-1 text-[13px] font-medium text-accent outline-none hover:underline"
+                >
+                  Connect agents
+                </Link>
+              </div>
+            ) : (
+              agents.map((a) => (
+                <AgentTierRow
+                  key={a.agent_id}
+                  a={a}
+                  selected={a.agent_id === selectedId}
+                  onSelect={select}
+                />
+              ))
+            )}
+          </div>
+
           {/* Tier definitions (reference, de-boxed). The definitions are constant;
               the COUNT is what varies, stated once on the page ground. */}
-          <SectionLabel>Trust tiers</SectionLabel>
-          <div className="mt-2 flex flex-col gap-3">
-            {TIERS.map((t) => (
-              <div key={t.id} className="flex items-start gap-3 px-1">
-                <PillLabel label={t.label} dotClassName={TIER_DOT[t.id]} className="mt-px shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] leading-snug text-foreground">{t.summary}</p>
-                  <p className="text-[12px] leading-snug text-muted">{t.baseline}</p>
+          <div className="mt-9">
+            <SectionLabel>Trust tiers</SectionLabel>
+            <div className="mt-2 flex flex-col gap-3">
+              {TIERS.map((t) => (
+                <div key={t.id} className="flex items-start gap-3 px-1">
+                  <PillLabel label={t.label} dotClassName={TIER_DOT[t.id]} className="mt-px shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12.5px] leading-snug text-foreground">{t.summary}</p>
+                    <p className="text-[12px] leading-snug text-muted">{t.baseline}</p>
+                  </div>
+                  <span className="shrink-0 text-right">
+                    <span className="text-[13px] tabular-nums text-foreground">{counts[t.id]}</span>{" "}
+                    <span className="text-[11px] text-faint">agent{counts[t.id] === 1 ? "" : "s"}</span>
+                  </span>
                 </div>
-                <span className="shrink-0 text-right">
-                  <span className="text-[13px] tabular-nums text-foreground">{counts[t.id]}</span>{" "}
-                  <span className="text-[11px] text-faint">agent{counts[t.id] === 1 ? "" : "s"}</span>
-                </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {/* warg-native conditions (reference, de-boxed). */}
@@ -193,42 +249,6 @@ function TiersInner() {
                   </div>
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Agents, flowing selectable rows on the page ground (the thing that varies). */}
-          <div className="mt-9">
-            <SectionLabel>Agents</SectionLabel>
-            <div className="mt-2 flex flex-col">
-              {loading ? (
-                <div className="flex flex-col gap-2.5 px-2 py-1">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-7 w-full" />
-                  ))}
-                </div>
-              ) : agents.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-                  <p className="text-[14px] font-medium text-foreground">No agents yet</p>
-                  <p className="text-[13px] text-muted">
-                    Connect an agent so warg can grade its trust from real activity.
-                  </p>
-                  <Link
-                    href="/console/settings/connect"
-                    className="mt-1 text-[13px] font-medium text-accent outline-none hover:underline"
-                  >
-                    Connect agents
-                  </Link>
-                </div>
-              ) : (
-                agents.map((a) => (
-                  <AgentTierRow
-                    key={a.agent_id}
-                    a={a}
-                    selected={a.agent_id === selectedId}
-                    onSelect={select}
-                  />
-                ))
-              )}
             </div>
           </div>
         </div>

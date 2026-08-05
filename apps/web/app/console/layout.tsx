@@ -1,20 +1,28 @@
 "use client";
 
 /*
- * Console shell — Supabase Studio's navigation grammar, Warg's content.
+ * Console shell v4 — THE LINEAR SIDEBAR on a chrome ground (LAYOUT.md §11 rev).
  *
- *   RAIL (far left)  A single always-labeled nav. Overview on top, then two
- *                    multi-item groups — MONITOR / GOVERNANCE — then Reversals
- *                    and Integrity as flat top-level items (a one-item group is
- *                    pure chrome; grouping is for sets, not singletons), with
- *                    Settings and Docs pinned at the foot. No icon-only resting
- *                    state: every destination shows its text label at all times.
- *   PANEL (Level 2)  Only Settings keeps a sub-nav panel (its pages are not in
- *                    the rail). It collapses with ⌘. to hand width back.
- *   IN-PAGE TABS     Level-3 tabs (e.g. Events: All events / By run) live inside
- *                    the page itself, not here.
+ * Measured against the nicelydone Linear captures (grey sidebar era): the nav
+ * is a LABELED sidebar, not a cryptic icon rail. The chrome ground holds three
+ * things; the content lives in ONE rounded, hairline-bordered panel:
  *
- * Adding a feature = add a rail item (new destination) or a Settings panel item.
+ *   SIDEBAR   240px, chrome (no border — the panel edge separates). Workspace
+ *             switcher + search on top, icon+label rows in named collapsible
+ *             groups (Monitor / Governance / Evidence), live counts right-
+ *             aligned (Approvals), Help + Settings pinned at the foot.
+ *             Honors the Appearance pref: expanded (default) / collapsed
+ *             (icon-only, tooltips) / hover (icon-only that overlays open).
+ *   CANVAS    the rounded panel, gutter on all four sides. No global top bar —
+ *             each page's own h-12 toolbar IS the header (the Linear idiom:
+ *             nothing sits between the ground and the page).
+ *   STATUS    a slim strip of ground under the panel: Ask warg + chat history
+ *             dock bottom-right ON the ground (never overlapping content).
+ *
+ * Settings is a place, not a takeover: the sidebar swaps to the settings nav
+ * ("Back to app" + grouped items) at full width, whatever the pref.
+ *
+ * Adding a feature = add a sidebar row (destination) or a settings nav item.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -33,6 +41,7 @@ import {
   ArrowCounterClockwise,
   CaretLineLeft,
   CaretRight,
+  GearSix,
   MagnifyingGlass,
   Question,
   BookOpen,
@@ -45,6 +54,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { MenuPopover, MenuGroup, MenuItem } from "@/components/console/menu";
+import { ConsoleToaster } from "@/components/console/toaster";
+import { ShortcutsHelp } from "@/components/console/shortcuts-help";
 import { AskWarg } from "@/components/ask-warg";
 import { CommandMenu } from "@/components/command-menu";
 import { SidebarPrefProvider, useSidebarPref } from "@/components/sidebar-pref";
@@ -63,7 +74,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         <RailProvider>
           <TooltipProvider>
             <CommandMenu />
-            <div className="flex h-screen overflow-hidden bg-shell-ground text-foreground">
+            <div className="relative flex h-screen overflow-hidden bg-surface text-foreground">
               <Shell pathname={pathname}>{children}</Shell>
             </div>
           </TooltipProvider>
@@ -73,9 +84,6 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   );
 }
 
-/* Inner shell — the primary nav. In the product the grouped Rail leads; under
- * Settings the Rail is REPLACED by a single Settings sidebar (Linear's settings
- * takeover) so settings reads as a clean two-tier sidebar + content. */
 function Shell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
   const inSettings = pathname.startsWith("/console/settings");
 
@@ -89,115 +97,422 @@ function Shell({ pathname, children }: { pathname: string; children: React.React
     }
   }, [inSettings, pathname]);
 
-  // Linear-style floating panes. The full-height nav and the grey ground share ONE chrome
-  // (bg-shell-ground); the content canvas and the rail are WHITE panels that float on that
-  // ground — inset by the p-2 gutter, rounded on every corner (rounded-frame), with a
-  // hairline border + a faint resting shadow. The canvas + rail (tiers 2 & 3) stop short of
-  // the bottom (pb-10) so the SLIM status strip below them holds the quiet "?" help (left)
-  // and Ask warg (right) — Linear's status bar. No global top bar: search + identity live
-  // in the sidebar header.
   return (
-    <div className="relative flex min-h-0 flex-1 bg-shell-ground">
-      {inSettings ? <SettingsSidebar pathname={pathname} /> : <Rail pathname={pathname} />}
-      {/* main + rail ALWAYS share this wrapper (never restructure the tree, or the
-          page would unmount → unregister its rail → remount, an infinite loop).
-          Linear law: BOTH flanks are fixed — the nav and the 280px rail never flex.
-          The p-2 gutter floats the white panels on the grey ground; gap-2 is the seam
-          between the canvas and the rail; pb-10 leaves the SLIM status strip below.
-          The ONLY variable is the whitespace inside the canvas (§4 rail = the one
-          polymorphic slot, §1.2 dock). */}
-      <div className="flex min-h-0 flex-1 gap-2 p-2 pb-10">
-        <div className="relative flex min-h-0 flex-1">
-          <main className="min-h-0 flex-1 overflow-auto rounded-frame border border-border bg-background shadow-[0_2px_10px_-4px_rgb(0_0_0_/_0.08),0_1px_3px_-1px_rgb(0_0_0_/_0.04)]">
-            {children}
-          </main>
+    <>
+      <Sidebar pathname={pathname} inSettings={inSettings} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* The floating canvas: ONE rounded, bordered panel on the ground. Gutter
+            on all sides; the taller bottom gutter is the STATUS STRIP where Ask
+            warg docks (on the ground — never over page content). Interior panes
+            (the right rail) join with hairlines inside the panel; the tree keeps
+            main+rail under one wrapper so a page's rail registration survives
+            re-renders. */}
+        <div className="flex min-h-0 flex-1 px-2 pt-2 pb-10">
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-frame border border-border bg-background shadow-[0_1px_2px_rgb(16_18_23_/_0.03),0_4px_16px_-8px_rgb(16_18_23_/_0.06)]">
+            <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+            <RailSlot />
+          </div>
         </div>
-        <RailSlot />
       </div>
-      {/* The status strip (Linear): a quiet "?" help docked bottom-LEFT, the Ask warg
-          conversational affordance bottom-RIGHT — both in the slim reclaimed strip. */}
-      <ShellHelp />
       <AskWarg />
-    </div>
+      <ConsoleToaster />
+      <ShortcutsHelp />
+    </>
   );
 }
 
-/* The quiet "?" help, docked to the shell's bottom-left — Linear's status-strip help.
- * Opens a small anchored menu (Documentation + the ⌘K command palette). Ghost at rest,
- * nearly invisible until wanted. */
-function ShellHelp() {
+/* ── Sidebar: the labeled spine (Linear grey-sidebar pattern) ───────────────
+ * One component, three densities driven by the Appearance pref. Settings mode
+ * always renders expanded — a nav without labels is not a settings nav. */
+
+const SIDEBAR_W = "w-[240px]";
+
+function Sidebar({ pathname, inSettings }: { pathname: string; inSettings: boolean }) {
+  const { mode } = useSidebarPref();
+  const [hovered, setHovered] = useState(false);
+
+  if (inSettings) {
+    return (
+      <aside className={cn("flex shrink-0 flex-col", SIDEBAR_W)}>
+        <SettingsSidebarBody pathname={pathname} />
+      </aside>
+    );
+  }
+
+  if (mode === "collapsed") {
+    return (
+      <aside className="flex w-14 shrink-0 flex-col">
+        <SidebarBody pathname={pathname} narrow />
+      </aside>
+    );
+  }
+
+  if (mode === "hover") {
+    // Icon rail that OVERLAYS open on hover (the personalized-sidebar idiom):
+    // a 56px spacer keeps layout stable; the real sidebar floats above the
+    // canvas when expanded, on the same ground color with a lift shadow.
+    return (
+      <div
+        className="relative h-full w-14 shrink-0"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        <aside
+          className={cn(
+            "flex h-full flex-col",
+            hovered
+              ? cn(
+                  "absolute inset-y-0 left-0 z-40 border-r border-border bg-surface shadow-[8px_0_24px_-12px_rgb(16_18_23_/_0.18)]",
+                  SIDEBAR_W,
+                )
+              : "w-14",
+          )}
+        >
+          <SidebarBody pathname={pathname} narrow={!hovered} />
+        </aside>
+      </div>
+    );
+  }
+
+  return (
+    <aside className={cn("flex shrink-0 flex-col", SIDEBAR_W)}>
+      <SidebarBody pathname={pathname} narrow={false} />
+    </aside>
+  );
+}
+
+/* The nav model — named groups, Linear's grammar (Home floats alone on top). */
+const NAV_GROUPS: {
+  label: string | null;
+  items: { icon: PhosphorIcon; label: string; href: string; exact?: boolean; approvals?: boolean }[];
+}[] = [
+  {
+    label: null,
+    items: [{ icon: House, label: "Home", href: "/console", exact: true }],
+  },
+  {
+    label: "Monitor",
+    items: [
+      { icon: Pulse, label: "Activity", href: "/console/monitor", exact: true },
+      { icon: Path, label: "Runs", href: "/console/monitor/runs" },
+      { icon: Tray, label: "Approvals", href: "/console/monitor/approvals", approvals: true },
+      { icon: Robot, label: "Agents", href: "/console/monitor/agents" },
+      { icon: Coins, label: "Costs", href: "/console/monitor/costs" },
+    ],
+  },
+  {
+    label: "Governance",
+    items: [
+      { icon: Scales, label: "Rules", href: "/console/governance/rules" },
+      { icon: Stack, label: "Trust tiers", href: "/console/governance/tiers" },
+    ],
+  },
+  {
+    label: "Evidence",
+    items: [
+      { icon: ArrowCounterClockwise, label: "Reversals", href: "/console/reversibility" },
+      { icon: SealCheck, label: "Integrity", href: "/console/integrity" },
+    ],
+  },
+];
+
+function SidebarBody({ pathname, narrow }: { pathname: string; narrow: boolean }) {
+  const { isOpen, toggleGroup } = useCollapsedGroups();
+  const approvals = useApprovalsCount();
+  const isActive = (href: string, exact?: boolean) =>
+    exact
+      ? pathname === href ||
+        (href === "/console/monitor" && pathname.startsWith("/console/monitor/events"))
+      : pathname === href || pathname.startsWith(`${href}/`);
+
+  return (
+    <>
+      {/* Header row: identity ONCE (the switcher) + the search affordance. */}
+      <div
+        className={cn(
+          "flex h-12 shrink-0 items-center gap-1",
+          narrow ? "justify-center px-0" : "pl-3 pr-2",
+        )}
+      >
+        {!narrow && (
+          <>
+            <div className="min-w-0 flex-1">
+              <WorkspaceSwitcher />
+            </div>
+            <SearchButton narrow={false} />
+          </>
+        )}
+        {narrow && <SearchButton narrow />}
+      </div>
+
+      <nav
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto pb-2",
+          narrow ? "items-center gap-1 px-0 pt-1" : "gap-0.5 px-2 pt-1",
+        )}
+      >
+        {NAV_GROUPS.map((g, gi) => {
+          const key = `nav:${g.label ?? "root"}`;
+          const open = g.label ? isOpen(key) : true;
+          return (
+            <div
+              key={key}
+              className={cn(
+                "flex flex-col",
+                narrow ? "items-center gap-1" : "gap-0.5",
+                g.label && !narrow && "pt-4",
+              )}
+            >
+              {g.label &&
+                (narrow ? (
+                  gi > 0 && <div aria-hidden className="my-1.5 h-px w-6 bg-border" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(key)}
+                    aria-expanded={open}
+                    className="ui-tap group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[11.5px] font-medium text-faint outline-none hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    <span className="truncate">{g.label}</span>
+                    <CaretRight
+                      size={10}
+                      weight="bold"
+                      className={cn(
+                        "shrink-0 text-faint opacity-0 transition-[transform,opacity] duration-150 ease-out group-hover:opacity-100",
+                        open && "rotate-90",
+                      )}
+                    />
+                  </button>
+                ))}
+              {(open || narrow) &&
+                g.items.map((item) => (
+                  <NavRow
+                    key={item.href}
+                    icon={item.icon}
+                    label={item.label}
+                    href={item.href}
+                    active={isActive(item.href, item.exact)}
+                    narrow={narrow}
+                    count={item.approvals ? approvals : undefined}
+                  />
+                ))}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Foot: help + settings, the fixed anchors. */}
+      <div
+        className={cn(
+          "flex shrink-0 flex-col pb-2",
+          narrow ? "items-center gap-1 px-0" : "gap-0.5 px-2",
+        )}
+      >
+        <HelpRow narrow={narrow} />
+        <NavRow
+          icon={GearSix}
+          label="Settings"
+          href="/console/settings"
+          active={false}
+          narrow={narrow}
+        />
+      </div>
+    </>
+  );
+}
+
+/* One nav row — icon + label + optional live count (expanded), or a tooltipped
+ * icon square (narrow). The count is a plain right-aligned number (Linear's
+ * "Triage 99+"), turning red only while it demands attention. */
+function NavRow({
+  icon: Icon,
+  label,
+  href,
+  active,
+  narrow,
+  count,
+}: {
+  icon: PhosphorIcon;
+  label: string;
+  href: string;
+  active: boolean;
+  narrow: boolean;
+  count?: number;
+}) {
+  if (narrow) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            href={href}
+            aria-label={count ? `${label}, ${count} pending` : label}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "ui-tap relative grid h-8 w-8 place-items-center rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              active
+                ? "bg-foreground/[0.07] text-foreground"
+                : "text-muted hover:bg-foreground/[0.05] hover:text-foreground",
+            )}
+          >
+            <Icon size={17} weight={active ? "fill" : "regular"} />
+            {count != null && count > 0 && (
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-blocked ring-2 ring-surface" />
+            )}
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          {count != null && count > 0 ? `${label} · ${count} pending` : label}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "ui-tap flex h-[30px] items-center gap-2.5 rounded-control px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+        active
+          ? "bg-foreground/[0.07] font-medium text-foreground"
+          : "text-secondary hover:bg-foreground/[0.05] hover:text-foreground",
+      )}
+    >
+      <Icon
+        size={16}
+        weight={active ? "fill" : "regular"}
+        className={cn("shrink-0", active ? "text-foreground" : "text-muted")}
+      />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count != null && count > 0 && (
+        <span className="shrink-0 tabular-nums text-[12px] text-blocked">{count}</span>
+      )}
+    </Link>
+  );
+}
+
+/* Live pending-approvals count for the sidebar row (number when expanded, dot
+ * when narrow — a 56px rail carries signals, not figures). */
+function useApprovalsCount() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetch(`/api/approvals?account_id=${CONSOLE_ACCOUNT}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => alive && setCount((d.approvals ?? []).length))
+        .catch(() => {});
+    void load();
+    const id = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+  return count;
+}
+
+/* The search affordance — an icon button beside the switcher (Linear's sidebar
+ * grammar). Opens the same ⌘K palette. */
+function SearchButton({ narrow }: { narrow: boolean }) {
+  const fireOpen = () =>
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
+    );
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={fireOpen}
+          aria-label="Search"
+          className={cn(
+            "ui-tap grid h-7 w-7 shrink-0 place-items-center rounded-control text-muted outline-none hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
+            narrow && "h-8 w-8",
+          )}
+        >
+          <MagnifyingGlass size={15} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side={narrow ? "right" : "bottom"}>Search · ⌘K</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/* Help at the sidebar's foot — docs + the palette, in a right-anchored menu. */
+function HelpRow({ narrow }: { narrow: boolean }) {
   const fireCommand = () =>
     document.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
     );
   return (
-    <div className="absolute bottom-2 left-3 z-30">
-      <MenuPopover
-        side="top"
-        align="start"
-        sideOffset={6}
-        searchable={false}
-        trigger={
+    <MenuPopover
+      side="right"
+      align="end"
+      sideOffset={8}
+      searchable={false}
+      trigger={
+        narrow ? (
           <button
             type="button"
             aria-label="Help"
-            className="grid h-7 w-7 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ui-tap grid h-8 w-8 place-items-center rounded-control text-muted outline-none hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
           >
-            <Question size={16} />
+            <Question size={17} />
           </button>
-        }
-      >
-        <MenuGroup>
-          <MenuItem
-            label="Documentation"
-            leading={<BookOpen size={15} className="text-muted" />}
-            onSelect={() => {
-              window.location.href = "/docs";
-            }}
-          />
-          <MenuItem
-            label="Commands & search"
-            leading={<MagnifyingGlass size={15} className="text-muted" />}
-            trailing={{ kind: "key", keys: "⌘K" }}
-            onSelect={fireCommand}
-          />
-        </MenuGroup>
-      </MenuPopover>
-    </div>
+        ) : (
+          <button
+            type="button"
+            className="ui-tap flex h-[30px] w-full items-center gap-2.5 rounded-control px-2 text-[13px] text-secondary outline-none hover:bg-foreground/[0.05] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <Question size={16} className="shrink-0 text-muted" />
+            <span className="min-w-0 flex-1 truncate text-left">Help</span>
+          </button>
+        )
+      }
+    >
+      <MenuGroup>
+        <MenuItem
+          label="Documentation"
+          leading={<BookOpen size={15} className="text-muted" />}
+          onSelect={() => {
+            window.location.href = "/docs";
+          }}
+        />
+        <MenuItem
+          label="Commands & search"
+          leading={<MagnifyingGlass size={15} className="text-muted" />}
+          trailing={{ kind: "key", keys: "⌘K" }}
+          onSelect={fireCommand}
+        />
+      </MenuGroup>
+    </MenuPopover>
   );
 }
 
-/* ── Settings sidebar: the Level-1 takeover ──────────────────────────────────
- * Under /console/settings the product Rail is replaced by THIS single sidebar
- * (Linear's settings model): a quiet "Back to app" row that returns to the last
- * product page, the workspace identity, then the grouped settings nav. Two tiers
- * total — sidebar + content — never three. */
-function SettingsSidebar({ pathname }: { pathname: string }) {
+/* ── Settings sidebar: a place, not a takeover ──────────────────────────────
+ * The same sidebar column swaps to the settings nav: "Back to app" leads, then
+ * the grouped items. Always expanded — labels ARE the nav here. */
+function SettingsSidebarBody({ pathname }: { pathname: string }) {
   const back = useBackToApp();
-  // Mirror the product Rail EXACTLY (same width, same header, same nav padding) so
-  // crossing into Settings never shifts the workspace switcher or drops the search.
-  // The only difference is the nav body: "Back to app" takes Overview's slot as the
-  // first row, then the grouped settings nav.
   return (
-    <aside className="relative z-30 w-[228px] shrink-0">
-      <div className="flex h-full flex-col bg-shell-ground">
-        <SidebarHeader expanded />
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1">
-          <Link
-            href={back}
-            aria-label="Back to app"
-            className="group flex h-7 items-center gap-2.5 rounded-control px-2 text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <CaretLineLeft
-              size={16}
-              className="shrink-0 transition-transform duration-150 ease-out group-hover:-translate-x-0.5"
-            />
-            <span className="min-w-0 flex-1 truncate">Back to app</span>
-          </Link>
-          <SettingsNav pathname={pathname} />
-        </nav>
+    <>
+      <div className="flex h-12 shrink-0 items-center px-3">
+        <Link
+          href={back}
+          aria-label="Back to app"
+          className="ui-tap group flex h-7 items-center gap-2 rounded-control px-2 text-[13px] text-muted outline-none hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <CaretLineLeft
+            size={15}
+            className="shrink-0 transition-transform duration-150 ease-out group-hover:-translate-x-0.5"
+          />
+          <span className="min-w-0 flex-1 truncate">Back to app</span>
+        </Link>
       </div>
-    </aside>
+      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
+        <SettingsNav pathname={pathname} />
+      </nav>
+    </>
   );
 }
 
@@ -214,236 +529,6 @@ function useBackToApp() {
     }
   }, []);
   return path;
-}
-
-/* ── Sidebar header ──────────────────────────────────────────────────
- * Linear puts identity + search at the TOP of the nav, not in a global top
- * bar — and carries no product logo. Expanded: the workspace switcher fills
- * the row, a quiet magnifier (⌘K) on the right. Icon-only: just the search,
- * centered. Theme has no chrome control — it lives in ⌘K / Settings → Appearance.
- * (Home is the "Overview" item; no separate logo affordance.) */
-function SidebarHeader({ expanded }: { expanded: boolean }) {
-  if (!expanded) {
-    return (
-      <div className="flex justify-center px-2 py-3">
-        <SidebarSearch expanded={false} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-1.5 px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <WorkspaceSwitcher />
-      </div>
-      <SidebarSearch expanded />
-    </div>
-  );
-}
-
-/* Search trigger — opens the ⌘K palette (same event the keybinding fires). */
-function SidebarSearch({ expanded }: { expanded: boolean }) {
-  const fireOpen = () =>
-    document.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }),
-    );
-  const btn = (
-    <button
-      type="button"
-      onClick={fireOpen}
-      aria-label="Search (⌘K)"
-      className="grid h-7 w-7 shrink-0 place-items-center rounded-control text-muted outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
-    >
-      <MagnifyingGlass size={16} />
-    </button>
-  );
-  if (expanded) return btn;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{btn}</TooltipTrigger>
-      <TooltipContent side="right">Search (⌘K)</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/* ── Rail: the grouped primary nav ───────────────────────────────────
- * Overview, then the four product pillars as parent groups (Monitor /
- * Governance / Reversibility / Integrity), with Settings + Docs pinned at the
- * foot. These four match the landing bento and the Product menu exactly, so a
- * pillar reads the same everywhere. The Appearance setting picks one of:
- *   expanded  — labels always shown, takes layout width (default).
- *   hover     — icon-only at rest; expands to a floating labeled panel on hover.
- *   collapsed — icon-only, no hover expand (tooltips name each item).
- * A foot toggle flips expanded ⇄ hover so the choice is one click from the rail.*/
-function Rail({ pathname }: { pathname: string }) {
-  const { mode } = useSidebarPref();
-  const [hovering, setHovering] = useState(false);
-  const { isOpen, toggleGroup } = useCollapsedGroups();
-  const starts = (p: string) => pathname.startsWith(p);
-
-  const expanded = mode === "expanded" || (mode === "hover" && hovering);
-  const overlay = mode !== "expanded"; // floating panel that does not reflow content
-  const footprint = mode === "expanded" ? "w-[228px]" : "w-[64px]";
-
-  return (
-    <aside className={cn("relative z-30 shrink-0", footprint)}>
-      <div
-        onMouseEnter={() => mode === "hover" && setHovering(true)}
-        onMouseLeave={() => setHovering(false)}
-        className={cn(
-          "flex h-full flex-col bg-shell-ground transition-[width,box-shadow] duration-200 ease-out",
-          // Flush into the grey ground when docked; a hairline edge only when it
-          // floats over the canvas as an overlay (hover / collapsed modes).
-          overlay ? "absolute inset-y-0 left-0 border-r border-border" : "w-full",
-          expanded ? "w-[228px]" : "w-[64px]",
-          overlay && expanded && "shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)]",
-        )}
-      >
-        <SidebarHeader expanded={expanded} />
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-1">
-          <RailItem
-            icon={House}
-            label="Overview"
-            href="/console"
-            active={pathname === "/console"}
-            expanded={expanded}
-          />
-
-          <RailSection
-            label="Monitor"
-            expanded={expanded}
-            open={isOpen("Monitor")}
-            onToggle={() => toggleGroup("Monitor")}
-          >
-            <RailItem
-              icon={Pulse}
-              label="Activity"
-              href="/console/monitor"
-              active={pathname === "/console/monitor" || starts("/console/monitor/events")}
-              expanded={expanded}
-            />
-            <RailItem
-              icon={Path}
-              label="Runs"
-              href="/console/monitor/runs"
-              active={starts("/console/monitor/runs")}
-              expanded={expanded}
-            />
-            <RailApprovals active={starts("/console/monitor/approvals")} expanded={expanded} />
-            <RailItem
-              icon={Robot}
-              label="Agents"
-              href="/console/monitor/agents"
-              active={starts("/console/monitor/agents")}
-              expanded={expanded}
-            />
-            <RailItem
-              icon={Coins}
-              label="Costs"
-              href="/console/monitor/costs"
-              active={starts("/console/monitor/costs")}
-              expanded={expanded}
-            />
-          </RailSection>
-
-          <RailSection
-            label="Governance"
-            expanded={expanded}
-            open={isOpen("Governance")}
-            onToggle={() => toggleGroup("Governance")}
-          >
-            {/* Rule activity is a toolbar tab inside Rules, not a third nav
-                destination — `starts` keeps this row lit on the activity view. */}
-            <RailItem
-              icon={Scales}
-              label="Rules"
-              href="/console/governance/rules"
-              active={starts("/console/governance/rules")}
-              expanded={expanded}
-            />
-            <RailItem
-              icon={Stack}
-              label="Trust tiers"
-              href="/console/governance/tiers"
-              active={starts("/console/governance/tiers")}
-              expanded={expanded}
-            />
-          </RailSection>
-
-          {/* Reversals + Integrity are single destinations — a one-item collapsible
-              group is pure chrome (a header + caret guarding one row), so they sit
-              at top level like Overview. Grouping is for sets, not singletons. */}
-          <div className="mt-3 flex flex-col gap-0.5">
-            <RailItem
-              icon={ArrowCounterClockwise}
-              label="Reversals"
-              href="/console/reversibility"
-              active={starts("/console/reversibility")}
-              expanded={expanded}
-            />
-            <RailItem
-              icon={SealCheck}
-              label="Integrity"
-              href="/console/integrity"
-              active={starts("/console/integrity")}
-              expanded={expanded}
-            />
-          </div>
-          </nav>
-        </div>
-    </aside>
-  );
-}
-/* Collapsible nav section (Linear's "Workspace ▾ / Your teams ▾"). The header is a
- * button: a caret that rotates open + the section label; clicking toggles the section
- * and its items hide. Icon-only rail can't show labels, so there it degrades to the
- * hairline rule with the items always visible (collapse is an expanded-rail feature). */
-function RailSection({
-  label,
-  expanded,
-  open,
-  onToggle,
-  children,
-}: {
-  label: string;
-  expanded: boolean;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  if (!expanded) {
-    return (
-      <>
-        <div className="mx-2 my-2 h-px bg-border" aria-hidden />
-        {children}
-      </>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-0.5 pt-3">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[12px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
-      >
-        {/* Linear: the label leads and a small caret sits right after it, rotating to
-            point down when the section is open. The caret stays visible (dimmed) so the
-            disclosure affordance always reads, and the label's left edge lines up with
-            the item icons below it. */}
-        <span className="truncate">{label}</span>
-        <CaretRight
-          size={10}
-          weight="bold"
-          className={cn(
-            "shrink-0 text-faint transition-transform duration-150 ease-out group-hover:text-muted",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-      {open && <div className="flex flex-col gap-0.5">{children}</div>}
-    </div>
-  );
 }
 
 /* Per-section open/closed state, persisted so a collapsed section stays collapsed
@@ -478,123 +563,8 @@ function useCollapsedGroups() {
   return { isOpen, toggleGroup };
 }
 
-function RailItem({
-  icon: Icon,
-  label,
-  href,
-  active,
-  external,
-  badge,
-  expanded,
-}: {
-  icon: PhosphorIcon;
-  label: string;
-  href: string;
-  active: boolean;
-  external?: boolean;
-  badge?: React.ReactNode;
-  expanded: boolean;
-}) {
-  const className = cn(
-    "flex h-7 items-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-    expanded ? "gap-2.5 px-2" : "justify-center px-0",
-    active
-      ? "bg-foreground/[0.07] font-medium text-foreground"
-      : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-  );
-  const inner = (
-    <>
-      <Icon size={16} weight={active ? "fill" : "regular"} className="shrink-0" />
-      {expanded && <span className="min-w-0 flex-1 truncate">{label}</span>}
-      {expanded && badge}
-    </>
-  );
-  const link = external ? (
-    <a href={href} aria-label={label} className={className}>
-      {inner}
-    </a>
-  ) : (
-    <Link href={href} aria-label={label} className={className}>
-      {inner}
-    </Link>
-  );
-  if (expanded) return link;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/* Approvals rail item with a live pending-count badge. */
-function RailApprovals({ active, expanded }: { active: boolean; expanded: boolean }) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      fetch(`/api/approvals?account_id=${CONSOLE_ACCOUNT}`, { cache: "no-store" })
-        .then((r) => r.json())
-        .then((d) => alive && setCount((d.approvals ?? []).length))
-        .catch(() => {});
-    void load();
-    const id = setInterval(load, 8000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, []);
-
-  // Collapsed: a small count dot on the icon stands in for the labeled badge.
-  if (!expanded) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Link
-            href="/console/monitor/approvals"
-            aria-label={count > 0 ? `Approvals, ${count} pending` : "Approvals"}
-            className={cn(
-              "relative flex h-7 items-center justify-center rounded-control text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
-              active
-                ? "bg-foreground/[0.07] text-foreground"
-                : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
-            )}
-          >
-            <Tray size={16} weight={active ? "fill" : "regular"} />
-            {count > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blocked ring-2 ring-shell-ground" />
-            )}
-          </Link>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          {count > 0 ? `Approvals · ${count} pending` : "Approvals"}
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return (
-    <RailItem
-      icon={Tray}
-      label="Approvals"
-      href="/console/monitor/approvals"
-      active={active}
-      expanded={expanded}
-      badge={
-        count > 0 ? (
-          <span className="rounded-full bg-blocked/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-blocked">
-            {count}
-          </span>
-        ) : undefined
-      }
-    />
-  );
-}
-
 /* Grouped like Linear: workspace-level settings lead (General first), personal
- * preferences sit under "Account", and people/plan under "Team". "General" is
- * workspace identity, so it belongs with the workspace — not mixed into the
- * personal Account group. */
+ * preferences sit under "Account", and people/plan under "Team". */
 const SETTINGS_GROUPS: {
   label: string;
   items: { href: string; label: string; exact?: boolean; soon?: boolean }[];
@@ -628,9 +598,8 @@ const SETTINGS_GROUPS: {
   },
 ];
 
-/* The settings sub-nav, same grammar as the product rail (Linear): each category
- * is a collapsible group whose header is the label + a caret that points down when
- * open. Items are text-only (no per-row icon), aligned under the group label. */
+/* The settings sub-nav: each category is a collapsible group whose header is the
+ * label + a caret that points down when open. Items are text-only. */
 function SettingsNav({ pathname }: { pathname: string }) {
   const { isOpen, toggleGroup } = useCollapsedGroups();
   const isActive = (href: string, exact?: boolean) =>
@@ -646,7 +615,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
               type="button"
               onClick={() => toggleGroup(key)}
               aria-expanded={open}
-              className="group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[12px] font-medium text-faint outline-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="ui-tap group flex h-6 w-full items-center gap-1 rounded-control px-2 text-[12px] font-medium text-faint outline-none hover:bg-foreground/[0.04] hover:text-muted focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <span className="truncate">{g.label}</span>
               <CaretRight
@@ -665,7 +634,7 @@ function SettingsNav({ pathname }: { pathname: string }) {
                     key={t.href}
                     href={t.href}
                     className={cn(
-                      "flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/50",
+                      "ui-tap flex h-7 items-center gap-2 rounded-control px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                       isActive(t.href, t.exact)
                         ? "bg-foreground/[0.07] font-medium text-foreground"
                         : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",

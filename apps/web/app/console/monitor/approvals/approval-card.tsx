@@ -130,10 +130,13 @@ export function TrustChip({
   className?: string;
 }) {
   if (prominent && trust.tampered > 0) {
+    // Presence from weight + the pre-attentive dot, never a filled block
+    // (PRIMITIVES: status is a dot + text, not a colored chip).
     return (
       <span className={cn("inline-flex items-center gap-1.5 text-[12px]", className)}>
         <span className={trust.suspended ? "text-tampered" : "text-muted"}>{trust.tier}</span>
-        <span className="inline-flex items-center rounded-full bg-tampered/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-tampered">
+        <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums text-tampered">
+          <span aria-hidden className="h-[5px] w-[5px] rounded-full bg-tampered" />
           {trust.tampered} tampered
         </span>
       </span>

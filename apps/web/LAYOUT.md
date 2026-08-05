@@ -216,6 +216,33 @@ For the record, the rejected alternatives:
 Each cites the §2 pattern it uses. `[CONFIRM]` = verify the data/actions before locking. Recompose
 order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
 
+### Overview  (`/console`, the home) — SHIPPED (cockpit recompose)
+- **Thesis:** the home is a COCKPIT, not a report. JOB: one glance answers "does anything need ME,
+  and is everything else fine?" Composed as a wide two-column grid (`max-w-[1360px]`,
+  `xl:grid-cols-[minmax(0,1fr)_296px]`) so the whole canvas works and nothing important lives below
+  the fold; below `xl` the standing column stacks under the work column.
+- **Identity:** workspace name + the ONE health sentence (the only alarm home — pending review count
+  and tampered count as colored links; calm "All agents operating normally." otherwise). Nothing
+  below voices an alarm twice.
+- **LEFT — the work:** ① the act-from-home **decision queue** (top 3 held actions, real inline
+  Approve/Deny against `/api/approvals`, dual-register rows: plain-language consequence leads, mono
+  machine detail beneath; only rendered while something waits) → ② **ONE Activity organism** — the
+  old chart/outcome/recent trio merged: a compact 56px trend (falls back to a calm baseline for
+  degenerate distributions), a hairline **outcome strip** (distribution bar + inline nonzero legend),
+  then the event **stream** (14 `ListRow`s, each deep-links to its event). The actor column shows
+  only ≥2xl (the roster answers "who" elsewhere).
+- **RIGHT — the standing:** grouped **fact rows** (Needs attention / Today / Trust: label + optional
+  status dot left, neutral tabular value right, whole row a link with hover wash, `TermTooltip`
+  hover-to-learn) → the **agents roster** (most recently active 5, `StatusGlyph` carries integrity
+  pre-attentively, deep-links to the agent home) → **top actions** (4 quiet proportion bars).
+- **Empty workspace:** zero agents ⇒ NO dashboard of zeros. A centered **connect hero** owns the
+  canvas: one headline, the three doors (Gateway / MCP / SDK) as rows deep-linking to
+  `/settings/connect?path=…`, one quickstart link (plain `<a>`, cross-zone). Disappears at the
+  first agent.
+- **Liveness:** Supabase Realtime on `events` + 8s poll fallback; skeletons, never spinners; no
+  "Live" pill — the numbers updating IS the signal. Footer keeps the events-today count + the
+  atomic-append honesty chip.
+
 ### Approvals  (the live demo of the thesis — do first)
 - **Pattern:** decision surface = grouped Row list (left) + decide-with-context rail (right).
 - **Story number:** the held queue ("27 actions waiting · oldest 18d").
@@ -223,9 +250,13 @@ order: Approvals → Costs → Runs → Agents → Checkpoints → Reversals.
   trust chip); instance rows stripped to varying amount + age. StatusGlyph = held/pending.
 - **Rail:** idle → queue summary; row selected → the decide pane (why stopped / if approved / if wrong
   → fixable-or-not in plain language / agent trust / reasoning). Approve = primary, Deny = danger.
-- **Co-located actions:** Approve/Deny live in the rail with the selected item. **RESOLVED — group-level
-  "approve all matching" is deferred to a later deliberate pass, NOT the first recompose. Single
-  decisions first.**
+- **Co-located actions:** Approve/Deny live in the rail with the selected item.
+- **Bulk clearing (SHIPPED, the deliberate pass):** rows carry a hover-reveal checkbox; any tick
+  floats the bottom-center bulk bar ("N selected · ✕ │ Deny · Approve", NumberFlow count) which
+  decides the whole selection through the same per-event endpoint — no new decision semantics.
+  The idle rail's "one agent, one rule" insight is actionable: "select all N" ticks the queue and
+  hands off to the bar. The pending count ("27 pending", "27 actions waiting") is NumberFlow —
+  it drains digit by digit as decisions land.
 
 ### Costs  (already largely right — light recompose)
 - **Pattern:** stat strip + chart-with-range + grouped/Row breakdowns.
@@ -511,3 +542,204 @@ Settings is a **sidebar takeover** (§1.2): the product Rail is replaced by `Set
    their own gated step — screenshotted and signed off — BEFORE the first screen,** since every
    screen sits in the frame.
 5. After each screen ships, sync any spec drift back into the docs (the standing rule).
+
+## 8. Console-wide craft pass (Jul 2026) — SHIPPED
+
+A page-by-page screenshot audit against PRIMITIVES/DESIGN + the interface-design & typeset
+skills. What it corrected (each is a standing rule, not a one-off):
+
+- **Durations roll up.** `fmtDuration` never emits "18702m 32s": past an hour it reads
+  "1h 26m", past two days "13 days". A long-lived session is a fact, not a wall of minutes.
+- **Status is never a filled block.** The last filled status chips (Approvals group-header
+  "N tampered", the agents IntegrityRollup, the Activity footer roll-up) became dot/icon +
+  colored text — presence from weight and hue, per the Pill doctrine.
+- **No stamped micro-labels in toolbars.** The Activity filter-row labels (Integrity / Time /
+  Filters) dropped the all-caps + tracking treatment for quiet 12px sentence case. (Tiny
+  kickers inside detail panels and true table headers keep theirs — different genre.)
+- **Axis ticks are landmarks, not readings.** `TrendChart` takes `formatTick` separate from
+  the tooltip's `formatValue`; Costs plots "$0.80", not "$0.8000" (`fmtUsdAxis`).
+- **Numbers beside lifetime counts state their window.** Agent detail fetches costs with
+  `range=30d` and labels the stats "Cost · 30d / Tokens · 30d" — the API's 24h default read
+  "$0 beside 725 events", which looks broken, not quiet.
+- **The Overview stream shows status only when it deviates.** Completed rows carry no pill;
+  the outcome strip above already totals the mix.
+- **Loading states never fabricate zeros.** Reversals' "0% reversible" during load is gone —
+  the stats render only once real data exists ("—" when truly empty).
+- **Global text-wrap:** headings `balance`, paragraphs `pretty` (globals.css).
+
+## 9. Type & temperature revamp (Jul 2026) — SHIPPED
+
+The clean-B2B register (Attio/Claude/Notion): warm paper, one drawn-for-UI family, mono rationed
+to literal code. Token-level, so it propagates everywhere:
+
+- **Family:** Inter + JetBrains Mono → **Geist Sans + Geist Mono** (the `geist` package,
+  self-hosted; docs zone matches). globals.css bridges `--font-geist-*` onto the app's
+  `--font-sans`/`--font-mono` tokens; Inter's `cv…` feature compensations removed.
+- **Warm neutrals:** the whole grey ladder moved from blue-grey to warm paper at the SAME
+  luminances (base #FCFCFB, chrome #F8F7F5, inset #F2F1EE, shell #EEECE8, hairlines
+  #E9E8E4/#D9D7D2; the four text tiers warmed to match, e.g. muted #8F8D87). Elevation
+  relationships unchanged. Older blueprint sections that say "Inter" mean "the sans" —
+  Geist now.
+- **Mono diet enforced where it had drifted:** timestamps, agent names, counts and stat
+  values are sans + tabular-nums everywhere (Overview stream/facts/roster, agents list,
+  agent-detail runs, rule-activity rows, the Activity breadcrumb). Mono remains ONLY on
+  literal code: action/tool tokens, rule expressions, keys, hashes, model ids.
+
+## 10. The expressive layer (Jul 2026) — SHIPPED
+
+Doctrine extension (PRIMITIVES.md §expressive layer): identity color + discrete-property motion,
+layered BESIDE the rationed-loudness rules, never instead of them.
+
+- **Tag primitive** (`components/console/tag.tsx`): action types render as hue-coded pastel tags
+  (plate/ink pairs, FNV-1a-deterministic hue per token) on Overview stream, Activity rows, and
+  agent-detail recent activity. One tag per row; status hues never used for identity.
+- **`.rail-reveal`** (globals.css): the right rail's `hidden lg:flex` replaced with a pure-CSS
+  display transition (`allow-discrete` + `@starting-style`) — resizing fades the rail instead of
+  popping it. Every future responsive show/hide uses this idiom.
+- **`.ui-enter`**: mount-time fade+rise via `@starting-style` (first use: the "Needs your
+  decision" queue appearing on Overview). No keyframes, honors reduced motion. Named apart
+  from the pre-existing `.ui-reveal` grid-rows collapse utility.
+- **Connect-hero doors** get plate-tinted duotone icon tiles (indigo/sky/mint) — identity color as
+  illustration, the onboarding-checklist idiom from the Conduit reference.
+
+## 11. THE WORKBENCH — shell v2 (Jul 2026) — SHIPPED, supersedes §1's shell
+
+Full layout revamp (tech preserved, frontend grammar replaced). The floating-panels-on-grey-ground
+idiom is RETIRED: no more shell-ground gutter, rounded-frame canvas, resting shadows, or status
+strip. The app is **one continuous white surface with hairline pane dividers** (the Attio/Conduit
+register). `app/console/layout.tsx` is the source of truth.
+
+- **Icon rail (56px, full height).** Chrome (`bg-surface`) with a hairline right edge. Workspace
+  avatar at the crown (links home; tooltip names it), icon-only destinations below in
+  hairline-separated groups (Home │ Activity/Runs/Approvals/Agents/Costs │ Rules/Tiers │
+  Reversals/Integrity), help + Settings pinned at the foot. No labeled resting state, no
+  expand-on-hover — names live in tooltips, the breadcrumb, and ⌘K. Approvals carries a live
+  count DOT (a 56px rail carries signals, not figures).
+- **Top bar (48px).** Spans the content column, hairline below. Left: workspace switcher (the
+  named identity + menu) followed by a breadcrumb (`/ Section / Page`) — the ONE place the
+  current location is spelled out. Right: the global search pill ("Search or jump to… ⌘K") — a
+  visible affordance, not a hidden shortcut. Collapses to an icon below `md`.
+- **Canvas.** White, square, fills everything else. Pages keep their own toolbars/footers.
+  Overview drops its page toolbar entirely (the top bar already locates you).
+- **Panes, not floats.** The right rail (300px) and the settings nav (220px) join the canvas with
+  `border-l`/`border-r` hairlines — never rounded, never shadowed, never overlaying. The rail
+  keeps its `.rail-reveal` breakpoint fade.
+- **Settings is a place, not a takeover.** The icon rail stays put under `/console/settings`;
+  the 220px settings pane (Back to app + grouped nav) slides in beside it. Crossing into
+  settings no longer swaps the primary nav.
+- **Sidebar modes retired.** Appearance's Expanded/Hover/Collapsed sidebar setting is gone (the
+  pref provider survives for Reduce motion). Ask warg stays as the bottom-right overlay.
+
+## 12. PAGE REGISTERS — the per-page grammars (Jul 2026) — SHIPPED
+
+The shell revamp (§11) replaced the chrome; this pass replaced the PAGES. The old "flowing rows on
+the page ground" register is retired as the default — each page now composes one of four registers
+lifted from the references (Attio record pages, the Conduit inbox, the Ace Studio table). Only the
+primitives (Button, Tag, StatusGlyph, PillLabel, Skeleton, charts) are inherited.
+
+- **RECORD HOME (`/console`).** A stack of bordered cards on the canvas, top to bottom:
+  **Highlights** (four metric cards — label + icon, one big number, one quiet qualifier; the whole
+  card deep-links; status hue only where the number IS the deviation, otherwise on the qualifier) →
+  **Metrics** (two chart cards: Activity as accent BARS via `BarTrendChart`, Spend as a line; each
+  header carries the stat + its window) → the **decision queue card** (only when something is held)
+  → the floor: **Latest activity** beside **Agents / Top actions**. Cards are `rounded-surface
+  border border-border bg-card`, rows inside split by `divide-y` — the border does the grouping,
+  no shadows. Stream rows lead with the event's **StatusGlyph** (semantic), NEVER an avatar-like
+  tile — agents are not people; a saturated colored monogram reads as a fake profile picture
+  (rejected). Where an agent identity tile is genuinely needed (agents table, record profile),
+  `AgentMark` is a QUIET neutral tile: faint wash, hairline ring, initial in ink — no costume color.
+- **RECORD PROFILE (`/console/monitor/agents/[id]`).** The Linear issue-detail anatomy
+  (nicelydone: page_issue-detail-properties-rail): **content leads on the left** — quiet mark +
+  the agent name as the page H1 with the integrity verdict beside it, then tabs (Overview │
+  Activity │ Governance; accent underline carries selection) — and a **280px properties rail on
+  the RIGHT** (hairline-left, same side as every other console rail). The rail is SECTIONED like
+  Linear's ("Properties" tier/in-tier/incidents · "Stats" runs/events/blocked/last-active ·
+  "Identifier" mono id chip that copies with a quiet toast), never one flat fact table. Overview
+  = highlight cards + the agent's bar chart + recent runs card; Governance = tier card + rules
+  card. The rail answers "what IS this"; the tabs answer "what did it do / what governs it".
+- **DATA TABLE (`/console/monitor/agents`).** A real numbered table: sticky quiet header row on
+  `bg-surface`, `#` index column, identity cell (mark + name), **tier as an explicit-hue Tag**
+  (ordered ladder: principal→indigo, trusted→mint, supervised→amber, untrusted→rose), integrity as
+  glyph + word, right-aligned numerics, relative age. The row is the selection affordance (peek
+  rail); zero-values render as "—", never "0". Numeric headers SORT (click: desc → asc → off,
+  caret only on the active column) — a data table earns real column sorting; identity/tier
+  columns stay unsorted landmarks.
+- **RUN DETAIL (`/console/monitor/runs/[id]`)** carries the TRACE read: each timeline row shows
+  the **gap since the previous step** ("+3s", "+1h 26m"; sub-second gaps stay silent) beside the
+  clock, and the idle overview names the **longest wait** ("1h 26m · before step 9") — where the
+  run actually spent its time. Keyboard: ↓/j next step, ↑/k previous, Esc clears (the Linear
+  issue-nav gesture).
+- **INBOX (`/console/monitor/events`).** Three panes: a **190px QUEUES pane** (All events / Needs
+  review / Blocked / Failed / Completed / Tampered — status dot + name + standing count from
+  `limit=1` fetches) │ the stream │ the detail rail. A queue is a PRESET over the same filter
+  state, so queues compose with search/time/facets; a single-status or bare-tampered filter lights
+  its queue instead of spawning a chip (one home per concern — the Integrity segmented left the
+  filter row, except in the pane-less agent-scoped view).
+- **KEYBOARD TRIAGE IS CONSOLE-WIDE (`useListNav`).** Every list-and-rail surface speaks ONE
+  gesture: ↓/j next row, ↑/k previous, Esc clears — Activity, Run detail, Approvals, Rules,
+  Rule activity, Trust tiers, Reversals, Checkpoints. Suppressed while an input/dialog owns
+  focus; the walk follows the FILTERED (visible) order. Approvals adds `x` (tick the active row
+  for the bulk bar) and layers Esc: first clears the bulk selection, then the row. Approve/deny
+  never get single-key shortcuts — decisions move money, they stay clicks.
+- **REVERSALS (`/console/reversibility`)** leads its taxonomy with the **action-space bar**: one
+  stacked strip in ladder order (idempotent → irreversible; grey/green safe end, accent for
+  compensable, dark for irreversible) with a dot legend + counts. "How much of what my agents do
+  can I take back?" answers before a row is read.
+- **CHECKPOINTS (`/console/integrity`)** toolbar carries the schedule pulse: "N checkpoints ·
+  next in ~2h" (from newest + 6h; says "overdue" honestly) — the is-the-cron-alive read without
+  a chart.
+- **Workspace mark contract:** the icon is ONE grapheme — `firstGrapheme()` clamps at render AND
+  at save (Settings → General), so pasted words can't overflow the tile.
+
+## 13. SHELL v3 + THE FRESH LADDER (Jul 2026) — SHIPPED, revises §11
+
+Two corrections from review: the beige/warm ladder read dingy, and the all-square §11 surface read
+boxy against the (rounded) references.
+
+- **Chrome ground, floating rounded canvas.** The icon rail, top bar, and settings nav are CHROME:
+  they sit borderless on the soft grey ground (`bg-surface`). All page content lives in ONE
+  `rounded-frame` hairline-bordered panel (`bg-background`, faint lift shadow) with an 8px gutter —
+  the Linear canvas idiom. Interior panes (right rail, queue panes, facts panes) still join with
+  hairlines INSIDE the panel. §11's "no rounded frames, no shadows" is amended to exactly this one
+  panel; everything inside stays hairline-divided.
+- **Fresh neutrals.** The warm ladder is retired. Light: chrome `#F2F3F5` → canvas `#FBFBFC` →
+  card `#FFFFFF`, borders `#E6E8EB`/`#D5D8DD`, cool graphite text (`#16181B`/`#4A4E55`/`#858B94`/
+  `#B3B8C0`). Same luminance relationships, cooler temperature.
+- **Radius up one notch.** frame 14 / surface 12 / control 8 (was 12/10/6) — the references all sit
+  visibly rounder.
+- **Home says hello, not the name twice.** The top bar's workspace switcher owns the name; the Home
+  title is a time-of-day greeting. Any page repeating what the top bar already says is a bug.
+- **Full-bleed pages.** Product pages have NO max-width cap: content fits the native screen width,
+  with page padding (`px-8`) as the only margin. The one exception is Settings' 720px reading
+  column (the Linear settings pattern). Density comes from the grid, not from a fence.
+- **Identity appears ONCE.** The workspace mark lives only in the top bar's switcher. The rail
+  carries no avatar crown — two marks side by side read as a doubled icon (a shipped bug, fixed).
+- **Amber is banned from identity.** The pastel amber plate reads beige. Tag's hash pool and the
+  tier ladder use cool hues only (indigo/mint/sky, rose reserved for explicit warnings). Amber
+  survives ONLY as the semantic `--blocked` status color.
+
+## 14. SHELL v4 — THE LINEAR SIDEBAR (Jul 2026) — SHIPPED, revises §13's chrome
+
+Measured against the nicelydone Linear captures (grey-sidebar era): the 56px icon rail + global
+top bar read cryptic and doubled-up. The chrome is now exactly Linear's:
+
+- **Labeled sidebar (240px, chrome).** Workspace switcher + search icon on the h-12 header row
+  (identity lives ONCE, here). Below: icon+label rows in NAMED collapsible groups — Home alone,
+  then **Monitor** (Activity/Runs/Approvals/Agents/Costs), **Governance** (Rules/Trust tiers),
+  **Evidence** (Reversals/Integrity). Approvals carries a live right-aligned COUNT in `--blocked`
+  (Linear's "Triage 99+"), not a dot. Help + Settings are labeled rows pinned at the foot.
+  Group carets are hover-revealed; open state persists per group (localStorage).
+- **Sidebar modes are BACK (Appearance pref honored).** expanded (default) / collapsed (56px
+  icon-only, tooltips, divider-separated groups, count becomes a dot) / hover (56px spacer whose
+  sidebar OVERLAYS open to 240px on hover with a right hairline + lift shadow — layout never
+  shifts).
+- **The top bar is RETIRED.** Nothing sits between the ground and the panel: each page's own
+  h-12 toolbar is the header (the breadcrumb's job is covered by the sidebar's active row +
+  the page toolbar title). Search moved into the sidebar header (⌘K unchanged).
+- **The status strip.** The canvas keeps its 8px gutter on three sides and a 40px bottom gutter —
+  a strip of bare ground where **Ask warg + chat history** dock bottom-right (Linear's "Ask
+  Linear" corner). They sit ON the ground, never overlapping page content (the old bottom-2
+  overlay covered list rows — a shipped bug, fixed).
+- **Settings swaps the sidebar's CONTENT, not the shell.** Under `/console/settings` the same
+  240px column renders "Back to app" + the grouped settings nav (always expanded — labels ARE
+  that nav). No second pane beside a rail anymore.

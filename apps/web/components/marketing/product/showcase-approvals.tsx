@@ -8,6 +8,7 @@
  */
 
 import { useMemo } from "react";
+import { motion } from "framer-motion";
 import { ApprovalCard, type Approval, type Decided } from "@/app/console/monitor/approvals/approval-card";
 import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useMounted, useReduce } from "./primitives";
 
@@ -30,7 +31,7 @@ const HELD: Approval = {
 /* pending → (approve glows) → decided strip → loop */
 const DELAYS = [2200, 800, 3000];
 
-export function ApprovalsShowcase() {
+export function ApprovalsShowcase({ landing = false }: { landing?: boolean }) {
   const reduce = useReduce();
   const mounted = useMounted();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
@@ -48,8 +49,8 @@ export function ApprovalsShowcase() {
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame>
-        <div className="flex h-12 items-center gap-2 border-b border-border bg-surface px-4">
+      <ShowcaseFrame landing={landing}>
+        <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium text-foreground">Approvals</span>
           <span
             className={
@@ -62,15 +63,24 @@ export function ApprovalsShowcase() {
           </span>
         </div>
 
-        <div className="border-b border-border bg-surface px-4 py-2 text-[12px] leading-snug text-muted">
-          Approving records the decision and arms a one-shot retry: when the agent retries the same
-          call within 10 minutes, it executes once. warg never re-executes it for you.
-        </div>
+        {!landing && (
+          <div className="border-b border-border bg-surface px-4 py-2 text-[12px] leading-snug text-muted">
+            Approving records the decision and arms a one-shot retry: when the agent retries the same
+            call within 10 minutes, it executes once. warg never re-executes it for you.
+          </div>
+        )}
 
-        {/* The decision resolves in place - the card keeps its size, only the
-            action area changes, so the frame never grows or shrinks. */}
         <div className="bg-background px-4 py-4">
-          <ApprovalCard item={HELD} busy={false} onDecide={noop} decided={mounted && approved ? decided : undefined} />
+          <motion.div
+            animate={
+              phase === 1 && !reduce
+                ? { scale: [1, 1.012, 1], boxShadow: ["0 0 0 rgba(0,0,0,0)", "0 8px 24px rgba(46,158,91,0.12)", "0 0 0 rgba(0,0,0,0)"] }
+                : { scale: 1, boxShadow: "0 0 0 rgba(0,0,0,0)" }
+            }
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <ApprovalCard item={HELD} busy={false} onDecide={noop} decided={mounted && approved ? decided : undefined} />
+          </motion.div>
         </div>
       </ShowcaseFrame>
     </div>

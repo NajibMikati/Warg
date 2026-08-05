@@ -14,6 +14,7 @@ import { SiAnthropic } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { OpenAILogo } from "../brand-logos";
 import { FrameworkMark, type FrameworkId } from "@/components/marketing/brand-marks";
+import { LivePulse } from "@/components/console/live-pulse";
 
 type WargEvent = {
   id?: string;
@@ -205,6 +206,17 @@ export function WaitingIndicator({
             "Open activity"
           )}
         </Link>
+      </div>
+      {/* The wire itself: Liveline's breathing placeholder while listening,
+          morphing into the live event-rate line the instant traffic lands —
+          the "loading → data" morph is the activation moment made visible. */}
+      <div className={cn("border-t px-1", connected ? "border-verified/20" : "border-border")}>
+        <LivePulse
+          account={account}
+          height={48}
+          loading={!connected}
+          emptyText="Waiting for traffic"
+        />
       </div>
       <div className="ui-reveal" data-open={connected}>
         <div>
@@ -445,6 +457,7 @@ export function ProviderKeyField({
 export type ProviderId = Provider; // "openai" | "anthropic"
 export type ClientId =
   | "direct"
+  | "curl"
   | "langchain"
   | "langgraph"
   | "llamaindex"
@@ -469,6 +482,8 @@ export type ClientDef = {
 
 export const CLIENTS: ClientDef[] = [
   { id: "direct", name: "Direct SDK", lang: "python", brand: null },
+  // The zero-code proof: paste one command in a terminal, see the event land.
+  { id: "curl", name: "curl", lang: "bash", brand: null },
   { id: "langchain", name: "LangChain", lang: "python", brand: "langchain" },
   { id: "langgraph", name: "LangGraph", lang: "python", brand: "langgraph" },
   { id: "llamaindex", name: "LlamaIndex", lang: "python", brand: "llamaindex" },
@@ -524,6 +539,26 @@ client.messages.create(
     messages=[{"role": "user", "content": "hello"}],
     extra_headers={"x-warg-agent-id": "support-bot"},
 )`;
+    case "curl":
+      return oa
+        ? `curl ${base}/chat/completions \\
+  -H "Authorization: Bearer ${k}" \\
+  -H "x-warg-agent-id: support-bot" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${model}",
+    "messages": [{"role": "user", "content": "hello"}]
+  }'`
+        : `curl ${base}/v1/messages \\
+  -H "x-api-key: ${k}" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "x-warg-agent-id: support-bot" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${model}",
+    "max_tokens": 512,
+    "messages": [{"role": "user", "content": "hello"}]
+  }'`;
     case "langchain":
       return oa
         ? `from langchain_openai import ChatOpenAI

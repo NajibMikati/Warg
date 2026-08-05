@@ -21,6 +21,8 @@ import { useTheme } from "next-themes";
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -82,6 +84,7 @@ export function TrendChart({
   height = 176,
   formatX,
   formatValue,
+  formatTick,
   ariaLabel,
 }: {
   data: ChartPoint[];
@@ -89,6 +92,9 @@ export function TrendChart({
   height?: number;
   formatX: (iso: string) => string;
   formatValue: (n: number) => string;
+  /** Axis ticks want fewer digits than the tooltip (a tick is a landmark, not a
+   *  reading) — pass a coarser formatter here; defaults to formatValue. */
+  formatTick?: (n: number) => string;
   ariaLabel?: string;
 }) {
   const c = useTokenColors();
@@ -108,7 +114,11 @@ export function TrendChart({
   const yTick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-sans)" };
   const common = (
     <>
-      <CartesianGrid stroke={c.border} strokeDasharray="0" vertical={false} />
+      {/* The Linear Insights register: FINE DASHED horizontal rules (a solid
+          hairline grid reads like ledger paper; dashes read like guides) and
+          the value axis on the RIGHT, where the eye lands after reading the
+          shape left→right. No vertical grid, no axis lines. */}
+      <CartesianGrid stroke={c.border} strokeDasharray="2 5" vertical={false} />
       <XAxis
         dataKey="t"
         tickFormatter={formatX}
@@ -119,12 +129,13 @@ export function TrendChart({
         tickMargin={8}
       />
       <YAxis
-        width={64}
-        tickFormatter={formatValue}
+        orientation="right"
+        width={52}
+        tickFormatter={formatTick ?? formatValue}
         tickLine={false}
         axisLine={false}
         tick={yTick}
-        tickMargin={6}
+        tickMargin={8}
       />
       <Tooltip
         cursor={{ stroke: c.border, strokeWidth: 1 }}
@@ -138,7 +149,7 @@ export function TrendChart({
     <div role="img" aria-label={ariaLabel} className="w-full">
       <ResponsiveContainer width="100%" height={height}>
         {variant === "area" ? (
-          <AreaChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+          <AreaChart data={data} margin={{ top: 6, right: 0, bottom: 0, left: 6 }}>
             {common}
             <Area
               type="monotone"
@@ -153,7 +164,7 @@ export function TrendChart({
             />
           </AreaChart>
         ) : (
-          <LineChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 6, right: 0, bottom: 0, left: 6 }}>
             {common}
             <Line
               type="monotone"
@@ -166,6 +177,77 @@ export function TrendChart({
             />
           </LineChart>
         )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/* Bar variant — the "Growth" register from the metric-card references: rounded
+ * accent bars, hairline horizontal grid only, same tooltip family. Own component
+ * (not a TrendChart variant) because bars carry different margins/radii. */
+export function BarTrendChart({
+  data,
+  height = 176,
+  formatX,
+  formatValue,
+  formatTick,
+  ariaLabel,
+}: {
+  data: ChartPoint[];
+  height?: number;
+  formatX: (iso: string) => string;
+  formatValue: (n: number) => string;
+  formatTick?: (n: number) => string;
+  ariaLabel?: string;
+}) {
+  const c = useTokenColors();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) {
+    return <div style={{ height }} aria-hidden className="w-full" />;
+  }
+  const tick = { fontSize: 11, fill: c.faint, fontFamily: "var(--font-sans)" };
+  return (
+    <div role="img" aria-label={ariaLabel} className="w-full">
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={{ top: 6, right: 0, bottom: 0, left: 6 }} barCategoryGap="28%">
+          {/* Same Insights register as TrendChart: dashed guides, right axis. */}
+          <CartesianGrid stroke={c.border} strokeDasharray="2 5" vertical={false} />
+          <XAxis
+            dataKey="t"
+            tickFormatter={formatX}
+            tickLine={false}
+            axisLine={false}
+            tick={tick}
+            minTickGap={28}
+            tickMargin={8}
+          />
+          <YAxis
+            orientation="right"
+            width={40}
+            tickFormatter={formatTick ?? formatValue}
+            tickLine={false}
+            axisLine={false}
+            tick={tick}
+            tickMargin={8}
+            allowDecimals={false}
+          />
+          <Tooltip
+            cursor={{ fill: c.border, opacity: 0.35 }}
+            content={<ChartTooltip formatX={formatX} formatValue={formatValue} />}
+            isAnimationActive={false}
+          />
+          {/* Slim, fully-capped bars (Linear's are near-pill sticks) — cap the
+              width so a sparse window (one bucket) never renders a slab. */}
+          <Bar
+            dataKey="value"
+            fill={c.accent}
+            fillOpacity={0.85}
+            radius={[3, 3, 0, 0]}
+            maxBarSize={14}
+            isAnimationActive={false}
+          />
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
@@ -189,13 +271,18 @@ function ChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0].payload;
   return (
-    <div className="pointer-events-none min-w-[120px] rounded-md border border-border-strong bg-card px-2.5 py-2">
-      <div className="mb-1 text-[11px] text-faint">{formatX(label ?? point.t)}</div>
-      <div className="text-[13px] font-medium tabular-nums text-accent">
-        {formatValue(point.value)}
+    /* The Insights tooltip is a compact PILL, not a stat card: swatch · label ·
+       value on one line ("Medium 1 100%"). Meta rows stack beneath if present. */
+    <div className="pointer-events-none rounded-md border border-border-strong bg-card px-2 py-1.5 shadow-[0_2px_8px_rgb(16_18_23_/_0.06)]">
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        <span aria-hidden className="h-2 w-2 rounded-[3px] bg-accent" />
+        <span className="text-[11px] text-muted">{formatX(label ?? point.t)}</span>
+        <span className="text-[12px] font-medium tabular-nums text-foreground">
+          {formatValue(point.value)}
+        </span>
       </div>
       {point.meta?.map((m) => (
-        <div key={m.label} className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
+        <div key={m.label} className="mt-1 flex items-center gap-3 text-[11px] text-muted">
           <span>{m.label}</span>
           <span className="ml-auto tabular-nums text-secondary">{m.value}</span>
         </div>

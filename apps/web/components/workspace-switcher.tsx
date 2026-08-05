@@ -36,6 +36,17 @@ export function workspaceMarkColor(seed: string): string {
   return MARK_COLORS[h % MARK_COLORS.length]!;
 }
 
+/** First user-perceived character (grapheme) of a string — "" when blank. */
+export function firstGrapheme(s: string): string {
+  const t = s.trim();
+  if (!t) return "";
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const it = new Intl.Segmenter().segment(t)[Symbol.iterator]().next();
+    return it.done ? "" : it.value.segment;
+  }
+  return Array.from(t)[0] ?? "";
+}
+
 /**
  * The workspace mark — the emoji icon if set (on a quiet inset tile), otherwise a
  * deterministic colored monogram of the name initial. Size/text is driven by the
@@ -50,16 +61,18 @@ export function WorkspaceAvatar({
   icon?: string;
   className?: string;
 }) {
-  const hasIcon = !!icon && icon.trim().length > 0;
-  if (hasIcon) {
+  // The mark is ONE glyph by contract — clamp whatever was stored to its first
+  // grapheme (an emoji is often several code units; a pasted word is not a mark).
+  const glyph = firstGrapheme(icon ?? "");
+  if (glyph) {
     return (
       <span
         className={cn(
-          "grid shrink-0 place-items-center rounded-control bg-inset font-normal leading-none ring-1 ring-inset ring-border/60",
+          "grid shrink-0 place-items-center overflow-hidden rounded-control bg-inset font-normal leading-none ring-1 ring-inset ring-border/60",
           className,
         )}
       >
-        {icon}
+        {glyph}
       </span>
     );
   }

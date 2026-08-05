@@ -69,7 +69,7 @@ export function SiteHeader() {
           aria-label="Warg home"
           className="flex shrink-0 items-center gap-1.5 font-mono text-[17px] font-medium tracking-tight"
         >
-          <span className="text-accent">//</span>
+          <span className="text-muted">//</span>
           <span className="text-foreground">warg</span>
         </Link>
 
@@ -81,13 +81,13 @@ export function SiteHeader() {
         <div className="ml-auto hidden items-center gap-1 lg:flex">
           <Link
             href={`${DASHBOARD_URL}/console`}
-            className="rounded-lg px-3 py-2 text-[14px] font-medium tracking-[-0.01em] text-muted transition-colors duration-150 hover:text-accent"
+            className="rounded-lg px-3 py-2 text-[14px] font-medium tracking-[-0.01em] text-muted transition-colors duration-150 hover:text-foreground"
           >
             Sign in
           </Link>
           <Link
             href={`${DASHBOARD_URL}/console`}
-            className="ml-1 inline-flex h-9 items-center rounded-lg bg-primary px-3 text-[14px] font-medium tracking-[-0.01em] text-primary-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97]"
+            className="ml-1 inline-flex h-9 items-center rounded-lg bg-foreground px-3 text-[14px] font-medium tracking-[-0.01em] text-background transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-[0.97]"
           >
             Dashboard
           </Link>
@@ -119,8 +119,8 @@ function DesktopNav() {
             <NavigationMenu.Trigger
               className={cn(
                 "group flex items-center gap-1 rounded-lg px-3 py-2 text-[14px] font-medium tracking-[-0.01em] outline-none transition-colors duration-150",
-                "text-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50",
-                "data-[state=open]:bg-surface data-[state=open]:text-accent",
+                "text-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/30",
+                "data-[state=open]:bg-surface data-[state=open]:text-foreground",
               )}
               onClick={(e) => e.preventDefault()}
             >
@@ -141,7 +141,7 @@ function DesktopNav() {
             <NavigationMenu.Link asChild>
               <Link
                 href={link.href}
-                className="inline-flex rounded-lg px-3 py-2 text-[14px] font-medium tracking-[-0.01em] text-muted outline-none transition-colors duration-150 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="inline-flex rounded-lg px-3 py-2 text-[14px] font-medium tracking-[-0.01em] text-muted outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/30"
               >
                 {link.label}
               </Link>
@@ -186,16 +186,16 @@ function MenuRow({ label, href, description, icon: Icon }: NavLink) {
   const content = (
     <>
       {Icon && (
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-inset text-accent">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-inset text-secondary">
           <Icon size={18} />
         </span>
       )}
       <span className="flex flex-col">
-        <span className="whitespace-nowrap text-[14px] font-medium tracking-[-0.01em] text-foreground transition-colors duration-150 group-hover/row:text-accent">
+        <span className="whitespace-nowrap text-[14px] font-medium tracking-[-0.01em] text-foreground transition-colors duration-150 group-hover/row:text-foreground">
           {label}
         </span>
         {description && (
-          <span className="whitespace-nowrap text-[13px] text-muted transition-colors duration-150 group-hover/row:text-accent">
+          <span className="whitespace-nowrap text-[13px] text-muted transition-colors duration-150 group-hover/row:text-foreground">
             {description}
           </span>
         )}
@@ -203,7 +203,7 @@ function MenuRow({ label, href, description, icon: Icon }: NavLink) {
     </>
   );
   const className =
-    "group/row -mx-2 flex h-14 items-center gap-4 rounded-lg px-2 outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent/50";
+    "group/row -mx-2 flex h-14 items-center gap-4 rounded-lg px-2 outline-none transition-colors duration-150 hover:bg-surface focus-visible:ring-2 focus-visible:ring-foreground/30";
   return (
     <NavigationMenu.Link asChild>
       {isExternal ? (
@@ -273,7 +273,7 @@ function MobileMenu({ open, onNavigate }: { open: boolean; onNavigate: () => voi
               <Link
                 href={`${DASHBOARD_URL}/console`}
                 onClick={onNavigate}
-                className="rounded-lg bg-primary py-2 text-center text-[14px] font-medium tracking-[-0.01em] text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97]"
+                className="rounded-lg bg-foreground py-2 text-center text-[14px] font-medium tracking-[-0.01em] text-background transition-transform duration-150 ease-out active:scale-[0.97]"
               >
                 Dashboard
               </Link>

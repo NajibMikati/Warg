@@ -19,9 +19,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import NumberFlow from "@number-flow/react";
 import { ArrowsClockwise } from "@phosphor-icons/react";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { fmtUsd, fmtTokens } from "@/lib/cost";
+import { fmtUsd, fmtUsdAxis, fmtTokens } from "@/lib/cost";
 import { fmtTime } from "@/lib/event-format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendChart, type ChartPoint } from "@/components/console/chart";
@@ -63,6 +64,19 @@ interface CostData {
   to: string | null;
   bucketMs: number;
   scanned: number;
+}
+
+/** Intl options mirroring fmtUsd's precision ladder ($1.23 / $0.0123 / $0.000123)
+ *  so NumberFlow rolls the SAME digits the static formatter would print.
+ *  (NumberFlow's Format narrows `notation`, so this returns its literal shape.) */
+function usdFlowFormat(n: number) {
+  const digits = n === 0 ? 0 : n >= 1 ? 2 : n >= 0.01 ? 4 : 6;
+  return {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  } as const;
 }
 
 /** Human window summary. Inter prose, never a mono timestamp range. */
@@ -182,24 +196,44 @@ export default function CostsPage() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-5 px-8 py-7">
+        <div className="flex w-full flex-col gap-5 px-8 py-7">
           {/* 1. Metric strip (Total cost = hero, leftmost). Borderless: the
               numbers sit on the page, hierarchy from size + color, not a box. */}
           <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
+            {/* NumberFlow: the page polls every 10s — totals ROLL when new spend
+                lands while you watch (motion as state indication, PRIMITIVES §3). */}
             <Stat
               label="Total cost"
               loading={loading}
-              value={t ? fmtUsd(t.costUsd) : ""}
+              value={t ? <NumberFlow value={t.costUsd} format={usdFlowFormat(t.costUsd)} /> : ""}
               sub={t ? `${fmtInt(t.calls)} priced LLM calls` : undefined}
             />
             <Stat
               label="Tokens"
               loading={loading}
-              value={t ? fmtTokens(t.totalTokens) : ""}
+              value={
+                t ? (
+                  <NumberFlow
+                    value={t.totalTokens}
+                    format={{ notation: "compact", maximumFractionDigits: 1 }}
+                  />
+                ) : (
+                  ""
+                )
+              }
               sub={t ? `${fmtTokens(t.inputTokens)} in · ${fmtTokens(t.outputTokens)} out` : undefined}
             />
-            <Stat label="LLM calls" loading={loading} value={t ? fmtInt(t.calls) : ""} />
-            <Stat label="Avg / call" loading={loading} value={t ? fmtUsd(avg) : ""} sub="mean priced call" />
+            <Stat
+              label="LLM calls"
+              loading={loading}
+              value={t ? <NumberFlow value={t.calls} locales="en-US" /> : ""}
+            />
+            <Stat
+              label="Avg / call"
+              loading={loading}
+              value={t ? <NumberFlow value={avg} format={usdFlowFormat(avg)} /> : ""}
+              sub="mean priced call"
+            />
           </div>
 
           {/* 2. Spend over time (borderless: breathes on the page) */}
@@ -215,6 +249,7 @@ export default function CostsPage() {
                   variant="area"
                   formatX={fmtAxisX}
                   formatValue={fmtUsd}
+                  formatTick={fmtUsdAxis}
                   ariaLabel="Cost over time"
                 />
               )}
@@ -231,6 +266,7 @@ export default function CostsPage() {
               head="agent_id"
               loading={loading}
               collapseSingle
+              share
               empty="No attributable cost in this range."
               rows={agentRows}
             />
@@ -239,6 +275,7 @@ export default function CostsPage() {
               head="model"
               loading={loading}
               collapseSingle
+              share
               empty="No model usage in this range."
               rows={modelRows}
             />

@@ -126,10 +126,14 @@ export async function GET(request: Request): Promise<NextResponse> {
       if (arr) arr.push(e);
       else bySession.set(e.session_id, [e]);
     }
-    // Recompute integrity per session → tampered per agent.
+    // Recompute integrity per session → tampered per agent. Chronological sort
+    // FIRST: orderByChain falls back to the given order when the chain can't be
+    // walked (genesis outside the scan window), and the store returns newest-
+    // first — verifying a reversed chain flags every event as tampered.
     const tampered = new Map<string, number>();
     for (const evs of bySession.values()) {
-      const result = await verifyChain(orderByChain(evs));
+      const chron = [...evs].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      const result = await verifyChain(orderByChain(chron));
       const verdict = new Map(result.events.map((e) => [e.id, e.valid]));
       for (const e of evs) {
         if (verdict.get(e.id) === false) tampered.set(e.agent_id, (tampered.get(e.agent_id) ?? 0) + 1);

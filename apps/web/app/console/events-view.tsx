@@ -28,6 +28,7 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GroupedVirtuoso, type GroupedVirtuosoHandle } from "react-virtuoso";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -46,8 +47,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/console/segmented";
 import { MenuGroup, MenuItem, MenuPopover, MenuSeparator } from "@/components/console/menu";
 import { StatusGlyph } from "@/components/console/status-glyph";
-import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { ListIdentity, ListProps, ListRow, Prop } from "@/components/console/list";
+import { Tag } from "@/components/console/tag";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { useListNav } from "@/components/console/use-list-nav";
 import { ExportSheet } from "./export-sheet";
 import {
   ActivityRail,
@@ -70,7 +73,9 @@ interface VerifyResult {
 }
 
 const POLL_MS = 5000;
-const PAGE_SIZE = 50;
+// 200 per page: Virtuoso only mounts the visible rows, so the page can carry a
+// real scanning window (4x the old 50) with a LIGHTER dom than before.
+const PAGE_SIZE = 200;
 const SEARCH_DEBOUNCE_MS = 250;
 
 const STATUS_OPTIONS = [
@@ -103,21 +108,52 @@ const INTEGRITY_OPTIONS: { value: Integrity; label: string }[] = [
 const parseList = (s: string | null): string[] =>
   s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [];
 
+/* ── QUEUES (the inbox pane) ─────────────────────────────────────────────────
+ * The Conduit-inbox register: a narrow left pane of named queues with counts
+ * and status dots. A queue is a PRESET over the same filter state (status /
+ * integrity), so clicking one composes with search, time, and the rail. */
+type QueueKey = "all" | "pending" | "blocked" | "failed" | "completed" | "tampered";
+
+const QUEUES: { key: QueueKey; label: string; dot?: string }[] = [
+  { key: "all", label: "All events" },
+  { key: "pending", label: "Needs review", dot: "bg-pending" },
+  { key: "blocked", label: "Blocked", dot: "bg-blocked" },
+  { key: "failed", label: "Failed", dot: "bg-failed" },
+  { key: "completed", label: "Completed", dot: "bg-verified" },
+  { key: "tampered", label: "Tampered", dot: "bg-tampered" },
+];
+
+const QUEUE_COUNT_KEYS = ["pending", "blocked", "failed"] as const;
+
 /** Stable DOM id for an event row (so a returning selection can scroll into view). */
 function rowDomId(eventId: string): string {
   return `event-row-${eventId}`;
 }
 
-/** Compact relative age: "just now" / "5m" / "3h" / "2 days". */
-function relTime(iso: string): string {
-  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
-  const d = Math.round(h / 24);
-  return `${d} day${d === 1 ? "" : "s"}`;
+/** Clock time for a row — the DAY lives in the group header, so the row only
+ *  needs the time-of-day ("14:32"). */
+function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+/** Calendar-day label for the sticky group band: Today / Yesterday / "Jun 16"
+ *  (year appended only when it isn't this year). */
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOf(now) - startOf(d)) / 86_400_000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
 }
 
 /* The exported view wraps the implementation in Suspense because it reads the
@@ -167,6 +203,9 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
   const [cache, setCache] = useState<Record<string, AgentEvent>>({});
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  // Per-queue standing counts for the inbox pane (account-wide, independent of
+  // the current filters — a queue count answers "how much is IN that queue").
+  const [queueCounts, setQueueCounts] = useState<Partial<Record<QueueKey, number>>>({});
 
   const offset = page * PAGE_SIZE;
 
@@ -310,6 +349,24 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     });
   }, [events, integrity, integrityOf]);
 
+  // Day groups for the stream (the Linear grouped-list register: a sticky
+  // "Today · 12" band per calendar day). Events arrive newest-first, so one
+  // linear scan yields ordered contiguous groups.
+  const dayGroups = useMemo(() => {
+    const groups: { label: string; count: number }[] = [];
+    let last = "";
+    for (const e of displayEvents) {
+      const label = dayLabel(e.timestamp);
+      if (label !== last) {
+        groups.push({ label, count: 1 });
+        last = label;
+      } else {
+        groups[groups.length - 1].count += 1;
+      }
+    }
+    return groups;
+  }, [displayEvents]);
+
   const selected = useMemo(
     () => (selectedId ? events.find((e) => e.id === selectedId) ?? cache[selectedId] ?? null : null),
     [events, cache, selectedId],
@@ -346,13 +403,18 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         label: `type: ${t}`,
         clear: () => setActionTypes((xs) => xs.filter((x) => x !== t)),
       });
-    for (const s of statuses)
-      chips.push({
-        key: `status:${s}`,
-        label: `status: ${s}`,
-        clear: () => setStatuses((xs) => xs.filter((x) => x !== s)),
-      });
-    if (integrity)
+    // A single status / a bare tampered filter IS a queue — the pane already
+    // shows it highlighted, so a chip would say the same thing twice.
+    const statusIsQueue = !fixedAgentId && statuses.length === 1 && integrity === "";
+    if (!statusIsQueue)
+      for (const s of statuses)
+        chips.push({
+          key: `status:${s}`,
+          label: `status: ${s}`,
+          clear: () => setStatuses((xs) => xs.filter((x) => x !== s)),
+        });
+    const integrityIsQueue = !fixedAgentId && integrity === "tampered" && statuses.length === 0;
+    if (integrity && !integrityIsQueue)
       chips.push({ key: "integrity", label: integrity, clear: () => setIntegrity("") });
     if (sessionFilter)
       chips.push({
@@ -391,11 +453,36 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
     [router, pathname, sp, selectedId],
   );
 
+  // Keyboard triage (the Linear inbox gesture, same as Run detail): ↓/j next
+  // event, ↑/k previous, Esc clears — the console-wide shared gesture.
+  useListNav({
+    ids: useMemo(() => displayEvents.map((x) => x.id), [displayEvents]),
+    selectedId,
+    onSelect: select,
+    onClear: useCallback(() => {
+      const p = new URLSearchParams(sp?.toString() ?? "");
+      p.delete("event");
+      router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+    }, [sp, router, pathname]),
+  });
+
   // On return from a deep-dive (?event=<id> in the URL), scroll the selected row
-  // back into view once the list has resolved.
+  // back into view once the list has resolved. Virtualized rows may not be in
+  // the DOM, so ask Virtuoso for the index instead of the document.
+  const virtuosoRef = useRef<GroupedVirtuosoHandle>(null);
+  // Virtuoso needs the real scroll element (state, not ref: it must re-render
+  // once the element exists on first mount).
+  const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!selectedId || loading) return;
-    document.getElementById(rowDomId(selectedId))?.scrollIntoView({ block: "nearest" });
+    const el = document.getElementById(rowDomId(selectedId));
+    if (el) {
+      el.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const idx = displayEvents.findIndex((e) => e.id === selectedId);
+    if (idx >= 0) virtuosoRef.current?.scrollToIndex({ index: idx, align: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, loading, events]);
 
   const pageStart = total === 0 ? 0 : offset + 1;
@@ -431,8 +518,117 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
 
   const filterCount = agents.length + actionTypes.length + statuses.length;
 
+  // ── Queue pane wiring ────────────────────────────────────────────────────
+  // Which queue the current filter state IS (so external links like
+  // ?status=blocked light the right queue too). Mixed states light nothing.
+  const activeQueue = useMemo<QueueKey | null>(() => {
+    if (integrity === "tampered" && statuses.length === 0) return "tampered";
+    if (integrity !== "") return null;
+    if (statuses.length === 0) return "all";
+    if (statuses.length === 1) return statuses[0] as QueueKey;
+    return null;
+  }, [integrity, statuses]);
+
+  const selectQueue = useCallback((key: QueueKey) => {
+    if (key === "all") {
+      setStatuses([]);
+      setIntegrity("");
+    } else if (key === "tampered") {
+      setStatuses([]);
+      setIntegrity("tampered");
+    } else {
+      setStatuses([key]);
+      setIntegrity("");
+    }
+  }, []);
+
+  // Standing counts: one limit=1 fetch per status queue (the API returns the
+  // filtered total without shipping rows). Slow poll alongside the stream.
+  useEffect(() => {
+    if (fixedAgentId) return;
+    let alive = true;
+    const loadCounts = async () => {
+      try {
+        const results = await Promise.all(
+          QUEUE_COUNT_KEYS.map((s) =>
+            fetch(
+              `/api/events?account_id=${encodeURIComponent(ACCOUNT)}&status=${s}&limit=1`,
+              { cache: "no-store" },
+            ).then((r) => r.json()),
+          ),
+        );
+        if (!alive) return;
+        setQueueCounts((prev) => {
+          const next = { ...prev };
+          QUEUE_COUNT_KEYS.forEach((s, i) => {
+            next[s] = results[i].total ?? 0;
+          });
+          return next;
+        });
+      } catch {
+        /* keep last good */
+      }
+    };
+    void loadCounts();
+    const id = setInterval(() => void loadCounts(), POLL_MS * 2);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [fixedAgentId]);
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
+      {/* ── QUEUES pane — the inbox column (hidden when agent-scoped). ────── */}
+      {!fixedAgentId && (
+        <nav
+          aria-label="Event queues"
+          className="hidden w-[190px] shrink-0 flex-col overflow-y-auto border-r border-border py-3 lg:flex"
+        >
+          <span className="px-4 pb-2 text-[11px] font-medium uppercase tracking-wide text-faint">
+            Queues
+          </span>
+          <div className="flex flex-col gap-px px-2">
+            {QUEUES.map((qd) => {
+              const active = activeQueue === qd.key;
+              const count =
+                qd.key === "all"
+                  ? grandTotal
+                  : qd.key === "tampered"
+                    ? integrityRollup.tampered || null
+                    : queueCounts[qd.key] ?? null;
+              return (
+                <button
+                  key={qd.key}
+                  type="button"
+                  onClick={() => selectQueue(qd.key)}
+                  aria-current={active || undefined}
+                  className={cn(
+                    "ui-tap flex h-8 items-center gap-2 rounded-md px-2 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    active
+                      ? "bg-foreground/[0.05] font-medium text-foreground"
+                      : "text-muted hover:bg-foreground/[0.03] hover:text-foreground",
+                  )}
+                >
+                  {qd.dot ? (
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", qd.dot)} />
+                  ) : (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full border border-border-strong" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{qd.label}</span>
+                  {count !== null && count !== undefined && count > 0 && (
+                    <span className="shrink-0 text-[11px] tabular-nums text-faint">
+                      {count.toLocaleString("en-US")}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      <div className="flex h-full min-w-0 flex-1 flex-col">
       {/* Toolbar — on the canvas (no fill), one hairline under it. */}
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-8">
         {fixedAgentId ? (
@@ -445,7 +641,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
               Agents
             </Link>
             <span className="text-border-strong">/</span>
-            <span className="truncate font-mono text-[12.5px]">{fixedAgentId}</span>
+            <span className="truncate text-[13px] font-medium">{fixedAgentId}</span>
           </>
         ) : (
           <span className="text-[13px] font-medium">Activity</span>
@@ -485,17 +681,21 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
         />
       )}
 
-      {/* Filter row — tertiary, quiet on the canvas. Integrity is the core triage
-          (kept visible); Agent/Action/Status fold into one Filter menu. */}
+      {/* Filter row — tertiary, quiet on the canvas. Integrity triage moved to
+          the QUEUES pane (one home per concern); the agent-scoped view keeps
+          the segmented since it has no pane. Agent/Action/Status fold into one
+          Filter menu. */}
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-3 border-b border-border px-8 py-2">
-        <LabeledControl label="Integrity">
-          <Segmented<Integrity>
-            value={integrity}
-            onChange={setIntegrity}
-            options={INTEGRITY_OPTIONS}
-            ariaLabel="Filter by integrity"
-          />
-        </LabeledControl>
+        {fixedAgentId && (
+          <LabeledControl label="Integrity">
+            <Segmented<Integrity>
+              value={integrity}
+              onChange={setIntegrity}
+              options={INTEGRITY_OPTIONS}
+              ariaLabel="Filter by integrity"
+            />
+          </LabeledControl>
+        )}
         <LabeledControl label="Time">
           <Segmented<Range>
             value={range}
@@ -521,7 +721,7 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
       {/* Active filter pills */}
       {anyFilter && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-8 py-2">
-          <span className="mr-0.5 text-[11px] uppercase tracking-wide text-faint">Filters</span>
+          <span className="mr-0.5 text-[12px] text-faint">Filters</span>
           {filterChips.map((c) => (
             <button
               key={c.key}
@@ -547,8 +747,8 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
           integrity glyph leads, the plain-English action flexes, and the quiet
           metadata cluster (actor · type · cost · age) pins right. Content-driven
           width, left-docked; the 280px rail is fixed right. */}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[1200px] px-8 py-6">
+      <div ref={setScrollParent} className="min-h-0 flex-1 overflow-auto">
+        <div className="w-full px-8 py-6">
           {loading && events.length === 0 ? (
             <div className="flex flex-col gap-2.5 px-2">
               {Array.from({ length: 10 }).map((_, i) => (
@@ -558,14 +758,36 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
           ) : displayEvents.length === 0 ? (
             <EmptyState scoped={anyFilter} />
           ) : (
-            <ListView>
-              {displayEvents.map((e) => {
-                const valid = integrityOf(e);
-                const isActive = e.id === selectedId;
-                const cost = eventCost(e);
-                return (
+            /* Virtualized (react-virtuoso): only the visible rows exist in the
+               DOM, so a 200-event page scrolls at 60fps with a lighter tree
+               than the old 50. customScrollParent keeps ONE scrollbar — the
+               page's own. GROUPED by calendar day (Linear's grouped list):
+               each day gets a sticky header band with its count, so "when"
+               reads from the structure instead of every row's timestamp. */
+            scrollParent && (
+              <GroupedVirtuoso
+                ref={virtuosoRef}
+                groupCounts={dayGroups.map((g) => g.count)}
+                customScrollParent={scrollParent}
+                computeItemKey={(i) => displayEvents[i]?.id ?? i}
+                groupContent={(gi) => (
+                  <div className="flex items-baseline gap-2 bg-background pb-1.5 pt-3 first:pt-0">
+                    <span className="text-[12px] font-medium text-foreground">
+                      {dayGroups[gi].label}
+                    </span>
+                    <span className="text-[11.5px] tabular-nums text-faint">
+                      {dayGroups[gi].count}
+                    </span>
+                  </div>
+                )}
+                itemContent={(i) => {
+                  const e = displayEvents[i];
+                  if (!e) return null;
+                  const valid = integrityOf(e);
+                  const isActive = e.id === selectedId;
+                  const cost = eventCost(e);
+                  return (
                   <ListRow
-                    key={e.id}
                     id={rowDomId(e.id)}
                     onClick={() => select(e.id)}
                     selected={isActive}
@@ -589,8 +811,11 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
                           {actorLabel(e.agent_id)}
                         </Prop>
                       )}
-                      <Prop priority="lg" mono className="text-faint">
-                        {e.action_type}
+                      {/* Category identity — the hue-coded tag (one per row) lets the
+                          eye GROUP rows by action without reading them; the hue is
+                          deterministic so tool_call is the same color on every page. */}
+                      <Prop priority="lg">
+                        <Tag mono>{e.action_type}</Tag>
                       </Prop>
                       {cost && (
                         <Prop priority="lg" className="tabular-nums text-muted">
@@ -602,12 +827,13 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
                           {e.status}
                         </Prop>
                       )}
-                      <Prop className="tabular-nums text-faint">{relTime(e.timestamp)}</Prop>
+                      <Prop className="tabular-nums text-faint">{clockTime(e.timestamp)}</Prop>
                     </ListProps>
                   </ListRow>
-                );
-              })}
-            </ListView>
+                  );
+                }}
+              />
+            )
           )}
         </div>
       </div>
@@ -660,24 +886,26 @@ function EventsViewInner({ fixedAgentId }: { fixedAgentId?: string }) {
             All {integrityRollup.checked} events verified
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-tampered/10 px-2 py-1 font-medium text-tampered">
+          <span className="inline-flex items-center gap-1.5 font-medium text-tampered">
             <ShieldWarning size={14} weight="fill" />
             {integrityRollup.tampered} of {integrityRollup.checked} failed verification
           </span>
         )}
       </div>
 
-      {/* Hand the event detail / idle summary to the frame's rail slot. */}
-      <ConsoleRail>{railInner}</ConsoleRail>
+        {/* Hand the event detail / idle summary to the frame's rail slot. */}
+        <ConsoleRail>{railInner}</ConsoleRail>
+      </div>
     </div>
   );
 }
 
-/* A small label beside a Segmented control (Integrity / Time). */
+/* A small label beside a Segmented control (Integrity / Time). Quiet sentence
+ * case — the all-caps tracked micro-label is the stamped look DESIGN §3 bans. */
 function LabeledControl({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-[11px] uppercase tracking-wide text-faint">{label}</span>
+    <div className="flex items-center gap-2">
+      <span className="text-[12px] text-faint">{label}</span>
       {children}
     </div>
   );

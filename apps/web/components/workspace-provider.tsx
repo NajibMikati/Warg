@@ -11,6 +11,7 @@ import {
   newWorkspaceId,
   type Workspace,
 } from "@/lib/workspace";
+import { firstGrapheme } from "@/components/workspace-switcher";
 
 /**
  * Hydrates the workspace store on the client and exposes switch/add/rename.
@@ -24,8 +25,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<Workspace>(SEED_WORKSPACE);
 
   useEffect(() => {
-    const list = loadWorkspaces();
-    const active = getActiveWorkspace();
+    // Self-heal legacy stored icons: the mark is ONE grapheme by contract, but
+    // older builds persisted whatever was typed ("mnmn"). Clamp once on load so
+    // every consumer sees clean data (and General doesn't nag "Unsaved changes").
+    let list = loadWorkspaces();
+    const healed = list.map((w) => {
+      const glyph = firstGrapheme(w.icon ?? "");
+      return glyph === (w.icon ?? "") ? w : { ...w, icon: glyph || undefined };
+    });
+    if (healed.some((w, i) => w !== list[i])) {
+      saveWorkspaces(healed);
+      list = healed;
+    }
+    const active =
+      list.find((w) => w.id === getActiveWorkspace().id) ?? getActiveWorkspace();
     setWorkspaces(list);
     setWorkspace(active);
     // Keep the mirrored accountId in sync in case it drifted (new tab, legacy).

@@ -10,10 +10,13 @@
  */
 
 import { useMemo } from "react";
-import { Path, ShieldCheck } from "@phosphor-icons/react";
+import { Path, ShieldCheck, CircleNotch } from "@phosphor-icons/react";
 import { RunsList } from "@/app/console/runs";
 import type { AgentEvent } from "@/app/console/types";
-import type { Run, RunStatus } from "@/lib/run";
+import { runIntegrity, type IntegrityOf, type Run, type RunStatus } from "@/lib/run";
+import { fmtDuration } from "@/lib/event-format";
+import { StatusBadge } from "@/components/badges";
+import { cn } from "@/lib/utils";
 import { SHOWCASE_NOW, ShowcaseFrame, useInViewOnce, useLoopedPhases, useReduce } from "./primitives";
 
 const noop = () => {};
@@ -93,13 +96,63 @@ function buildRuns(): Run[] {
   });
 }
 
-export function RunsShowcase() {
+/* Landing: the console's run rollup (runIntegrity + the same status/duration
+ * formatters) on a narrower grid, so the list fits a constrained demo frame. */
+const LANDING_RUNS_GRID = "grid grid-cols-[32px_minmax(0,1fr)_92px_78px_128px]";
+
+function LandingRunRows({ runs, integrityOf }: { runs: Run[]; integrityOf: IntegrityOf }) {
+  return (
+    <div>
+      <div className={`${LANDING_RUNS_GRID} h-9 bg-surface`}>
+        <div className="border-b border-r border-border" />
+        {["agent_id", "duration", "status", "chain"].map((c) => (
+          <div key={c} className="flex items-center border-b border-r border-border px-2.5 last:border-r-0">
+            <span className="truncate font-mono text-[12px] font-medium text-foreground">{c}</span>
+          </div>
+        ))}
+      </div>
+      {runs.map((run, i) => {
+        const integ = runIntegrity(run.events, integrityOf);
+        return (
+          <div key={run.key} className={`${LANDING_RUNS_GRID} h-10`}>
+            <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
+              {i + 1}
+            </div>
+            <div className="flex items-center overflow-hidden border-b border-r border-border px-2.5">
+              <span className="truncate font-mono text-[12px] text-secondary">{run.agent_id}</span>
+            </div>
+            <div className="flex items-center border-b border-r border-border px-2.5">
+              <span className="font-mono text-[12px] tabular-nums text-faint">
+                {run.ended_at ? fmtDuration(run.started_at, run.ended_at) : "—"}
+              </span>
+            </div>
+            <div className="flex items-center border-b border-r border-border px-2.5">
+              <StatusBadge status={run.status === "active" ? "pending" : run.status === "failed" ? "failed" : "completed"} />
+            </div>
+            <div className="flex items-center border-b border-border px-2.5">
+              {integ.state === "intact" ? (
+                <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-verified">
+                  <ShieldCheck size={13} weight="fill" /> {integ.total} verified
+                </span>
+              ) : (
+                <span className={cn("inline-flex items-center gap-1 text-[11.5px] text-muted")}>
+                  <CircleNotch size={12} className="animate-spin" /> verifying
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function RunsShowcase({ landing = false }: { landing?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
-  // Each phase verifies one more run, top to bottom, then holds and loops. One
-  // phase per row (phase > idx resolves that run) plus a final hold.
   const phase = useLoopedPhases(inView, [700, 500, 500, 500, 500, 500, 500, 500, 2400], reduce);
-  const runs = useMemo(buildRuns, []);
+  const allRuns = useMemo(buildRuns, []);
+  const runs = landing ? allRuns.slice(0, 4) : allRuns;
 
   // Map every event id to its run's display index, so integrityOf can resolve a
   // run's events to verified once the clock has reached that row.
@@ -118,18 +171,32 @@ export function RunsShowcase() {
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame>
-        <div className="flex h-12 items-center gap-2 border-b border-border bg-surface px-4">
+      <ShowcaseFrame landing={landing}>
+        <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <Path size={15} className="text-muted" />
           <span className="text-[13px] font-medium text-foreground">Runs</span>
           <div className="ml-1 flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
-            <span className="h-full rounded-[4px] bg-accent/[0.1] px-2.5 text-[12px] font-medium leading-[22px] text-accent">All</span>
+            <span
+              className={
+                landing
+                  ? "h-full rounded-[4px] bg-foreground/[0.06] px-2.5 text-[12px] font-medium leading-[22px] text-foreground"
+                  : "h-full rounded-[4px] bg-accent/[0.1] px-2.5 text-[12px] font-medium leading-[22px] text-accent"
+              }
+            >
+              All
+            </span>
             <span className="px-2.5 text-[12px] leading-[22px] text-muted">Active</span>
-            <span className="hidden px-2.5 text-[12px] leading-[22px] text-muted sm:inline">Completed</span>
+            {!landing && (
+              <span className="hidden px-2.5 text-[12px] leading-[22px] text-muted sm:inline">Completed</span>
+            )}
           </div>
         </div>
 
-        <RunsList runs={runs} integrityOf={integrityOf} loading={false} onOpen={noop} />
+        {landing ? (
+          <LandingRunRows runs={runs} integrityOf={integrityOf} />
+        ) : (
+          <RunsList runs={runs} integrityOf={integrityOf} loading={false} onOpen={noop} />
+        )}
 
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
           <span className="tabular-nums">{runs.length} runs</span>

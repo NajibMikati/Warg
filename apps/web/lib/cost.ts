@@ -139,6 +139,16 @@ export function fmtUsd(n: number): string {
   return `$${n.toFixed(6)}`;
 }
 
+/** Axis-tick USD — a tick is a landmark, not a reading, so it gets at most two
+ *  significant decimals: $12, $1.20, $0.80, $0.005. (fmtUsd's 4–6 decimals are
+ *  for per-call amounts where the tail digits ARE the signal.) */
+export function fmtUsdAxis(n: number): string {
+  if (n === 0) return "$0";
+  if (n >= 100) return `$${Math.round(n)}`;
+  if (n >= 0.01) return `$${n.toFixed(2)}`;
+  return `$${n.toFixed(3)}`;
+}
+
 /** Compact token count: 942, 1.2k, 3.4M. */
 export function fmtTokens(n: number): string {
   if (n < 1000) return String(n);

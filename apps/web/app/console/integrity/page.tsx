@@ -26,6 +26,7 @@ import { SectionLabel } from "@/components/ui/typography";
 import { StatusGlyph } from "@/components/console/status-glyph";
 import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
+import { useListNav } from "@/components/console/use-list-nav";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
 import { ExportSheet } from "../export-sheet";
 import { CodeBlock, fmtCheckpointTime } from "./integrity-bits";
@@ -38,6 +39,18 @@ import {
 
 function rowDomId(id: string): string {
   return `checkpoint-row-${id}`;
+}
+
+/** When the 6-hour schedule owes the next checkpoint, from the newest one:
+ *  "in ~4h" / "in ~20m" / "overdue" — the is-the-schedule-alive read. */
+function nextDue(cps: VerifiableCheckpoint[]): string | null {
+  if (cps.length === 0) return null;
+  const newest = Math.max(...cps.map((c) => new Date(c.created_at).getTime()));
+  if (!Number.isFinite(newest)) return null;
+  const ms = newest + 6 * 60 * 60_000 - Date.now();
+  if (ms <= 0) return "overdue";
+  const m = Math.round(ms / 60_000);
+  return m < 60 ? `in ~${m}m` : `in ~${Math.round(m / 60)}h`;
 }
 
 /** A human span over the checkpoint set, e.g. "Jun 1 – Jun 29". */
@@ -139,6 +152,18 @@ function CheckpointsInner() {
     [checkpoints, selectedId],
   );
 
+  // The shared keyboard-triage gesture over the checkpoint list.
+  useListNav({
+    ids: useMemo(() => (checkpoints ?? []).map((c) => c.id), [checkpoints]),
+    selectedId,
+    onSelect: select,
+    onClear: useCallback(() => {
+      const p = new URLSearchParams(sp?.toString() ?? "");
+      p.delete("checkpoint");
+      router.replace(`${pathname}${p.toString() ? `?${p.toString()}` : ""}`, { scroll: false });
+    }, [sp, router, pathname]),
+  });
+
   // Scroll a returning selection into view.
   useEffect(() => {
     if (!selectedId || checkpoints === null) return;
@@ -168,6 +193,9 @@ function CheckpointsInner() {
         {checkpoints && (
           <span className="text-[12px] tabular-nums text-muted">
             {checkpoints.length} checkpoint{checkpoints.length === 1 ? "" : "s"}
+            {nextDue(checkpoints) && (
+              <span className="text-faint"> · next {nextDue(checkpoints)}</span>
+            )}
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
@@ -185,7 +213,7 @@ function CheckpointsInner() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="w-full max-w-[960px] px-8 py-7">
+        <div className="w-full px-8 py-7">
           {/* ── Constants, stated ONCE (the signing key + the anchoring method) ── */}
           <section className="flex flex-col gap-2.5">
             <SectionLabel>Signing key</SectionLabel>

@@ -197,17 +197,21 @@ export function ShowcaseFrame({
   children,
   className,
   lift: _lift = false,
+  landing = false,
 }: {
   children: React.ReactNode;
   className?: string;
   /** Kept for call-site compatibility; hero frames use the same hairline border. */
   lift?: boolean;
+  /** Inside LandingDemoCard on a colour plate: no outer frame chrome. */
+  landing?: boolean;
 }) {
   return (
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none relative select-none overflow-hidden rounded-xl border border-border bg-card",
+        "pointer-events-none relative select-none overflow-hidden bg-card",
+        landing ? "rounded-none border-0" : "rounded-xl border border-border",
         className,
       )}
     >
@@ -234,7 +238,7 @@ export function ShowcaseFrame({
  * `settleMs` passes - used to flip an integrity badge checking → verified, a
  * color/icon swap with no size change) and the row's 1-based `index`.
  */
-const CONVEYOR_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const CONVEYOR_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 export function StreamConveyor<T>({
   seed,

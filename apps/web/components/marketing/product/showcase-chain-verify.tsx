@@ -26,7 +26,7 @@ const BREAK_AT = 2;
 
 type State = "checking" | "verified" | "tampered" | "broken";
 
-export function ChainVerifyShowcase({ lift = false }: { lift?: boolean }) {
+export function ChainVerifyShowcase({ lift = false, landing = false }: { lift?: boolean; landing?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
   // reveal rows 1..5 (phases 1-5), hold all-verified (5), tamper (6), hold.
@@ -44,10 +44,10 @@ export function ChainVerifyShowcase({ lift = false }: { lift?: boolean }) {
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame lift={lift}>
+      <ShowcaseFrame lift={lift} landing={landing}>
         <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-4">
           <span className="text-[13px] font-medium text-foreground">Integrity</span>
-          <span className="ml-auto font-mono text-[11px] text-faint">session sess_billing_1188</span>
+          {!landing && <span className="ml-auto font-mono text-[11px] text-faint">session sess_billing_1188</span>}
         </div>
 
         <div className="bg-background px-4 py-3">
@@ -116,7 +116,7 @@ export function ChainVerifyShowcase({ lift = false }: { lift?: boolean }) {
               <ShieldCheck size={14} /> Verifying…
             </span>
           )}
-          <span className="ml-auto font-mono text-[11px] text-faint">recomputed · /api/verify</span>
+          {!landing && <span className="ml-auto font-mono text-[11px] text-faint">recomputed · /api/verify</span>}
         </div>
       </ShowcaseFrame>
     </div>

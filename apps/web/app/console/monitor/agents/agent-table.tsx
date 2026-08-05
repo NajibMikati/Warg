@@ -93,27 +93,29 @@ export function StatusCounts({ a }: { a: AgentRow }) {
   );
 }
 
-/* High-contrast verified roll-up. Full contrast, never faded. */
+/* Integrity roll-up as dot + text (PRIMITIVES: status is never a filled block).
+ * Weight + the status hue carry the verdict; the tampered count keeps semibold
+ * presence without a chip. */
 export function IntegrityRollup({ integrity }: { integrity: AgentRow["integrity"] }) {
   if (integrity.state === "checking") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted">
-        <span className="h-1.5 w-1.5 rounded-full bg-pending" />
+      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-muted">
+        <span className="h-[5px] w-[5px] rounded-full bg-pending" />
         checking…
       </span>
     );
   }
   if (integrity.state === "tampered") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-tampered/40 bg-tampered/10 px-1.5 py-0.5 text-[11px] font-semibold text-tampered">
-        <ShieldWarning size={14} weight="fill" />
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold tabular-nums text-tampered">
+        <ShieldWarning size={13} weight="fill" />
         {integrity.tampered} tampered
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-verified/30 bg-verified/10 px-1.5 py-0.5 text-[11px] font-semibold text-verified">
-      <ShieldCheck size={14} weight="fill" />
+    <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-verified">
+      <ShieldCheck size={13} weight="fill" />
       All verified
     </span>
   );

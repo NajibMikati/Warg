@@ -9,7 +9,7 @@
  */
 
 import { MagnifyingGlass, ArrowsClockwise, DownloadSimple, ShieldCheck } from "@phosphor-icons/react";
-import { EVENTS_GRID, EventsHeader, EventCells } from "@/app/console/events-table";
+import { EVENTS_GRID, EventsHeader, EventCells, eventCell } from "@/app/console/events-table";
 import type { AgentEvent } from "@/app/console/types";
 import type { Status } from "@/components/badges";
 import { SHOWCASE_NOW, ShowcaseFrame, ShowcaseScroll, StreamConveyor, useInViewOnce, useReduce } from "./primitives";
@@ -38,6 +38,41 @@ const POOL: Spec[] = [
 ];
 
 const VISIBLE = 8;
+const VISIBLE_LANDING = 6;
+
+/* Landing: the SAME console cells (eventCell renderers, same formatters and
+ * badges) on a narrower column set, so the table fits a constrained demo frame
+ * without cropping the verified column. */
+const LANDING_GRID = "grid grid-cols-[32px_150px_130px_minmax(0,1fr)_116px]";
+const LANDING_COLS = ["timestamp", "agent_id", "summary", "verified"] as const;
+
+function LandingHeader() {
+  return (
+    <div className={`${LANDING_GRID} h-9 bg-surface`}>
+      <div className="border-b border-r border-border" />
+      {LANDING_COLS.map((k) => (
+        <div key={k} className="flex items-center border-b border-r border-border px-2.5 last:border-r-0">
+          <span className="truncate font-mono text-[12px] font-medium text-foreground">{k}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LandingCells({ e, integrity, index }: { e: AgentEvent; integrity: boolean | null; index: number }) {
+  return (
+    <>
+      <div className="flex items-center justify-center border-b border-r border-border text-[11px] tabular-nums text-faint">
+        {index}
+      </div>
+      {LANDING_COLS.map((k) => (
+        <div key={k} className="flex items-center overflow-hidden border-b border-r border-border px-2.5 last:border-r-0">
+          {eventCell(e, k, integrity)}
+        </div>
+      ))}
+    </>
+  );
+}
 
 function makeEvent(spec: Spec, n: number, tsMs: number): AgentEvent {
   return {
@@ -65,51 +100,91 @@ const SEED: AgentEvent[] = Array.from({ length: VISIBLE }, (_, i) =>
   makeEvent(POOL[i % POOL.length]!, i, SHOWCASE_NOW - (7 + i * 11) * 1000),
 );
 
-export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
+export function ActivityShowcase({ lift = false, landing = false }: { lift?: boolean; landing?: boolean }) {
   const reduce = useReduce();
   const { ref, inView } = useInViewOnce<HTMLDivElement>();
+  const visible = landing ? VISIBLE_LANDING : VISIBLE;
 
   return (
     <div ref={ref}>
-      <ShowcaseFrame lift={lift}>
+      <ShowcaseFrame lift={lift} landing={landing}>
         {/* Toolbar */}
-        <div className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3">
+        <div className="flex h-11 items-center gap-2 border-b border-border bg-surface px-3">
           <div className="flex h-[26px] items-center rounded-md border border-border bg-card p-0.5">
-            <span className="h-full rounded-[4px] bg-accent/[0.1] px-2.5 text-[12px] font-medium leading-[22px] text-accent">All events</span>
+            <span
+              className={
+                landing
+                  ? "h-full rounded-[4px] bg-foreground/[0.06] px-2.5 text-[12px] font-medium leading-[22px] text-foreground"
+                  : "h-full rounded-[4px] bg-accent/[0.1] px-2.5 text-[12px] font-medium leading-[22px] text-accent"
+              }
+            >
+              All events
+            </span>
             <span className="px-2.5 text-[12px] leading-[22px] text-muted">By run</span>
           </div>
-          <span className="h-4 w-px bg-border" />
-          <div className="relative hidden min-w-[180px] max-w-[300px] flex-1 items-center sm:flex">
-            <MagnifyingGlass size={13} className="absolute left-2.5 text-muted" />
-            <div className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-2 text-[12.5px] leading-[24px] text-faint">Search agent, action, authority…</div>
-          </div>
-          <span className="ml-auto inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted">
-            <DownloadSimple size={13} /> Export
-          </span>
-          <span className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted">
-            <ArrowsClockwise size={14} />
-          </span>
+          {!landing && (
+            <>
+              <span className="h-4 w-px bg-border" />
+              <div className="relative hidden min-w-[180px] max-w-[300px] flex-1 items-center sm:flex">
+                <MagnifyingGlass size={13} className="absolute left-2.5 text-muted" />
+                <div className="h-[26px] w-full rounded-md border border-border bg-card pl-8 pr-2 text-[12.5px] leading-[24px] text-faint">Search agent, action, authority…</div>
+              </div>
+              <span className="ml-auto inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[12px] text-muted">
+                <DownloadSimple size={13} /> Export
+              </span>
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-md border border-border bg-card text-muted">
+                <ArrowsClockwise size={14} />
+              </span>
+            </>
+          )}
         </div>
 
         {/* Grid body, the REAL events table. Rows stream in via a transform-only
-         * conveyor inside a fixed-height clip, so the feed never changes size. */}
-        <ShowcaseScroll minWidth="960px">
+         * conveyor inside a fixed-height clip, so the feed never changes size.
+         * Landing uses the same cells on a narrower column set so nothing crops. */}
+        {landing ? (
           <div>
-            <EventsHeader />
+            <LandingHeader />
             <StreamConveyor
-              seed={SEED}
+              seed={SEED.slice(0, visible)}
               produce={(n) => makeEvent(POOL[n % POOL.length]!, n, Date.now())}
               idOf={(e) => e.id}
-              visible={VISIBLE}
+              visible={visible}
               active={inView && !reduce}
+              intervalMs={2400}
+              slideMs={520}
               renderRow={(e, { settled, index }) => (
-                <div className={`${EVENTS_GRID} h-10`}>
-                  <EventCells e={e} integrity={settled ? true : null} index={index} />
+                <div
+                  className={`${LANDING_GRID} h-10 transition-[background-color] duration-500 ease-out ${!settled ? "bg-verified/[0.06]" : ""}`}
+                >
+                  <LandingCells e={e} integrity={settled ? true : null} index={index} />
                 </div>
               )}
             />
           </div>
-        </ShowcaseScroll>
+        ) : (
+          <ShowcaseScroll minWidth="960px">
+            <div>
+              <EventsHeader />
+              <StreamConveyor
+                seed={SEED.slice(0, visible)}
+                produce={(n) => makeEvent(POOL[n % POOL.length]!, n, Date.now())}
+                idOf={(e) => e.id}
+                visible={visible}
+                active={inView && !reduce}
+                intervalMs={1800}
+                slideMs={460}
+                renderRow={(e, { settled, index }) => (
+                  <div
+                    className={`${EVENTS_GRID} h-10 transition-[background-color] duration-500 ease-out ${!settled ? "bg-verified/[0.06]" : ""}`}
+                  >
+                    <EventCells e={e} integrity={settled ? true : null} index={index} />
+                  </div>
+                )}
+              />
+            </div>
+          </ShowcaseScroll>
+        )}
 
         {/* Footer status bar */}
         <div className="flex h-9 items-center justify-between border-t border-border bg-surface px-3 text-[12px] text-muted">
@@ -118,14 +193,18 @@ export function ActivityShowcase({ lift = false }: { lift?: boolean }) {
               <span className="h-1.5 w-1.5 rounded-full bg-verified" />
               Live
             </span>
+            {!landing && (
+              <>
+                <span className="text-border-strong">·</span>
+                <span className="hidden font-mono text-[11px] text-faint sm:inline">public.events</span>
+              </>
+            )}
             <span className="text-border-strong">·</span>
-            <span className="hidden font-mono text-[11px] text-faint sm:inline">public.events</span>
-            <span className="hidden text-border-strong sm:inline">·</span>
             <span className="tabular-nums">4,471 events</span>
           </div>
           <span className="inline-flex items-center gap-1.5 font-medium text-verified">
             <ShieldCheck size={14} weight="fill" />
-            All events verified
+            {landing ? "Verified" : "All events verified"}
           </span>
         </div>
       </ShowcaseFrame>

@@ -20,6 +20,8 @@ export interface ActivitySummary {
   count: number;
   counts: Record<string, number>;
   span: string;
+  /** The rule with the most firings — which guardrail is doing the work. */
+  topRule: { label: string; count: number } | null;
 }
 
 /* The selected-firing detail panel. */
@@ -94,6 +96,14 @@ export function ActivityIdleRail({ summary }: { summary: ActivitySummary }) {
             ))}
             <Fact label="Span" value={summary.span} />
           </dl>
+        )}
+
+        {/* Which guardrail does the work — a single fact, not a chart. */}
+        {summary.topRule && summary.count > summary.topRule.count && (
+          <p className="text-[12.5px] leading-relaxed text-secondary">
+            <span className="font-medium text-foreground">{summary.topRule.label}</span> caught{" "}
+            {summary.topRule.count} of {summary.count} — your busiest rule.
+          </p>
         )}
 
         <p className="text-[12px] leading-relaxed text-muted">Select a firing to inspect it.</p>

@@ -9,26 +9,35 @@
  * status colors are vivid and identical across themes. Text uses FOUR grey levels.
  */
 :root {
+  /* Font tokens — the `geist` package's .variable classes (on <html>) define
+   * --font-geist-sans/--font-geist-mono; bridge them onto the app's tokens so
+   * every font-family reference keeps using --font-sans/--font-mono. */
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
   /* Surfaces — see DESIGN.md §2. Card (#FFFFFF) on base (#FCFCFD) = elevation
    * without shadows. Chrome uses bg-subtle; inputs/wells use bg-inset.
    * Tailwind mapping: bg-base→bg-background, bg-surface→bg-card,
    * bg-subtle→bg-surface, bg-inset→bg-inset. */
-  --background: 252 252 253; /* #FCFCFD bg-base */
-  --surface: 247 248 249; /* #F7F8F9 bg-subtle (chrome) */
+  /* FRESH neutrals (rev. Jul 2026 — the warm/beige ladder is retired). Clean,
+   * faintly cool near-whites (the Linear register): the chrome is a soft cool
+   * grey, the canvas is crisp near-white, cards are pure white. Same luminance
+   * ladder, so every elevation relationship holds. */
+  --background: 251 251 252; /* #FBFBFC bg-base (the canvas panel) */
+  --surface: 242 243 245; /* #F2F3F5 bg-subtle (chrome: rail, top bar, panes) */
   --card: 255 255 255; /* #FFFFFF bg-surface (raised) */
-  --inset: 240 241 243; /* #F0F1F3 bg-inset */
+  --inset: 238 239 242; /* #EEEFF2 bg-inset */
   /* App shell ground — the recessed tier the floating content canvas + rail sit on;
-   * shows in the gutter between/around the rounded panels. Deeper than chrome so the
-   * panels read as distinct floating surfaces (LAYOUT.md §1.2/§1.3). */
-  --shell-ground: 235 237 240; /* #EBEDF0 */
-  --border: 232 233 236; /* #E8E9EC */
-  --border-strong: 215 224 227; /* #D7E0E3 */
+   * shows in the gutter between/around the rounded panels. */
+  --shell-ground: 238 239 242; /* #EEEFF2 */
+  --border: 230 232 235; /* #E6E8EB */
+  --border-strong: 213 216 221; /* #D5D8DD */
 
-  /* Text — FOUR explicit emphasis tiers (use all of them). */
-  --foreground: 22 24 29; /* #16181D text-primary */
-  --secondary-foreground: 73 79 89; /* #494F59 text-secondary */
-  --muted-foreground: 138 144 154; /* #8A909A text-muted */
-  --faint-foreground: 180 185 194; /* #B4B9C2 text-faint */
+  /* Text — FOUR explicit emphasis tiers (use all of them), cool graphite. */
+  --foreground: 22 24 27; /* #16181B text-primary */
+  --secondary-foreground: 74 78 85; /* #4A4E55 text-secondary */
+  --muted-foreground: 133 139 148; /* #858B94 text-muted */
+  --faint-foreground: 179 184 192; /* #B3B8C0 text-faint */
 
   /* Accent — the ONE accent (indigo). active-nav / primary / focus / link only. */
   --accent: 91 91 214; /* #5B5BD6 */
@@ -56,15 +65,32 @@
    * concentric. frame = the floating content panel; surface = genuine containers
    * (panel, menu, modal, code chip); control = buttons/inputs/segmented/row wash;
    * full = circles only. Exposed as rounded-frame/surface/control in Tailwind. */
-  --radius-frame: 12px;
-  --radius-surface: 10px;
-  --radius-control: 6px;
+  /* Rev. Jul 2026: the whole scale rounded UP one notch (the references — Attio,
+   * Conduit, Ace — all sit visibly rounder than the old 12/10/6). */
+  --radius-frame: 14px;
+  --radius-surface: 12px;
+  --radius-control: 8px;
   --radius-full: 9999px;
 
   /* Motion curves. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Landing plates — flat colour fields the marketing demos float on. The grey
+   * is the default; the tints are soft pastels (family.co-style) that pair with
+   * a matching deep ink for eyebrows / step numbers. Marketing-only tokens. */
+  --plate: #ebedf0;
+  --plate-indigo: #e9eafc;
+  --plate-mint: #e2f3e8;
+  --plate-amber: #faeedb;
+  --plate-sky: #e2eefa;
+  --plate-rose: #fbe9ec;
+  --ink-indigo: #5b5bd6;
+  --ink-mint: #228850;
+  --ink-amber: #b06f16;
+  --ink-sky: #2472b8;
+  --ink-rose: #c4485c;
 }
 
 .dark {
@@ -96,6 +122,18 @@
   --failed: 218 56 56; /* #DA3838 */
 
   --skeleton: 255 255 255;
+
+  --plate: #353940;
+  --plate-indigo: #2e3050;
+  --plate-mint: #263c30;
+  --plate-amber: #403522;
+  --plate-sky: #253647;
+  --plate-rose: #432b31;
+  --ink-indigo: #9b9bee;
+  --ink-mint: #58c389;
+  --ink-amber: #d99a3d;
+  --ink-sky: #62a5e0;
+  --ink-rose: #e07f91;
 }
 
 * {
@@ -111,9 +149,10 @@ body {
 }
 
 /*
- * Tuned Inter — feature settings + tabular numerals + a hair of negative tracking
- * so digits align (no jitter on live updates) and the type reads like Linear, not
- * generic Inter. tabular-nums is applied app-wide here so every number lines up.
+ * Geist Sans — drawn for UI, so no alternate-glyph features needed (the cv…
+ * sets were Inter compensations). Tabular numerals app-wide so digits align
+ * (no jitter on live updates); a whisper of negative tracking keeps the
+ * grotesque feel at console sizes without crowding.
  */
 body {
   background: rgb(var(--background));
@@ -121,8 +160,7 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.5;
-  letter-spacing: -0.006em;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: -0.004em;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -132,6 +170,20 @@ body {
 .font-mono {
   font-variant-numeric: tabular-nums;
   font-feature-settings: normal;
+}
+
+/*
+ * Text wrapping (typeset): headings balance across lines (no one-word widows on
+ * a second line), running copy avoids orphans. Both no-ops where unsupported.
+ */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
 }
 
 ::selection {
@@ -287,6 +339,65 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ui-settle {
     animation: ui-fade-in 160ms ease both;
+  }
+}
+
+/*
+ * ── Discrete-property motion (the modern layer) ─────────────────────────────
+ * Two idioms, both pure CSS, no JS:
+ *
+ * .ui-enter — for elements that MOUNT (conditional render, popover content,
+ *   a queue section appearing when data arrives). @starting-style gives the
+ *   browser a "from" state for the first style pass after insertion, so the
+ *   element fades + rises in instead of popping. No keyframes, no re-render.
+ *   (Not .ui-reveal — that name is taken by the grid-rows expand/collapse.)
+ *
+ * .rail-reveal — for elements that flip display:none ↔ flex at a BREAKPOINT
+ *   (the right rail below lg). `transition-behavior: allow-discrete` lets
+ *   `display` participate in the transition (it flips at the 50% mark on the
+ *   way out, immediately on the way in), and @starting-style supplies the
+ *   entry opacity — so resizing the window fades the rail instead of snapping
+ *   it. This is the doctrine for EVERY responsive show/hide from now on.
+ */
+.ui-enter {
+  transition:
+    opacity 180ms var(--ease-out),
+    translate 180ms var(--ease-out);
+}
+@starting-style {
+  .ui-enter {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.rail-reveal {
+  display: none;
+  opacity: 0;
+  translate: 6px 0;
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out),
+    display 200ms allow-discrete;
+}
+@media (min-width: 1024px) {
+  .rail-reveal {
+    display: flex;
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    .rail-reveal {
+      opacity: 0;
+      translate: 6px 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-enter,
+  .rail-reveal {
+    transition: none;
+    translate: 0 0;
   }
 }
 
@@ -653,6 +764,76 @@ body {
 .warg-reveal[data-shown="true"] {
   opacity: 1;
   transform: none;
+}
+
+/* ── Hero action pills ─────────────────────────────────────────────────────
+ * The floating "agents act in the real world" pills. Three layers per pill so
+ * the transforms never fight:
+ *   outer  .warg-pill-in    — one-time staggered entrance (opacity + rise;
+ *                             NO filter here so depth blur can persist below)
+ *   middle .warg-pill-float — continuous, gentle vertical drift (alternate
+ *                             loop, per-pill duration/delay via CSS vars)
+ *   inner  the pill itself  — static rotation + depth blur/opacity/scale
+ * All transform/opacity, all CSS (off the main thread). Reduced motion keeps
+ * the fade-in and kills the drift.
+ */
+.warg-pill-in {
+  opacity: 0;
+  animation: warg-pill-in 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--pill-delay, 0ms);
+}
+@keyframes warg-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  /* Slight overshoot: the pill pops past full size and settles (family.co). */
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.warg-pill-float {
+  animation: warg-pill-float var(--float-dur, 7s) ease-in-out
+    var(--float-delay, 0ms) infinite alternate;
+  will-change: transform;
+}
+@keyframes warg-pill-float {
+  from {
+    transform: translate(calc(var(--float-x, 0px) * -1), -6px);
+  }
+  to {
+    transform: translate(var(--float-x, 0px), 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .warg-pill-in {
+    animation: warg-hero-fade 360ms ease both;
+    animation-delay: var(--pill-delay, 0ms);
+  }
+  .warg-pill-float {
+    animation: none;
+  }
+}
+
+/* Blinking caret for the landing typewriter demos. */
+.warg-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 0.95em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: warg-caret-blink 1s step-end infinite;
+}
+@keyframes warg-caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 /* Logo marquee — continuous linear loop; the track holds the set twice, so a

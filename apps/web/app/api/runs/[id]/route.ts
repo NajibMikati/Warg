@@ -54,7 +54,13 @@ export async function GET(
         limit: SESSION_CAP,
         offset: 0,
       });
-      events = orderByChain(res.events.filter((e) => !e.session_id?.trim()));
+      // query() returns newest-first; flip to chronological first so the
+      // orderByChain fallback never hands verifyChain a reversed chain.
+      events = orderByChain(
+        res.events
+          .filter((e) => !e.session_id?.trim())
+          .sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
+      );
     } else {
       const res = await store.query({
         account_id: accountId,
@@ -62,7 +68,9 @@ export async function GET(
         limit: SESSION_CAP,
         offset: 0,
       });
-      events = orderByChain(res.events);
+      events = orderByChain(
+        [...res.events].sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
+      );
       intent = await store.getSessionIntent(accountId, id).catch(() => null);
     }
 

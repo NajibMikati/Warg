@@ -15,7 +15,8 @@
  */
 
 import Link from "next/link";
-import { ArrowRight, ShieldWarning } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import { ArrowRight, Copy, ShieldWarning } from "@phosphor-icons/react";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { InfoHint } from "@/components/console/info-hint";
 import { Button } from "@/components/ui/button";
@@ -91,10 +92,22 @@ export function ActivityRail({
         {cost && <Fact label="Cost" value={`${fmtUsd(cost.costUsd)} · ${fmtTokens(cost.totalTokens)} tok`} />}
       </dl>
 
-      {/* The hash chain made visible — machine values, so mono. */}
+      {/* The hash chain made visible — machine values, so mono. The raw receipt
+          is one click away (developer-first: no digging through API calls). */}
       <dl className="flex flex-col gap-2 border-t border-border px-4 py-3.5">
         <HashFact label="hash" value={event.hash} />
         <HashFact label="prev_hash" value={event.prev_hash} />
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(JSON.stringify(event, null, 2)).then(() => {
+              toast("Copied", { description: "The full event record, as JSON." });
+            });
+          }}
+          className="ui-tap mt-1 inline-flex w-fit items-center gap-1.5 rounded-control text-[12px] text-muted outline-none [@media(hover:hover)and(pointer:fine)]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <Copy size={12} /> Copy event JSON
+        </button>
       </dl>
 
       {event.reasoning?.trim() && (

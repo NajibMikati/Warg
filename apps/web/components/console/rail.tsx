@@ -10,10 +10,9 @@
  * renders <RailSlot/> once; the 280px track exists ONLY when a page provides content —
  * absent → content reclaims the full width, no dead column, no hardcoded "rail screens" list.
  *
- * When present: a 280px fixed-width WHITE panel that floats beside the canvas on the grey
- * ground — its own rounded-frame corners, hairline border + faint resting shadow, separated
- * from the canvas by the shell's gap (the second tier-3 panel, peer to the content). Below
- * 1024px it becomes a right drawer (DESIGN §8) while the master content stays.
+ * When present: a 300px fixed-width pane that joins the canvas with a hairline border-l
+ * (workbench shell — one continuous surface, no floats). Below 1024px it becomes a right
+ * drawer (DESIGN §8) while the master content stays.
  */
 
 import {
@@ -119,9 +118,12 @@ export function RailSlot() {
 
   return (
     <>
-      {/* Desktop fixed track — a white panel that floats on the grey ground beside the
-          canvas: rounded-frame, hairline border, faint resting shadow (matches <main>). */}
-      <aside className="hidden w-[280px] shrink-0 flex-col overflow-y-auto rounded-frame border border-border bg-background shadow-[0_2px_10px_-4px_rgb(0_0_0_/_0.08),0_1px_3px_-1px_rgb(0_0_0_/_0.04)] lg:flex">
+      {/* Desktop fixed track — a PANE in the continuous surface (workbench shell):
+          it joins the canvas with a hairline border-l, no float/shadow/rounding.
+          .rail-reveal replaces `hidden lg:flex`: same breakpoint behavior, but the
+          display flip transitions (allow-discrete + @starting-style) so resizing the
+          window FADES the rail in/out instead of popping it. Pure CSS, no JS. */}
+      <aside className="rail-reveal w-[300px] shrink-0 flex-col overflow-y-auto border-l border-border bg-background">
         {content}
       </aside>
 

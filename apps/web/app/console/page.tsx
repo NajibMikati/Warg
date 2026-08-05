@@ -1,40 +1,65 @@
 "use client";
 
 /*
- * OVERVIEW. The console home (default landing): status-first, dense, grounded,
- * all on the page ground (no boxed cards). Identity row, then the KPI status
- * strip, the activity chart, the action/outcome mix, recent activity, and a
- * get-connected block until the workspace has agents.
+ * HOME — the record-home register (LAYOUT.md §12, from the Attio/Conduit refs).
  *
- * All data is read-only via existing APIs (/api/agents, /api/events, /api/approvals,
- * /api/costs)
- * and recomputed/aggregated client-side; integrity is never trusted from a flag.
- * Live via Supabase Realtime with a slow poll fallback. Skeletons, not spinners.
+ * The page is a stack of CARDS on the canvas, reading top to bottom:
+ *
+ *   HIGHLIGHTS  four metric cards — Events today / Needs review / Spend 30d /
+ *               Verified — big number, quiet label, icon top-right, whole card
+ *               deep-links. The one-glance answer to "is everything fine?".
+ *   METRICS     two chart cards side by side: Activity (bar) + Spend (line),
+ *               each with a headline stat and its window named in the header.
+ *   DECISIONS   the act-from-home queue as a card (only when something is held).
+ *   BELOW       the live stream card (with the outcome strip in its header)
+ *               beside the agents card (monogram rows + top actions).
+ *
+ * All data is read-only via existing APIs (/api/agents, /api/events,
+ * /api/approvals, /api/costs), aggregated client-side; integrity is never
+ * trusted from a flag. Live via Supabase Realtime with a slow poll fallback.
+ * Skeletons, not spinners. Empty workspaces get the connect hero instead.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Pulse, ArrowUpRight, Plug, BookOpen, Check, X } from "@phosphor-icons/react";
+import { toast } from "sonner";
+import NumberFlow from "@number-flow/react";
+import {
+  Pulse,
+  ArrowUpRight,
+  ArrowRight,
+  Check,
+  X,
+  Tray,
+  Coins,
+  SealCheck,
+  Plugs,
+  BracketsCurly,
+  Globe,
+} from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageTitle, SectionLabel } from "@/components/ui/typography";
+import { PageTitle } from "@/components/ui/typography";
 import { type Status } from "@/components/badges";
 import { PillLabel } from "@/components/console/pill";
-import { ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { Tag } from "@/components/console/tag";
+import { StatusGlyph } from "@/components/console/status-glyph";
 import { Button } from "@/components/ui/button";
 import { TermTooltip } from "@/components/console/info-hint";
+import { BarTrendChart, TrendChart, type ChartPoint } from "@/components/console/chart";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { fmtTime, summarize } from "@/lib/event-format";
+import { fmtUsdAxis } from "@/lib/cost";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
-import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import type { AgentEvent } from "./types";
 import { ruleLead, ageSince, type Approval } from "./monitor/approvals/approval-card";
 
 const POLL_MS = 8000;
-const RECENT_LIMIT = 8;
-// A bounded recent window powers the activity chart + the action/outcome mix.
+const STREAM_LIMIT = 10;
+// A bounded recent window powers the activity chart, outcome strip, top actions.
 const WINDOW_LIMIT = 500;
-const ACTIVITY_BUCKETS = 28;
+const ACTIVITY_BUCKETS = 24;
+const ROSTER_LIMIT = 5;
 
 interface AgentRow {
   agent_id: string;
@@ -56,12 +81,18 @@ interface Metrics {
   modelCalls: number;
 }
 
+interface CostPoint {
+  t: string;
+  costUsd: number;
+  calls: number;
+}
+
 export default function OverviewPage() {
-  const { workspace } = useWorkspace();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [agents, setAgents] = useState<AgentRow[]>([]);
   const [held, setHeld] = useState<Approval[]>([]);
-  const [recent, setRecent] = useState<AgentEvent[] | null>(null);
   const [recentWindow, setRecentWindow] = useState<AgentEvent[] | null>(null);
+  const [costSeries, setCostSeries] = useState<CostPoint[] | null>(null);
   const [atomicAppend, setAtomicAppend] = useState<true | false | "fallback-enabled" | null>(null);
 
   useEffect(() => {
@@ -97,24 +128,24 @@ export default function OverviewPage() {
       const approvalsData = await approvalsRes.json();
       const costsData = await costsRes.json();
 
-      const agents: AgentRow[] = agentsData.agents ?? [];
+      const agentRows: AgentRow[] = agentsData.agents ?? [];
       const dayAgo = Date.now() - 24 * 60 * 60_000;
 
+      setAgents(agentRows);
       setHeld(approvalsData.approvals ?? []);
       setMetrics({
         eventsToday: todayData.total ?? 0,
-        activeAgents: agents.filter((a) => new Date(a.last_active).getTime() >= dayAgo).length,
-        blocked: agents.reduce((n, a) => n + a.blocked, 0),
+        activeAgents: agentRows.filter((a) => new Date(a.last_active).getTime() >= dayAgo).length,
+        blocked: agentRows.reduce((n, a) => n + a.blocked, 0),
         pending: (approvalsData.approvals ?? []).length,
-        integrityChecked: agents.reduce((n, a) => n + a.integrity.checked, 0),
-        integrityTampered: agents.reduce((n, a) => n + a.integrity.tampered, 0),
-        agentCount: agents.length,
+        integrityChecked: agentRows.reduce((n, a) => n + a.integrity.checked, 0),
+        integrityTampered: agentRows.reduce((n, a) => n + a.integrity.tampered, 0),
+        agentCount: agentRows.length,
         spendUsd: costsData.totals?.costUsd ?? 0,
         modelCalls: costsData.totals?.calls ?? 0,
       });
-      const windowEvents: AgentEvent[] = recentData.events ?? [];
-      setRecentWindow(windowEvents);
-      setRecent(windowEvents.slice(0, RECENT_LIMIT));
+      setRecentWindow(recentData.events ?? []);
+      setCostSeries(costsData.series ?? []);
     } catch {
       /* keep last good state */
     }
@@ -139,7 +170,7 @@ export default function OverviewPage() {
   }, [load]);
 
   const loading = metrics === null;
-  const showGetConnected = !loading && metrics.agentCount === 0;
+  const empty = !loading && metrics.agentCount === 0;
   const tampered = metrics ? metrics.integrityTampered : 0;
 
   // Decide a held action from the home, same endpoint as the Approvals page.
@@ -156,8 +187,20 @@ export default function OverviewPage() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ event_id: item.id, decision, account_id: ACCOUNT }),
         });
-        if (!res.ok) void load();
+        if (!res.ok) {
+          toast.error("Decision didn't save", {
+            description: "The server rejected it — the queue has been resynced.",
+          });
+          void load();
+        } else {
+          toast(decision === "approve" ? "Approved" : "Denied", {
+            description: `${item.action_type} · ${item.agent_id}`,
+          });
+        }
       } catch {
+        toast.error("Decision didn't save", {
+          description: "Network error — the queue has been resynced.",
+        });
         void load();
       } finally {
         setDeciding(null);
@@ -168,109 +211,109 @@ export default function OverviewPage() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar */}
-      <div className="flex h-12 shrink-0 items-center border-b border-border px-8">
-        <span className="text-[13px] font-medium text-foreground">Overview</span>
-      </div>
-
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 px-8 py-7">
-          {/* Identity row */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-2">
+        {empty ? (
+          <ConnectHero />
+        ) : (
+          /* FULL BLEED — the dashboard fits the native screen width (no cap;
+             the user's monitor is the canvas, padding is the only margin). */
+          <div className="w-full px-8 py-7">
+            {/* A greeting, not the workspace name — the name already lives in
+                the top bar's switcher (saying it twice was a bug, not a theme).
+                Below it: ONE plain sentence of health (the single alarm home). */}
+            <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <PageTitle>{workspace.name}</PageTitle>
-              <HealthLine
-                loading={loading}
-                pending={metrics?.pending ?? 0}
-                tampered={tampered}
-              />
+                <PageTitle>{greeting()}</PageTitle>
+                <HealthLine loading={loading} pending={metrics?.pending ?? 0} tampered={tampered} />
             </div>
           </div>
 
-          {/* Status strip: one calm row of metrics on the page ground (no boxed
-              grid). Each metric links into its detail view; numbers stay neutral,
-              color lives only in the leading dot or the small sub-line, never on
-              the value itself. */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-6 px-2 sm:grid-cols-3 lg:grid-cols-6">
-              {/* The health line above is the ONE alarm home; these stay quiet
-                  numbers (a status dot at most) so no alert is voiced twice. */}
-              <Stat
-                label="Pending approvals"
-                term="pending approvals"
-                value={metrics ? fmtInt(metrics.pending) : ""}
-                dotClass={metrics && metrics.pending > 0 ? "bg-pending" : undefined}
-                href="/console/monitor/approvals"
-                loading={loading}
-              />
-              <Stat
-                label="Blocked"
-                term="blocked"
-                value={metrics ? fmtInt(metrics.blocked) : ""}
-                dotClass={metrics && metrics.blocked > 0 ? "bg-blocked" : undefined}
-                href="/console/monitor/events?status=blocked"
-                loading={loading}
-              />
-              <Stat
+            {/* HIGHLIGHTS — the four cards that answer "is everything fine?". */}
+            <CardSectionLabel className="mt-7">Highlights</CardSectionLabel>
+            <div className="mt-2 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <MetricCard
                 label="Events today"
                 term="step"
-                value={metrics ? fmtInt(metrics.eventsToday) : ""}
+                icon={<Pulse size={15} />}
+                value={metrics ? metrics.eventsToday : null}
+                sub={metrics ? `${fmtInt(metrics.activeAgents)} active agents` : undefined}
                 href="/console/monitor/events"
-                loading={loading}
               />
-              <Stat
-                label="Active agents"
-                term="active agents"
-                value={metrics ? fmtInt(metrics.activeAgents) : ""}
-                sub="last 24h"
-                href="/console/monitor/agents"
-                loading={loading}
+              <MetricCard
+                label="Needs review"
+                term="pending approvals"
+                icon={<Tray size={15} />}
+                value={metrics ? metrics.pending : null}
+                sub={metrics ? `${fmtInt(metrics.blocked)} blocked` : undefined}
+                tone={metrics && metrics.pending > 0 ? "pending" : undefined}
+                href="/console/monitor/approvals"
               />
-              <Stat
-                label="Verified"
-                term="verified"
-                value={metrics ? fmtInt(metrics.integrityChecked - metrics.integrityTampered) : ""}
-                dotClass={tampered > 0 ? "bg-tampered" : undefined}
-                sub={metrics ? `of ${fmtInt(metrics.integrityChecked)} checked` : undefined}
-                href={tampered > 0 ? "/console/monitor/events?integrity=tampered" : "/console/monitor/agents"}
-                loading={loading}
-              />
-              <Stat
-                label="Spend"
+              <MetricCard
+                label="Spend · 30d"
                 term="spend"
-                value={metrics ? fmtUsd(metrics.spendUsd) : ""}
+                icon={<Coins size={15} />}
+                value={metrics ? metrics.spendUsd : null}
+                format={{
+                  style: "currency",
+                  currency: "USD",
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }}
                 sub={
-                  metrics
-                    ? metrics.modelCalls > 0
-                      ? `${fmtInt(metrics.modelCalls)} calls · 30d`
-                      : "no spend in 30d"
+                  metrics && metrics.modelCalls > 0
+                    ? `${fmtInt(metrics.modelCalls)} model calls`
                     : undefined
                 }
                 href="/console/monitor/costs"
-                loading={loading}
+              />
+              <MetricCard
+                label="Verified"
+                term="verified"
+                icon={<SealCheck size={15} />}
+                value={metrics ? metrics.integrityChecked - metrics.integrityTampered : null}
+                sub={
+                  metrics
+                    ? tampered > 0
+                      ? `${fmtInt(tampered)} tampered`
+                      : `of ${fmtInt(metrics.integrityChecked)} checked`
+                    : undefined
+                }
+                subTone={tampered > 0 ? "tampered" : undefined}
+                href={
+                  tampered > 0
+                    ? "/console/monitor/events?integrity=tampered"
+                    : "/console/monitor/agents"
+                }
               />
           </div>
 
-          {/* Act from home: the top of the approval queue, decidable inline.
-              Only exists while something actually waits on a human. */}
-          {held.length > 0 && (
-            <DecisionQueue held={held} busyId={deciding} onDecide={decide} />
-          )}
+            {/* METRICS — the two shapes worth a real chart. */}
+            <CardSectionLabel className="mt-8">Metrics</CardSectionLabel>
+            <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <ActivityChartCard events={recentWindow} />
+              <SpendChartCard series={costSeries} totalUsd={metrics?.spendUsd ?? 0} />
+            </div>
 
-          {/* Activity over time: the signature view of the home page. */}
-          <ActivityChart events={recentWindow} />
-
-          {/* Mix breakdowns: what the agents did and how it resolved. */}
-          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
-            <ActionMix events={recentWindow} />
-            <OutcomeMix events={recentWindow} />
+            {/* DECISIONS — inline, only when something is actually held. */}
+            {held.length > 0 && (
+              <div className="ui-enter mt-8">
+                <CardSectionLabel>Needs your decision</CardSectionLabel>
+                <div className="mt-2">
+                  <DecisionQueue held={held} busyId={deciding} onDecide={decide} />
           </div>
+              </div>
+            )}
 
-          {/* Recent activity */}
-          <RecentActivity events={recent} />
-
-          {/* Get connected: only until the workspace has agents. */}
-          {showGetConnected && <GetConnected />}
+            {/* THE FLOOR — live stream beside the agent roster. */}
+            <div className="mt-8 grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+              <StreamCard events={recentWindow} />
+              <div className="flex min-w-0 flex-col gap-3">
+                <AgentsCard agents={agents} loading={loading} />
+                <TopActionsCard events={recentWindow} />
         </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom status bar. No "Live" pill (LAYOUT.md): demonstrate liveness by
@@ -346,23 +389,312 @@ function HealthLine({
   );
 }
 
-const STATUS_PILL: Partial<Record<Status, { label: string; dot: string }>> = {
-  completed: { label: "Completed", dot: "bg-verified" },
-  blocked: { label: "Blocked", dot: "bg-blocked" },
-  pending: { label: "Pending", dot: "bg-pending" },
-  failed: { label: "Failed", dot: "bg-failed" },
-};
+/* ── the card grammar ────────────────────────────────────────────────────────
+ * Everything on Home lives in a bordered card (the record-home register). One
+ * radius, one hairline, no shadows — the border does the grouping work. */
 
-function StatusPill({ status }: { status: Status }) {
-  const m = STATUS_PILL[status];
-  return <PillLabel label={m?.label ?? status} dotClassName={m?.dot ?? "bg-muted"} />;
+function CardSectionLabel({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <h2 className={cn("text-[12px] font-medium text-muted", className)}>{children}</h2>
+  );
 }
 
-/* The act-from-home queue: the first few held actions, decidable inline with the
- * SAME dual-register grammar as the Approvals page — the plain-language
- * consequence leads ("$25,000 is above your $1,000 approval limit."), the
- * machine detail supports quietly in mono beneath. Full context (blast radius,
- * reversibility, trust) stays one click away on the Approvals page. */
+function HomeCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn("min-w-0 rounded-surface border border-border bg-card", className)}>
+      {children}
+    </section>
+  );
+}
+
+/* A card header: label left, quiet meta / view-all right. */
+function CardHeader({
+  label,
+  meta,
+  href,
+  hrefLabel = "View all",
+}: {
+  label: string;
+  meta?: React.ReactNode;
+  href?: string;
+  hrefLabel?: string;
+}) {
+  return (
+    <div className="flex h-10 items-center justify-between gap-3 border-b border-border px-4">
+      <span className="text-[12.5px] font-medium text-foreground">{label}</span>
+      <span className="flex items-center gap-3">
+        {meta}
+        {href && (
+        <Link
+            href={href}
+          className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+            {hrefLabel}
+            <ArrowUpRight size={13} />
+        </Link>
+        )}
+      </span>
+      </div>
+  );
+}
+
+/* ── HIGHLIGHTS · metric cards ───────────────────────────────────────────────
+ * Label + icon up top, one big number, one quiet qualifier. The whole card is
+ * the link; hovering the label teaches the term. Status hue ONLY when the
+ * number itself is a deviation (pending > 0, tampered > 0).
+ *
+ * The number is a NumberFlow: on live updates (poll / realtime) digits roll to
+ * their new value instead of teleporting — motion as state indication (the
+ * Emil test: this animates because the DATA changed, and it's interruptible).
+ * First paint renders instantly (`animated` only after mount). */
+function MetricCard({
+  label,
+  icon,
+  value,
+  format,
+  sub,
+  href,
+  tone,
+  subTone,
+  term,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  value: number | null;
+  /** Intl format for the NumberFlow (e.g. currency). Defaults to integer. */
+  format?: React.ComponentProps<typeof NumberFlow>["format"];
+  sub?: string;
+  href: string;
+  /** Status hue on the big number — only when the NUMBER is the deviation. */
+  tone?: "pending" | "tampered";
+  /** Status hue on the qualifier — when the deviation is the detail (tampered count). */
+  subTone?: "pending" | "tampered";
+  term?: string;
+}) {
+  const labelEl = <span className="text-[12px] text-muted">{label}</span>;
+  return (
+    <Link
+      href={href}
+      className="ui-tap group flex min-w-0 flex-col gap-3 rounded-surface border border-border bg-card p-4 outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <span className="flex items-center justify-between gap-2">
+        {term ? <TermTooltip term={term}>{labelEl}</TermTooltip> : labelEl}
+        <span className="text-faint transition-colors duration-150 group-hover:text-muted">
+          {icon}
+          </span>
+      </span>
+      <span className="flex flex-col gap-0.5">
+        {value === null ? (
+          <Skeleton className="h-7 w-16" />
+        ) : (
+          <NumberFlow
+            value={value}
+            format={format ?? { maximumFractionDigits: 0 }}
+            locales="en-US"
+            className={cn(
+              "text-[22px] font-semibold leading-none tracking-[-0.01em] tabular-nums",
+              tone === "pending" && "text-pending",
+              tone === "tampered" && "text-tampered",
+              !tone && "text-foreground",
+            )}
+          />
+        )}
+        <span
+          className={cn(
+            "h-4 text-[11.5px]",
+            subTone === "tampered" && "font-medium text-tampered",
+            subTone === "pending" && "font-medium text-pending",
+            !subTone && "text-faint",
+          )}
+        >
+          {sub ?? ""}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/* ── METRICS · chart cards ───────────────────────────────────────────────────
+ * The "Growth / Revenue" pair from the reference: a card with the stat headline
+ * in its header and the shape below. Bars for event volume, a line for money. */
+
+function ActivityChartCard({ events }: { events: AgentEvent[] | null }) {
+  const total = events?.length ?? 0;
+  const data = useMemo<ChartPoint[]>(() => {
+    if (!events || events.length === 0) return [];
+    return bucketEvents(events, ACTIVITY_BUCKETS).map((b) => ({
+      t: new Date(b.start).toISOString(),
+      value: b.count,
+    }));
+  }, [events]);
+
+  // The window can span hours or weeks (demo data does both) — pick the axis
+  // format from the actual span so ticks always read as landmarks.
+  const spanMs =
+    data.length > 1 ? new Date(data[data.length - 1].t).getTime() - new Date(data[0].t).getTime() : 0;
+  const fmtX = spanMs > 48 * 3600_000 ? fmtDay : fmtHM;
+
+  return (
+    <HomeCard>
+      {/* Number-led headline (the Insights "3 issues" register): the COUNT is
+          the headline, the unit trails muted. "Activity" as a label would only
+          repeat what "events" already says. */}
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-3.5">
+        <div className="flex items-baseline gap-1.5">
+          {events !== null ? (
+            <NumberFlow
+              value={total}
+              locales="en-US"
+              className="text-[18px] font-semibold leading-none tabular-nums text-foreground"
+            />
+          ) : (
+            <Skeleton className="h-[18px] w-10" />
+          )}
+          <span className="text-[12.5px] text-muted">events</span>
+      </div>
+        <span className="text-[11.5px] text-faint">Recent window</span>
+      </div>
+      <div className="px-2 pb-2 pt-3">
+        {events === null ? (
+          <Skeleton className="mx-2 h-[150px]" />
+        ) : data.length === 0 ? (
+          <div className="grid h-[150px] place-items-center text-[12.5px] text-muted">
+            No activity in the recent window.
+          </div>
+        ) : (
+          <BarTrendChart
+            data={data}
+            height={150}
+            formatX={fmtX}
+            formatValue={(n) => `${fmtInt(n)} events`}
+            formatTick={(n) => fmtInt(n)}
+            ariaLabel="Event volume over the recent window"
+          />
+        )}
+      </div>
+      <OutcomeStrip events={events} />
+    </HomeCard>
+  );
+}
+
+function SpendChartCard({ series, totalUsd }: { series: CostPoint[] | null; totalUsd: number }) {
+  const data = useMemo<ChartPoint[]>(
+    () =>
+      (series ?? []).map((s) => ({
+        t: s.t,
+        value: s.costUsd,
+        meta: [{ label: "calls", value: fmtInt(s.calls) }],
+      })),
+    [series],
+  );
+  const quiet = series !== null && data.every((d) => d.value === 0);
+
+  return (
+    <HomeCard>
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-3.5">
+        <div className="flex items-baseline gap-1.5">
+          {series !== null ? (
+            <NumberFlow
+              value={totalUsd}
+              locales="en-US"
+              format={{
+                style: "currency",
+                currency: "USD",
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }}
+              className="text-[18px] font-semibold leading-none tabular-nums text-foreground"
+            />
+          ) : (
+            <Skeleton className="h-[18px] w-14" />
+          )}
+          <span className="text-[12.5px] text-muted">spend</span>
+      </div>
+        <span className="text-[11.5px] text-faint">Last 30 days</span>
+          </div>
+      <div className="px-2 pb-2 pt-3">
+        {series === null ? (
+          <Skeleton className="mx-2 h-[150px]" />
+        ) : quiet ? (
+          <div className="grid h-[150px] place-items-center text-[12.5px] text-muted">
+            No model spend in the last 30 days.
+          </div>
+        ) : (
+          <TrendChart
+            data={data}
+            variant="line"
+            height={150}
+            formatX={fmtDay}
+            formatValue={fmtUsd}
+            formatTick={fmtUsdAxis}
+            ariaLabel="Model spend over the last 30 days"
+          />
+        )}
+      </div>
+      {/* Keeps the two metric cards the same height (the activity card carries
+          its outcome strip down here). */}
+      <div className="h-[29px] border-t border-border px-4" aria-hidden />
+    </HomeCard>
+  );
+}
+
+const OUTCOME_META: { key: Status; label: string; color: string }[] = [
+  { key: "completed", label: "Completed", color: "bg-verified" },
+  { key: "blocked", label: "Blocked", color: "bg-blocked" },
+  { key: "pending", label: "Pending", color: "bg-pending" },
+  { key: "failed", label: "Failed", color: "bg-failed" },
+];
+
+/* The outcome mix as the activity card's footer: one hairline strip + legend. */
+function OutcomeStrip({ events }: { events: AgentEvent[] | null }) {
+  const counts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const e of events ?? []) m[e.status] = (m[e.status] ?? 0) + 1;
+    return m;
+  }, [events]);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  return (
+    <div className="flex h-[29px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4">
+      {events !== null && total > 0 && (
+        <>
+          <div className="flex h-1.5 min-w-[120px] flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+              {OUTCOME_META.map((o) => {
+                const c = counts[o.key] ?? 0;
+                if (!c) return null;
+                return (
+                  <span key={o.key} className={o.color} style={{ width: `${(c / total) * 100}%` }} />
+                );
+              })}
+            </div>
+          <div className="flex shrink-0 items-center gap-3">
+              {OUTCOME_META.map((o) => {
+                const c = counts[o.key] ?? 0;
+              if (!c) return null;
+                return (
+                <span key={o.key} className="flex items-center gap-1.5 text-[11px] text-muted">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", o.color)} />
+                  {o.label}
+                  <span className="tabular-nums text-secondary">{fmtInt(c)}</span>
+                    </span>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+  );
+}
+
+/* ── DECISIONS · the act-from-home queue ─────────────────────────────────────
+ * Same dual-register grammar as Approvals (plain consequence leads, machine
+ * detail in mono beneath), now a proper card with the count in its header. */
 const QUEUE_LIMIT = 3;
 
 function DecisionQueue({
@@ -377,27 +709,24 @@ function DecisionQueue({
   const shown = held.slice(0, QUEUE_LIMIT);
   const more = held.length - shown.length;
   return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3 px-2">
-        <SectionLabel>Needs your decision</SectionLabel>
-        <Link
-          href="/console/monitor/approvals"
-          className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          {more > 0 ? `View all ${fmtInt(held.length)}` : "Open approvals"}
-          <ArrowUpRight size={14} />
-        </Link>
-      </div>
-      <ListView>
+    <HomeCard>
+      <CardHeader
+        label={`${fmtInt(held.length)} held for review`}
+        href="/console/monitor/approvals"
+        hrefLabel={more > 0 ? `View all ${fmtInt(held.length)}` : "Open approvals"}
+      />
+      <div className="flex flex-col divide-y divide-border">
         {shown.map((item) => (
-          <ListRow key={item.id}>
+          <div key={item.id} className="flex items-center gap-4 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] text-foreground">{ruleLead(item)}</p>
-              <p className="mt-0.5 truncate font-mono text-[11.5px] tabular-nums text-muted">
-                {item.tool_name ?? item.action_type} · {item.agent_id} ·{" "}
-                {ageSince(new Date(item.timestamp).getTime())}
-              </p>
-            </div>
+              {/* Only the action token is code — the agent name and age are
+                  normal text (mono is for literal code only, DESIGN §3). */}
+              <p className="mt-0.5 truncate text-[11.5px] tabular-nums text-muted">
+                <span className="font-mono">{item.tool_name ?? item.action_type}</span> ·{" "}
+                {item.agent_id} · {ageSince(new Date(item.timestamp).getTime())} ago
+        </p>
+      </div>
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="danger"
@@ -415,35 +744,40 @@ function DecisionQueue({
               >
                 <Check size={14} weight="bold" /> Approve
               </Button>
-            </div>
-          </ListRow>
+      </div>
+          </div>
         ))}
-      </ListView>
-    </section>
+      </div>
+    </HomeCard>
   );
 }
 
-function RecentActivity({ events }: { events: AgentEvent[] | null }) {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3 px-2">
-        <SectionLabel>Recent activity</SectionLabel>
-        <Link
-          href="/console/monitor/events"
-          className="inline-flex items-center gap-1 rounded text-[12px] font-medium text-accent outline-none transition-colors duration-150 hover:text-accent/80 focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          View all events
-          <ArrowUpRight size={14} />
-        </Link>
-      </div>
+/* ── THE FLOOR · live stream card ────────────────────────────────────────────
+ * The most recent actions as identity-rich rows: agent monogram, summary, the
+ * hue-coded action tag, status only when it deviates. */
+function StreamCard({ events }: { events: AgentEvent[] | null }) {
+  const stream = useMemo(() => (events ?? []).slice(0, STREAM_LIMIT), [events]);
 
+  return (
+    <HomeCard className="flex flex-col">
+      <CardHeader
+        label="Latest activity"
+        href="/console/monitor"
+        meta={
+          events !== null ? (
+            <span className="text-[11.5px] tabular-nums text-faint">
+              {fmtInt(events.length)} in window
+            </span>
+          ) : undefined
+        }
+      />
       {events === null ? (
-        <div className="flex flex-col gap-2.5 px-2 py-1">
-          {Array.from({ length: 6 }).map((_, i) => (
+        <div className="flex flex-col gap-2.5 p-4">
+          {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-6 w-full" />
           ))}
         </div>
-      ) : events.length === 0 ? (
+      ) : stream.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-12 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-md border border-border text-faint">
             <Pulse size={16} />
@@ -454,36 +788,248 @@ function RecentActivity({ events }: { events: AgentEvent[] | null }) {
           </p>
         </div>
       ) : (
-        <ListView>
-          {events.map((e) => (
-            <ListRow key={e.id} href={`/console/monitor/events?event=${encodeURIComponent(e.id)}`}>
-              <div className="flex min-w-0 flex-1 items-center gap-3 lg:min-h-[24px]">
-                <span className="shrink-0 font-mono text-[12px] tabular-nums text-faint">
-                  {fmtTime(e.timestamp)}
-                </span>
-                <span className="hidden max-w-[150px] shrink-0 truncate font-mono text-[12px] text-secondary sm:block">
-                  {e.agent_id}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{summarize(e)}</span>
-              </div>
-              <ListProps>
-                <Prop mono priority="md" className="text-secondary">
-                  {e.action_type}
-                </Prop>
-                <StatusPill status={e.status as Status} />
-              </ListProps>
-            </ListRow>
+        <div className="flex flex-col divide-y divide-border">
+          {stream.map((e) => (
+    <Link
+              key={e.id}
+              href={`/console/monitor/events?event=${encodeURIComponent(e.id)}`}
+              className="ui-tap group flex items-center gap-3 px-4 py-2.5 outline-none hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.04]"
+            >
+              {/* Lead with the event's STATUS (semantic), not an agent tile
+                  (decorative) — agents aren't people, they don't get avatars. */}
+              <StatusGlyph
+                state={
+                  e.status === "completed"
+                    ? "verified"
+                    : e.status === "blocked"
+                      ? "blocked"
+                      : e.status === "pending"
+                        ? "pending"
+                        : "neutral"
+                }
+                dense
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[13px] text-foreground">{summarize(e)}</span>
+                <span className="truncate text-[11.5px] tabular-nums text-faint">
+                  {e.agent_id} · {fmtTime(e.timestamp)}
+      </span>
+        </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {e.status !== "completed" && <StatusPill status={e.status as Status} />}
+                <Tag mono>{e.action_type}</Tag>
+      </span>
+    </Link>
           ))}
-        </ListView>
+        </div>
       )}
-    </section>
+    </HomeCard>
   );
 }
 
-/* Activity over time.
- * The signature view of the home: events bucketed across the recent window
- * into a calm, monochrome bar chart. Hovering a bar reads out its count and
- * time. No fills beyond foreground tints, so it stays on the clean vibe. */
+const STATUS_PILL: Partial<Record<Status, { label: string; dot: string }>> = {
+  completed: { label: "Completed", dot: "bg-verified" },
+  blocked: { label: "Blocked", dot: "bg-blocked" },
+  pending: { label: "Pending", dot: "bg-pending" },
+  failed: { label: "Failed", dot: "bg-failed" },
+};
+
+function StatusPill({ status }: { status: Status }) {
+  const m = STATUS_PILL[status];
+  return <PillLabel label={m?.label ?? status} dotClassName={m?.dot ?? "bg-muted"} />;
+}
+
+/* ── THE FLOOR · agents card ─────────────────────────────────────────────────
+ * WHO is acting: monogram, name, integrity glyph, event count. Rows deep-link
+ * to the agent's record page. */
+function AgentsCard({ agents, loading }: { agents: AgentRow[]; loading: boolean }) {
+  const roster = useMemo(
+    () =>
+      [...agents]
+        .sort((a, b) => new Date(b.last_active).getTime() - new Date(a.last_active).getTime())
+        .slice(0, ROSTER_LIMIT),
+    [agents],
+  );
+
+  return (
+    <HomeCard>
+      <CardHeader label="Agents" href="/console/monitor/agents" />
+      {loading ? (
+        <div className="flex flex-col gap-2 p-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-6 w-full" />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col divide-y divide-border">
+          {roster.map((a) => (
+            <Link
+              key={a.agent_id}
+              href={`/console/monitor/agents/${encodeURIComponent(a.agent_id)}`}
+              className="ui-tap group flex items-center gap-2.5 px-4 py-2.5 outline-none hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.04]"
+            >
+              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+                {a.agent_id}
+              </span>
+              <StatusGlyph
+                state={a.integrity.state === "checking" ? "neutral" : a.integrity.state}
+                dense
+              />
+              <span className="shrink-0 text-[11.5px] tabular-nums text-faint">
+                {fmtInt(a.total)}
+      </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </HomeCard>
+  );
+}
+
+/* ── THE FLOOR · top actions card ────────────────────────────────────────────
+ * What the fleet actually does: the most common action types in the window as
+ * hue-tagged proportion rows. */
+function TopActionsCard({ events }: { events: AgentEvent[] | null }) {
+  const rows = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of events ?? []) {
+      const k = e.action_type || "unknown";
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return Array.from(m.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4);
+  }, [events]);
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  if (events !== null && rows.length === 0) return null;
+
+  return (
+    <HomeCard>
+      <CardHeader label="Top actions" />
+      {events === null ? (
+        <div className="flex flex-col gap-2 p-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-4 w-full" />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2.5 p-4">
+          {rows.map((r) => (
+            <div key={r.label} className="flex items-center gap-2.5">
+              <span className="w-[112px] shrink-0">
+                <Tag mono className="max-w-full">
+                  {r.label}
+                </Tag>
+        </span>
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+                <span
+                  className="block h-full rounded-full bg-foreground/35"
+                  style={{ width: `${(r.count / max) * 100}%` }}
+                />
+              </span>
+              <span className="w-8 shrink-0 text-right text-[11.5px] tabular-nums text-foreground">
+                {fmtInt(r.count)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </HomeCard>
+  );
+}
+
+/* ── EMPTY WORKSPACE · the connect hero ──────────────────────────────────────
+ * A workspace with zero agents doesn't get a dashboard of zeros — it gets ONE
+ * job, stated plainly: connect an agent through one of the three doors. The
+ * hero owns the canvas (centered, generous), and disappears forever after the
+ * first agent shows up. */
+const DOORS = [
+  {
+    icon: Globe,
+    title: "Gateway",
+    lead: "Swap your LLM base URL. Two lines, no code changes.",
+    href: "/console/settings/connect?path=gateway",
+    hue: "indigo",
+  },
+  {
+    icon: Plugs,
+    title: "MCP proxy",
+    lead: "Put warg in front of any MCP server your agent uses.",
+    href: "/console/settings/connect?path=mcp",
+    hue: "sky",
+  },
+  {
+    icon: BracketsCurly,
+    title: "SDK",
+    lead: "Wrap your own code for deep in-process control.",
+    href: "/console/settings/connect?path=sdk",
+    hue: "mint",
+  },
+] as const;
+
+function ConnectHero() {
+  return (
+    <div className="flex min-h-full items-center justify-center px-8 py-16">
+      <div className="w-full max-w-[520px]">
+        <h1 className="text-[22px] font-semibold tracking-[-0.01em] text-foreground">
+          Connect your first agent
+        </h1>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+          Route an agent through warg and every action it takes becomes signed,
+          reviewable evidence — held for approval when a rule says so, reversible
+          when it shouldn&apos;t have happened.
+        </p>
+
+        <div className="mt-7 flex flex-col gap-1">
+          {DOORS.map((d) => (
+            <Link
+              key={d.title}
+              href={d.href}
+              className="group flex items-center gap-3.5 rounded-md px-3 py-3.5 outline-none transition-colors duration-150 hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]"
+            >
+              {/* Plate-tinted door tiles — identity color (pastel plates), never
+                  status hues. Each door has its own hue so the three paths read
+                  as distinct at a glance (the onboarding-checklist idiom). */}
+              <span
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-md"
+                style={{
+                  backgroundColor: `var(--plate-${d.hue})`,
+                  color: `var(--ink-${d.hue})`,
+                }}
+              >
+                <d.icon size={17} weight="duotone" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[13.5px] font-medium text-foreground">{d.title}</span>
+                <span className="truncate text-[12.5px] text-muted">{d.lead}</span>
+              </span>
+              <ArrowRight
+                size={15}
+                className="shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+              />
+    </Link>
+          ))}
+        </div>
+
+        <p className="mt-6 px-3 text-[12.5px] text-muted">
+          Prefer to read first?{" "}
+          {/* /docs is a separate Next zone: plain anchor, no cross-zone prefetch. */}
+          <a
+            href="/docs/quickstart"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            The quickstart
+          </a>{" "}
+          has OpenAI, Anthropic, and n8n examples with your key pre-filled.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ── helpers ────────────────────────────────────────────────────────────── */
+
 function bucketEvents(events: AgentEvent[], n: number): { count: number; start: number }[] {
   const times = events
     .map((e) => new Date(e.timestamp).getTime())
@@ -502,326 +1048,22 @@ function bucketEvents(events: AgentEvent[], n: number): { count: number; start: 
   return buckets;
 }
 
-function fmtHM(ms?: number): string {
-  if (ms == null) return "";
-  const d = new Date(ms);
+function fmtHM(iso: string): string {
+  const d = new Date(iso);
   const p = (x: number) => String(x).padStart(2, "0");
   return `${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function ActivityChart({ events }: { events: AgentEvent[] | null }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const buckets = useMemo(() => (events ? bucketEvents(events, ACTIVITY_BUCKETS) : []), [events]);
-  const max = Math.max(1, ...buckets.map((b) => b.count));
-  const total = buckets.reduce((n, b) => n + b.count, 0);
-  const nonEmpty = buckets.filter((b) => b.count > 0).length;
-  const active = hover != null ? buckets[hover] : null;
-  // A trend needs spread. Two shapes read as "broken" rather than informative:
-  //   • too few events (a handful of stubs), or
-  //   • a degenerate distribution where the whole window is crammed into one or
-  //     two buckets (a lone tall bar beside flat dashes — a historical burst).
-  // In both cases render a calm baseline and state the count plainly instead.
-  const maxShare = total > 0 ? max / total : 0;
-  const thin = total > 0 && total < 12;
-  const degenerate = total >= 12 && (nonEmpty <= 2 || maxShare > 0.6);
-  const sparse = thin || degenerate;
-
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3 px-2">
-        <SectionLabel>Activity</SectionLabel>
-        <span className="font-mono text-[11px] tabular-nums text-faint">
-          {active
-            ? `${fmtInt(active.count)} events · ${fmtHM(active.start)}`
-            : `${fmtInt(total)} events in window`}
-        </span>
-      </div>
-      <div className="px-2">
-        {events === null ? (
-          <Skeleton className="h-28 w-full" />
-        ) : total === 0 ? (
-          <div className="flex h-28 items-center justify-center text-[13px] text-muted">
-            No activity in the recent window
-          </div>
-        ) : sparse ? (
-          <div className="flex h-28 flex-col items-center justify-center gap-3">
-            <div className="flex h-10 w-full items-end gap-[3px]" aria-hidden>
-              {Array.from({ length: ACTIVITY_BUCKETS }).map((_, i) => (
-                <div key={i} className="h-1 flex-1 rounded-sm bg-foreground/[0.08]" />
-              ))}
-            </div>
-            <span className="text-[12.5px] text-muted">
-              {thin
-                ? `Collecting events… ${fmtInt(total)} so far`
-                : `${fmtInt(total)} events, clustered in a short window`}
-            </span>
-          </div>
-        ) : (
-          <>
-            <div className="flex h-28 items-end gap-[3px]" onMouseLeave={() => setHover(null)}>
-              {buckets.map((b, i) => (
-                <div
-                  key={i}
-                  className="flex h-full flex-1 items-end"
-                  onMouseEnter={() => setHover(i)}
-                >
-                  <div
-                    className={cn(
-                      "w-full rounded-sm transition-colors duration-100",
-                      hover === i ? "bg-foreground/70" : "bg-foreground/15",
-                    )}
-                    style={{ height: `${Math.max(3, (b.count / max) * 100)}%` }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 flex justify-between font-mono text-[10.5px] tabular-nums text-faint">
-              <span>{fmtHM(buckets[0]?.start)}</span>
-              <span>{fmtHM(buckets[buckets.length - 1]?.start)}</span>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
-  );
+function fmtDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/* Mix breakdowns. */
-function topCounts(events: AgentEvent[], key: (e: AgentEvent) => string, n: number) {
-  const m = new Map<string, number>();
-  for (const e of events) {
-    const k = key(e) || "unknown";
-    m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  return Array.from(m.entries())
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, n);
-}
-
-function ActionMix({ events }: { events: AgentEvent[] | null }) {
-  const rows = useMemo(() => topCounts(events ?? [], (e) => e.action_type, 6), [events]);
-  const max = Math.max(1, ...rows.map((r) => r.count));
-
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="px-2">
-        <SectionLabel>By action</SectionLabel>
-      </div>
-      <div className="flex-1 px-2">
-        {events === null ? (
-          <div className="flex flex-col gap-3">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-4 w-full" />
-            ))}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-muted">No actions yet</div>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            {rows.map((r) => (
-              <div key={r.label} className="flex items-center gap-3">
-                <span className="w-[120px] shrink-0 truncate font-mono text-[12px] text-secondary">
-                  {r.label}
-                </span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
-                  <span
-                    className="block h-full rounded-full bg-foreground/35"
-                    style={{ width: `${(r.count / max) * 100}%` }}
-                  />
-                </span>
-                <span className="w-10 shrink-0 text-right font-mono text-[12px] tabular-nums text-foreground">
-                  {fmtInt(r.count)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-const OUTCOME_META: { key: Status; label: string; color: string }[] = [
-  { key: "completed", label: "Completed", color: "bg-verified" },
-  { key: "blocked", label: "Blocked", color: "bg-blocked" },
-  { key: "pending", label: "Pending", color: "bg-pending" },
-  { key: "failed", label: "Failed", color: "bg-failed" },
-];
-
-function OutcomeMix({ events }: { events: AgentEvent[] | null }) {
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const e of events ?? []) m[e.status] = (m[e.status] ?? 0) + 1;
-    return m;
-  }, [events]);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="px-2">
-        <SectionLabel>By outcome</SectionLabel>
-      </div>
-      <div className="flex-1 px-2">
-        {events === null ? (
-          <div className="flex flex-col gap-3">
-            <Skeleton className="h-2.5 w-full rounded-full" />
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-4 w-full" />
-            ))}
-          </div>
-        ) : total === 0 ? (
-          <div className="py-8 text-center text-[13px] text-muted">No outcomes yet</div>
-        ) : (
-          <>
-            <div className="flex h-2.5 overflow-hidden rounded-full bg-foreground/[0.06]">
-              {OUTCOME_META.map((o) => {
-                const c = counts[o.key] ?? 0;
-                if (!c) return null;
-                return (
-                  <span key={o.key} className={o.color} style={{ width: `${(c / total) * 100}%` }} />
-                );
-              })}
-            </div>
-            <div className="mt-3.5 flex flex-col gap-2">
-              {OUTCOME_META.map((o) => {
-                const c = counts[o.key] ?? 0;
-                return (
-                  <div key={o.key} className="flex items-center gap-2 text-[12.5px]">
-                    <span className={cn("h-1.5 w-1.5 rounded-full", o.color)} />
-                    <span className="text-muted">{o.label}</span>
-                    <span className="ml-auto font-mono tabular-nums text-foreground">{fmtInt(c)}</span>
-                    <span className="w-10 text-right font-mono tabular-nums text-faint">
-                      {total ? Math.round((c / total) * 100) : 0}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function GetConnected() {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="px-2">
-        <SectionLabel>Get connected</SectionLabel>
-        <p className="mt-1 text-[13px] text-muted">
-          Route an agent through the gateway to start capturing evidence.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-x-10 gap-y-1 sm:grid-cols-2">
-        <GetConnectedCard
-          icon={<Plug size={16} />}
-          title="Connect an agent"
-          description="Point your client's base URL at the warg gateway and add your API key. A two-line change."
-          href="/console/settings/connect"
-          cta="Connect agents"
-        />
-        <GetConnectedCard
-          icon={<BookOpen size={16} />}
-          title="Read the quickstart"
-          description="OpenAI, Anthropic, and n8n examples with the base-URL swap and your key pre-filled."
-          href="/docs/quickstart"
-          cta="View docs"
-        />
-      </div>
-    </section>
-  );
-}
-
-function GetConnectedCard({
-  icon,
-  title,
-  description,
-  href,
-  cta,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  href: string;
-  cta: string;
-}) {
-  // /docs is a separate Next zone: use a plain anchor so we don't try to
-  // RSC-prefetch across zones (which 404s the docs app's chunks).
-  const crossZone = href.startsWith("/docs");
-  const cardClass =
-    "group flex items-start gap-3 rounded-md px-2 py-3 outline-none transition-colors duration-150 [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]";
-  const body = (
-    <>
-      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-foreground/[0.05] text-secondary transition-colors duration-150 group-hover:text-foreground">
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13.5px] font-medium text-foreground">{title}</span>
-        <span className="text-[12.5px] leading-relaxed text-muted">{description}</span>
-        <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-accent">
-          {cta}
-          <ArrowUpRight size={14} />
-        </span>
-      </span>
-    </>
-  );
-  return crossZone ? (
-    <a href={href} className={cardClass}>
-      {body}
-    </a>
-  ) : (
-    <Link href={href} className={cardClass}>
-      {body}
-    </Link>
-  );
-}
-
-/* A single metric, a link into its detail view, sitting on the page ground (no
- * box). Calm: grey label (optional leading status dot), a neutral tabular value
- * (never colored), and a small sub-line that carries any semantic color. A faint
- * arrow appears beside the label on hover so it reads as actionable. When `term`
- * matches a glossary entry, hovering the tile also teaches the term (hover to
- * learn) — click still navigates. */
-function Stat({
-  label,
-  value,
-  sub,
-  href,
-  dotClass,
-  loading,
-  term,
-}: {
-  label: string;
-  value: React.ReactNode;
-  sub?: React.ReactNode;
-  href: string;
-  dotClass?: string;
-  loading?: boolean;
-  term?: string;
-}) {
-  const tile = (
-    <Link href={href} className="group flex flex-col gap-1.5 outline-none">
-      <span className="flex items-center gap-1.5 text-[12px] text-muted transition-colors duration-150 group-hover:text-foreground group-focus-visible:text-foreground">
-        {dotClass && <span className={cn("h-1.5 w-1.5 rounded-full", dotClass)} />}
-        {label}
-        <ArrowUpRight
-          size={12}
-          className="text-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
-        />
-      </span>
-      {loading ? (
-        <Skeleton className="h-[26px] w-14" />
-      ) : (
-        <span className="text-[26px] font-medium leading-none tabular-nums tracking-[-0.01em] text-foreground">
-          {value}
-        </span>
-      )}
-      <span className="min-h-[15px] text-[11px] text-faint">{!loading && sub}</span>
-    </Link>
-  );
-  return term ? <TermTooltip term={term}>{tile}</TermTooltip> : tile;
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 5) return "Working late";
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
 }
 
 function fmtInt(n: number): string {

@@ -15,10 +15,11 @@
  *
  * Composition: the console list & row grammar (components/console/list) — flowing
  * rows on the page ground, no boxed grid / index / chevron; the whole-row wash is the
- * affordance. Right-sized to the data: a flat newest-first list (one agent today; the
- * Row primitive can group by agent when there are several). Selecting a row opens the
- * run detail (header + integrity line + event timeline) in the frame's locked 280px
- * rail; the full /[id] page remains the deep dive (Graph / Replay / Reverse / Evidence).
+ * affordance. Newest-first, DAY-GROUPED under sticky "Today · 12" bands and
+ * virtualized (GroupedVirtuoso — the Activity register); cursor pages load via
+ * endReached, so pagination is invisible. Selecting a row opens the run detail
+ * (header + integrity line + event timeline) in the frame's locked 280px rail;
+ * the full /[id] page remains the deep dive (Graph / Replay / Reverse / Evidence).
  *
  * Layout (Linear law): list width is content-driven — Runs carries more columns than
  * Approvals, so it caps wider (~1200px) where its row content naturally ends, docked
@@ -26,12 +27,13 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GroupedVirtuoso, type GroupedVirtuosoHandle } from "react-virtuoso";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowsClockwise, Path, ShieldWarning } from "@phosphor-icons/react";
 import { AgentSelect } from "@/components/console/agent-select";
 import { Segmented } from "@/components/console/segmented";
 import { StatusGlyph } from "@/components/console/status-glyph";
-import { ListIdentity, ListProps, ListRow, ListView, Prop } from "@/components/console/list";
+import { ListIdentity, ListProps, ListRow, Prop } from "@/components/console/list";
 import { ConsoleRail, useConsoleRail } from "@/components/console/rail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONSOLE_ACCOUNT as ACCOUNT } from "@/lib/account";
@@ -72,6 +74,31 @@ function relTime(iso: string): string {
   if (h < 24) return `${h}h`;
   const d = Math.round(h / 24);
   return `${d} day${d === 1 ? "" : "s"}`;
+}
+
+/** Clock time for a row — the DAY lives in the group header (the Linear
+ *  grouped-list register, same as Activity). */
+function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+/** Calendar-day label for the sticky group band. */
+function dayLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOf(now) - startOf(d)) / 86_400_000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
 }
 
 // useSearchParams (the sticky-selection ?run=<id> state) needs a Suspense
@@ -165,6 +192,23 @@ function RunsView() {
     [runs, view],
   );
 
+  // Day groups (the Linear grouped-list register, same as Activity): runs arrive
+  // newest-first, so one linear scan yields ordered contiguous groups.
+  const dayGroups = useMemo(() => {
+    const groups: { label: string; count: number }[] = [];
+    let last = "";
+    for (const r of shown) {
+      const label = dayLabel(r.started_at);
+      if (label !== last) {
+        groups.push({ label, count: 1 });
+        last = label;
+      } else {
+        groups[groups.length - 1].count += 1;
+      }
+    }
+    return groups;
+  }, [shown]);
+
   // Run-set facts for the idle rail summary, over the full loaded set (so "N
   // tampered" stays meaningful even while the Tampered view is active).
   const summary = useMemo<RunsSummary | null>(() => {
@@ -198,10 +242,21 @@ function RunsView() {
 
   // On return from the deep dive (?run=<id> in the URL), land the user back on the
   // run they were inspecting — scroll it into view once the list has resolved.
+  // Virtualized rows may not be in the DOM, so fall back to Virtuoso's index.
+  const virtuosoRef = useRef<GroupedVirtuosoHandle>(null);
+  // Virtuoso needs the real scroll element (state, not ref: it must re-render
+  // once the element exists on first mount).
+  const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!selectedId || loading) return;
     const el = document.getElementById(rowDomId(selectedId));
-    el?.scrollIntoView({ block: "nearest" });
+    if (el) {
+      el.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    const idx = shown.findIndex((r) => r.id === selectedId);
+    if (idx >= 0) virtuosoRef.current?.scrollToIndex({ index: idx, align: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, loading, runs]);
 
   // The rail payload — memoized so the registered node is referentially stable
@@ -242,8 +297,8 @@ function RunsView() {
           one loud property (the break chip) ahead of the quiet steps · duration · cost.
           Content-driven width (~1200px), left-docked; the 280px rail is fixed right; the
           whitespace between flexes with the viewport (the only variable element). */}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="w-full max-w-[1200px] px-8 py-6">
+      <div ref={setScrollParent} className="min-h-0 flex-1 overflow-auto">
+        <div className="w-full px-8 py-6">
           {loading && runs.length === 0 ? (
             <div className="flex flex-col gap-2.5 px-2">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -253,13 +308,45 @@ function RunsView() {
           ) : shown.length === 0 ? (
             <EmptyState view={view} agent={agent} hasRuns={runs.length > 0} />
           ) : (
-            <ListView>
-              {shown.map((run) => {
-                const isActive = run.id === selectedId;
-                const integrity = run.integrity;
-                return (
+            /* Virtualized + day-grouped (react-virtuoso GroupedVirtuoso — the
+               same register as Activity): sticky "Today · 12" bands carry WHEN,
+               rows carry clock time. endReached replaces the "Load more" button:
+               the cursor page loads as the list bottom approaches — pagination
+               the user never has to think about. */
+            scrollParent && (
+              <GroupedVirtuoso
+                ref={virtuosoRef}
+                groupCounts={dayGroups.map((g) => g.count)}
+                customScrollParent={scrollParent}
+                computeItemKey={(i) => shown[i]?.key ?? i}
+                endReached={() => {
+                  if (nextCursor && !loadingMore) void loadMore();
+                }}
+                groupContent={(gi) => (
+                  <div className="flex items-baseline gap-2 bg-background pb-1.5 pt-3 first:pt-0">
+                    <span className="text-[12px] font-medium text-foreground">
+                      {dayGroups[gi].label}
+                    </span>
+                    <span className="text-[11.5px] tabular-nums text-faint">
+                      {dayGroups[gi].count}
+                    </span>
+                  </div>
+                )}
+                components={{
+                  Footer: () =>
+                    nextCursor ? (
+                      <div className="px-2 py-2.5 text-[12px] text-faint">
+                        {loadingMore ? "Loading more runs…" : "Scroll for more"}
+                      </div>
+                    ) : null,
+                }}
+                itemContent={(i) => {
+                  const run = shown[i];
+                  if (!run) return null;
+                  const isActive = run.id === selectedId;
+                  const integrity = run.integrity;
+                  return (
                   <ListRow
-                    key={run.key}
                     id={rowDomId(run.id)}
                     onClick={() => select(run.id)}
                     selected={isActive}
@@ -315,23 +402,13 @@ function RunsView() {
                           {run.status}
                         </Prop>
                       )}
-                      <Prop className="tabular-nums text-faint">{relTime(run.started_at)}</Prop>
+                      <Prop className="tabular-nums text-faint">{clockTime(run.started_at)}</Prop>
                     </ListProps>
                   </ListRow>
-                );
-              })}
-
-              {nextCursor && (
-                <button
-                  type="button"
-                  onClick={() => void loadMore()}
-                  disabled={loadingMore}
-                  className="mt-1 self-start rounded-md px-2 py-1.5 text-left text-[12.5px] text-muted outline-none transition-colors duration-100 hover:text-foreground focus-visible:underline disabled:opacity-50"
-                >
-                  {loadingMore ? "Loading…" : "Load more runs"}
-                </button>
-              )}
-            </ListView>
+                  );
+                }}
+              />
+            )
           )}
         </div>
       </div>

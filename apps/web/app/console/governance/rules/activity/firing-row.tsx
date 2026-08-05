@@ -43,7 +43,7 @@ export function FiringHeader() {
 export function FiringCells({ f }: { f: Firing }) {
   return (
     <>
-      <div className="px-4 py-2.5 font-mono text-[11.5px] tabular-nums text-muted">{fmtFiring(f.timestamp)}</div>
+      <div className="px-4 py-2.5 text-[11.5px] tabular-nums text-muted">{fmtFiring(f.timestamp)}</div>
       <div className="min-w-0 px-2 py-2.5">
         <div className="truncate text-[12.5px] text-foreground">{f.rule_label}</div>
         {f.field && (
@@ -53,7 +53,8 @@ export function FiringCells({ f }: { f: Firing }) {
           </div>
         )}
       </div>
-      <div className="truncate px-2 py-2.5 font-mono text-[11.5px] text-muted">{f.agent_id}</div>
+      {/* Agent names and timestamps are normal text; only the action TOKEN is code. */}
+      <div className="truncate px-2 py-2.5 text-[11.5px] text-muted">{f.agent_id}</div>
       <div className="truncate px-2 py-2.5 font-mono text-[12px] text-foreground">{f.action}</div>
       <div className="px-2 py-2.5">
         <OutcomeBadge outcome={f.outcome} />
