@@ -11,17 +11,18 @@
  */
 
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Clock } from "@phosphor-icons/react";
+import { ArrowRight } from "@phosphor-icons/react";
 
 const EXPO = [0.16, 1, 0.3, 1] as const;
 
 const CERTS = ["SOC 2 Type II", "ISO 27001", "GDPR"] as const;
 
 function CertBadge({ name }: { name: string }) {
+  // Honest roadmap signal in plain words — no ambiguous clock glyphs.
   return (
-    <div className="inline-flex items-center gap-2 whitespace-nowrap">
+    <div className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
       <span className="text-[13.5px] text-foreground">{name}</span>
-      <Clock size={14} className="shrink-0 text-faint" aria-label="Certification in progress" />
+      <span className="text-[11.5px] text-faint">soon</span>
     </div>
   );
 }
