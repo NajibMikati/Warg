@@ -23,17 +23,11 @@ import { CascadeText, Reveal } from "@/components/marketing/landing/demo-kit";
 const EXPO = [0.16, 1, 0.3, 1] as const;
 const ICON = 22;
 
-/* Pastel plate + deep ink pairs (family.co-style), cycled across the marks.
- * The active chip takes the tint, the headline word takes the ink. */
-const TINTS = [
-  { plate: "var(--plate-indigo)", ink: "var(--ink-indigo)" },
-  { plate: "var(--plate-mint)", ink: "var(--ink-mint)" },
-  { plate: "var(--plate-amber)", ink: "var(--ink-amber)" },
-  { plate: "var(--plate-sky)", ink: "var(--ink-sky)" },
-  { plate: "var(--plate-rose)", ink: "var(--ink-rose)" },
-] as const;
+/* ONE treatment for every mark — the console's restraint, not a rainbow:
+ * the active chip lifts onto the neutral plate, the headline word goes ink. */
+const TINT = { plate: "var(--plate)", ink: "rgb(var(--foreground))" } as const;
 
-const tintFor = (i: number) => TINTS[i % TINTS.length]!;
+const tintFor = (_i: number) => TINT;
 
 const WIDEST = FRAMEWORK_BRANDS.reduce((a, b) => (b.name.length > a.name.length ? b : a)).name;
 

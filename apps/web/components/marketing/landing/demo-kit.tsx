@@ -354,16 +354,17 @@ export function LoopRow({
               className="flex min-h-[clamp(320px,88vw,420px)] w-full items-center justify-center overflow-hidden rounded-[16px] p-5"
               style={{ backgroundColor: plate }}
             >
-              {/* The demo settles onto the plate a beat after the row lands. */}
+              {/* The demo settles onto the plate a beat after the row lands —
+               * the ONE entrance (Reveal's values), shared by every surface. */}
               <motion.div
                 className="w-full max-w-[480px]"
                 inert
                 initial={
-                  reduce ? false : { opacity: 0, transform: "translateY(4%) scale(0.96)" }
+                  reduce ? false : { opacity: 0, transform: "translateY(26px) scale(0.985)" }
                 }
-                whileInView={{ opacity: 1, transform: "translateY(0%) scale(1)" }}
+                whileInView={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
                 viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-                transition={{ duration: 0.7, delay: 0.15, ease: EASE }}
+                transition={{ duration: 0.65, delay: 0.15, ease: EASE }}
               >
                 {children}
               </motion.div>
@@ -417,11 +418,11 @@ export function PlateCard({
           <motion.div
             className="relative w-full"
             initial={
-              reduce ? false : { opacity: 0, transform: "translateY(4%) scale(0.96)" }
+              reduce ? false : { opacity: 0, transform: "translateY(26px) scale(0.985)" }
             }
-            whileInView={{ opacity: 1, transform: "translateY(0%) scale(1)" }}
+            whileInView={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
             viewport={{ once: true, margin: "0px 0px -60px 0px" }}
-            transition={{ duration: 0.7, delay: delay + 0.15, ease: EASE }}
+            transition={{ duration: 0.65, delay: delay + 0.15, ease: EASE }}
           >
             {children}
           </motion.div>

@@ -121,7 +121,7 @@ export function LiveInMinutesSection() {
         <PlateCard
           plateColor="var(--plate-sky)"
           number="2"
-          numberColor="var(--ink-sky)"
+          numberColor="var(--ink-indigo)"
           delay={0.08}
           title="Watch actions stream"
           body="Every call lands in the console as verified evidence, in real time."
@@ -132,7 +132,7 @@ export function LiveInMinutesSection() {
         <PlateCard
           plateColor="var(--plate-mint)"
           number="3"
-          numberColor="var(--ink-mint)"
+          numberColor="var(--ink-indigo)"
           delay={0.16}
           title="Set your guardrails"
           body="Describe what needs a human in plain language. warg enforces it everywhere."
