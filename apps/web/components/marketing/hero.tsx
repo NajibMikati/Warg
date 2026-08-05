@@ -10,25 +10,13 @@
  * Hover (lg+) on a pill lifts it, dims siblings, and names what warg did.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { StatusGlyph, type GlyphState } from "@/components/console/status-glyph";
 import { CascadeText } from "@/components/marketing/landing/demo-kit";
 import { DASHBOARD_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
-
-const ROTATING_LINES = [
-  "action your agents take.",
-  "dollar your agents spend.",
-  "email your agents send.",
-  "record your agents touch.",
-];
-
-const WIDEST_LINE = ROTATING_LINES.reduce(
-  (a, b) => (b.length > a.length ? b : a),
-  "",
-);
 
 type ActionPill = {
   label: string;
@@ -57,9 +45,6 @@ const PILLS: ActionPill[] = [
   { label: "export_pii()", glyph: "tampered", hint: "Integrity failed", side: "right", y: 73, lane: 1, rot: 2 },
   { label: "publish_post()", glyph: "verified", hint: "Recorded on chain", side: "right", y: 87, lane: 0, rot: -1 },
 ];
-
-/* Trusted-by social-proof strip - placeholder company wordmarks for now. */
-const TRUSTED_BY = ["Lorem", "Ipsum", "Dolor", "Sit", "Amet", "Consectetur"];
 
 function ActionPillChip({
   label,
@@ -213,7 +198,7 @@ export function Hero() {
   const reduce = useReducedMotion();
 
   return (
-    <section className="relative min-h-[min(92svh,820px)] overflow-hidden px-5 pb-16 pt-28 sm:min-h-[min(88svh,780px)] sm:pb-20 sm:pt-36 lg:min-h-0 lg:pt-40 lg:pb-28">
+    <section className="relative min-h-[min(78svh,660px)] overflow-hidden px-5 pb-16 pt-28 sm:min-h-[min(74svh,640px)] sm:pb-20 sm:pt-36 lg:min-h-0 lg:pb-24 lg:pt-40">
       <FloatingPills reduce={!!reduce} layout="desktop" />
       <FloatingPills reduce={!!reduce} layout="mobile" />
 
@@ -225,16 +210,18 @@ export function Hero() {
             lineHeight: 1.06,
           }}
         >
-          {/* Line 1 cascades word-by-word out of its own mask (family.co);
-           * line 2 rises as one block right behind it. */}
+          {/* Static, full ink, said once: no rotating word carousel. Both
+           * lines cascade word-by-word out of their own masks (family.co). */}
           <span className="block">
             <CascadeText text="Accountability for every" mode="mount" stagger={0.06} />
           </span>
-          <span
-            className="warg-hero-item block"
-            style={{ ["--hero-delay" as string]: "220ms" }}
-          >
-            <RotatingLine />
+          <span className="block">
+            <CascadeText
+              text="action your agents take."
+              mode="mount"
+              delay={0.22}
+              stagger={0.06}
+            />
           </span>
         </h1>
 
@@ -265,75 +252,7 @@ export function Hero() {
           </Link>
         </div>
 
-        <div
-          className="warg-hero-item mt-14 w-full sm:mt-20"
-          style={{ ["--hero-delay" as string]: "340ms" }}
-        >
-          <p className="text-[13px] tracking-[-0.005em] text-muted">
-            Trusted by fast-growing companies worldwide
-          </p>
-          <LogoMarquee />
-        </div>
       </div>
     </section>
-  );
-}
-
-function LogoMarquee() {
-  const track = [...TRUSTED_BY, ...TRUSTED_BY];
-  return (
-    <div className="warg-marquee-mask mt-7 overflow-hidden">
-      <ul className="warg-marquee">
-        {track.map((name, i) => (
-          <li
-            key={`${name}-${i}`}
-            aria-hidden={i >= TRUSTED_BY.length || undefined}
-            className="mr-14 flex shrink-0 items-center sm:mr-20"
-          >
-            <span className="whitespace-nowrap text-[19px] font-medium tracking-[-0.02em] text-faint transition-colors duration-150 hover:text-muted">
-              {name}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function RotatingLine() {
-  const reduce = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-
-  useEffect(() => {
-    if (paused) return;
-    const id = setInterval(() => {
-      setIndex((i) => (i + 1) % ROTATING_LINES.length);
-    }, 3000);
-    return () => clearInterval(id);
-  }, [paused]);
-
-  return (
-    <span
-      className="relative inline-block overflow-hidden leading-[1.15] text-muted"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
-      <span aria-hidden className="invisible block whitespace-nowrap">
-        {WIDEST_LINE}
-      </span>
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={index}
-          className="absolute inset-0 block whitespace-nowrap will-change-transform"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: "55%", filter: "blur(4px)" }}
-          animate={reduce ? { opacity: 1 } : { opacity: 1, y: "0%", filter: "blur(0px)" }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: "-55%", filter: "blur(4px)" }}
-          transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {ROTATING_LINES[index]}
-        </motion.span>
-      </AnimatePresence>
-    </span>
   );
 }

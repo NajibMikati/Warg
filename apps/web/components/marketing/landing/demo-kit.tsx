@@ -247,119 +247,38 @@ export function DemoCard({
   );
 }
 
-/* ── ConsoleFrame — the product, miniaturized ───────────────────────────────
- * Shell v4 at demo scale: the grey chrome ground, the labeled sidebar
- * (workspace mark, grouped nav, the amber Approvals count), and the floating
- * white canvas with its toolbar. Every animated landing demo renders INSIDE
- * this frame so what moves on the marketing page is unmistakably the same
- * surface the buyer will operate. Static nav — it's a portrait, not an app. */
-
-const FRAME_NAV: { group: string | null; items: { id: string; label: string; badge?: string }[] }[] = [
-  { group: null, items: [{ id: "home", label: "Home" }] },
-  {
-    group: "Monitor",
-    items: [
-      { id: "activity", label: "Activity" },
-      { id: "runs", label: "Runs" },
-      { id: "approvals", label: "Approvals", badge: "25" },
-      { id: "agents", label: "Agents" },
-      { id: "costs", label: "Costs" },
-    ],
-  },
-  {
-    group: "Governance",
-    items: [
-      { id: "rules", label: "Rules" },
-      { id: "tiers", label: "Trust tiers" },
-    ],
-  },
-  {
-    group: "Evidence",
-    items: [
-      { id: "reversals", label: "Reversals" },
-      { id: "integrity", label: "Integrity" },
-    ],
-  },
-];
-
+/* ── ConsoleFrame — a snipped region of the actual product ──────────────────
+ * NOT a miniature: everything inside renders at the console's true scale
+ * (13px rows, the real toolbar grammar, real glyph sizes). It reads as a
+ * cropped window cut straight out of the dashboard — narrow width does the
+ * cropping, exactly like the live canvas at a small viewport. */
 export function ConsoleFrame({
-  page,
   title,
   meta,
-  sidebar = true,
   children,
   className,
 }: {
-  /** Which nav row reads active (matches FRAME_NAV ids). */
-  page: string;
   /** Canvas toolbar title — the real pages' toolbar grammar (title + count). */
   title: string;
   meta?: ReactNode;
-  /** The 3-up tiles are too narrow for the sidebar; canvas-only keeps the
-   *  toolbar + hairline grammar without cramming nav into 190px. */
-  sidebar?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "flex w-full overflow-hidden rounded-[14px] border border-border bg-surface",
+        "flex w-full flex-col overflow-hidden rounded-[12px] border border-border bg-card",
         "shadow-[0_8px_24px_rgba(15,17,26,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)]",
         className,
       )}
     >
-      {sidebar && (
-        <aside className="hidden w-[108px] shrink-0 flex-col px-1.5 pb-2 pt-2 sm:flex" inert>
-          <div className="flex items-center gap-1.5 px-1.5 pb-1.5">
-            <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[4px] bg-[#8250DF] text-[8px] font-semibold leading-none text-white">
-              L
-            </span>
-            <span className="truncate text-[9.5px] font-medium text-foreground">Loom &amp; Co</span>
-          </div>
-          <nav className="flex flex-col">
-            {FRAME_NAV.map((g) => (
-              <div key={g.group ?? "root"} className="flex flex-col">
-                {g.group && (
-                  <span className="px-1.5 pb-0.5 pt-2 text-[8px] font-medium text-faint">
-                    {g.group}
-                  </span>
-                )}
-                {g.items.map((it) => (
-                  <span
-                    key={it.id}
-                    className={cn(
-                      "flex h-[19px] items-center gap-1 rounded-[5px] px-1.5 text-[9.5px] leading-none",
-                      it.id === page
-                        ? "bg-foreground/[0.06] font-medium text-foreground"
-                        : "text-muted",
-                    )}
-                  >
-                    <span className="truncate">{it.label}</span>
-                    {it.badge && (
-                      <span className="ml-auto text-[8.5px] tabular-nums text-pending">
-                        {it.badge}
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </nav>
-        </aside>
-      )}
-      <div
-        className={cn(
-          "my-1.5 mr-1.5 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-card",
-          sidebar ? "ml-1.5 sm:ml-0" : "ml-1.5",
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+        <span className="text-[13px] font-medium text-foreground">{title}</span>
+        {meta && (
+          <span className="min-w-0 truncate text-[12px] tabular-nums text-muted">{meta}</span>
         )}
-      >
-        <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border px-3">
-          <span className="text-[11px] font-medium text-foreground">{title}</span>
-          {meta && <span className="min-w-0 truncate text-[10px] tabular-nums text-muted">{meta}</span>}
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col px-3 py-2.5">{children}</div>
       </div>
+      <div className="flex min-h-0 flex-1 flex-col px-4 py-3">{children}</div>
     </div>
   );
 }

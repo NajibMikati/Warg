@@ -80,12 +80,13 @@
   /* Landing plates — flat colour fields the marketing demos float on. The grey
    * is the default; the tints are soft pastels (family.co-style) that pair with
    * a matching deep ink for eyebrows / step numbers. Marketing-only tokens. */
-  --plate: #ebedf0;
-  --plate-indigo: #e9eafc;
-  --plate-mint: #e2f3e8;
-  --plate-amber: #faeedb;
-  --plate-sky: #e2eefa;
-  --plate-rose: #fbe9ec;
+  /* Cool, desaturated family — the console's neutral taste, never beige. */
+  --plate: #eef0f2;
+  --plate-indigo: #eaecf6;
+  --plate-mint: #e9f0ec;
+  --plate-amber: #edeff2;
+  --plate-sky: #e8eef4;
+  --plate-rose: #efedf1;
   --ink-indigo: #5b5bd6;
   --ink-mint: #228850;
   --ink-amber: #b06f16;
@@ -123,12 +124,12 @@
 
   --skeleton: 255 255 255;
 
-  --plate: #353940;
-  --plate-indigo: #2e3050;
-  --plate-mint: #263c30;
-  --plate-amber: #403522;
-  --plate-sky: #253647;
-  --plate-rose: #432b31;
+  --plate: #33363c;
+  --plate-indigo: #313348;
+  --plate-mint: #2c3833;
+  --plate-amber: #32353b;
+  --plate-sky: #2c3540;
+  --plate-rose: #37333c;
   --ink-indigo: #9b9bee;
   --ink-mint: #58c389;
   --ink-amber: #d99a3d;
