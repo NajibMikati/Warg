@@ -374,13 +374,20 @@ function RunsView() {
                           <ShieldWarning size={13} weight="fill" /> broke at step {integrity.step}
                         </Prop>
                       )}
-                      {/* Quiet metadata (Inter + tabular-nums; never mono — not code). */}
-                      <Prop priority="md" className="tabular-nums text-muted">
-                        {run.action_count} step{run.action_count === 1 ? "" : "s"}
-                      </Prop>
-                      <Prop priority="lg" className="tabular-nums text-muted">
-                        {fmtDuration(run.started_at, run.ended_at)}
-                      </Prop>
+                      {/* Quiet metadata (Inter + tabular-nums; never mono — not code).
+                          Zero values are OMITTED, not printed: "2-event run · 0 steps ·
+                          0ms" reads broken; a model-only run simply has no step count,
+                          and a same-instant run has no duration worth stating. */}
+                      {run.action_count > 0 && (
+                        <Prop priority="md" className="tabular-nums text-muted">
+                          {run.action_count} step{run.action_count === 1 ? "" : "s"}
+                        </Prop>
+                      )}
+                      {new Date(run.ended_at).getTime() > new Date(run.started_at).getTime() && (
+                        <Prop priority="lg" className="tabular-nums text-muted">
+                          {fmtDuration(run.started_at, run.ended_at)}
+                        </Prop>
+                      )}
                       <Prop
                         priority="lg"
                         className={cn("tabular-nums", run.cost_usd === 0 ? "text-faint" : "text-muted")}

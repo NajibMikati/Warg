@@ -37,9 +37,13 @@ export interface CostRow {
   bucket: Bucket;
 }
 
-export const COST_GRID = "grid grid-cols-[minmax(160px,1fr)_90px_130px_120px]";
-/* The console's share-enabled variant (marketing keeps COST_GRID untouched). */
-const SHARE_GRID = "grid grid-cols-[minmax(160px,1fr)_90px_130px_120px_120px]";
+/* Fluid tracks, never fixed px: these tables render at HALF width (by agent /
+ * by model side by side), where rigid 500–620px grids overflowed and columns
+ * painted over each other. Small minimums + fr growth fit any container. */
+export const COST_GRID =
+  "grid grid-cols-[minmax(0,1.5fr)_minmax(48px,0.5fr)_minmax(64px,0.8fr)_minmax(76px,0.8fr)]";
+const SHARE_GRID =
+  "grid grid-cols-[minmax(0,1.5fr)_minmax(48px,0.5fr)_minmax(64px,0.8fr)_minmax(76px,0.8fr)_minmax(86px,0.9fr)]";
 
 const ROW_HOVER =
   "ui-tap outline-none [@media(hover:hover)and(pointer:fine)]:hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]";
